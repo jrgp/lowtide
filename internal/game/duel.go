@@ -12,6 +12,7 @@ type Duel struct {
 	Parties [2][]Monster
 	Active  [2]int
 	Log     []string
+	beats   []BattleBeat
 	choices [2]duelChoice
 }
 
@@ -37,6 +38,7 @@ func (d *Duel) Choose(side, op, arg int) (winner int, updated bool, err error) {
 	their := 1 - side
 	my := &d.Parties[side][d.Active[side]]
 	foe := &d.Parties[their][d.Active[their]]
+	d.beats = d.beats[:0]
 	if op == ActFlee {
 		return their, true, nil
 	}
@@ -52,6 +54,7 @@ func (d *Duel) Choose(side, op, arg int) (winner int, updated bool, err error) {
 		if my.HP == 0 {
 			d.Active[side] = i
 			d.Log = []string{"Go, " + Dex[d.Parties[side][i].Species].Name + "!"}
+			d.beats = append(d.beats, BattleBeat{Kind: BeatSend, Side: side, Monster: d.Parties[side][i], Text: d.Log[0]})
 			return -1, true, nil
 		}
 	case ActAttack:
@@ -73,6 +76,7 @@ func (d *Duel) Choose(side, op, arg int) (winner int, updated bool, err error) {
 		if choice.op == ActSwitch {
 			d.Active[i] = find(d.Parties[i], choice.arg)
 			d.Log = append(d.Log, "Go, "+Dex[d.Parties[i][d.Active[i]].Species].Name+"!")
+			d.beats = append(d.beats, BattleBeat{Kind: BeatSend, Side: i, Monster: d.Parties[i][d.Active[i]], Text: d.Log[len(d.Log)-1]})
 		}
 	}
 	my, foe = &d.Parties[side][d.Active[side]], &d.Parties[their][d.Active[their]]
@@ -83,15 +87,27 @@ func (d *Duel) Choose(side, op, arg int) (winner int, updated bool, err error) {
 	for _, i := range order {
 		m, target := &d.Parties[i][d.Active[i]], &d.Parties[1-i][d.Active[1-i]]
 		if d.choices[i].op == ActAttack && m.HP > 0 {
-			d.Log = append(d.Log, strike(m, target, d.choices[i].arg))
+			line, beat := strike(m, target, d.choices[i].arg, 1-i)
+			d.Log = append(d.Log, line)
+			d.beats = append(d.beats, beat)
 			if target.HP == 0 {
+				d.beats = append(d.beats, faintBeat(*target, 1-i))
 				d.Log = append(d.Log, Dex[target.Species].Name+" fainted.")
 				if !slices.ContainsFunc(d.Parties[1-i], func(m Monster) bool { return m.HP > 0 }) {
 					return i, true, nil
 				}
+
 			}
 		}
 	}
 	d.choices = [2]duelChoice{}
 	return -1, true, nil
+}
+
+func (d *Duel) Beats(side int) []BattleBeat {
+	out := slices.Clone(d.beats)
+	for i := range out {
+		out[i].Side ^= side
+	}
+	return out
 }

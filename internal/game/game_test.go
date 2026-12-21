@@ -196,3 +196,51 @@ func TestAllGymsAwardDistinctBadges(t *testing.T) {
 	_, err := p.Act(ActTalk, 0, 0, now)
 	assert.Error(t, err, "leader cannot pay out twice")
 }
+
+func TestResolvedBattleBeats(t *testing.T) {
+	now := time.Now()
+	p := NewPlayer()
+	p.Party = []Monster{createMonster(1, 0, 7)}
+	p.startBattle("Wild Pogo", true, -1, Trainer{Team: []int{9}, Level: 2})
+	p.Battle.Foes[0].HP = 1
+	p.Party[0].XP = p.Party[0].NextXP() - 1
+	result, err := p.Act(ActAttack, 0, p.Turn, now)
+	require.NoError(t, err)
+	require.Nil(t, p.Battle)
+	require.Len(t, result.Beats, 3)
+	assert.Equal(t, BeatStrike, result.Beats[0].Kind)
+	assert.Equal(t, 1, result.Beats[0].Side)
+	assert.Zero(t, result.Beats[0].Monster.HP)
+	assert.Equal(t, BeatFaint, result.Beats[1].Kind)
+	assert.Equal(t, BeatXP, result.Beats[2].Kind)
+	assert.Equal(t, 30, result.Beats[2].Value)
+	assert.Equal(t, p.Party[0], result.Beats[2].Monster)
+	assert.Contains(t, result.Beats[2].Detail, "level 8")
+	assert.Contains(t, result.Text, "+$14")
+}
+
+func TestDuelBeatsUseEachRidersPerspective(t *testing.T) {
+	a := []Monster{createMonster(1, 0, 8)}
+	b := []Monster{createMonster(1, 2, 5)}
+	d := NewDuel(a, b)
+	d.Parties[1][0].HP = 1
+	winner, updated, err := d.Choose(0, ActAttack, 0)
+	require.NoError(t, err)
+	assert.Equal(t, -1, winner)
+	assert.False(t, updated)
+	assert.Empty(t, d.Beats(0))
+	winner, updated, err = d.Choose(1, ActAttack, 0)
+	require.NoError(t, err)
+	assert.Equal(t, 0, winner)
+	assert.True(t, updated)
+	for side := range 2 {
+		beats := d.Beats(side)
+		require.Len(t, beats, 2)
+		assert.Equal(t, BeatStrike, beats[0].Kind)
+		assert.Equal(t, BeatFaint, beats[1].Kind)
+		assert.Equal(t, 1-side, beats[0].Side)
+		assert.Equal(t, 1-side, beats[1].Side)
+	}
+	assert.Equal(t, a[0].MaxHP(), a[0].HP)
+	assert.Equal(t, b[0].MaxHP(), b[0].HP)
+}

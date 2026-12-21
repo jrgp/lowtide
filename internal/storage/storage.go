@@ -89,6 +89,8 @@ func (db *DB) Load(hash []byte) (game.Player, error) {
 		return p, err
 	}
 	p.ID = id
+	// Older JSON saves had no visit history; only the saved location is known.
+	p.MarkCurrentVisit()
 	if p.Name == "" {
 		p.Name = fmt.Sprintf("Rider %d", id)
 	}

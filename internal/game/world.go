@@ -29,6 +29,7 @@ const (
 )
 
 type Pos struct{ Map, X, Y int }
+type RegionPoint struct{ X, Y int }
 type Exit struct {
 	X, Y int
 	To   Pos
@@ -43,6 +44,7 @@ type Map struct {
 	Tiles          []int
 	Exits          []Exit
 	NPCs           []NPC
+	Region         *RegionPoint `json:",omitempty"`
 }
 
 type Trainer struct {
@@ -114,7 +116,16 @@ func Encounter(p Pos) (int, int, bool) {
 	if len(pool) == 0 || World[p.Map].Tile(p.X, p.Y) != Brush || rand.IntN(100) >= 19 {
 		return 0, 0, false
 	}
-	return pool[rand.IntN(len(pool))], 2 + (p.Map-1)*2 + rand.IntN(3), true
+	lo, hi, _ := wildLevels(p.Map)
+	return pool[rand.IntN(len(pool))], lo + rand.IntN(hi-lo+1), true
+}
+
+func wildLevels(id int) (lo, hi int, ok bool) {
+	if len(wild[id]) == 0 {
+		return 0, 0, false
+	}
+	lo = 2 + (id-1)*2
+	return lo, lo + 2, true
 }
 
 func (m *Map) rect(x, y, w, h, t int) {
@@ -143,10 +154,12 @@ func building(m *Map, x, y, w int, open bool) {
 func maps() []Map {
 	names := []string{"Del Mar", "Sunline", "Key Largo", "Sawgrass", "Palmetto", "Red Grade", "Mesa Vista"}
 	subs := []string{"The coast is clear", "Dunes & beach grass", "Harbor of the Water Gym", "The inland wetlands", "Home of the Grass Gym", "A climb through red rock", "Home of the Fire Gym"}
+	regions := [...]RegionPoint{{31, 143}, {76, 124}, {149, 141}, {169, 91}, {104, 73}, {48, 55}, {102, 26}}
 	rng := rand.New(rand.NewPCG(231, 817))
 	out := make([]Map, len(names)+3)
 	for id, name := range names {
 		m := newMap(name, subs[id], 32, 24, id, Lawn)
+		m.Region = &regions[id]
 		if id == 0 || id == 1 || id == 2 {
 			m.rect(1, 18, 30, 5, Sand)
 			m.rect(1, 21, 30, 2, Surf)

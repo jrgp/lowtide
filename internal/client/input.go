@@ -1,0 +1,374 @@
+//go:build js && wasm
+
+package client
+
+import (
+	"image"
+	"strings"
+	"syscall/js"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/inpututil"
+	"lowtide/internal/game"
+)
+
+type command struct {
+	name    string
+	op, arg int
+}
+
+type button struct {
+	box image.Rectangle
+	command
+}
+
+type press struct {
+	button
+	order int
+}
+
+type controls struct {
+	buttons    []button
+	touchIDs   []ebiten.TouchID
+	pressedIDs []ebiten.TouchID
+	restarted  []ebiten.TouchID
+	touches    map[ebiten.TouchID]press
+	canceled   map[ebiten.TouchID]bool
+	mouse      press
+	serial     int
+	dir        int
+	focus      int
+	blockKeys  bool
+}
+
+func (i *controls) reset() {
+	clear(i.touches)
+	i.restarted = i.restarted[:0]
+	i.mouse = press{}
+	i.focus, i.dir = -1, -1
+	i.blockKeys = true
+}
+
+func (c *client) bindBrowser(doc, canvas js.Value) {
+	i := &c.input
+	i.touches = make(map[ebiten.TouchID]press)
+	i.canceled = make(map[ebiten.TouchID]bool)
+	i.reset()
+	on := func(target js.Value, event string, fn func(js.Value)) {
+		target.Call("addEventListener", event, js.FuncOf(func(_ js.Value, args []js.Value) any { fn(args[0]); return nil }))
+	}
+	canvas.Call("setAttribute", "aria-label", "Lowtide game. Arrow keys move, E interacts, Tab selects a menu button, Enter confirms.")
+	on(js.Global(), "blur", func(js.Value) { i.reset() })
+	on(canvas, "blur", func(js.Value) { i.reset() })
+	on(doc, "visibilitychange", func(js.Value) { i.reset() })
+	// Ebitengine's browser input handles touchend, but not touchcancel.
+	on(canvas, "touchcancel", func(e js.Value) {
+		touches := e.Get("changedTouches")
+		for n := 0; n < touches.Length(); n++ {
+			id := ebiten.TouchID(touches.Index(n).Get("identifier").Int())
+			delete(i.touches, id)
+			i.canceled[id] = true
+		}
+		i.dir = -1
+	})
+	for _, event := range []string{"touchstart", "touchend"} {
+		on(canvas, event, func(e js.Value) {
+			touches := e.Get("changedTouches")
+			for n := 0; n < touches.Length(); n++ {
+				id := ebiten.TouchID(touches.Index(n).Get("identifier").Int())
+				if event == "touchstart" {
+					if _, held := i.touches[id]; held || i.canceled[id] {
+						delete(i.touches, id)
+						i.restarted = append(i.restarted, id)
+					}
+				}
+				delete(i.canceled, id)
+			}
+		})
+	}
+	for _, event := range []string{"pointerdown", "touchend", "keydown"} {
+		on(canvas, event, func(js.Value) { c.unlocked = true })
+	}
+}
+
+func (c *client) walkable() bool {
+	return c.p != nil && len(c.p.Party) > 0 && c.p.Battle == nil && c.panel == "" && c.invite == nil && len(c.view.steps) == 0
+}
+
+func (i *controls) at(x, y int) button {
+	for n := len(i.buttons) - 1; n >= 0; n-- {
+		b := i.buttons[n]
+		if image.Pt(x, y).In(b.box) {
+			return b
+		}
+	}
+	return button{}
+}
+
+func (i *controls) pressAt(x, y int) press {
+	i.serial++
+	return press{button: i.at(x, y), order: i.serial}
+}
+
+func (i *controls) pressed(b button) bool {
+	if i.mouse.button == b {
+		return true
+	}
+	for _, p := range i.touches {
+		if p.button == b {
+			return true
+		}
+	}
+	return false
+}
+
+var moveKeys = [4][2]ebiten.Key{
+	{ebiten.KeyArrowDown, ebiten.KeyS}, {ebiten.KeyArrowLeft, ebiten.KeyA},
+	{ebiten.KeyArrowRight, ebiten.KeyD}, {ebiten.KeyArrowUp, ebiten.KeyW},
+}
+
+func (c *client) updateInput() {
+	i := &c.input
+	i.dir = -1
+	if !ebiten.IsFocused() {
+		i.reset()
+		return
+	}
+	i.buttons = i.buttons[:0]
+	c.interfaceAt(nil)
+	i.pressedIDs = inpututil.AppendJustPressedTouchIDs(i.pressedIDs[:0])
+	i.pressedIDs = append(i.pressedIDs, i.restarted...)
+	i.restarted = i.restarted[:0]
+	for _, id := range i.pressedIDs {
+		if _, exists := i.touches[id]; !exists && !i.canceled[id] && inpututil.TouchPressDuration(id) > 0 {
+			x, y := ebiten.TouchPosition(id)
+			if p := i.pressAt(x, y); p.command != (command{}) {
+				i.touches[id] = p
+				i.focus = -1
+			}
+		}
+	}
+	best := 0
+	track := func(p press, x, y int) {
+		if p.op == game.ActMove && p.order > best {
+			if b := i.at(x, y); b.op == game.ActMove {
+				i.dir, best = b.arg, p.order
+			}
+		}
+	}
+	i.touchIDs = ebiten.AppendTouchIDs(i.touchIDs[:0])
+	mx, my := ebiten.CursorPosition()
+	if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) && len(i.touchIDs) == 0 {
+		i.mouse = i.pressAt(mx, my)
+		i.focus = -1
+	}
+	c.atlasPointer()
+	for _, id := range i.touchIDs {
+		if p, ok := i.touches[id]; ok {
+			x, y := ebiten.TouchPosition(id)
+			track(p, x, y)
+		}
+	}
+	for id, p := range i.touches {
+		if inpututil.TouchPressDuration(id) == 0 {
+			delete(i.touches, id)
+			if inpututil.IsTouchJustReleased(id) && p.op != game.ActMove {
+				x, y := inpututil.TouchPositionInPreviousTick(id)
+				if p.button == i.at(x, y) {
+					if p.name == "atlas-map" {
+						c.atlasTap(image.Pt(x, y))
+					} else {
+						c.activate(p.command)
+					}
+					return
+				}
+			}
+		}
+	}
+	for id := range i.canceled {
+		if inpututil.TouchPressDuration(id) == 0 {
+			delete(i.canceled, id)
+		}
+	}
+	if ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft) {
+		track(i.mouse, mx, my)
+	} else if i.mouse.order != 0 {
+		p := i.mouse
+		i.mouse = press{}
+		if p.command != (command{}) && p.op != game.ActMove && p.button == i.at(mx, my) {
+			if p.name == "atlas-map" {
+				c.atlasTap(image.Pt(mx, my))
+			} else {
+				c.activate(p.command)
+			}
+			return
+		}
+	}
+	if c.keyboard() {
+		return
+	}
+	if i.dir >= 0 {
+		c.send(game.ActMove, i.dir)
+	}
+}
+
+func (c *client) keyboard() bool {
+	i := &c.input
+	dir := -1
+	for d, keys := range moveKeys {
+		if ebiten.IsKeyPressed(keys[0]) || ebiten.IsKeyPressed(keys[1]) {
+			dir = d
+			break
+		}
+	}
+	if dir == -1 {
+		i.blockKeys = false
+	}
+	if inpututil.IsKeyJustPressed(ebiten.KeyM) {
+		c.activate(named("atlas"))
+		return true
+	}
+	if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
+		c.activate(named("back"))
+		return true
+	}
+	if c.atlasKey(dir) {
+		return true
+	}
+	switch {
+	case inpututil.IsKeyJustPressed(ebiten.KeyP) && c.walkable():
+		c.activate(command{name: "party"})
+		return true
+	case inpututil.IsKeyJustPressed(ebiten.KeyB) && c.walkable():
+		c.activate(command{name: "bag"})
+		return true
+	case inpututil.IsKeyJustPressed(ebiten.KeyEnter), inpututil.IsKeyJustPressed(ebiten.KeySpace), inpututil.IsKeyJustPressed(ebiten.KeyE):
+		if len(c.view.steps) != 0 {
+			c.activate(command{name: "skip"})
+		} else if i.focus >= 0 && i.focus < len(i.buttons) && i.buttons[i.focus].op != game.ActMove {
+			c.activate(i.buttons[i.focus].command)
+		} else if c.walkable() {
+			if !c.revealNotice() {
+				c.send(game.ActTalk, 0)
+			}
+		} else if c.view.shown != nil && len(c.view.shown.Party) == 0 {
+			c.send(game.ActStarter, 0)
+		}
+		return true
+	}
+	n := len(i.buttons)
+	if n > 0 {
+		switch {
+		case inpututil.IsKeyJustPressed(ebiten.KeyTab):
+			delta := 1
+			if ebiten.IsKeyPressed(ebiten.KeyShift) {
+				delta = -1
+			}
+			i.cycle(delta)
+			return true
+		case !c.walkable() && (inpututil.IsKeyJustPressed(ebiten.KeyArrowLeft) || inpututil.IsKeyJustPressed(ebiten.KeyArrowUp)):
+			i.cycle(-1)
+			return true
+		case !c.walkable() && (inpututil.IsKeyJustPressed(ebiten.KeyArrowRight) || inpututil.IsKeyJustPressed(ebiten.KeyArrowDown)):
+			i.cycle(1)
+			return true
+		}
+	}
+	if c.walkable() && !i.blockKeys && dir >= 0 && i.dir < 0 {
+		i.dir = dir
+		i.focus = -1
+	}
+	return false
+}
+
+func (i *controls) cycle(delta int) {
+	n := len(i.buttons)
+	if i.focus == -1 && delta == 1 && n > 1 {
+		// In a menu, start at the first game action rather than the sound toggle.
+		i.focus = 0
+	}
+	for range n {
+		if i.focus == -1 && delta == -1 {
+			i.focus = 0
+		}
+		i.focus = (i.focus + delta + n) % n
+		if i.buttons[i.focus].op != game.ActMove && i.buttons[i.focus].name != "atlas-map" {
+			return
+		}
+	}
+	i.focus = -1
+}
+
+func (c *client) activate(cmd command) {
+	if cmd.name == "atlas" {
+		if c.panel == "atlas" {
+			c.closeAtlas()
+		} else {
+			c.openAtlas()
+		}
+		return
+	}
+	if strings.HasPrefix(cmd.name, "atlas-") {
+		c.atlasCommand(cmd.name)
+		return
+	}
+	if cmd.name == "back" && c.panel == "atlas" {
+		c.closeAtlas()
+		return
+	}
+	switch cmd.name {
+	case "read":
+		c.revealNotice()
+		return
+	case "mute":
+		c.muted = !c.muted
+		if c.muted {
+			c.sound = ""
+			if c.playing != nil {
+				c.playing.Pause()
+			}
+		} else {
+			c.cue("select")
+		}
+		return
+	case "speed":
+		c.fast = !c.fast
+		c.cue("select")
+		return
+	case "skip":
+		c.advance(true)
+		return
+	}
+	if len(c.view.steps) != 0 || c.p == nil {
+		return
+	}
+	if cmd.op != 0 {
+		c.send(cmd.op, cmd.arg)
+		return
+	}
+	switch cmd.name {
+	case "moves", "items", "switch":
+		c.sub = cmd.name
+	case "party", "storage", "bag", "guide":
+		c.panel = cmd.name
+		c.page, c.selected = 0, -1
+	case "select":
+		c.selected = cmd.arg
+	case "page":
+		c.page, c.selected = cmd.arg, -1
+	case "back":
+		if c.p.Battle != nil {
+			c.sub = "moves"
+		} else if c.panel != "" {
+			c.panel = ""
+		} else if c.invite != nil {
+			c.send(game.ActDecline, int(c.invite.ID))
+		} else {
+			c.notice = ""
+		}
+	default:
+		return
+	}
+	c.input.reset()
+	c.cue("select")
+}

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#172932">
   <meta name="assets-version" content="ASSETS_REVISION">
   <title>Lowtide</title>
@@ -11,34 +11,7 @@
   <script defer src="/boot.js"></script>
 </head>
 <body>
-  <main id="shell">
-    <header>
-      <div class="brand"><span class="sun" aria-hidden="true"></span><strong>LOWTIDE</strong></div>
-      <div class="header-right"><span id="connection" role="status">Loading</span><button id="mute" data-ui="mute" aria-label="Toggle sound" aria-pressed="true">Sound on</button></div>
-    </header>
-    <section id="viewport" aria-label="Game scene">
-      <div id="location" class="location" hidden></div>
-      <div id="battle-hud"></div>
-      <div id="overlay"><div class="intro"><small>THE COASTAL LEAGUE</small><h1>Lowtide</h1><p id="boot-status" role="status">Loading the coast…</p></div></div>
-    </section>
-    <div id="notice" role="status" aria-live="polite">A monster-collecting adventure on the coast.</div>
-    <aside id="invite" aria-label="Friendly duel challenge" hidden></aside>
-    <section id="panel" aria-label="Game actions" hidden></section>
-    <section id="controls" aria-label="Overworld controls" hidden>
-      <div class="pad" aria-label="Directions">
-        <button data-dir="3" aria-label="Up">▲</button>
-        <button data-dir="1" aria-label="Left">◀</button>
-        <button data-dir="0" aria-label="Down">▼</button>
-        <button data-dir="2" aria-label="Right">▶</button>
-      </div>
-      <div class="actions">
-        <button data-ui="talk" class="accent">Talk</button>
-        <button data-ui="party">Party</button>
-        <button data-ui="bag">Bag</button>
-        <button data-ui="help">Guide</button>
-      </div>
-    </section>
-    <footer><span id="identity">COASTAL LEAGUE</span><span id="summary">DEL MAR DISTRICT</span></footer>
-  </main>
+  <p id="boot-status" role="status">Loading Lowtide...</p>
+  <noscript>Lowtide needs JavaScript to start the game.</noscript>
 </body>
 </html>

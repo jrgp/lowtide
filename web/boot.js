@@ -8,6 +8,7 @@
     await go.run(instance);
   } catch (error) {
     console.error(error);
+    status.hidden = false;
     status.textContent = "Could not load the game. Reload to try again.";
   }
 })();

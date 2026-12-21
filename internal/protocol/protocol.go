@@ -62,6 +62,7 @@ type Message struct {
 	Nearby   []Avatar
 	Left     []int64
 	Reset    bool
+	Visits   uint64
 	Result   *game.Result
 	Error    string
 	From     *Avatar

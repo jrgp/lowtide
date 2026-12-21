@@ -105,13 +105,32 @@ type Player struct {
 	NextID, Money  int
 	Bag            [3]int
 	Badges         [3]bool
+	Visits         uint64
 	ReadyAt        [10][2]int64
 	Battle         *Battle
 	Turn           int
 }
 
 func NewPlayer() Player {
-	return Player{Pos: Start, Money: 140, NextID: 1, Bag: [3]int{5, 0, 3}}
+	p := Player{Money: 140, NextID: 1, Bag: [3]int{5, 0, 3}}
+	p.Enter(Start)
+	return p
+}
+
+func (p *Player) Enter(pos Pos) {
+	p.Pos = pos
+	p.MarkCurrentVisit()
+}
+
+func (p *Player) MarkCurrentVisit() {
+	id := p.Pos.Map
+	if id < 0 || id >= len(World) {
+		return
+	}
+	id = districtID(id)
+	if id >= 0 && id < 64 && id < len(World) && World[id].Region != nil {
+		p.Visits |= uint64(1) << id
+	}
 }
 
 func (p Player) Clone() Player {
@@ -126,7 +145,11 @@ func (p Player) Clone() Player {
 	return p
 }
 
-type Result struct{ Text, Panel, Sound string }
+type Result struct {
+	Text, Panel, Sound string
+	Outcome            int          `msgpack:",omitempty"`
+	Beats              []BattleBeat `msgpack:",omitempty"`
+}
 
 func reject(msg string) (Result, error) { return Result{}, errors.New(msg) }
 
@@ -137,7 +160,7 @@ func (p *Player) Act(op, a, turn int, now time.Time) (Result, error) {
 		}
 		p.Party = append(p.Party, createMonster(p.NextID, a, 5))
 		p.NextID++
-		return Result{"Your journey starts here. Head east for wild monsters.", "", "select"}, nil
+		return Result{Text: "Your journey starts here. Head east for wild monsters.", Sound: "select"}, nil
 	}
 	if p.Battle != nil {
 		if op < ActAttack || op > ActFlee || turn != p.Turn {
@@ -159,10 +182,10 @@ func (p *Player) Act(op, a, turn int, now time.Time) (Result, error) {
 		if !ok {
 			return Result{}, nil
 		}
-		p.Pos = dest
+		p.Enter(dest)
 		if species, level, found := Encounter(dest); found {
 			p.startBattle("Wild "+Dex[species].Name, true, -1, Trainer{Team: []int{species}, Level: level})
-			return Result{"", "", "encounter"}, nil
+			return Result{Sound: "encounter"}, nil
 		}
 	case ActTalk:
 		n, npc := p.neighbor("")
@@ -176,9 +199,9 @@ func (p *Player) Act(op, a, turn int, now time.Time) (Result, error) {
 		switch npc.Role {
 		case "heal":
 			p.heal()
-			return Result{npc.Text, "", "select"}, nil
+			return Result{Text: npc.Text, Sound: "select"}, nil
 		case "shop":
-			return Result{npc.Text, "shop", "select"}, nil
+			return Result{Text: npc.Text, Panel: "shop", Sound: "select"}, nil
 		case "trainer":
 			t := Trainers[p.Pos.Map][n]
 			if t.Badge > 0 && p.Badges[t.Badge-1] {
@@ -188,9 +211,9 @@ func (p *Player) Act(op, a, turn int, now time.Time) (Result, error) {
 				return reject("I'm taking a breather. Try again shortly.")
 			}
 			p.startBattle(npc.Name, false, n, t)
-			return Result{"", "", "encounter"}, nil
+			return Result{Text: npc.Name + ": " + npc.Text, Sound: "encounter"}, nil
 		default:
-			return Result{npc.Text, "", "select"}, nil
+			return Result{Text: npc.Text, Sound: "select"}, nil
 		}
 	case ActBuy:
 		if _, npc := p.neighbor("shop"); npc == nil || a < 0 || a >= len(Items) {
@@ -201,14 +224,14 @@ func (p *Player) Act(op, a, turn int, now time.Time) (Result, error) {
 		}
 		p.Bag[a]++
 		p.Money -= Items[a].Price
-		return Result{"Bought " + Items[a].Name + ".", "shop", "select"}, nil
+		return Result{Text: "Bought " + Items[a].Name + ".", Panel: "shop", Sound: "select"}, nil
 	case ActUse:
 		i := find(p.Party, a)
 		if i < 0 || p.Bag[2] == 0 || !tonic(&p.Party[i]) {
 			return reject("A tonic needs an injured, conscious party monster.")
 		}
 		p.Bag[2]--
-		return Result{"Used a Tonic.", "party", "select"}, nil
+		return Result{Text: "Used a Tonic.", Panel: "party", Sound: "select"}, nil
 	case ActLead, ActDeposit:
 		i := find(p.Party, a)
 		if i < 0 {
@@ -223,7 +246,7 @@ func (p *Player) Act(op, a, turn int, now time.Time) (Result, error) {
 			p.Storage = append(p.Storage, p.Party[i])
 			p.Party = slices.Delete(p.Party, i, i+1)
 		}
-		return Result{"Party updated.", "party", "select"}, nil
+		return Result{Text: "Party updated.", Panel: "party", Sound: "select"}, nil
 	case ActWithdraw:
 		i := find(p.Storage, a)
 		if i < 0 || len(p.Party) >= PartyMax {
@@ -231,7 +254,7 @@ func (p *Player) Act(op, a, turn int, now time.Time) (Result, error) {
 		}
 		p.Party = append(p.Party, p.Storage[i])
 		p.Storage = slices.Delete(p.Storage, i, i+1)
-		return Result{"Monster returned to your party.", "party", "select"}, nil
+		return Result{Text: "Monster returned to your party.", Panel: "party", Sound: "select"}, nil
 	default:
 		return reject("That action is not available outside battle.")
 	}
@@ -360,32 +383,38 @@ func chooseMove(m, target *Monster) int {
 	return best
 }
 
-func strike(m, target *Monster, slot int) string {
+func strike(m, target *Monster, slot, side int) (string, BattleBeat) {
 	mv, ok := moveFor(m, slot)
 	if !ok {
-		return ""
+		return "", BattleBeat{}
 	}
 	if slot != 4 {
 		m.PP[slot]--
 	}
 	name := Dex[m.Species].Name
+	beat := BattleBeat{Kind: BeatStrike, Side: side, Monster: *target, Text: name + " used " + mv.Name + "."}
 	if rand.IntN(100) >= mv.Aim {
-		return name + " missed with " + mv.Name + "."
+		beat.Detail = "It missed!"
+		return name + " missed with " + mv.Name + ".", beat
 	}
 	crit := rand.IntN(100) < 8
 	dmg := Damage(*m, *target, mv, 85+rand.IntN(16), crit)
 	target.HP = max(0, target.HP-dmg)
+	beat.Monster = *target
 	result := fmt.Sprintf("%s used %s (%d damage).", name, mv.Name, dmg)
 	if crit {
 		result += " Critical!"
+		beat.Detail = "Critical hit! "
 	}
 	switch Effect[mv.Type][Dex[target.Species].Type] {
 	case 200:
 		result += " Super effective!"
+		beat.Detail += "Super effective!"
 	case 50:
 		result += " Not very effective."
+		beat.Detail += "Not very effective."
 	}
-	return result
+	return result, beat
 }
 
 func (p *Player) battleAction(op, a int, now time.Time) (Result, error) {
@@ -395,6 +424,12 @@ func (p *Player) battleAction(op, a int, now time.Time) (Result, error) {
 		return reject("Switch to a conscious monster.")
 	}
 	cue := "attack"
+	var beats []BattleBeat
+	hit := func(attacker, target *Monster, slot, side int) {
+		line, beat := strike(attacker, target, slot, side)
+		b.Log = append(b.Log, line)
+		beats = append(beats, beat)
+	}
 	if op == ActAttack {
 		if _, ok := moveFor(m, a); !ok {
 			return reject("That move is unavailable.")
@@ -402,16 +437,16 @@ func (p *Player) battleAction(op, a int, now time.Time) (Result, error) {
 		b.Log = nil
 		slot := chooseMove(enemy, m)
 		if m.speed() > enemy.speed() || (m.speed() == enemy.speed() && rand.IntN(2) == 0) {
-			b.Log = append(b.Log, strike(m, enemy, a))
+			hit(m, enemy, a, 1)
 			if enemy.HP > 0 {
-				b.Log = append(b.Log, strike(enemy, m, slot))
+				hit(enemy, m, slot, 0)
 				cue = "damage"
 			}
 		} else {
-			b.Log = append(b.Log, strike(enemy, m, slot))
+			hit(enemy, m, slot, 0)
 			cue = "damage"
 			if m.HP > 0 {
-				b.Log = append(b.Log, strike(m, enemy, a))
+				hit(m, enemy, a, 1)
 			}
 		}
 	} else {
@@ -423,8 +458,9 @@ func (p *Player) battleAction(op, a int, now time.Time) (Result, error) {
 			}
 			b.Active = i
 			b.Log = []string{"Go, " + Dex[p.Party[i].Species].Name + "!"}
+			beats = append(beats, BattleBeat{Kind: BeatSend, Side: 0, Monster: p.Party[i], Text: b.Log[0]})
 			if m.HP == 0 {
-				return Result{Sound: "select"}, nil
+				return Result{Sound: "select", Beats: beats}, nil
 			}
 			m = &p.Party[i]
 		case ActItem:
@@ -439,15 +475,18 @@ func (p *Player) battleAction(op, a int, now time.Time) (Result, error) {
 					return reject("Your party and storage are full.")
 				}
 				if res, caught := p.throwSnare(*enemy, a, rand.IntN(100)); caught {
+					res.Beats = []BattleBeat{{Kind: BeatCapture, Side: 1, Text: "You threw a " + Items[a].Name + ".", Detail: res.Text, Value: 1 + a}}
 					return res, nil
 				}
 				b.Log = []string{"The monster broke free!"}
+				beats = append(beats, BattleBeat{Kind: BeatCapture, Side: 1, Text: "You threw a " + Items[a].Name + ".", Detail: b.Log[0], Value: -1 - a})
 			} else {
 				if !tonic(m) {
 					return reject("A tonic needs an injured, conscious monster.")
 				}
 				p.Bag[a]--
 				b.Log = []string{"Used a Tonic."}
+				beats = append(beats, BattleBeat{Kind: BeatHeal, Side: 0, Monster: *m, Text: b.Log[0]})
 			}
 		case ActFlee:
 			if !b.Wild {
@@ -456,16 +495,21 @@ func (p *Player) battleAction(op, a int, now time.Time) (Result, error) {
 			p.Battle = nil
 			return Result{Text: "You got away safely.", Sound: "select"}, nil
 		}
-		b.Log = append(b.Log, strike(enemy, m, chooseMove(enemy, m)))
+		hit(enemy, m, chooseMove(enemy, m), 0)
 		cue = "damage"
 	}
 	if enemy.HP == 0 {
 		xp := 14 + enemy.Level*8
+		beats = append(beats, faintBeat(*enemy, 1))
 		b.Log = append(b.Log, fmt.Sprintf("%s fainted. You earned %d XP.", Dex[enemy.Species].Name, xp))
+		reward := BattleBeat{Kind: BeatXP, Text: fmt.Sprintf("%s earned %d XP!", Dex[m.Species].Name, xp), Value: xp}
 		if m.Earn(xp) {
 			b.Log = append(b.Log, fmt.Sprintf("%s reached level %d!", Dex[m.Species].Name, m.Level))
 			cue = "level"
+			reward.Detail = b.Log[len(b.Log)-1]
 		}
+		reward.Monster = *m
+		beats = append(beats, reward)
 		b.Enemy++
 		if b.Enemy == len(b.Foes) {
 			prize := b.Prize
@@ -484,18 +528,20 @@ func (p *Player) battleAction(op, a int, now time.Time) (Result, error) {
 			if cue != "level" {
 				cue = "victory"
 			}
-			return Result{Text: text, Sound: cue}, nil
+			return Result{Text: text, Sound: cue, Beats: beats}, nil
 		}
 		b.Log = append(b.Log, b.Title+" sent out "+Dex[b.Foes[b.Enemy].Species].Name+".")
+		beats = append(beats, BattleBeat{Kind: BeatSend, Side: 1, Monster: b.Foes[b.Enemy], Text: b.Log[len(b.Log)-1]})
 	}
 	if m.HP == 0 {
+		beats = append(beats, faintBeat(*m, 0))
 		if p.firstHealthy(-1) < 0 {
 			p.Battle = nil
-			p.Pos = Start
+			p.Enter(Start)
 			p.heal()
-			return Result{Text: "Your party fainted. Nurse Jo brought you back to Del Mar and healed your team.", Sound: "damage"}, nil
+			return Result{Text: "Your party fainted. Nurse Jo brought you back to Del Mar and healed your team.", Sound: "damage", Outcome: OutcomeDefeat, Beats: beats}, nil
 		}
 		b.Log = append(b.Log, "Your monster fainted. Choose a replacement.")
 	}
-	return Result{Sound: cue}, nil
+	return Result{Sound: cue, Beats: beats}, nil
 }

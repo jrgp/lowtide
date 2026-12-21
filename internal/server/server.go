@@ -45,6 +45,7 @@ type peer struct {
 	pos        game.Pos
 	dir        int
 	nearby     []protocol.Avatar
+	visits     uint64
 	game       *match
 	invite     invitation
 	nextInvite time.Time
@@ -77,6 +78,14 @@ func (s *Server) Handler() http.Handler {
 	})
 	r.Post("/session", s.session)
 	r.Get("/play", s.socket)
+	atlas := game.WorldAtlas()
+	r.Get("/maps/atlas", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-cache")
+		if err := json.NewEncoder(w).Encode(atlas); err != nil {
+			log.Printf("atlas response: %v", err)
+		}
+	})
 	r.Get("/maps/{id}", func(w http.ResponseWriter, r *http.Request) {
 		id, err := strconv.Atoi(chi.URLParam(r, "id"))
 		if err != nil || id < 0 || id >= len(game.World) {
@@ -334,7 +343,7 @@ func (s *Server) process(c *peer, i protocol.Intent, now time.Time) {
 	if i.Op == game.ActMove {
 		c.lastMove = now
 		c.dirty = c.dirty || before.Pos != c.p.Pos || before.Dir != c.p.Dir
-		if c.p.Battle == nil {
+		if c.p.Battle == nil && before.Visits == c.p.Visits {
 			return
 		}
 	}
@@ -345,6 +354,9 @@ func (s *Server) process(c *peer, i protocol.Intent, now time.Time) {
 		return
 	}
 	c.dirty = false
+	if i.Op == game.ActMove && c.p.Battle == nil {
+		return
+	}
 	c.state(&result)
 }
 
@@ -409,12 +421,17 @@ func (s *Server) replicate() {
 				departed = append(departed, a.ID)
 			}
 		}
-		if !reset && c.pos == c.p.Pos && c.dir == c.p.Dir && len(updates) == 0 && len(departed) == 0 {
+		if !reset && c.pos == c.p.Pos && c.dir == c.p.Dir && c.visits == c.p.Visits && len(updates) == 0 && len(departed) == 0 {
 			continue
 		}
 		c.pos, c.dir, c.seen = c.p.Pos, c.p.Dir, true
 		c.nearby = append(c.nearby[:0], view...)
-		c.send(protocol.Message{Kind: protocol.World, Pos: &c.pos, Dir: c.dir, Nearby: updates, Left: departed, Reset: reset})
+		packet := protocol.Message{Kind: protocol.World, Pos: &c.pos, Dir: c.dir, Nearby: updates, Left: departed, Reset: reset}
+		if reset || c.p.Visits != c.visits {
+			packet.Visits = c.p.Visits
+			c.visits = c.p.Visits
+		}
+		c.send(packet)
 	}
 }
 

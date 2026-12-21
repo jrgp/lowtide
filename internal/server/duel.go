@@ -36,7 +36,11 @@ func (m *match) end(winner int, reason string) {
 		} else if winner >= 0 {
 			msg += " Your opponent won the friendly duel."
 		}
-		c.state(&game.Result{Text: strings.TrimSpace(msg), Sound: "victory"})
+		var beats []game.BattleBeat
+		if reason == "" {
+			beats = m.duel.Beats(i)
+		}
+		c.state(&game.Result{Text: strings.TrimSpace(msg), Sound: "victory", Beats: beats})
 	}
 }
 
@@ -66,9 +70,9 @@ func (m *match) act(c *peer, i protocol.Intent, now time.Time) {
 		return
 	}
 	m.deadline = now.Add(90 * time.Second)
-	for _, p := range m.peers {
+	for side, p := range m.peers {
 		p.p.Turn++
-		p.state(&game.Result{Sound: "attack"})
+		p.state(&game.Result{Beats: m.duel.Beats(side)})
 	}
 }
 

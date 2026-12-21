@@ -28,11 +28,13 @@ Use the exact public origin, without a trailing slash. This enforces the browser
 
 ## How to play
 
-- **Move** with the on-screen arrows or click the scene and use arrows/WASD. Use **Talk** or `E` beside a healer, clerk, trainer, or sign. `P` opens Party and `B` opens Bag.
+- **Move** by holding the on-screen D-pad or using arrows/WASD. Use **Talk** or `E` beside a healer, clerk, trainer, or sign. `P` opens Party and `B` opens Bag. Use `Tab` and `Enter` to navigate the canvas menus; `Esc` goes back.
 - **Explore** Del Mar → Sunline → Key Largo → Sawgrass → Palmetto → Red Grade → Mesa Vista. Taller grass has wild monsters; deeper routes have higher levels. Look for each gym on the north side of town.
+- **Read the Pocket Atlas** from **Guide → Map** or press `M`. **Region** shows the routes, visited areas, and gym badges; tap a location for facilities and recommended levels. **Local** shows the actual terrain, your tile, and selectable facility and exit icons. Drag to pan after zooming, pinch or use `+`/`-` to zoom, and use **Center** to find yourself again. On a keyboard use arrows to select (pan when zoomed, or hold `Alt` to select), `C` to center, and `Esc` to close. The mouse wheel also zooms.
 - **Battle and collect.** There are ten species across four types. Each monster has up to four moves, with limited uses. Weaken wild monsters before throwing a snare. Run from wild fights freely. Store or withdraw monsters in Party; there's room for six in the party and 120 in storage.
 - **Recover and progress.** Nurses restore HP and move uses for free. A wipe returns you to Del Mar with your party healed. Wild battles and repeatable trainers earn cash and experience. Ordinary trainers rest for 45 seconds. Each gym leader awards a one-time persistent badge.
 - **Duel** by standing within five tiles of a visible rider and opening Guide. The other rider has to accept. Friendly battles use temporary healed copies of both parties; there are no items, rewards, or permanent losses. Private wild/trainer battles survive reconnects and restarts; friendly duels end if someone disconnects or stops responding.
+- **Speed up** repeated battles with the `Speed: 2x` toggle in Guide or during a transition. **Continue** or `Enter` advances the current animation.
 
 ### Combat rules
 
@@ -46,8 +48,8 @@ Capture chance is `clamp(5, 95, floor(species catch score × (3 × max HP − cu
 
 - `internal/game` defines content, tile collision, combat, and progression. `internal/server` runs a 20 Hz authoritative world; movement is capped at one tile per 150 ms. One Chi server serves static files, anonymous sessions, lazy map data, and WebSockets.
 - `internal/protocol` defines binary MessagePack. Clients send `[action, argument, turn]` tuples no larger than 32 bytes. The turn number rejects stale battle actions; the server decides all results. Server messages are a private full state, nearby avatar deltas (including appearances/removals), errors, or duel invitations. A fresh connection always receives an authoritative snapshot. Queues and message rates are bounded; up to 128 profiles can be connected.
-- `internal/storage` stores one versioned SQLite record per rider, keyed to a hash of the opaque cookie token. WAL keeps a single database; each important action commits atomically. Movement-only changes are saved every five seconds and on disconnect or graceful shutdown.
-- `internal/client` uses Go/WASM and Ebitengine to draw the scene, interpolate players, and play original synthesized sounds after a gesture. Go drives the HTML controls for touch and accessibility. Maps, battle backgrounds, sprites, and audio load as needed; generated assets have fingerprinted cache URLs.
+- `internal/storage` stores one versioned SQLite record per rider, keyed to a hash of the opaque cookie token. WAL keeps a single database; each important action commits atomically. Ordinary movement is saved every five seconds and on disconnect or graceful shutdown; first visits are saved when entering a location. Old saves start with only the saved district marked visited.
+- `internal/client` renders the entire interface in an Ebitengine canvas. Ebitengine tracks touch IDs, keyboard, and mouse input; browser glue covers startup, fetching, and focus/cancel events. Server snapshots take effect immediately in the authoritative client model, while a bounded sequence of already-resolved battle events and scene fades controls what is visible. The server never waits for animations. Maps, sprites, battle backgrounds, and sounds load as needed.
 
 ## Verification and sizing
 
@@ -58,10 +60,10 @@ go test ./internal/protocol -run '^$' -fuzz FuzzDecode -fuzztime=2s
 go test ./internal/server -run '^$' -bench BenchmarkReplicate64Moving -benchmem
 ```
 
-The optional Chromium smoke test uses separate desktop and mobile-sized contexts with independent riders, plays a friendly duel, shops, finds a wild battle, reloads it, and restarts the server:
+The optional Chromium smoke test uses separate desktop and mobile browser contexts. It checks held and canceled touches, a second finger, keyboard movement, map fades, atlas selection and gestures, duels, the shop, wild and trainer introductions, capture, fainting, level-up and defeat recovery. It also checks visits after a server restart:
 
 ```sh
-python -m pip install playwright
+python -m pip install playwright msgpack
 python -m playwright install chromium
 make
 python tools/browser_smoke.py
@@ -71,12 +73,12 @@ The smoke test writes screenshots in `build/`. To reproduce the art contact shee
 
 | Measurement | Result |
 |---|---:|
-| WASM, gzip transfer | 3.89 MB (16.15 MB uncompressed) |
-| Starting graphics (terrain, riders, starter images) | 13.0 KB |
-| All PNGs and WAVs | 119.6 KB |
+| WASM, gzip transfer | 3.95 MB (16.42 MB uncompressed) |
+| Starting graphics (terrain, riders, starter images and backdrop) | 14.9 KB |
+| All PNGs and WAVs | 185.2 KB |
 | Two-client browser smoke, eight local moves | 224 bytes received in 8 WebSocket messages, excluding framing and transport overhead |
 | 64 clustered riders, one changing direction per simulation tick | 0.13–0.21 ms per replication pass; approximately 75 payload bytes per changed client update |
 
-The benchmark ran on a Ryzen 5 5600X and measures avatar replication, not full production capacity or database latency. Chromium was tested with desktop and mobile touch layouts. Physical iOS Safari, device FPS, and real cellular latency were not verified. The gzip WASM still exceeds the approximate 3 MB target. The game has seven original sound effects and no background music.
+The benchmark ran on a Ryzen 5 5600X and measures avatar replication, not full production capacity or database latency. Chromium was tested with desktop and mobile touch layouts. Physical iOS Safari, device FPS, and real cellular latency were not verified. The gzip WASM still exceeds the approximate 3 MB target. The game has twelve original sound effects and no background music.
 
 Recommended next steps: test on physical iPhones over Wi-Fi and cellular, tune early-game capture and gym difficulty with playtesters, then profile the WASM bundle on low-end phones.

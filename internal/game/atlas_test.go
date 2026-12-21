@@ -1,0 +1,79 @@
+package game
+
+import (
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestAtlasUsesWorldConnectionsAndFacilities(t *testing.T) {
+	a := WorldAtlas()
+	require.Len(t, a.Districts, 7)
+	for _, d := range a.Districts {
+		m := World[d.ID]
+		assert.Equal(t, m.Name, d.Name)
+		assert.GreaterOrEqual(t, d.X, 0)
+		assert.Less(t, d.X, AtlasW)
+		assert.GreaterOrEqual(t, d.Y, 0)
+		assert.Less(t, d.Y, AtlasH)
+		var linked []int
+		for _, e := range m.Exits {
+			to := e.To.Map
+			if World[to].Region != nil {
+				linked = append(linked, to)
+				continue
+			}
+			assert.Equal(t, d.ID, a.Parents[to])
+			assert.Positive(t, d.Badge)
+			assert.Equal(t, d.Badge, a.Badges[to])
+			assert.Equal(t, World[to].Name, d.Gym)
+		}
+		for _, id := range linked {
+			assert.Contains(t, d.Links, id)
+		}
+		for _, id := range d.Links {
+			assert.Contains(t, linked, id)
+		}
+	}
+	assert.True(t, a.Districts[0].Heal)
+	assert.True(t, a.Districts[0].Shop)
+	assert.Equal(t, 2, a.Districts[1].MinLevel)
+	assert.Equal(t, 4, a.Districts[1].MaxLevel)
+	assert.Equal(t, 8, a.Districts[2].MinLevel)
+	assert.Equal(t, 9, a.Districts[2].MaxLevel)
+}
+
+func TestLocalAtlasFollowsTileAndNPCChanges(t *testing.T) {
+	a := WorldAtlas()
+	m := World[2]
+	m.Tiles = append([]int(nil), m.Tiles...)
+	m.NPCs = append([]NPC(nil), m.NPCs...)
+	m.NPCs[0].X, m.NPCs[0].Y = 9, 13
+	m.rect(3, 3, 1, 1, Door)
+	landmarks := a.Landmarks(m)
+	assert.Contains(t, landmarks, Landmark{9.5, 13.5, MarkHeal, "Nurse Jo", "Restores your party for free."})
+	assert.Contains(t, landmarks, Landmark{25.5, 9.5, MarkGym, "Water Gym", "Leads to Water Gym."})
+	assert.Contains(t, landmarks, Landmark{.5, 12, MarkExit, "Sunline", "Leads to Sunline."})
+	assert.Contains(t, landmarks, Landmark{3.5, 3.5, MarkDoor, "Entrance", "Building entrance."})
+}
+
+func TestVisitsOnlyRecordEnteredLocations(t *testing.T) {
+	p := NewPlayer()
+	assert.EqualValues(t, 1, p.Visits)
+	now := time.Now()
+	_, err := p.Act(ActStarter, 0, 0, now)
+	require.NoError(t, err)
+	p.Pos = Pos{0, 30, 12}
+	_, err = p.Act(ActMove, 2, 0, now)
+	require.NoError(t, err)
+	assert.Equal(t, Pos{1, 1, 12}, p.Pos)
+	assert.EqualValues(t, 3, p.Visits)
+	_, err = p.Act(ActMove, 1, 0, now)
+	require.NoError(t, err)
+	assert.Equal(t, Pos{0, 30, 12}, p.Pos)
+	assert.EqualValues(t, 3, p.Visits)
+	p.Enter(Pos{7, 8, 13})
+	assert.EqualValues(t, 7, p.Visits)
+}
