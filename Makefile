@@ -1,0 +1,44 @@
+GO ?= go
+PYTHON ?= python3
+ADDR ?= 127.0.0.1:8080
+DB ?= lowtide.db
+FLAGS ?=
+DIST := internal/web/dist
+CLIENT := $(shell find cmd/client internal/client internal/game internal/protocol -name '*.go' 2>/dev/null)
+SERVER := $(shell find cmd/server internal -name '*.go' 2>/dev/null)
+
+.PHONY: all run test assets clean
+all: build/lowtide
+
+$(DIST)/assets/.ready: tools/assetgen/generate.py
+	$(PYTHON) tools/assetgen/generate.py $(DIST)/assets
+	touch $@
+
+$(DIST)/game.wasm: $(CLIENT) go.mod go.sum
+	mkdir -p $(DIST)
+	GOOS=js GOARCH=wasm $(GO) build -trimpath -ldflags="-s -w" -o $@ ./cmd/client
+
+$(DIST)/game.wasm.gz: $(DIST)/game.wasm
+	gzip -nc $< > $@
+
+$(DIST)/wasm_exec.js: $(DIST)/game.wasm
+	cp "$$($(GO) env GOROOT)/lib/wasm/wasm_exec.js" $@
+
+$(DIST)/%: web/%
+	mkdir -p $(DIST)
+	cp $< $@
+
+build/lowtide: $(DIST)/assets/.ready $(DIST)/wasm_exec.js $(DIST)/game.wasm.gz $(DIST)/index.html $(DIST)/style.css $(DIST)/boot.js $(SERVER) go.mod go.sum
+	mkdir -p build
+	$(GO) build -trimpath -o $@ ./cmd/server
+
+run: build/lowtide
+	./build/lowtide -addr "$(ADDR)" -db "$(DB)" $(FLAGS)
+
+test: build/lowtide
+	$(GO) test -race ./...
+
+assets: $(DIST)/assets/.ready
+
+clean:
+	rm -rf build internal/web/dist

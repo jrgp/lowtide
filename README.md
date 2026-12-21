@@ -1,0 +1,82 @@
+# Lowtide
+
+Lowtide is a mobile-first, browser-based monster-collecting RPG set along an original coastal league. Pick a starter in Del Mar, travel the coast and inland, and earn the Water, Grass, and Fire badges. No account or other player is required.
+
+## Build and play
+
+Install **Go 1.26**, **GNU Make**, **gzip**, and **Python 3 with Pillow**. If Pillow isn't installed, use a virtual environment:
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r tools/assetgen/requirements.txt
+make run
+```
+
+Open **http://127.0.0.1:8080**. For a phone on the same trusted Wi-Fi network, run `make run ADDR=0.0.0.0:8080` and open `http://<computer-LAN-IP>:8080` on the phone. Allow that port through your local firewall if necessary. The default binds to loopback only.
+
+`make` builds `build/lowtide`, `make assets` rebuilds the generated asset pack when needed, `make test` builds and runs the native race-checked tests, and `make clean` removes generated build files without touching saves. The first build fetches pinned Go dependencies; it does not fetch art or sound. The finished executable embeds its web files, WASM, and art and needs no Python or Go tooling at runtime.
+
+```sh
+./build/lowtide -addr 127.0.0.1:8080 -db ./lowtide.db
+# Behind an HTTPS reverse proxy that forwards HTTP and upgrades WebSockets:
+./build/lowtide -addr 127.0.0.1:8080 -db /var/lib/lowtide/world.db \
+  -origin https://game.example.org
+```
+
+Use the exact public origin, without a trailing slash. This enforces the browser origin and sets `Secure` on the session cookie. Back up the SQLite database with SQLite's backup tooling or after stopping the server cleanly. The cookie is the key to your rider: clearing it or switching browser profiles creates a new rider. Lowtide automatically assigns display names; there is no password recovery or cross-device syncing. Open one tab per profile.
+
+## How to play
+
+- **Move** with the on-screen arrows or click the scene and use arrows/WASD. Use **Talk** or `E` beside a healer, clerk, trainer, or sign. `P` opens Party and `B` opens Bag.
+- **Explore** Del Mar → Sunline → Key Largo → Sawgrass → Palmetto → Red Grade → Mesa Vista. Taller grass has wild monsters; deeper routes have higher levels. Look for each gym on the north side of town.
+- **Battle and collect.** There are ten species across four types. Each monster has up to four moves, with limited uses. Weaken wild monsters before throwing a snare. Run from wild fights freely. Store or withdraw monsters in Party; there's room for six in the party and 120 in storage.
+- **Recover and progress.** Nurses restore HP and move uses for free. A wipe returns you to Del Mar with your party healed. Wild battles and repeatable trainers earn cash and experience. Ordinary trainers rest for 45 seconds. Each gym leader awards a one-time persistent badge.
+- **Duel** by standing within five tiles of a visible rider and opening Guide. The other rider has to accept. Friendly battles use temporary healed copies of both parties; there are no items, rewards, or permanent losses. Private wild/trainer battles survive reconnects and restarts; friendly duels end if someone disconnects or stops responding.
+
+### Combat rules
+
+Faster monsters act first; speed ties are random. Switching or using an item normally gives the opponent a turn. After a knockout, choosing a replacement is free. If no move has uses left, Struggle is available. NPCs choose the available move with the best expected damage after accuracy and type are taken into account.
+
+Base damage is `2 + floor((8 + level) × power × attack / (35 × defense))`. A hit has an 8% chance to critically hit for `floor(base × 1.5)`; apply the element multiplier and an 85–100% roll, rounding down to at least 1 damage. Fire beats Grass, Water beats Fire, and Grass beats Water. Fire/Water/Grass also resist their own type and the element they beat; Normal is neutral. A knockout gives `14 + 8 × foe level` XP. Leveling requires `species curve × (2 × level + 4)` XP for the next level. The cap is 50.
+
+Capture chance is `clamp(5, 95, floor(species catch score × (3 × max HP − current HP × 2) × item modifier / (300 × max HP)))` percent. The modifier is 100 for a Snare or 150 for a Grip Snare. A throw consumes one item whether it succeeds or fails. A full party sends successful catches to storage.
+
+## How it fits together
+
+- `internal/game` defines content, tile collision, combat, and progression. `internal/server` runs a 20 Hz authoritative world; movement is capped at one tile per 150 ms. One Chi server serves static files, anonymous sessions, lazy map data, and WebSockets.
+- `internal/protocol` defines binary MessagePack. Clients send `[action, argument, turn]` tuples no larger than 32 bytes. The turn number rejects stale battle actions; the server decides all results. Server messages are a private full state, nearby avatar deltas (including appearances/removals), errors, or duel invitations. A fresh connection always receives an authoritative snapshot. Queues and message rates are bounded; up to 128 profiles can be connected.
+- `internal/storage` stores one versioned SQLite record per rider, keyed to a hash of the opaque cookie token. WAL keeps a single database; each important action commits atomically. Movement-only changes are saved every five seconds and on disconnect or graceful shutdown.
+- `internal/client` uses Go/WASM and Ebitengine to draw the scene, interpolate players, and play original synthesized sounds after a gesture. Go drives the HTML controls for touch and accessibility. Maps, battle backgrounds, sprites, and audio load as needed; generated assets have fingerprinted cache URLs.
+
+## Verification and sizing
+
+`make test` covers combat, capture, party ownership, item purchases, map connectivity, all three badges, SQLite WAL reopen, session isolation, simultaneous clients, movement replication, malformed/oversized packets, origin rejection, and reconnects. To fuzz the binary decoder or benchmark server replication:
+
+```sh
+go test ./internal/protocol -run '^$' -fuzz FuzzDecode -fuzztime=2s
+go test ./internal/server -run '^$' -bench BenchmarkReplicate64Moving -benchmem
+```
+
+The optional Chromium smoke test uses separate desktop and mobile-sized contexts with independent riders, plays a friendly duel, shops, finds a wild battle, reloads it, and restarts the server:
+
+```sh
+python -m pip install playwright
+python -m playwright install chromium
+make
+python tools/browser_smoke.py
+```
+
+The smoke test writes screenshots in `build/`. To reproduce the art contact sheet, run `python tools/assetgen/generate.py internal/web/dist/assets build/contact.png` after `make`.
+
+| Measurement | Result |
+|---|---:|
+| WASM, gzip transfer | 3.89 MB (16.15 MB uncompressed) |
+| Starting graphics (terrain, riders, starter images) | 13.0 KB |
+| All PNGs and WAVs | 119.6 KB |
+| Two-client browser smoke, eight local moves | 224 bytes received in 8 WebSocket messages, excluding framing and transport overhead |
+| 64 clustered riders, one changing direction per simulation tick | 0.13–0.21 ms per replication pass; approximately 75 payload bytes per changed client update |
+
+The benchmark ran on a Ryzen 5 5600X and measures avatar replication, not full production capacity or database latency. Chromium was tested with desktop and mobile touch layouts. Physical iOS Safari, device FPS, and real cellular latency were not verified. The gzip WASM still exceeds the approximate 3 MB target. The game has seven original sound effects and no background music.
+
+Recommended next steps: test on physical iPhones over Wi-Fi and cellular, tune early-game capture and gym difficulty with playtesters, then profile the WASM bundle on low-end phones.

@@ -1,0 +1,4 @@
+/build/
+/lowtide.db*
+/internal/web/dist/
+/.venv/

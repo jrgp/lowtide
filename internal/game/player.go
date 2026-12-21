@@ -1,0 +1,501 @@
+package game
+
+import (
+	"errors"
+	"fmt"
+	"math/rand/v2"
+	"slices"
+	"time"
+)
+
+const (
+	PartyMax   = 6
+	StorageMax = 120
+	MaxLevel   = 50
+)
+
+const (
+	ActMove = iota + 1
+	ActStarter
+	ActTalk
+	ActAttack
+	ActSwitch
+	ActItem
+	ActFlee
+	ActBuy
+	ActUse
+	ActDeposit
+	ActWithdraw
+	ActLead
+	ActResync
+	ActChallenge
+	ActAccept
+	ActDecline
+)
+
+type Monster struct {
+	ID, Species, Level, XP, HP int
+	PP                         [4]int
+}
+
+func (m Monster) MaxHP() int   { return Dex[m.Species].HP + 4*m.Level }
+func (m Monster) attack() int  { return Dex[m.Species].ATK + 2*m.Level }
+func (m Monster) defense() int { return Dex[m.Species].DEF + 2*m.Level }
+func (m Monster) speed() int   { return Dex[m.Species].Speed + 2*m.Level }
+func (m Monster) Moves() []int {
+	var out []int
+	for _, l := range Dex[m.Species].Lessons {
+		if l.Level <= m.Level {
+			out = append(out, l.Move)
+		}
+	}
+	return out
+}
+func (m Monster) NextXP() int { return Dex[m.Species].Curve * (2*m.Level + 4) }
+func (m *Monster) Heal() {
+	m.HP = m.MaxHP()
+	for i, id := range m.Moves() {
+		m.PP[i] = Moves[id].PP
+	}
+}
+func createMonster(id, species, level int) Monster {
+	m := Monster{ID: id, Species: species, Level: level}
+	m.Heal()
+	return m
+}
+func (m *Monster) Earn(xp int) bool {
+	old := m.Level
+	for m.Level < MaxLevel && xp > 0 {
+		gain := min(xp, m.NextXP()-m.XP)
+		xp -= gain
+		m.XP += gain
+		if m.XP == m.NextXP() {
+			oldMoves := len(m.Moves())
+			m.Level++
+			m.XP = 0
+			if m.HP > 0 {
+				m.HP += 4
+			}
+			for i, id := range m.Moves() {
+				if i >= oldMoves {
+					m.PP[i] = Moves[id].PP
+				}
+			}
+		}
+	}
+	return old != m.Level
+}
+
+type Battle struct {
+	Wild                  bool
+	Duel, Waiting         bool
+	Title                 string
+	Trainer, Badge, Prize int
+	Active, Enemy         int
+	Foes                  []Monster
+	Log                   []string
+}
+
+type Player struct {
+	ID             int64
+	Name           string
+	Pos            Pos
+	Dir            int
+	Party, Storage []Monster
+	NextID, Money  int
+	Bag            [3]int
+	Badges         [3]bool
+	ReadyAt        [10][2]int64
+	Battle         *Battle
+	Turn           int
+}
+
+func NewPlayer() Player {
+	return Player{Pos: Start, Money: 140, NextID: 1, Bag: [3]int{5, 0, 3}}
+}
+
+func (p Player) Clone() Player {
+	p.Party = slices.Clone(p.Party)
+	p.Storage = slices.Clone(p.Storage)
+	if p.Battle != nil {
+		b := *p.Battle
+		b.Foes = slices.Clone(b.Foes)
+		b.Log = slices.Clone(b.Log)
+		p.Battle = &b
+	}
+	return p
+}
+
+type Result struct{ Text, Panel, Sound string }
+
+func reject(msg string) (Result, error) { return Result{}, errors.New(msg) }
+
+func (p *Player) Act(op, a, turn int, now time.Time) (Result, error) {
+	if len(p.Party) == 0 {
+		if op != ActStarter || a < 0 || a > 2 {
+			return reject("Choose a starter first.")
+		}
+		p.Party = append(p.Party, createMonster(p.NextID, a, 5))
+		p.NextID++
+		return Result{"Your journey starts here. Head east for wild monsters.", "", "select"}, nil
+	}
+	if p.Battle != nil {
+		if op < ActAttack || op > ActFlee || turn != p.Turn {
+			return reject("That action is not available on this turn.")
+		}
+		res, err := p.battleAction(op, a, now)
+		if err == nil {
+			p.Turn++
+		}
+		return res, err
+	}
+	switch op {
+	case ActMove:
+		if a < 0 || a >= len(DX) {
+			return reject("Invalid direction.")
+		}
+		p.Dir = a
+		dest, ok := Step(p.Pos, a)
+		if !ok {
+			return Result{}, nil
+		}
+		p.Pos = dest
+		if species, level, found := Encounter(dest); found {
+			p.startBattle("Wild "+Dex[species].Name, true, -1, Trainer{Team: []int{species}, Level: level})
+			return Result{"", "", "encounter"}, nil
+		}
+	case ActTalk:
+		n, npc := p.neighbor("")
+		if npc == nil {
+			m := World[p.Pos.Map]
+			if m.Tile(p.Pos.X+DX[p.Dir], p.Pos.Y+DY[p.Dir]) == SignTile {
+				return Result{Text: m.Name + " — " + m.Subtitle + ". Follow the main road to the next district.", Sound: "select"}, nil
+			}
+			return reject("Move next to someone to talk.")
+		}
+		switch npc.Role {
+		case "heal":
+			p.heal()
+			return Result{npc.Text, "", "select"}, nil
+		case "shop":
+			return Result{npc.Text, "shop", "select"}, nil
+		case "trainer":
+			t := Trainers[p.Pos.Map][n]
+			if t.Badge > 0 && p.Badges[t.Badge-1] {
+				return reject("You've already earned my badge.")
+			}
+			if now.Unix() < p.ReadyAt[p.Pos.Map][n] {
+				return reject("I'm taking a breather. Try again shortly.")
+			}
+			p.startBattle(npc.Name, false, n, t)
+			return Result{"", "", "encounter"}, nil
+		default:
+			return Result{npc.Text, "", "select"}, nil
+		}
+	case ActBuy:
+		if _, npc := p.neighbor("shop"); npc == nil || a < 0 || a >= len(Items) {
+			return reject("Items can only be bought next to a shop clerk.")
+		}
+		if p.Bag[a] >= 99 || p.Money < Items[a].Price {
+			return reject("Not enough cash or room in your bag.")
+		}
+		p.Bag[a]++
+		p.Money -= Items[a].Price
+		return Result{"Bought " + Items[a].Name + ".", "shop", "select"}, nil
+	case ActUse:
+		i := find(p.Party, a)
+		if i < 0 || p.Bag[2] == 0 || !tonic(&p.Party[i]) {
+			return reject("A tonic needs an injured, conscious party monster.")
+		}
+		p.Bag[2]--
+		return Result{"Used a Tonic.", "party", "select"}, nil
+	case ActLead, ActDeposit:
+		i := find(p.Party, a)
+		if i < 0 {
+			return reject("That monster isn't in your party.")
+		}
+		if op == ActLead {
+			p.Party[0], p.Party[i] = p.Party[i], p.Party[0]
+		} else {
+			if len(p.Party) == 1 || len(p.Storage) >= StorageMax || p.firstHealthy(i) < 0 {
+				return reject("Keep a conscious monster in your party and room in storage.")
+			}
+			p.Storage = append(p.Storage, p.Party[i])
+			p.Party = slices.Delete(p.Party, i, i+1)
+		}
+		return Result{"Party updated.", "party", "select"}, nil
+	case ActWithdraw:
+		i := find(p.Storage, a)
+		if i < 0 || len(p.Party) >= PartyMax {
+			return reject("That monster isn't available or your party is full.")
+		}
+		p.Party = append(p.Party, p.Storage[i])
+		p.Storage = slices.Delete(p.Storage, i, i+1)
+		return Result{"Monster returned to your party.", "party", "select"}, nil
+	default:
+		return reject("That action is not available outside battle.")
+	}
+	return Result{}, nil
+}
+
+func find(list []Monster, id int) int {
+	return slices.IndexFunc(list, func(m Monster) bool { return m.ID == id })
+}
+
+func (p *Player) neighbor(role string) (int, *NPC) {
+	m := &World[p.Pos.Map]
+	best := -1
+	for i := range m.NPCs {
+		n := &m.NPCs[i]
+		if role != "" && n.Role != role {
+			continue
+		}
+		for d := range DX {
+			if n.X != p.Pos.X+DX[d] || n.Y != p.Pos.Y+DY[d] {
+				continue
+			}
+			if d == p.Dir {
+				return i, n
+			}
+			best = i
+		}
+	}
+	if best >= 0 {
+		return best, &m.NPCs[best]
+	}
+	return -1, nil
+}
+
+func (p *Player) firstHealthy(exclude int) int {
+	for i, m := range p.Party {
+		if i != exclude && m.HP > 0 {
+			return i
+		}
+	}
+	return -1
+}
+func (p *Player) heal() {
+	for i := range p.Party {
+		p.Party[i].Heal()
+	}
+}
+func (p *Player) startBattle(title string, wild bool, index int, t Trainer) {
+	p.Turn++
+	b := &Battle{Title: title, Wild: wild, Trainer: index, Badge: t.Badge, Prize: t.Prize, Active: p.firstHealthy(-1), Log: []string{title + " challenges you!"}}
+	if wild {
+		b.Log[0] = title + " appeared!"
+	}
+	for i, id := range t.Team {
+		b.Foes = append(b.Foes, createMonster(0, id, t.Level+i))
+	}
+	p.Battle = b
+}
+
+func tonic(m *Monster) bool {
+	if m.HP == 0 || m.HP == m.MaxHP() {
+		return false
+	}
+	m.HP = min(m.MaxHP(), m.HP+Items[2].Heal)
+	return true
+}
+
+func CaptureChance(m Monster, item Item) int {
+	return min(95, max(5, Dex[m.Species].Catch*(3*m.MaxHP()-2*m.HP)*item.Catch/(300*m.MaxHP())))
+}
+
+func (p *Player) throwSnare(enemy Monster, item, roll int) (Result, bool) {
+	p.Bag[item]--
+	if roll >= CaptureChance(enemy, Items[item]) {
+		return Result{}, false
+	}
+	enemy.ID = p.NextID
+	p.NextID++
+	name := Dex[enemy.Species].Name
+	if len(p.Party) < PartyMax {
+		p.Party = append(p.Party, enemy)
+	} else {
+		p.Storage = append(p.Storage, enemy)
+		name += " (sent to storage)"
+	}
+	p.Battle = nil
+	return Result{Text: "Caught " + name + "!", Sound: "capture"}, true
+}
+
+func Damage(attacker, defender Monster, mv Move, variation int, crit bool) int {
+	base := 2 + (8+attacker.Level)*mv.Power*attacker.attack()/(35*defender.defense())
+	if crit {
+		base = base * 3 / 2
+	}
+	return max(1, base*Effect[mv.Type][Dex[defender.Species].Type]*variation/10000)
+}
+
+var struggle = Move{"Struggle", Normal, 23, 100, 0}
+
+func moveFor(m *Monster, slot int) (Move, bool) {
+	list := m.Moves()
+	if slot == 4 {
+		for i := range list {
+			if m.PP[i] > 0 {
+				return Move{}, false
+			}
+		}
+		return struggle, true
+	}
+	if slot < 0 || slot >= len(list) || m.PP[slot] <= 0 {
+		return Move{}, false
+	}
+	return Moves[list[slot]], true
+}
+
+func chooseMove(m, target *Monster) int {
+	best, score := 4, -1
+	for i := range m.Moves() {
+		if mv, ok := moveFor(m, i); ok {
+			s := Damage(*m, *target, mv, 93, false) * mv.Aim
+			if s > score {
+				best, score = i, s
+			}
+		}
+	}
+	return best
+}
+
+func strike(m, target *Monster, slot int) string {
+	mv, ok := moveFor(m, slot)
+	if !ok {
+		return ""
+	}
+	if slot != 4 {
+		m.PP[slot]--
+	}
+	name := Dex[m.Species].Name
+	if rand.IntN(100) >= mv.Aim {
+		return name + " missed with " + mv.Name + "."
+	}
+	crit := rand.IntN(100) < 8
+	dmg := Damage(*m, *target, mv, 85+rand.IntN(16), crit)
+	target.HP = max(0, target.HP-dmg)
+	result := fmt.Sprintf("%s used %s (%d damage).", name, mv.Name, dmg)
+	if crit {
+		result += " Critical!"
+	}
+	switch Effect[mv.Type][Dex[target.Species].Type] {
+	case 200:
+		result += " Super effective!"
+	case 50:
+		result += " Not very effective."
+	}
+	return result
+}
+
+func (p *Player) battleAction(op, a int, now time.Time) (Result, error) {
+	b := p.Battle
+	m, enemy := &p.Party[b.Active], &b.Foes[b.Enemy]
+	if m.HP == 0 && op != ActSwitch {
+		return reject("Switch to a conscious monster.")
+	}
+	cue := "attack"
+	if op == ActAttack {
+		if _, ok := moveFor(m, a); !ok {
+			return reject("That move is unavailable.")
+		}
+		b.Log = nil
+		slot := chooseMove(enemy, m)
+		if m.speed() > enemy.speed() || (m.speed() == enemy.speed() && rand.IntN(2) == 0) {
+			b.Log = append(b.Log, strike(m, enemy, a))
+			if enemy.HP > 0 {
+				b.Log = append(b.Log, strike(enemy, m, slot))
+				cue = "damage"
+			}
+		} else {
+			b.Log = append(b.Log, strike(enemy, m, slot))
+			cue = "damage"
+			if m.HP > 0 {
+				b.Log = append(b.Log, strike(m, enemy, a))
+			}
+		}
+	} else {
+		switch op {
+		case ActSwitch:
+			i := find(p.Party, a)
+			if i < 0 || i == b.Active || p.Party[i].HP == 0 {
+				return reject("Choose a different conscious party monster.")
+			}
+			b.Active = i
+			b.Log = []string{"Go, " + Dex[p.Party[i].Species].Name + "!"}
+			if m.HP == 0 {
+				return Result{Sound: "select"}, nil
+			}
+			m = &p.Party[i]
+		case ActItem:
+			if a < 0 || a >= len(Items) || p.Bag[a] == 0 {
+				return reject("You don't have that item.")
+			}
+			if Items[a].Catch > 0 {
+				if !b.Wild {
+					return reject("Only wild monsters can be caught.")
+				}
+				if len(p.Party) >= PartyMax && len(p.Storage) >= StorageMax {
+					return reject("Your party and storage are full.")
+				}
+				if res, caught := p.throwSnare(*enemy, a, rand.IntN(100)); caught {
+					return res, nil
+				}
+				b.Log = []string{"The monster broke free!"}
+			} else {
+				if !tonic(m) {
+					return reject("A tonic needs an injured, conscious monster.")
+				}
+				p.Bag[a]--
+				b.Log = []string{"Used a Tonic."}
+			}
+		case ActFlee:
+			if !b.Wild {
+				return reject("You can't run from a trainer battle.")
+			}
+			p.Battle = nil
+			return Result{Text: "You got away safely.", Sound: "select"}, nil
+		}
+		b.Log = append(b.Log, strike(enemy, m, chooseMove(enemy, m)))
+		cue = "damage"
+	}
+	if enemy.HP == 0 {
+		xp := 14 + enemy.Level*8
+		b.Log = append(b.Log, fmt.Sprintf("%s fainted. You earned %d XP.", Dex[enemy.Species].Name, xp))
+		if m.Earn(xp) {
+			b.Log = append(b.Log, fmt.Sprintf("%s reached level %d!", Dex[m.Species].Name, m.Level))
+			cue = "level"
+		}
+		b.Enemy++
+		if b.Enemy == len(b.Foes) {
+			prize := b.Prize
+			if b.Wild {
+				prize = 8 + enemy.Level*3
+			} else {
+				p.ReadyAt[p.Pos.Map][b.Trainer] = now.Add(45 * time.Second).Unix()
+			}
+			p.Money += prize
+			text := fmt.Sprintf("Victory! +$%d. %s", prize, b.Log[len(b.Log)-1])
+			if b.Badge > 0 {
+				p.Badges[b.Badge-1] = true
+				text += " You earned the " + [...]string{"Water", "Grass", "Fire"}[b.Badge-1] + " badge!"
+			}
+			p.Battle = nil
+			if cue != "level" {
+				cue = "victory"
+			}
+			return Result{Text: text, Sound: cue}, nil
+		}
+		b.Log = append(b.Log, b.Title+" sent out "+Dex[b.Foes[b.Enemy].Species].Name+".")
+	}
+	if m.HP == 0 {
+		if p.firstHealthy(-1) < 0 {
+			p.Battle = nil
+			p.Pos = Start
+			p.heal()
+			return Result{Text: "Your party fainted. Nurse Jo brought you back to Del Mar and healed your team.", Sound: "damage"}, nil
+		}
+		b.Log = append(b.Log, "Your monster fainted. Choose a replacement.")
+	}
+	return Result{Sound: cue}, nil
+}
