@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"errors"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
@@ -12,7 +11,10 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"github.com/vmihailenco/msgpack/v5"
+
 	"lowtide/internal/game"
 	"lowtide/internal/protocol"
 	"lowtide/internal/storage"
@@ -22,9 +24,7 @@ func TestTwoPlayersAndReconnect(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "world.db")
 	start := func() (*httptest.Server, func()) {
 		db, err := storage.Open(path)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		s := New(db, nil, "")
 		ctx, cancel := context.WithCancel(context.Background())
 		done := make(chan struct{})
@@ -37,69 +37,65 @@ func TestTwoPlayersAndReconnect(t *testing.T) {
 	a := join(t, ts.URL)
 	b := join(t, ts.URL)
 	verifyCookie := func(c *http.Cookie) {
-		if c.Secure || !c.HttpOnly || c.SameSite != http.SameSiteStrictMode || len(c.Value) != 64 {
-			t.Fatalf("unexpected cookie attributes: %+v", c)
-		}
+		t.Helper()
+		assert.False(t, c.Secure)
+		assert.True(t, c.HttpOnly)
+		assert.Equal(t, http.SameSiteStrictMode, c.SameSite)
+		assert.Len(t, c.Value, 64)
 	}
 	verifyCookie(a)
 	verifyCookie(b)
-	if a.Value == b.Value {
-		t.Fatal("profiles share a session")
-	}
+	require.NotEqual(t, a.Value, b.Value, "profiles must not share a session")
 	an, bn := dial(t, ts.URL, a), dial(t, ts.URL, b)
 	defer an.CloseNow()
 	defer bn.CloseNow()
 	as, bs := next(t, an, protocol.State).Player, next(t, bn, protocol.State).Player
-	if as.ID == bs.ID || len(as.Party) != 0 || len(bs.Party) != 0 {
-		t.Fatal("incorrect initial snapshots")
-	}
+	require.NotNil(t, as)
+	require.NotNil(t, bs)
+	require.NotEqual(t, as.ID, bs.ID)
+	assert.Empty(t, as.Party)
+	assert.Empty(t, bs.Party)
 	send(t, an, game.ActStarter, 0, 0)
 	send(t, bn, game.ActStarter, 2, 0)
-	if next(t, an, protocol.State).Player.Party[0].Species != 0 || next(t, bn, protocol.State).Player.Party[0].Species != 2 {
-		t.Fatal("starters not isolated")
+	verifyStarter := func(p *game.Player, species int) {
+		t.Helper()
+		require.NotNil(t, p)
+		require.Len(t, p.Party, 1)
+		assert.Equal(t, species, p.Party[0].Species)
 	}
+	verifyStarter(next(t, an, protocol.State).Player, 0)
+	verifyStarter(next(t, bn, protocol.State).Player, 2)
 	send(t, an, game.ActMove, 2, 0)
 	for {
 		m := next(t, bn, protocol.World)
 		if len(m.Nearby) > 0 && m.Nearby[0].Pos.X == game.Start.X+1 {
-			if m.Nearby[0].ID != as.ID || *m.Pos != game.Start || m.Player != nil {
-				t.Fatalf("incorrect multiplayer delta: %+v", m)
-			}
+			require.NotNil(t, m.Pos)
+			assert.Equal(t, as.ID, m.Nearby[0].ID)
+			assert.Equal(t, game.Start, *m.Pos)
+			assert.Nil(t, m.Player)
 			break
 		}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	if err := an.Write(ctx, websocket.MessageBinary, []byte{0x93, 0xff}); err != nil {
-		t.Fatal(err)
-	}
-	if next(t, an, protocol.Error).Error != "Invalid gameplay packet." {
-		t.Fatal("invalid packet not rejected")
-	}
+	require.NoError(t, an.Write(ctx, websocket.MessageBinary, []byte{0x93, 0xff}))
+	assert.Equal(t, "Invalid gameplay packet.", next(t, an, protocol.Error).Error)
 	send(t, an, game.ActBuy, 2, 0)
-	if next(t, an, protocol.Error).Error == "" {
-		t.Fatal("remote purchase not rejected")
-	}
+	assert.NotEmpty(t, next(t, an, protocol.Error).Error, "remote purchase must be rejected")
 	send(t, an, game.ActUse, 2, 0)
-	if next(t, an, protocol.Error).Error == "" {
-		t.Fatal("unowned monster access not rejected")
-	}
+	assert.NotEmpty(t, next(t, an, protocol.Error).Error, "unowned monster access must be rejected")
 	unauth := http.Header{"Origin": []string{"https://unrelated.example"}}
 	_, resp, err := websocket.Dial(ctx, "ws"+ts.URL[4:]+"/play", &websocket.DialOptions{HTTPHeader: unauth})
-	if err == nil || resp == nil || resp.StatusCode != 403 {
-		t.Fatalf("cross-origin connection not rejected: %v %v", resp, err)
-	}
-	if err := an.Write(ctx, websocket.MessageBinary, make([]byte, 128)); err != nil {
-		t.Fatal(err)
-	}
+	require.Error(t, err, "cross-origin connection")
+	require.NotNil(t, resp)
+	assert.Equal(t, http.StatusForbidden, resp.StatusCode)
+	require.NoError(t, an.Write(ctx, websocket.MessageBinary, make([]byte, 128)))
 	for {
 		_, _, err := an.Read(ctx)
 		if err == nil {
 			continue
 		}
-		if websocket.CloseStatus(err) != websocket.StatusMessageTooBig {
-			t.Fatalf("oversized packet result: %v", err)
-		}
+		assert.Equal(t, websocket.StatusMessageTooBig, websocket.CloseStatus(err), "oversized packet: %v", err)
 		break
 	}
 	// B observes removal before A resumes its former identity.
@@ -109,43 +105,38 @@ func TestTwoPlayersAndReconnect(t *testing.T) {
 		}
 	}
 	rejoined := dial(t, ts.URL, a)
-	res := next(t, rejoined, protocol.State).Player
-	if res.ID != as.ID || res.Pos.X != game.Start.X+1 || res.Party[0].Species != 0 {
-		t.Fatalf("reconnect: %+v", res)
+	defer rejoined.CloseNow()
+	verifyResume := func(res *game.Player, phase string) {
+		t.Helper()
+		verifyStarter(res, 0)
+		assert.Equal(t, as.ID, res.ID, phase)
+		assert.Equal(t, game.Start.X+1, res.Pos.X, phase)
 	}
+	verifyResume(next(t, rejoined, protocol.State).Player, "reconnect")
 	rejoined.CloseNow()
 	bn.CloseNow()
 	stop()
 	ts, stop = start()
 	restarted := dial(t, ts.URL, a)
 	defer restarted.CloseNow()
-	res = next(t, restarted, protocol.State).Player
-	if res.ID != as.ID || res.Pos.X != game.Start.X+1 || res.Party[0].Species != 0 {
-		t.Fatalf("restart: %+v", res)
-	}
+	verifyResume(next(t, restarted, protocol.State).Player, "restart")
 }
 
 func join(t *testing.T, url string) *http.Cookie {
 	t.Helper()
 	jar, err := cookiejar.New(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	c := http.Client{Jar: jar, Timeout: 3 * time.Second}
 	req, err := http.NewRequest(http.MethodPost, url+"/session", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	req.Header.Set("Origin", url)
 	resp, err := c.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusNoContent || len(resp.Cookies()) != 1 {
-		t.Fatalf("session: %s", resp.Status)
-	}
-	return resp.Cookies()[0]
+	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+	cookies := resp.Cookies()
+	require.Len(t, cookies, 1)
+	return cookies[0]
 }
 
 func dial(t *testing.T, url string, c *http.Cookie) *websocket.Conn {
@@ -156,9 +147,7 @@ func dial(t *testing.T, url string, c *http.Cookie) *websocket.Conn {
 	h.Set("Origin", url)
 	h.Set("Cookie", c.Name+"="+c.Value)
 	conn, resp, err := websocket.Dial(ctx, "ws"+url[4:]+"/play", &websocket.DialOptions{HTTPHeader: h})
-	if err != nil {
-		t.Fatalf("dial: %v %v", resp, err)
-	}
+	require.NoError(t, err, "WebSocket response: %v", resp)
 	return conn
 }
 
@@ -168,16 +157,10 @@ func next(t *testing.T, c *websocket.Conn, kind int) protocol.Message {
 	defer cancel()
 	for {
 		typ, raw, err := c.Read(ctx)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		var m protocol.Message
-		if typ != websocket.MessageBinary {
-			t.Fatalf("unexpected frame %v", typ)
-		}
-		if err := msgpack.Unmarshal(raw, &m); err != nil {
-			t.Fatal(err)
-		}
+		require.Equal(t, websocket.MessageBinary, typ)
+		require.NoError(t, msgpack.Unmarshal(raw, &m))
 		if m.Kind == kind {
 			return m
 		}
@@ -189,12 +172,8 @@ func send(t *testing.T, c *websocket.Conn, op, arg, turn int) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	raw, err := protocol.Encode(protocol.Intent{Op: op, Arg: arg, Turn: turn})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = c.Write(ctx, websocket.MessageBinary, raw); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
+	require.NoError(t, c.Write(ctx, websocket.MessageBinary, raw))
 }
 
 func BenchmarkReplicate64Moving(b *testing.B) {
@@ -227,22 +206,16 @@ func BenchmarkReplicate64Moving(b *testing.B) {
 
 func TestValidOrigin(t *testing.T) {
 	for _, bad := range []string{"https://*.example.com", "http://[bogus]:80", "https://example.com/", "example.com", "https://example.com?", "https://example.com/#test"} {
-		if err := ValidOrigin(bad); err == nil {
-			t.Errorf("accepted %q", bad)
-		}
+		assert.Error(t, ValidOrigin(bad), "origin %q", bad)
 	}
 	for _, good := range []string{"", "https://game.example.com", "http://[::1]:8080"} {
-		if err := ValidOrigin(good); err != nil {
-			t.Errorf("%q: %v", good, err)
-		}
+		assert.NoError(t, ValidOrigin(good), "origin %q", good)
 	}
 }
 
 func TestSecureSession(t *testing.T) {
 	db, err := storage.Open(filepath.Join(t.TempDir(), "world.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	defer db.Close()
 	s := New(db, nil, "https://game.example.com")
 	r := httptest.NewRequest(http.MethodPost, "http://127.0.0.1/session", nil)
@@ -252,10 +225,9 @@ func TestSecureSession(t *testing.T) {
 	resp := w.Result()
 	defer resp.Body.Close()
 	_, err = io.Copy(io.Discard, resp.Body)
-	if err != nil && !errors.Is(err, io.EOF) {
-		t.Fatal(err)
-	}
-	if resp.StatusCode != 204 || len(resp.Cookies()) != 1 || !resp.Cookies()[0].Secure {
-		t.Fatalf("production cookie: %v %v", resp.StatusCode, resp.Cookies())
-	}
+	require.NoError(t, err)
+	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+	cookies := resp.Cookies()
+	require.Len(t, cookies, 1)
+	assert.True(t, cookies[0].Secure)
 }

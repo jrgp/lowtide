@@ -4,15 +4,15 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"regexp"
-	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestEmbeddedCacheAndCompression(t *testing.T) {
 	h, err := Handler()
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	request := func(method, path, key, value string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(method, path, nil)
 		if key != "" {
@@ -24,21 +24,16 @@ func TestEmbeddedCacheAndCompression(t *testing.T) {
 	}
 	page := request(http.MethodGet, "/", "", "")
 	version := regexp.MustCompile(`name="assets-version" content="([a-f0-9]+)"`).FindStringSubmatch(page.Body.String())
-	if len(version) != 2 {
-		t.Fatal("missing asset revision")
-	}
+	require.Len(t, version, 2, "asset revision")
 	png := request(http.MethodGet, "/assets/tiles.png?v="+version[1], "", "")
-	if png.Code != 200 || !strings.Contains(png.Header().Get("Cache-Control"), "immutable") {
-		t.Fatal("versioned asset isn't immutable")
-	}
+	require.Equal(t, http.StatusOK, png.Code)
+	assert.Contains(t, png.Header().Get("Cache-Control"), "immutable")
 	cached := request(http.MethodGet, "/assets/tiles.png", "If-None-Match", png.Header().Get("ETag"))
-	if cached.Code != 304 {
-		t.Fatalf("expected ETag revalidation, got %d", cached.Code)
-	}
+	assert.Equal(t, http.StatusNotModified, cached.Code)
 	for _, tt := range []struct{ header, want string }{{"br, gzip", "gzip"}, {"gzip; q=0", ""}} {
 		wasm := request(http.MethodHead, "/game.wasm", "Accept-Encoding", tt.header)
-		if wasm.Code != 200 || wasm.Header().Get("Content-Encoding") != tt.want || wasm.Header().Get("Content-Type") != "application/wasm" {
-			t.Fatalf("Accept-Encoding %q: %d %v", tt.header, wasm.Code, wasm.Header())
-		}
+		assert.Equal(t, http.StatusOK, wasm.Code, "Accept-Encoding %q", tt.header)
+		assert.Equal(t, tt.want, wasm.Header().Get("Content-Encoding"), "Accept-Encoding %q", tt.header)
+		assert.Equal(t, "application/wasm", wasm.Header().Get("Content-Type"), "Accept-Encoding %q", tt.header)
 	}
 }

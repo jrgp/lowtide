@@ -1,40 +1,37 @@
 package game
 
 import (
-	"strings"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestEffectivenessAndDamage(t *testing.T) {
 	want := [4][4]int{{50, 50, 200, 100}, {200, 50, 50, 100}, {50, 200, 50, 100}, {100, 100, 100, 100}}
-	if Effect != want {
-		t.Fatalf("effectiveness: %v", Effect)
-	}
+	assert.Equal(t, want, Effect)
 	attacker, defender := createMonster(1, 0, 5), createMonster(2, 2, 5)
 	mv := Moves[2]
-	if got := Damage(attacker, defender, mv, 100, false); got != 32 {
-		t.Fatalf("super-effective damage = %d, want 32", got)
-	}
-	if got := Damage(attacker, defender, mv, 100, true); got != 48 {
-		t.Fatalf("critical damage = %d, want 48", got)
-	}
-	if got := Damage(attacker, defender, mv, 85, false); got != 27 {
-		t.Fatalf("damage at minimum roll = %d, want 27", got)
-	}
+	assert.Equal(t, 32, Damage(attacker, defender, mv, 100, false), "super-effective damage")
+	assert.Equal(t, 48, Damage(attacker, defender, mv, 100, true), "critical damage")
+	assert.Equal(t, 27, Damage(attacker, defender, mv, 85, false), "minimum damage roll")
 }
 
 func TestExperienceAndPP(t *testing.T) {
 	m := createMonster(1, 0, 6)
 	m.PP[0] = 1
 	m.HP -= 5
-	if !m.Earn(m.NextXP()+1) || m.Level != 7 || m.XP != 1 || m.HP != m.MaxHP()-5 || m.PP[0] != 1 || m.PP[2] != Moves[1].PP {
-		t.Fatalf("incorrect level transition: %+v", m)
-	}
+	assert.True(t, m.Earn(m.NextXP()+1))
+	assert.Equal(t, 7, m.Level)
+	assert.Equal(t, 1, m.XP)
+	assert.Equal(t, m.MaxHP()-5, m.HP)
+	assert.Equal(t, 1, m.PP[0], "existing move retains its uses")
+	assert.Equal(t, Moves[1].PP, m.PP[2], "new move starts with full uses")
 	m.Earn(10_000_000)
-	if m.Level != MaxLevel || m.XP != 0 || m.Earn(500) {
-		t.Fatalf("did not enforce level cap: %+v", m)
-	}
+	assert.Equal(t, MaxLevel, m.Level)
+	assert.Zero(t, m.XP)
+	assert.False(t, m.Earn(500))
 }
 
 func TestCaptureChance(t *testing.T) {
@@ -43,12 +40,10 @@ func TestCaptureChance(t *testing.T) {
 	m.HP = 1
 	weak := CaptureChance(m, Items[0])
 	strong := CaptureChance(m, Items[1])
-	if full != 22 || weak <= full || strong != 95 {
-		t.Fatalf("unexpected chances: %d %d %d", full, weak, strong)
-	}
-	if got := CaptureChance(m, Item{Catch: 1}); got != 5 {
-		t.Fatalf("minimum chance = %d", got)
-	}
+	assert.Equal(t, 22, full)
+	assert.Greater(t, weak, full)
+	assert.Equal(t, 95, strong)
+	assert.Equal(t, 5, CaptureChance(m, Item{Catch: 1}), "minimum capture chance")
 }
 
 func TestCaptureConsumesItemAndStoresOverflow(t *testing.T) {
@@ -61,29 +56,33 @@ func TestCaptureConsumesItemAndStoresOverflow(t *testing.T) {
 	p.startBattle("Wild Pogo", true, -1, Trainer{Team: []int{9}, Level: 3})
 	enemy := p.Battle.Foes[0]
 	enemy.HP = 1
-	if _, ok := p.throwSnare(enemy, 1, 99); ok || p.Bag[1] != 2 || p.Battle == nil || p.NextID != 7 {
-		t.Fatal("a failed throw must spend one item without acquiring a monster")
-	}
+	_, ok := p.throwSnare(enemy, 1, 99)
+	require.False(t, ok)
+	assert.Equal(t, 2, p.Bag[1])
+	assert.NotNil(t, p.Battle)
+	assert.Equal(t, 7, p.NextID)
 	res, ok := p.throwSnare(enemy, 1, 0)
-	if !ok || p.Bag[1] != 1 || p.Battle != nil || len(p.Party) != PartyMax || len(p.Storage) != 1 ||
-		p.Storage[0].ID != 7 || p.Storage[0].Species != 9 || p.Storage[0].HP != 1 || !strings.Contains(res.Text, "storage") {
-		t.Fatalf("overflow capture: %+v %+v", p, res)
-	}
+	require.True(t, ok)
+	assert.Equal(t, 1, p.Bag[1])
+	assert.Nil(t, p.Battle)
+	assert.Len(t, p.Party, PartyMax)
+	assert.Contains(t, res.Text, "storage")
+	require.Len(t, p.Storage, 1)
+	assert.Equal(t, 7, p.Storage[0].ID)
+	assert.Equal(t, 9, p.Storage[0].Species)
+	assert.Equal(t, 1, p.Storage[0].HP)
 }
 
 func TestMapConnectivityAndCollision(t *testing.T) {
-	if _, ok := Step(Start, 17); ok {
-		t.Fatal("accepted invalid direction")
-	}
-	if _, ok := Step(Pos{0, 7, 11}, 3); ok {
-		t.Fatal("walked through an NPC")
-	}
-	if _, ok := Step(Pos{1, 15, 20}, 0); ok {
-		t.Fatal("walked through deep water")
-	}
-	if got, ok := Step(Pos{0, 30, 12}, 2); !ok || got != (Pos{1, 1, 12}) {
-		t.Fatalf("east exit = %+v, %v", got, ok)
-	}
+	_, ok := Step(Start, 17)
+	assert.False(t, ok, "invalid direction")
+	_, ok = Step(Pos{0, 7, 11}, 3)
+	assert.False(t, ok, "NPC collision")
+	_, ok = Step(Pos{1, 15, 20}, 0)
+	assert.False(t, ok, "deep water collision")
+	got, ok := Step(Pos{0, 30, 12}, 2)
+	assert.True(t, ok, "east exit is passable")
+	assert.Equal(t, Pos{1, 1, 12}, got)
 	queue := []Pos{Start}
 	seen := map[Pos]bool{Start: true}
 	for len(queue) > 0 {
@@ -103,9 +102,7 @@ func TestMapConnectivityAndCollision(t *testing.T) {
 			for dir := range DX {
 				canTalk = canTalk || seen[Pos{id, n.X + DX[dir], n.Y + DY[dir]}]
 			}
-			if !canTalk {
-				t.Errorf("%s in %s is unreachable", n.Name, m.Name)
-			}
+			assert.True(t, canTalk, "%s in %s is unreachable", n.Name, m.Name)
 		}
 	}
 }
@@ -113,76 +110,73 @@ func TestMapConnectivityAndCollision(t *testing.T) {
 func TestInventoryAndPartyOwnership(t *testing.T) {
 	now := time.Now()
 	p := NewPlayer()
-	if _, err := p.Act(ActStarter, 0, 0, now); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.Act(ActBuy, 0, 0, now); err == nil {
-		t.Fatal("purchase outside shop accepted")
-	}
+	_, err := p.Act(ActStarter, 0, 0, now)
+	require.NoError(t, err)
+	require.Len(t, p.Party, 1)
+	_, err = p.Act(ActBuy, 0, 0, now)
+	assert.Error(t, err, "purchase outside shop")
 	p.Pos = Pos{0, 14, 11}
-	if _, err := p.Act(ActBuy, 0, 0, now); err != nil || p.Money != 110 || p.Bag[0] != 6 {
-		t.Fatalf("purchase: %v %+v", err, p)
-	}
+	_, err = p.Act(ActBuy, 0, 0, now)
+	require.NoError(t, err)
+	assert.Equal(t, 110, p.Money)
+	assert.Equal(t, 6, p.Bag[0])
 	p.Party[0].HP--
-	if _, err := p.Act(ActUse, 123, 0, now); err == nil || p.Bag[2] != 3 {
-		t.Fatal("invalid monster consumed a tonic")
-	}
-	if _, err := p.Act(ActUse, p.Party[0].ID, 0, now); err != nil || p.Bag[2] != 2 || p.Party[0].HP != p.Party[0].MaxHP() {
-		t.Fatal("valid tonic failed", err)
-	}
-	if _, err := p.Act(ActDeposit, p.Party[0].ID, 0, now); err == nil {
-		t.Fatal("allowed last monster to be stored")
-	}
+	_, err = p.Act(ActUse, 123, 0, now)
+	assert.Error(t, err, "tonic on an invalid monster")
+	assert.Equal(t, 3, p.Bag[2])
+	_, err = p.Act(ActUse, p.Party[0].ID, 0, now)
+	require.NoError(t, err)
+	assert.Equal(t, 2, p.Bag[2])
+	assert.Equal(t, p.Party[0].MaxHP(), p.Party[0].HP)
+	_, err = p.Act(ActDeposit, p.Party[0].ID, 0, now)
+	require.Error(t, err, "depositing the last monster")
 	p.Party = append(p.Party, createMonster(2, 1, 5))
-	if _, err := p.Act(ActDeposit, 2, 0, now); err != nil || len(p.Storage) != 1 {
-		t.Fatal("storage failed", err)
-	}
-	if _, err := p.Act(ActLead, 2, 0, now); err == nil {
-		t.Fatal("allowed storage monster to lead")
-	}
-	if _, err := p.Act(ActWithdraw, 2, 0, now); err != nil || len(p.Party) != 2 || len(p.Storage) != 0 {
-		t.Fatal("withdraw failed", err)
-	}
+	_, err = p.Act(ActDeposit, 2, 0, now)
+	require.NoError(t, err)
+	require.Len(t, p.Storage, 1)
+	_, err = p.Act(ActLead, 2, 0, now)
+	assert.Error(t, err, "stored monster cannot lead")
+	_, err = p.Act(ActWithdraw, 2, 0, now)
+	require.NoError(t, err)
+	assert.Len(t, p.Party, 2)
+	assert.Empty(t, p.Storage)
 }
 
 func TestBattleTurnsBadgesAndRecovery(t *testing.T) {
 	now := time.Now()
 	p := NewPlayer()
-	p.Act(ActStarter, 2, 0, now)
+	_, err := p.Act(ActStarter, 2, 0, now)
+	require.NoError(t, err)
+	require.Len(t, p.Party, 1)
 	p.Party[0] = createMonster(1, 2, 30)
 	p.Pos = Pos{7, 8, 5}
-	if _, err := p.Act(ActTalk, 0, 0, now); err != nil {
-		t.Fatal(err)
-	}
+	_, err = p.Act(ActTalk, 0, 0, now)
+	require.NoError(t, err)
 
 	turn := p.Turn
 	for _, bad := range []struct{ op, arg, turn int }{{ActAttack, 1, turn - 1}, {ActSwitch, 99, turn}, {ActItem, 0, turn}, {ActFlee, 0, turn}, {ActMove, 2, turn}} {
-		if _, err := p.Act(bad.op, bad.arg, bad.turn, now); err == nil || p.Turn != turn {
-			t.Fatalf("accepted invalid turn: %+v", bad)
-		}
+		_, err := p.Act(bad.op, bad.arg, bad.turn, now)
+		require.Error(t, err, "invalid action: %+v", bad)
+		require.Equal(t, turn, p.Turn, "invalid action: %+v", bad)
 	}
 	for i := 0; i < 8 && p.Battle != nil; i++ {
-		if _, err := p.Act(ActAttack, 1, p.Turn, now); err != nil {
-			t.Fatal(err)
-		}
+		_, err := p.Act(ActAttack, 1, p.Turn, now)
+		require.NoError(t, err)
 	}
-	if p.Battle != nil || !p.Badges[0] || p.Money != 350 {
-		t.Fatalf("leader win did not save rewards: %+v", p)
-	}
+	require.Nil(t, p.Battle)
+	assert.True(t, p.Badges[0])
+	assert.Equal(t, 350, p.Money)
 	p.Party[0].HP = 1
 	p.startBattle("Wild Wick", true, -1, Trainer{Team: []int{4}, Level: 50})
 	for i := 0; i < 15 && p.Battle != nil; i++ {
 		result, err := p.Act(ActAttack, 0, p.Turn, now)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if p.Battle == nil && !strings.Contains(result.Text, "fainted") {
-			t.Fatal(result.Text)
+		require.NoError(t, err)
+		if p.Battle == nil {
+			assert.Contains(t, result.Text, "fainted")
 		}
 	}
-	if p.Pos != Start || p.Party[0].HP != p.Party[0].MaxHP() {
-		t.Fatal("defeat did not recover")
-	}
+	assert.Equal(t, Start, p.Pos)
+	assert.Equal(t, p.Party[0].MaxHP(), p.Party[0].HP)
 }
 
 func TestAllGymsAwardDistinctBadges(t *testing.T) {
@@ -191,20 +185,14 @@ func TestAllGymsAwardDistinctBadges(t *testing.T) {
 	now := time.Now()
 	for id := 7; id <= 9; id++ {
 		p.Pos = Pos{id, 8, 5}
-		if _, err := p.Act(ActTalk, 0, 0, now); err != nil {
-			t.Fatal(err)
-		}
+		_, err := p.Act(ActTalk, 0, 0, now)
+		require.NoError(t, err)
 		for p.Battle != nil {
 			_, err := p.Act(ActAttack, 0, p.Turn, now)
-			if err != nil {
-				t.Fatal(err)
-			}
+			require.NoError(t, err)
 		}
-		if !p.Badges[id-7] {
-			t.Errorf("%s awarded no badge", World[id].Name)
-		}
+		assert.True(t, p.Badges[id-7], "%s awarded no badge", World[id].Name)
 	}
-	if _, err := p.Act(ActTalk, 0, 0, now); err == nil {
-		t.Fatal("leader can pay out twice")
-	}
+	_, err := p.Act(ActTalk, 0, 0, now)
+	assert.Error(t, err, "leader cannot pay out twice")
 }
