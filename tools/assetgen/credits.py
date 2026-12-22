@@ -7,6 +7,7 @@ import html
 import json
 import sys
 from pathlib import Path
+from people import recipes
 
 ART = Path(__file__).resolve().parents[2] / "art"
 LICENSE_URLS = {
@@ -21,7 +22,7 @@ LICENSE_URLS = {
 def data():
     manifest = json.loads((ART / "manifest.json").read_text())
     layers = json.loads((ART / "upstream" / "ulpc" / "credits.json").read_text())
-    people = json.loads((ART / "characters.json").read_text())
+    people = recipes()
     by_file = {l["file"]: l for l in layers["layers"]}
     return manifest, layers, people, by_file
 
@@ -60,8 +61,8 @@ def markdown():
     out += ["## Characters", "",
             f"Composited from layers of the [{c['title']}]({c['url']}) at commit `{layers['commit']}`. {c['modifications']}",
             "Every layer keeps its own authors and license; the selected license is the most permissive non-GPL option offered.", ""]
-    for i, ch in enumerate(people["characters"]):
-        out += [f"### person-{i}.png: {ch['name']}", "", "| Layer | Authors | Selected license (offered) | Sources |", "|---|---|---|---|"]
+    for ch in people["characters"]:
+        out += [f"### {ch['sheet']}: {ch['name']}", "", "| Layer | Authors | Selected license (offered) | Sources |", "|---|---|---|---|"]
         for l in ch["layers"]:
             row = by_file[l["file"]]
             out.append(f"| `{l['file']}` | {', '.join(row['authors'])} | {row['selected']} ({', '.join(row['licenses'])}) | "
@@ -86,13 +87,13 @@ def page():
 <p class="meta">License: {lic(p['selected'])} (offered: {e(', '.join(p['licenses']))}) · Used in {e(p['used_for'])}</p>
 <p class="meta">Changes: {e(p['modifications'])}</p></article>""")
     chars = []
-    for i, ch in enumerate(people["characters"]):
+    for ch in people["characters"]:
         rows = []
         for l in ch["layers"]:
             row = by_file[l["file"]]
             links = " ".join(f'<a href="{e(u)}">[{n + 1}]</a>' for n, u in enumerate(row["urls"]))
             rows.append(f"<li><code>{e(l['file'])}</code>: {e(', '.join(row['authors']))}. {lic(row['selected'])} {links}</li>")
-        chars.append(f"<details><summary>{e(ch['name'])}</summary><ul>{''.join(rows)}</ul></details>")
+        chars.append(f"<details><summary>{e(ch['name'])} ({e(ch['sheet'])})</summary><ul>{''.join(rows)}</ul></details>")
     c = manifest["characters"]
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">

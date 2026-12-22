@@ -20,11 +20,6 @@ type scene struct {
 	sheets []string
 }
 
-var riderSheets = [6]string{
-	scenery.PersonSheet(0), scenery.PersonSheet(1), scenery.PersonSheet(2),
-	scenery.PersonSheet(3), scenery.PersonSheet(4), scenery.PersonSheet(5),
-}
-
 func (c *client) sceneFor(id int) *scene {
 	if s, ok := c.scenes[id]; ok {
 		return s
@@ -52,6 +47,10 @@ func (c *client) sceneReady(p *game.Player) bool {
 	if s == nil {
 		return false
 	}
+	name := game.RiderLook(p.ID, p.Appearance).Sheet
+	if c.images[name] == nil {
+		c.load(name)
+	}
 	if s.ground != nil {
 		return true
 	}
@@ -62,8 +61,7 @@ func (c *client) sceneReady(p *game.Player) bool {
 			ready = false
 		}
 	}
-	if name := riderSheets[uint64(p.ID)%6]; c.images[name] == nil {
-		c.load(name)
+	if c.images[name] == nil {
 		ready = false
 	}
 	if ready {
@@ -154,14 +152,14 @@ func (c *client) drawOverworld(dst *ebiten.Image, p *game.Player, now time.Time)
 		}
 	}
 	tags := c.tags[:0]
-	add := func(id int64, name string, a actor) {
+	add := func(id int64, appearance int, name string, a actor) {
 		x, y := a.point(now)
 		frame := 0
 		if d := now.Sub(a.start); a.duration != 0 && d < a.duration+time.Second/60 {
 			// Each step plays half of the eight-frame LPC walk cycle, alternating feet.
 			frame = 1 + 4*((a.Pos.X+a.Pos.Y)%2) + min(3, int(max(0, d)*4/a.duration))
 		}
-		sp := scenery.PersonFrame(riderSheets[uint64(id)%6], int(math.Round(x*t)), int(math.Round(y*t)), a.Dir, frame)
+		sp := scenery.PersonFrame(game.RiderLook(id, appearance).Sheet, int(math.Round(x*t)), int(math.Round(y*t)), a.Dir, frame)
 		if !visible.Overlaps(sp.Src.Sub(sp.Src.Min).Add(image.Pt(sp.X, sp.Y))) {
 			return
 		}
@@ -172,10 +170,10 @@ func (c *client) drawOverworld(dst *ebiten.Image, p *game.Player, now time.Time)
 	}
 	for id, a := range c.actors {
 		if a.Pos.Map == pos.Map {
-			add(id, a.Name, a)
+			add(id, a.Appearance, a.Name, a)
 		}
 	}
-	add(p.ID, "", local)
+	add(p.ID, p.Appearance, "", local)
 	slices.SortStableFunc(objects, func(a, b scenery.Sprite) int { return a.Depth - b.Depth })
 	for _, sp := range objects {
 		c.sprite(dst, sp, camX, camY, 0)

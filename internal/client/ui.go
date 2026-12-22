@@ -147,6 +147,10 @@ func (c *client) interfaceAt(dst *ebiten.Image) {
 	}
 	c.button(dst, box(w-52, 2, 48, 20), sound, named("mute"), true, false)
 
+	if p != nil && c.panel == "appearance" && p.Battle == nil && !movingScene {
+		c.appearanceMenu(dst, p, working)
+		return
+	}
 	if p == nil || len(p.Party) == 0 {
 		c.starters(dst, p, working)
 		return
@@ -325,6 +329,7 @@ func (c *client) starters(dst *ebiten.Image, p *game.Player, working bool) {
 		c.button(dst, box(x+3, y+64, w-6, 28), d.Name, action(game.ActStarter, i), working, true)
 	}
 	smallFont.center(dst, box(r.Min.X, min(r.Max.Y-21, y+109), r.Dx(), 16), "Del Mar · District 01", mist)
+	c.button(dst, box(r.Min.X+10, r.Max.Y-32, 110, 27), "Appearance", named("appearance"), working, false)
 }
 
 func elemental(e game.Element) color.RGBA {
@@ -626,6 +631,8 @@ func (c *client) accountMenu(dst *ebiten.Image, p *game.Player, r image.Rectangl
 		diagnostics = "Diagnostics: on"
 	}
 	c.button(dst, box(r.Min.X, y, r.Dx(), 24), diagnostics, named("diagnostics"), true, false)
+	y += 28
+	c.button(dst, box(r.Min.X, y, r.Dx(), 24), "Appearance", named("appearance"), true, false)
 	y += 28
 	text := "Your rider, monsters and badges are saved to this Discord account. Sign in with it on any device to continue."
 	bottom := r.Max.Y - 34 - c.menuNotice(dst, r)

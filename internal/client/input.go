@@ -319,6 +319,20 @@ func (c *client) activate(cmd command) {
 		return
 	}
 	switch cmd.name {
+	case "appearance":
+		if c.p != nil && c.p.Battle == nil && len(c.view.steps) == 0 {
+			c.panel = "appearance"
+			c.page = 0
+			id := game.RiderLook(c.p.ID, c.p.Appearance).ID
+			for i, look := range game.Looks {
+				if look.ID == id {
+					c.page = i
+					break
+				}
+			}
+			c.input.reset()
+		}
+		return
 	case "resume":
 		select {
 		case c.resume <- struct{}{}:
@@ -391,6 +405,8 @@ func (c *client) activate(cmd command) {
 			c.sub = "moves"
 		} else if c.panel == "account" {
 			c.panel = "guide"
+		} else if c.panel == "appearance" && len(c.p.Party) > 0 {
+			c.panel = "account"
 		} else if c.panel != "" {
 			c.panel = ""
 		} else if c.invite != nil {

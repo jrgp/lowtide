@@ -49,7 +49,8 @@ def recolor(im, pairs):
 
 
 def characters(save):
-    data = json.loads((ART / "characters.json").read_text())
+    from people import recipes
+    data = recipes()
     palettes = {m: json.loads((UP / "ulpc" / "palette_definitions" / m / f"{m}_ulpc.json").read_text())
                 for m in data["materials"]}
 
@@ -58,7 +59,7 @@ def characters(save):
         return [(hexrgb(a), hexrgb(b)) for a, b in zip(base, palettes[material][color])]
 
     sheets = []
-    for i, ch in enumerate(data["characters"]):
+    for ch in data["characters"]:
         out = Image.new("RGBA", (576, 256))
         for layer in ch["layers"]:
             im = sheet("ulpc/spritesheets/" + layer["file"])
@@ -68,7 +69,7 @@ def characters(save):
                     swap += pairs("eye", layer["eyes"])
                 im = recolor(im, swap)
             out.alpha_composite(im.crop((0, 0, 576, 256)))
-        save(out, f"person-{i}")
+        save(out, ch["sheet"].removesuffix(".png"))
         sheets.append(out)
     return sheets
 

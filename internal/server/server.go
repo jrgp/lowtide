@@ -320,7 +320,7 @@ func (s *Server) process(c *peer, i protocol.Intent, now time.Time) {
 		c.seen = false
 		return
 	}
-	if i.Op >= game.ActChallenge {
+	if i.Op >= game.ActChallenge && i.Op <= game.ActDecline {
 		s.challenge(c, i, now)
 		return
 	}
@@ -371,7 +371,7 @@ func (s *Server) replicate() {
 	n := 0
 	for _, c := range s.peers {
 		if len(c.p.Party) != 0 {
-			candidates[n] = protocol.Avatar{ID: c.p.ID, Name: c.p.Name, Pos: c.p.Pos, Dir: c.p.Dir}
+			candidates[n] = protocol.Avatar{ID: c.p.ID, Name: c.p.Name, Pos: c.p.Pos, Dir: c.p.Dir, Appearance: c.p.Appearance}
 			n++
 		}
 	}

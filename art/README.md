@@ -18,6 +18,8 @@ Guide → Account → Artwork credits.
 - `upstream/ulpc/`: the Universal LPC character layers Lowtide composites, their palettes and
   `credits.json` (per-layer authors, licenses and links from the generator's sheet definitions).
 - `characters.json`: each character's layers and colours. Index = NPC `Look`; riders use 0–5.
+- `../internal/game/appearances.json`: stable rider look IDs and catalog recipes. New
+  variants reuse the already attributed layers and palettes from `characters.json`.
 - `manifest.json`: the attribution manifest for tile and object packs.
 - `CREDITS.md`: generated from the manifest and layer credits by `tools/assetgen/credits.py`.
 

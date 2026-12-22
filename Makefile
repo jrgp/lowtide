@@ -14,12 +14,12 @@ all: build/lowtide
 
 ART := $(shell find art -type f 2>/dev/null)
 
-$(DIST)/assets/.ready: tools/assetgen/generate.py tools/assetgen/lpc.py $(ART)
+$(DIST)/assets/.ready: $(wildcard tools/assetgen/*.py) internal/game/appearances.json $(ART)
 	rm -rf $(DIST)/assets
 	$(PYTHON) tools/assetgen/generate.py $(DIST)/assets
 	touch $@
 
-$(DIST)/game.wasm: $(CLIENT) go.mod go.sum
+$(DIST)/game.wasm: $(CLIENT) internal/game/appearances.json go.mod go.sum
 	mkdir -p $(DIST)
 	GOOS=js GOARCH=wasm $(GO) build -trimpath -ldflags="-s -w" -o $@ ./cmd/client
 

@@ -32,6 +32,8 @@ const (
 	ActChallenge
 	ActAccept
 	ActDecline
+	_ // wire opcode reserved for the diagnostics probe
+	ActAppearance
 )
 
 type Monster struct {
@@ -102,6 +104,7 @@ type Battle struct {
 type Player struct {
 	ID             int64
 	Name           string
+	Appearance     int `json:",omitempty" msgpack:",omitempty"`
 	Pos            Pos
 	Dir            int
 	Party, Storage []Monster
@@ -160,6 +163,13 @@ type Result struct {
 func reject(msg string) (Result, error) { return Result{}, errors.New(msg) }
 
 func (p *Player) Act(op, a, turn int, now time.Time) (Result, error) {
+	if op == ActAppearance && p.Battle == nil {
+		if _, ok := FindLook(a); !ok {
+			return reject("That appearance is unavailable.")
+		}
+		p.Appearance = a
+		return Result{Text: "Appearance saved.", Sound: "select"}, nil
+	}
 	if len(p.Party) == 0 {
 		if op != ActStarter || a < 0 || a > 2 {
 			return reject("Choose a starter first.")

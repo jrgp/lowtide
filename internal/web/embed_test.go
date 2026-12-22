@@ -1,6 +1,8 @@
 package web
 
 import (
+	"crypto/sha256"
+	"image/png"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -8,7 +10,31 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"lowtide/internal/game"
 )
+
+func TestAppearanceArtwork(t *testing.T) {
+	h, err := Handler()
+	require.NoError(t, err)
+	require.GreaterOrEqual(t, len(game.Looks), 24)
+	ids := map[int]bool{}
+	artwork := map[[32]byte]bool{}
+	for _, look := range game.Looks {
+		require.NotZero(t, look.ID)
+		require.False(t, ids[look.ID])
+		ids[look.ID] = true
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/assets/"+look.Sheet, nil))
+		require.Equal(t, http.StatusOK, w.Code)
+		hash := sha256.Sum256(w.Body.Bytes())
+		require.False(t, artwork[hash], look.Name)
+		artwork[hash] = true
+		image, err := png.Decode(w.Body)
+		require.NoError(t, err)
+		require.Equal(t, 576, image.Bounds().Dx())
+		require.Equal(t, 256, image.Bounds().Dy())
+	}
+}
 
 func TestEmbeddedCacheAndCompression(t *testing.T) {
 	h, err := Handler()

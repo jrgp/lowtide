@@ -42,7 +42,7 @@ func Decode(raw []byte) (Intent, error) {
 		}
 		fields[i] = int(value)
 	}
-	if _, err := dec.PeekCode(); err != io.EOF || fields[0] < game.ActMove || fields[0] > Probe {
+	if _, err := dec.PeekCode(); err != io.EOF || fields[0] < game.ActMove || fields[0] > game.ActAppearance {
 		return Intent{}, bad
 	}
 	if raw[0] == 0x94 && (fields[0] != game.ActMove || fields[3] == 0) {
@@ -69,10 +69,11 @@ type MoveAck struct {
 }
 
 type Avatar struct {
-	ID   int64
-	Name string
-	Pos  game.Pos
-	Dir  int
+	ID         int64
+	Name       string
+	Pos        game.Pos
+	Dir        int
+	Appearance int `msgpack:",omitempty"`
 }
 
 type Message struct {
