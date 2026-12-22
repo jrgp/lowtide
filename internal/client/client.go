@@ -357,6 +357,9 @@ func (c *client) message(m protocol.Message) {
 			c.sub = "moves"
 			c.panel = ""
 			c.selected = -1
+		} else if c.p.Battle != nil && old.Battle.Active != c.p.Battle.Active {
+			// A new monster is out, so offer its moves rather than the swap list.
+			c.sub = "moves"
 		}
 		c.preload(c.p)
 		animate := c.view.plan(old, c.p, m.Result)

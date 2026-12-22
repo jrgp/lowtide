@@ -462,6 +462,9 @@ def seed(game, url, db, mode):
         foe.update(Level=50, HP=227, PP=[25, 0, 0, 0])
     if mode == "shop":
         save["Pos"] = {"Map": 0, "X": 14, "Y": 11}
+    if mode == "trainer":
+        save["Party"].append(dict(ally, ID=2))
+        save["NextID"] = 3
     if mode in ("victory", "defeat", "capture"):
         save["Battle"] = {"Wild": True, "Title": "Wild Pogo", "Foes": [foe],
                           "Log": ["Wild Pogo appeared!"]}
@@ -492,6 +495,15 @@ def battles(browser, url, db):
             assert not any(i[0] == 4 for i in a.outgoing[before:])
             a.can_attack()
             a.shot("battle-mobile")
+            a.tap(147, a.h-16)  # Swap
+            # The swap list disables the active monster in the first cell.
+            wait(a.page, lambda: a.pixel(15, a.h-102) != GOLD, "swap list")
+            since = len(a.incoming)
+            a.tap(160, a.h-95)  # The benched monster
+            a.message(lambda m: (m.get("Player") or {}).get("Battle", {}).get("Active") == 1, "swapped", since=since)
+            # In the swap list the second cell would now be the disabled active monster.
+            a.color(126, a.h-102, GOLD, "moves menu after swapping")
+            a.color(15, a.h-102, GOLD, "first move enabled")
         elif mode == "capture":
             a.can_attack()
             a.tap(89, a.h-16)  # Bag
