@@ -42,7 +42,7 @@ func Decode(raw []byte) (Intent, error) {
 		}
 		fields[i] = int(value)
 	}
-	if _, err := dec.PeekCode(); err != io.EOF || fields[0] < game.ActMove || fields[0] > game.ActAppearance {
+	if _, err := dec.PeekCode(); err != io.EOF || fields[0] < game.ActMove || fields[0] > game.ActLearn {
 		return Intent{}, bad
 	}
 	if raw[0] == 0x94 && (fields[0] != game.ActMove || fields[3] == 0) {

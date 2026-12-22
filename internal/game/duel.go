@@ -2,7 +2,6 @@ package game
 
 import (
 	"fmt"
-	"math/rand/v2"
 	"slices"
 )
 
@@ -81,7 +80,7 @@ func (d *Duel) Choose(side, op, arg int) (winner int, updated bool, err error) {
 	}
 	my, foe = &d.Parties[side][d.Active[side]], &d.Parties[their][d.Active[their]]
 	order := [2]int{side, their}
-	if foe.speed() > my.speed() || (foe.speed() == my.speed() && rand.IntN(2) == 0) {
+	if !firstAttack(my, foe, d.choices[side].arg, d.choices[their].arg) {
 		order = [2]int{their, side}
 	}
 	for _, i := range order {

@@ -13,13 +13,14 @@ LOGIN_FONTS := $(addprefix $(DIST)/fonts/,Galmuri11.ttf Galmuri11-Bold.ttf Silks
 all: build/lowtide
 
 ART := $(shell find art -type f 2>/dev/null)
+CONTENT := $(wildcard internal/game/*.json)
 
-$(DIST)/assets/.ready: $(wildcard tools/assetgen/*.py) internal/game/appearances.json $(ART)
+$(DIST)/assets/.ready: $(wildcard tools/assetgen/*.py) $(CONTENT) $(ART)
 	rm -rf $(DIST)/assets
 	$(PYTHON) tools/assetgen/generate.py $(DIST)/assets
 	touch $@
 
-$(DIST)/game.wasm: $(CLIENT) internal/game/appearances.json go.mod go.sum
+$(DIST)/game.wasm: $(CLIENT) $(CONTENT) go.mod go.sum
 	mkdir -p $(DIST)
 	GOOS=js GOARCH=wasm $(GO) build -trimpath -ldflags="-s -w" -o $@ ./cmd/client
 
@@ -37,7 +38,7 @@ $(DIST)/%: web/%
 	mkdir -p $(DIST)
 	cp $< $@
 
-build/lowtide: $(DIST)/assets/.ready $(DIST)/wasm_exec.js $(DIST)/game.wasm.gz $(DIST)/index.html $(DIST)/style.css $(DIST)/boot.js $(LOGIN_FONTS) $(SERVER) go.mod go.sum
+build/lowtide: $(DIST)/assets/.ready $(DIST)/wasm_exec.js $(DIST)/game.wasm.gz $(DIST)/index.html $(DIST)/style.css $(DIST)/boot.js $(LOGIN_FONTS) $(SERVER) $(CONTENT) go.mod go.sum
 	mkdir -p build
 	$(GO) build -trimpath -o $@ ./cmd/server
 

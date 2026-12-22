@@ -2,6 +2,7 @@ package web
 
 import (
 	"crypto/sha256"
+	"fmt"
 	"image/png"
 	"net/http"
 	"net/http/httptest"
@@ -12,6 +13,26 @@ import (
 	"github.com/stretchr/testify/require"
 	"lowtide/internal/game"
 )
+
+func TestMonsterArtwork(t *testing.T) {
+	h, err := Handler()
+	require.NoError(t, err)
+	seen := map[[32]byte]bool{}
+	for i := range game.Dex {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, fmt.Sprintf("/assets/beast-%d.png", i), nil))
+		require.Equal(t, http.StatusOK, w.Code)
+		hash := sha256.Sum256(w.Body.Bytes())
+		require.False(t, seen[hash], game.Dex[i].Name)
+		seen[hash] = true
+		image, err := png.Decode(w.Body)
+		require.NoError(t, err)
+		require.Equal(t, 64, image.Bounds().Dx())
+		require.Equal(t, 56, image.Bounds().Dy())
+		_, _, _, alpha := image.At(0, 0).RGBA()
+		require.Zero(t, alpha)
+	}
+}
 
 func TestAppearanceArtwork(t *testing.T) {
 	h, err := Handler()

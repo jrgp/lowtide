@@ -84,6 +84,9 @@ func (v *presentation) finish() {
 			}
 		case game.BeatStrike, game.BeatHeal:
 			v.monsters[s.beat.Side] = s.beat.Monster
+			if s.beat.SelfHP != 0 {
+				v.monsters[1-s.beat.Side].HP = s.beat.SelfHP
+			}
 		case game.BeatCapture:
 			if s.beat.Value > 0 {
 				v.monsters[1].HP = 0
@@ -178,6 +181,9 @@ func (v *presentation) posed(now time.Time) [2]game.Monster {
 		case game.BeatStrike:
 			k = min(1, max(0, (k-.33)/.42))
 			m[side].HP += int(float64(b.Monster.HP-m[side].HP) * k)
+			if b.SelfHP != 0 {
+				m[1-side].HP += int(float64(b.SelfHP-m[1-side].HP) * k)
+			}
 		case game.BeatHeal:
 			m[side].HP += int(float64(b.Monster.HP-m[side].HP) * k)
 		case game.BeatXP:

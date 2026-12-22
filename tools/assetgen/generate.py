@@ -1,5 +1,6 @@
 """Rebuild Lowtide's assets: original monsters, icons and sounds plus prepared LPC artwork."""
 import math
+import json
 import random
 import struct
 import sys
@@ -10,6 +11,7 @@ from PIL import Image, ImageDraw
 
 import credits
 import lpc
+from beasts import draw_beasts
 
 
 ROOT = Path(sys.argv[1])
@@ -213,18 +215,17 @@ lpc.towns(save)
 lpc.battle_scenes(save, terrain_atlas, prop_atlas)
 (ROOT.parent / "credits.html").write_text(credits.page())
 beasts()
+draw_beasts(save, INK)
 details()
 atlas()
 audio()
 
 if len(sys.argv)>2:
-    sheet,d=art(400,270,"#314554")
-    for i in range(10):
+    roster = json.loads((Path(__file__).resolve().parents[2] / "internal/game/roster.json").read_text())
+    names = ["Smog","Skim","Burr","Rev","Wick","Gulp","Lock","Sedge","Knap","Pogo"] + [row[1] for row in roster]
+    sheet,d=art(800, 5*68, "#314554")
+    for i, name in enumerate(names):
         im=Image.open(ROOT/f"beast-{i}.png").convert("RGBA")
-        sheet.alpha_composite(im,((i%5)*80+8,(i//5)*68))
-        d.text(((i%5)*80+9,(i//5)*68+53),["Smog","Skim","Burr","Rev","Wick","Gulp","Lock","Sedge","Knap","Pogo"][i],fill="#f7dbab")
-    for i in range(4):
-        im=Image.open(ROOT/f"scene-{i}.png").convert("RGBA").resize((96,56),Image.Resampling.NEAREST)
-        sheet.alpha_composite(im,(i*100+2,138))
-    sheet.alpha_composite(Image.open(ROOT/"terrain.png").convert("RGBA").crop((0,0,336,64)),(32,200))
+        sheet.alpha_composite(im,((i%10)*80+8,(i//10)*68))
+        d.text(((i%10)*80+9,(i//10)*68+53),name,fill="#f7dbab")
     sheet.save(sys.argv[2])

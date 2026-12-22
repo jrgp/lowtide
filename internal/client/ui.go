@@ -445,7 +445,14 @@ func (c *client) battleMenu(dst *ebiten.Image, p *game.Player, working bool) {
 				for i, id := range active.Moves() {
 					mv := game.Moves[id]
 					cellBox := cell(i)
-					c.button(dst, cellBox, mv.Name, action(game.ActAttack, i), working && active.PP[i] > 0, true)
+					enabled := working && active.PP[i] > 0
+					c.button(dst, cellBox, "", action(game.ActAttack, i), enabled, true)
+					fg := mist
+					if enabled {
+						fg = ink
+					}
+					smallFont.center(dst, box(cellBox.Min.X, cellBox.Min.Y+1, cellBox.Dx(), 12), smallFont.fit(mv.Name, cellBox.Dx()-6), fg)
+					smallFont.center(dst, box(cellBox.Min.X, cellBox.Min.Y+13, cellBox.Dx(), 12), fmt.Sprintf("%s · %d PP", game.Elements[mv.Type], active.PP[i]), fg)
 					rect(dst, box(cellBox.Min.X+4, cellBox.Max.Y-5, (cellBox.Dx()-8)*active.PP[i]/mv.PP, 2), elemental(mv.Type))
 				}
 			}
@@ -477,7 +484,7 @@ func (c *client) menu(dst *ebiten.Image, p *game.Player, working bool) {
 	r := c.layout.menu
 	panel(dst, r)
 	i := r.Inset(7)
-	title := map[string]string{"party": "Party", "storage": "Storage", "bag": "Bag", "shop": "Supply Shop", "guide": "Guide", "account": "Account"}[c.panel]
+	title := map[string]string{"party": "Party", "storage": "Storage", "bag": "Bag", "shop": "Supply Shop", "guide": "Guide", "account": "Account", "catalog": "Collection", "lessons": "Learn moves"}[c.panel]
 	titleFont.center(dst, box(i.Min.X, i.Min.Y, titleFont.width(title), 23), title, gold)
 	c.button(dst, box(i.Max.X-49, i.Min.Y, 49, 23), "Back", named("back"), true, false)
 	y := i.Min.Y + 29
@@ -504,6 +511,10 @@ func (c *client) menu(dst *ebiten.Image, p *game.Player, working bool) {
 		c.guideMenu(dst, p, i, y, working)
 	case "account":
 		c.accountMenu(dst, p, i, y)
+	case "catalog":
+		c.catalog(dst, p, i, y)
+	case "lessons":
+		c.lessons(dst, p, i, y, working)
 	}
 }
 
@@ -550,10 +561,13 @@ func (c *client) partyMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle,
 		}
 		y := details
 		d := game.Dex[m.Species]
-		titleFont.draw(dst, r.Min.X, y-1, d.Name, paper)
+		if dst != nil {
+			c.beast(dst, m.Species, float64(r.Min.X), float64(y-5), .43, 0, false)
+		}
+		titleFont.draw(dst, r.Min.X+29, y-1, d.Name, paper)
 		detail := fmt.Sprintf("%s  ·  XP %d/%d", game.Elements[d.Type], m.XP, m.NextXP())
 		smallFont.draw(dst, r.Max.X-smallFont.width(detail), y-1+titleFont.ascent-smallFont.ascent, detail, mist)
-		gauge(dst, box(r.Min.X, y+15, r.Dx(), 5), m.XP, m.NextXP(), gold)
+		gauge(dst, box(r.Min.X+29, y+15, r.Dx()-29, 5), m.XP, m.NextXP(), gold)
 		if c.panel == "storage" {
 			c.button(dst, box(r.Min.X, y+23, r.Dx(), 24), "Withdraw", action(game.ActWithdraw, m.ID), working && len(p.Party) < game.PartyMax, true)
 		} else {
@@ -596,7 +610,7 @@ func (c *client) guideMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle,
 		}
 	}
 	slices.SortFunc(neighbors, func(a, b protocol.Avatar) int { return strings.Compare(a.Name, b.Name) })
-	rows := max(1, (r.Max.Y-y-56)/23)
+	rows := max(1, (r.Max.Y-y-79)/23)
 	page := min(c.page, max(0, (len(neighbors)-1)/rows))
 	first := page * rows
 	for j := first; j < min(first+rows, len(neighbors)); j++ {
@@ -607,9 +621,12 @@ func (c *client) guideMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle,
 		bodyFont.draw(dst, r.Min.X, y, "No riders within five steps.", mist)
 	}
 	if page > 0 || first+rows < len(neighbors) {
-		c.button(dst, box(r.Min.X, r.Max.Y-49, 59, 21), "« Prev", choice("page", page-1), page > 0, false)
-		c.button(dst, box(r.Max.X-59, r.Max.Y-49, 59, 21), "Next »", choice("page", page+1), first+rows < len(neighbors), false)
+		c.button(dst, box(r.Min.X, r.Max.Y-72, 59, 21), "« Prev", choice("page", page-1), page > 0, false)
+		c.button(dst, box(r.Max.X-59, r.Max.Y-72, 59, 21), "Next »", choice("page", page+1), first+rows < len(neighbors), false)
 	}
+	c.button(dst, box(r.Min.X, r.Max.Y-49, r.Dx()/2-2, 22), "Collection", named("catalog"), true, false)
+	_, _, lesson := p.NextLesson()
+	c.button(dst, box(r.Min.X+r.Dx()/2+2, r.Max.Y-49, r.Dx()/2-2, 22), "Learn moves", named("lessons"), lesson, lesson)
 	mapW := 52
 	w = (r.Dx() - mapW - 8) / 2
 	c.speedButton(dst, box(r.Min.X, r.Max.Y-25, w, 23))

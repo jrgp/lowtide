@@ -57,14 +57,13 @@ var (
 	Start    = Pos{0, 6, 12}
 	World    = maps()
 	Trainers = map[int]map[int]Trainer{
-		1: {0: {[]int{9, 5}, 4, 0, 65}},
-		3: {0: {[]int{2, 5}, 8, 0, 90}},
-		5: {0: {[]int{0, 7}, 12, 0, 115}},
-		7: {0: {[]int{1}, 6, 0, 70}, 1: {[]int{5, 6}, 8, 1, 210}},
-		8: {0: {[]int{2, 7}, 10, 0, 95}, 1: {[]int{7, 8}, 12, 2, 290}},
-		9: {0: {[]int{0, 4}, 14, 0, 130}, 1: {[]int{3, 4, 0}, 16, 3, 380}},
+		1: {0: {[]int{9, 13}, 4, 0, 65}},
+		3: {0: {[]int{2, 25}, 8, 0, 90}},
+		5: {0: {[]int{40, 7}, 12, 0, 115}},
+		7: {0: {[]int{1}, 6, 0, 70}, 1: {[]int{30, 6}, 8, 1, 210}},
+		8: {0: {[]int{2, 28}, 10, 0, 95}, 1: {[]int{7, 29}, 12, 2, 290}},
+		9: {0: {[]int{0, 42}, 14, 0, 130}, 1: {[]int{3, 45, 0}, 16, 3, 380}},
 	}
-	wild = map[int][]int{1: {9, 9, 5, 0, 1, 2}, 3: {5, 6, 7, 8, 1, 2}, 5: {3, 4, 7, 9, 0}}
 )
 
 func (m Map) Tile(x, y int) int {
@@ -124,7 +123,18 @@ func Encounter(p Pos) (int, int, bool) {
 		return 0, 0, false
 	}
 	lo, hi, _ := wildLevels(p.Map)
-	return pool[rand.IntN(len(pool))], lo + rand.IntN(hi-lo+1), true
+	total := 0
+	for _, slot := range pool {
+		total += slot.weight
+	}
+	roll := rand.IntN(total)
+	for _, slot := range pool {
+		if roll < slot.weight {
+			return slot.species, lo + rand.IntN(hi-lo+1), true
+		}
+		roll -= slot.weight
+	}
+	panic("invalid encounter weights")
 }
 
 func wildLevels(id int) (lo, hi int, ok bool) {

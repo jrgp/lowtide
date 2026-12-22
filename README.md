@@ -85,6 +85,13 @@ Choose **Appearance** during onboarding or under **Guide → Account**. Browse
 24 animated LPC looks and select **Wear this**. Your choice follows your Discord
 account, and existing riders keep their original look until they change it.
 
+**Guide → Collection** tracks 50 species. Catch a monster to reveal its
+habitats. New moves fill free slots automatically; when all four slots are
+filled, use **Guide → Learn moves** to replace one or decline. Each existing
+walkable brush route retains its original encounter chance and level range.
+Run `go run ./tools/contentreport` for the full roster, learnsets, move
+descriptions, and weighted encounter odds.
+
 - **Move** by holding the on-screen D-pad or using arrows/WASD. Use **Talk** or `E` beside a healer, clerk, trainer, or sign. `P` opens Party and `B` opens Bag. Use `Tab` and `Enter` to navigate the canvas menus; `Esc` goes back.
 - **Explore** Del Mar → Sunline → Key Largo → Sawgrass → Palmetto → Red Grade → Mesa Vista. Taller grass has wild monsters; deeper routes have higher levels. Look for each gym on the north side of town.
 - **Read the Pocket Atlas** from **Guide → Map** or press `M`. **Region** shows the routes, visited areas, and gym badges; tap a location for facilities and recommended levels. **Local** shows the actual terrain, your tile, and selectable facility and exit icons. Drag to pan after zooming, pinch or use `+`/`-` to zoom, and use **Center** to find yourself again. On a keyboard use arrows to select (pan when zoomed, or hold `Alt` to select), `C` to center, and `Esc` to close. The mouse wheel also zooms.

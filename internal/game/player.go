@@ -34,21 +34,39 @@ const (
 	ActDecline
 	_ // wire opcode reserved for the diagnostics probe
 	ActAppearance
+	ActLearn
 )
 
 type Monster struct {
 	ID, Species, Level, XP, HP int
 	PP                         [4]int
+	Learned                    [4]int      `json:",omitzero" msgpack:",omitempty"`
+	Pending                    uint64      `json:",omitempty" msgpack:",omitempty"`
+	Combat                     combatStats `json:",omitzero" msgpack:",omitempty"`
 }
 
-func (m Monster) MaxHP() int   { return Dex[m.Species].HP + 4*m.Level }
-func (m Monster) attack() int  { return Dex[m.Species].ATK + 2*m.Level }
-func (m Monster) defense() int { return Dex[m.Species].DEF + 2*m.Level }
-func (m Monster) speed() int   { return Dex[m.Species].Speed + 2*m.Level }
+func (m Monster) MaxHP() int { return Dex[m.Species].HP + 4*m.Level }
+func (m Monster) attack() int {
+	n := stage(Dex[m.Species].ATK+2*m.Level, m.Combat.Attack)
+	if m.Combat.Condition == Burn {
+		n = n * 3 / 4
+	}
+	return max(1, n)
+}
+func (m Monster) defense() int { return stage(Dex[m.Species].DEF+2*m.Level, m.Combat.Defense) }
+func (m Monster) speed() int   { return stage(Dex[m.Species].Speed+2*m.Level, m.Combat.Speed) }
 func (m Monster) Moves() []int {
 	var out []int
+	if m.Learned[0] != 0 {
+		for _, move := range m.Learned {
+			if move != 0 {
+				out = append(out, move-1)
+			}
+		}
+		return out
+	}
 	for _, l := range Dex[m.Species].Lessons {
-		if l.Level <= m.Level {
+		if l.Level <= m.Level && len(out) < len(m.PP) {
 			out = append(out, l.Move)
 		}
 	}
@@ -67,21 +85,21 @@ func createMonster(id, species, level int) Monster {
 	return m
 }
 func (m *Monster) Earn(xp int) bool {
+	m.materializeMoves()
 	old := m.Level
 	for m.Level < MaxLevel && xp > 0 {
 		gain := min(xp, m.NextXP()-m.XP)
 		xp -= gain
 		m.XP += gain
 		if m.XP == m.NextXP() {
-			oldMoves := len(m.Moves())
 			m.Level++
 			m.XP = 0
 			if m.HP > 0 {
 				m.HP += 4
 			}
-			for i, id := range m.Moves() {
-				if i >= oldMoves {
-					m.PP[i] = Moves[id].PP
+			for _, lesson := range Dex[m.Species].Lessons {
+				if lesson.Level == m.Level {
+					m.addLesson(lesson.Move)
 				}
 			}
 		}
@@ -112,6 +130,7 @@ type Player struct {
 	Bag            [3]int
 	Badges         [3]bool
 	Visits         uint64
+	Seen, Caught   uint64
 	// Respawn is where the player last stood when a nurse healed them. Nil means Start.
 	Respawn    *Pos `json:",omitempty"`
 	RespawnDir int  `json:",omitempty"`
@@ -149,6 +168,7 @@ func (p Player) Clone() Player {
 		b := *p.Battle
 		b.Foes = slices.Clone(b.Foes)
 		b.Log = slices.Clone(b.Log)
+		b.Hitters = slices.Clone(b.Hitters)
 		p.Battle = &b
 	}
 	return p
@@ -175,6 +195,7 @@ func (p *Player) Act(op, a, turn int, now time.Time) (Result, error) {
 			return reject("Choose a starter first.")
 		}
 		p.Party = append(p.Party, createMonster(p.NextID, a, 5))
+		p.recordCapture(a)
 		p.NextID++
 		return Result{Text: "Your journey starts here. Head east for wild monsters.", Sound: "select"}, nil
 	}
@@ -184,11 +205,28 @@ func (p *Player) Act(op, a, turn int, now time.Time) (Result, error) {
 		}
 		res, err := p.battleAction(op, a, now)
 		if err == nil {
+			if p.Battle == nil {
+				for i := range p.Party {
+					p.Party[i].Combat = combatStats{}
+				}
+			}
 			p.Turn++
 		}
 		return res, err
 	}
 	switch op {
+	case ActLearn:
+		m, id, ok := p.NextLesson()
+		if !ok || turn != p.Turn || a < 0 || a > len(m.PP) {
+			return reject("That move choice is no longer available.")
+		}
+		m.Pending &^= uint64(1) << id
+		p.Turn++
+		if a == len(m.PP) {
+			return Result{Text: "Kept the current moves.", Panel: "lessons", Sound: "select"}, nil
+		}
+		m.Learned[a], m.PP[a] = id+1, Moves[id].PP
+		return Result{Text: "Learned " + Moves[id].Name + ".", Panel: "lessons", Sound: "select"}, nil
 	case ActMove:
 		if a < 0 || a >= len(DX) {
 			return reject("Invalid direction.")
@@ -329,6 +367,7 @@ func (p *Player) startBattle(title string, wild bool, index int, t Trainer) {
 	for i, id := range t.Team {
 		b.Foes = append(b.Foes, createMonster(0, id, t.Level+i))
 	}
+	p.recordSeen(t.Team[0])
 	p.Battle = b
 }
 
@@ -350,6 +389,8 @@ func (p *Player) throwSnare(enemy Monster, item, roll int) (Result, bool) {
 		return Result{}, false
 	}
 	enemy.ID = p.NextID
+	enemy.Combat = combatStats{}
+	p.recordCapture(enemy.Species)
 	p.NextID++
 	name := Dex[enemy.Species].Name
 	if len(p.Party) < PartyMax {
@@ -370,7 +411,7 @@ func Damage(attacker, defender Monster, mv Move, variation int, crit bool) int {
 	return max(1, base*Effect[mv.Type][Dex[defender.Species].Type]*variation/10000)
 }
 
-var struggle = Move{"Struggle", Normal, 23, 100, 0}
+var struggle = Move{Name: "Struggle", Type: Normal, Power: 23, Aim: 100}
 
 func moveFor(m *Monster, slot int) (Move, bool) {
 	list := m.Moves()
@@ -392,7 +433,12 @@ func chooseMove(m, target *Monster) int {
 	best, score := 4, -1
 	for i := range m.Moves() {
 		if mv, ok := moveFor(m, i); ok {
-			s := Damage(*m, *target, mv, 93, false) * mv.Aim
+			s := 0
+			if mv.Power > 0 {
+				s = Damage(*m, *target, mv, 93, false) * mv.Aim
+			} else if mv.Effect == Heal && m.HP*3 < m.MaxHP() || mv.Effect == Sleep && target.Combat.Condition == Plain && rand.IntN(4) == 0 {
+				s = 10000
+			}
 			if s > score {
 				best, score = i, s
 			}
@@ -401,28 +447,57 @@ func chooseMove(m, target *Monster) int {
 	return best
 }
 
-func strike(m, target *Monster, slot, side int) (string, BattleBeat) {
+func strike(m, target *Monster, slot, side int) (line string, beat BattleBeat) {
 	mv, ok := moveFor(m, slot)
 	if !ok {
 		return "", BattleBeat{}
 	}
+	name := Dex[m.Species].Name
+	beat = BattleBeat{Kind: BeatStrike, Side: side, Monster: *target, Text: name + " used " + mv.Name + "."}
+	health := m.HP
+	defer func() {
+		if m.HP != health {
+			beat.SelfHP = m.HP // Recoil and poison cannot KO.
+		}
+	}()
+	status, asleep := conditionAction(m)
+	if asleep {
+		beat.Text, beat.Detail = name+" fell asleep.", status
+		return name + ": " + status, beat
+	}
+	if m.Combat.Condition == Burn || m.Combat.Condition == Poison {
+		defer func() {
+			m.Combat.Actions--
+			if m.Combat.Actions == 0 {
+				m.Combat.Condition = Plain
+			}
+		}()
+	}
 	if slot != 4 {
 		m.PP[slot]--
 	}
-	name := Dex[m.Species].Name
-	beat := BattleBeat{Kind: BeatStrike, Side: side, Monster: *target, Text: name + " used " + mv.Name + "."}
-	if rand.IntN(100) >= mv.Aim {
-		beat.Detail = "It missed!"
+	if rand.IntN(100) >= min(100, stage(mv.Aim, m.Combat.Aim)) {
+		beat.Detail = status + "It missed!"
 		return name + " missed with " + mv.Name + ".", beat
+	}
+	if mv.Power == 0 {
+		beat.Detail = status + applyTechnique(m, target, mv.Effect, 0, 0)
+		return beat.Text + " " + beat.Detail, beat
 	}
 	crit := rand.IntN(100) < 8
 	dmg := Damage(*m, *target, mv, 85+rand.IntN(16), crit)
 	target.HP = max(0, target.HP-dmg)
 	beat.Monster = *target
+	beat.Element = int(mv.Type) + 1
+	beat.Detail = status
 	result := fmt.Sprintf("%s used %s (%d damage).", name, mv.Name, dmg)
 	if crit {
 		result += " Critical!"
-		beat.Detail = "Critical hit! "
+		beat.Detail += "Critical hit! "
+	}
+	if detail := applyTechnique(m, target, mv.Effect, dmg, rand.IntN(100)); detail != "" {
+		beat.Detail += " " + detail
+		result += " " + detail
 	}
 	switch Effect[mv.Type][Dex[target.Species].Type] {
 	case 200:
@@ -490,7 +565,7 @@ func (p *Player) battleAction(op, a int, now time.Time) (Result, error) {
 		}
 		b.Log = nil
 		slot := chooseMove(enemy, m)
-		if m.speed() > enemy.speed() || (m.speed() == enemy.speed() && rand.IntN(2) == 0) {
+		if firstAttack(m, enemy, a, slot) {
 			hit(m, enemy, a, 1)
 			if enemy.HP > 0 {
 				hit(enemy, m, slot, 0)
@@ -570,12 +645,16 @@ func (p *Player) battleAction(op, a int, now time.Time) (Result, error) {
 				p.Badges[b.Badge-1] = true
 				text += " You earned the " + [...]string{"Water", "Grass", "Fire"}[b.Badge-1] + " badge!"
 			}
+			if _, _, pending := p.NextLesson(); pending {
+				text += " A move is ready to learn in Guide."
+			}
 			p.Battle = nil
 			if cue != "level" {
 				cue = "victory"
 			}
 			return Result{Text: text, Sound: cue, Beats: beats}, nil
 		}
+		p.recordSeen(b.Foes[b.Enemy].Species)
 		b.Log = append(b.Log, b.Title+" sent out "+Dex[b.Foes[b.Enemy].Species].Name+".")
 		beats = append(beats, BattleBeat{Kind: BeatSend, Side: 1, Monster: b.Foes[b.Enemy], Text: b.Log[len(b.Log)-1]})
 	}

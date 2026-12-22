@@ -15,19 +15,79 @@ type Move struct {
 	Name           string
 	Type           Element
 	Power, Aim, PP int
+	Effect         MoveEffect
+	Description    string
 }
 
+type MoveEffect uint8
+
+const (
+	Plain MoveEffect = iota
+	Burn
+	Poison
+	Sleep
+	Heal
+	Boost
+	Guard
+	Haste
+	Focus
+	Blur
+	Priority
+	Recoil
+	Drain
+)
+
 var Moves = [...]Move{
-	{"Bump", Normal, 26, 100, 25},
-	{"Scratch", Normal, 34, 96, 20},
-	{"Sparks", Fire, 38, 96, 16},
-	{"Backfire", Fire, 65, 87, 10},
-	{"Spout", Water, 38, 96, 16},
-	{"Torrent", Water, 65, 87, 10},
-	{"Burr Shot", Grass, 38, 96, 16},
-	{"Bramble", Grass, 65, 87, 10},
-	{"Side Swipe", Normal, 47, 94, 15},
-	{"Slam", Normal, 72, 81, 8},
+	{"Bump", Normal, 26, 100, 25, Plain, "A reliable nudge."},
+	{"Scratch", Normal, 34, 96, 20, Plain, "Rakes the target."},
+	{"Sparks", Fire, 38, 96, 16, Plain, "Scatters hot sparks."},
+	{"Backfire", Fire, 65, 87, 10, Plain, "A blast of trapped heat."},
+	{"Spout", Water, 38, 96, 16, Plain, "Fires a jet of water."},
+	{"Torrent", Water, 65, 87, 10, Plain, "Hits with a rushing wave."},
+	{"Burr Shot", Grass, 38, 96, 16, Plain, "Fires a sharp seed."},
+	{"Bramble", Grass, 65, 87, 10, Plain, "Lashes out with thorny vines."},
+	{"Side Swipe", Normal, 47, 94, 15, Plain, "A broad strike from the side."},
+	{"Slam", Normal, 72, 81, 8, Plain, "A heavy blow that can miss."},
+	{"Warm Snap", Fire, 31, 100, 24, Plain, "A small, reliable flame."},
+	{"Hotfoot", Fire, 42, 94, 16, Plain, "Scorches the ground underfoot."},
+	{"Singe", Fire, 35, 92, 12, Burn, "May burn, lowering the target's attack."},
+	{"Flash", Fire, 25, 100, 16, Priority, "Acts before ordinary attacks."},
+	{"Stoke", Fire, 0, 100, 12, Boost, "Raises the user's attack for this battle."},
+	{"Flare", Fire, 83, 73, 5, Plain, "A powerful, unpredictable flare."},
+	{"Cautery", Fire, 0, 100, 5, Heal, "Restores a quarter of the user's HP."},
+	{"Ash Cloud", Fire, 28, 94, 12, Blur, "Kicks up ash to lower the target's accuracy."},
+	{"Heat Crash", Fire, 78, 92, 7, Recoil, "A heavy hit that also hurts the user."},
+	{"Kiln", Fire, 57, 91, 10, Plain, "Bakes the air around the target."},
+	{"Spritz", Water, 31, 100, 24, Plain, "A small, reliable splash."},
+	{"Rip Curl", Water, 45, 98, 16, Plain, "Catches the target in a curling wave."},
+	{"Riptide", Water, 82, 74, 5, Plain, "A strong current that's tricky to aim."},
+	{"Skitter", Water, 25, 100, 16, Priority, "Skips across the surface to attack first."},
+	{"Shell Up", Water, 0, 100, 12, Guard, "Raises the user's defense for this battle."},
+	{"Breakwater", Water, 68, 87, 8, Plain, "Crashes over the target."},
+	{"Silt", Water, 29, 94, 12, Blur, "Clouds the target's vision."},
+	{"Soak", Water, 0, 100, 5, Heal, "Restores a quarter of the user's HP."},
+	{"Ebb", Water, 43, 95, 10, Drain, "Recovers half the damage dealt."},
+	{"Undertow", Water, 73, 89, 7, Recoil, "Pulls both fighters into a rough current."},
+	{"Seed Flick", Grass, 31, 100, 24, Plain, "A small, reliable seed toss."},
+	{"Root In", Grass, 0, 100, 12, Guard, "Raises the user's defense for this battle."},
+	{"Maulch", Grass, 49, 94, 14, Plain, "Hammers with a clump of packed roots."},
+	{"Switchgrass", Grass, 25, 100, 16, Priority, "A quick blade of grass that strikes first."},
+	{"Ivy Itch", Grass, 33, 94, 12, Poison, "May poison for three actions; poison cannot KO."},
+	{"Windfall", Grass, 84, 74, 5, Plain, "Drops a heavy branch, if it hits."},
+	{"Sap Tap", Grass, 44, 95, 10, Drain, "Recovers half the damage dealt."},
+	{"New Leaf", Grass, 0, 100, 5, Heal, "Restores a quarter of the user's HP."},
+	{"Drowse", Grass, 0, 75, 5, Sleep, "Puts the target to sleep for its next attack."},
+	{"Bristle", Grass, 56, 90, 12, Plain, "Drives in stiff bristles."},
+	{"Nip", Normal, 30, 100, 24, Plain, "A small, reliable bite."},
+	{"Rattle", Normal, 41, 96, 18, Plain, "Hits with a shaking tackle."},
+	{"Dropkick", Normal, 77, 89, 7, Recoil, "A hard kick with recoil."},
+	{"Quickstep", Normal, 25, 100, 16, Priority, "Darts in before ordinary attacks."},
+	{"Eyes Up", Normal, 0, 100, 12, Focus, "Raises the user's accuracy for this battle."},
+	{"Scamper", Normal, 0, 100, 12, Haste, "Raises the user's speed for this battle."},
+	{"Wallop", Normal, 85, 72, 5, Plain, "An enormous, inaccurate hit."},
+	{"Catch Breath", Normal, 0, 100, 5, Heal, "Restores a quarter of the user's HP."},
+	{"Feint", Normal, 38, 98, 12, Blur, "Distracts the target, lowering accuracy."},
+	{"Pounce", Normal, 53, 91, 12, Plain, "Springs into the target."},
 }
 
 type Lesson struct{ Level, Move int }
@@ -41,7 +101,7 @@ type Species struct {
 	Habitats            []string
 }
 
-var Dex = [...]Species{
+var legacyDex = [...]Species{
 	{"Smog", "A kiln gecko that basks on warm curbs.", Fire, 28, 15, 11, 14, 58, 9, []Lesson{{1, 0}, {1, 2}, {7, 1}, {12, 3}}, []string{"Sunline", "Red Grade"}},
 	{"Skim", "A skimboard-flat ray with a bright sail.", Water, 30, 13, 12, 13, 61, 9, []Lesson{{1, 0}, {1, 4}, {7, 8}, {12, 5}}, []string{"Sunline", "Sawgrass"}},
 	{"Burr", "A round quail in a jacket of hooked seeds.", Grass, 31, 12, 14, 12, 62, 9, []Lesson{{1, 0}, {1, 6}, {7, 1}, {12, 7}}, []string{"Sunline", "Sawgrass"}},

@@ -18,6 +18,8 @@ type BattleBeat struct {
 	Text, Detail string
 	Monster      Monster
 	Value        int
+	SelfHP       int `msgpack:",omitempty"`
+	Element      int `msgpack:",omitempty"`
 }
 
 func faintBeat(m Monster, side int) BattleBeat {

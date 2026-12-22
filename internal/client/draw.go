@@ -176,6 +176,13 @@ func (c *client) drawBattle(p *game.Player) {
 					x += 3 * math.Sin(k*72)
 					flash = .75 + .25*math.Sin(k*72)
 					c.itemIcon(dst, 3, int(x+24), int(y+17), 1)
+					if b.Element > 0 && b.Element <= len(game.Elements) {
+						tint := elemental(game.Element(b.Element - 1))
+						for j := range 3 {
+							offset := int(k*18) + j*7
+							rect(dst, box(int(x)+15+offset, int(y)+13+j*5, 5-j, 2), tint)
+						}
+					}
 				}
 			case b.Kind == game.BeatFaint && b.Side == i:
 				visible = k < .65
