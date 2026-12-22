@@ -1,6 +1,9 @@
 package server
 
 import (
+	"crypto/rand"
+	"log"
+	"slices"
 	"strings"
 	"time"
 
@@ -8,53 +11,168 @@ import (
 	"lowtide/internal/protocol"
 )
 
+const (
+	duelTurn   = 30 * time.Second
+	duelGrace  = 12 * time.Second
+	inviteLife = 22 * time.Second
+)
+
 type invitation struct {
-	from  int64
-	until time.Time
+	from, to *peer
+	id       int
+	until    time.Time
+}
+
+func (i *invitation) clear(reason string) {
+	for _, c := range []*peer{i.from, i.to} {
+		c.invite = nil
+		c.send(protocol.Message{Kind: protocol.Invite, Error: reason})
+	}
 }
 
 type match struct {
-	peers    [2]*peer
-	duel     *game.Duel
-	deadline time.Time
+	peers     [2]*peer
+	duel      *game.Duel
+	id        int
+	key       string
+	deadline  time.Time
+	away      [2]time.Time
+	grace     [2]time.Duration
+	remaining time.Duration
+	winner    int
+	reason    string
+	finishing bool
+	retry     time.Time
 }
 
-func (m *match) side(c *peer) int {
-	if c == m.peers[0] {
+func (m *match) side(id int64) int {
+	if id == m.peers[0].p.ID {
 		return 0
 	}
 	return 1
 }
 
-func (m *match) end(winner int, reason string) {
-	for i, c := range m.peers {
-		c.game = nil
-		c.p.Turn++
-		msg := reason
-		if winner == i {
-			msg += " You won the friendly duel."
-		} else if winner >= 0 {
-			msg += " Your opponent won the friendly duel."
-		}
-		var beats []game.BattleBeat
-		if reason == "" {
-			beats = m.duel.Beats(i)
-		}
-		c.state(&game.Result{Text: strings.TrimSpace(msg), Sound: "victory", Beats: beats})
+func (m *match) paused() bool {
+	return m.finishing || !m.away[0].IsZero() || !m.away[1].IsZero()
+}
+
+func (m *match) detach(c *peer, now time.Time) {
+	side := m.side(c.p.ID)
+	if !m.paused() {
+		m.remaining = max(0, m.deadline.Sub(now))
+	}
+	m.away[side] = now
+	if m.away[1-side].IsZero() {
+		m.peers[1-side].state(nil)
 	}
 }
 
-func (m *match) act(c *peer, i protocol.Intent, now time.Time) {
-	if i.Op == game.ActMove {
+func (s *Server) resumeDuel(c *peer, m *match, now time.Time) {
+	side := m.side(c.p.ID)
+	m.expire(s, now)
+	c.p = m.peers[side].p
+	if s.duels[c.p.ID] == nil {
 		return
 	}
-	if i.Turn != c.p.Turn {
-		c.send(protocol.Message{Kind: protocol.Error, Error: "That action is from an earlier turn."})
+	if m.away[side].IsZero() {
 		return
 	}
-	winner, advance, err := m.duel.Choose(m.side(c), i.Op, i.Arg)
+	m.grace[side] = max(0, m.grace[side]-now.Sub(m.away[side]))
+	m.away[side] = time.Time{}
+	m.peers[side], c.game = c, m
+	if !m.paused() {
+		m.deadline = now.Add(m.remaining)
+		m.peers[1-side].state(nil)
+	}
+}
+
+func (m *match) complete(s *Server, now time.Time, winner int, reason string) {
+	if !m.finishing {
+		m.finishing, m.winner, m.reason = true, winner, reason
+	}
+	if now.Before(m.retry) {
+		return
+	}
+	players := [2]game.Player{m.peers[0].p, m.peers[1].p}
+	for i := range players {
+		p := &players[i]
+		p.Turn++
+		p.Duels.Completed++
+		if m.winner == i {
+			p.Duels.Wins++
+		} else if m.winner >= 0 {
+			p.Duels.Losses++
+		}
+	}
+	if err := s.db.SaveDuel(m.key, players[0], players[1]); err != nil {
+		log.Printf("record duel %d: %v", m.id, err)
+		if m.retry.IsZero() {
+			for i, c := range m.peers {
+				if m.away[i].IsZero() {
+					c.state(&game.Result{Text: "Saving the duel result. Retrying…"})
+				}
+			}
+		}
+		m.retry = now.Add(time.Second)
+		return
+	}
+	for i, c := range m.peers {
+		delete(s.duels, c.p.ID)
+		c.p, c.dirty, c.game = players[i], false, nil
+		if m.away[i].IsZero() {
+			msg := m.reason
+			if m.winner == i {
+				msg += " You won the friendly duel."
+			} else if m.winner >= 0 {
+				msg += " Your opponent won the friendly duel."
+			}
+			var beats []game.BattleBeat
+			if m.reason == "" {
+				beats = m.duel.Beats(i)
+			}
+			c.state(&game.Result{Text: strings.TrimSpace(msg), Sound: "victory", Beats: beats})
+		}
+	}
+}
+
+func (m *match) expire(s *Server, now time.Time) bool {
+	if m.finishing {
+		m.complete(s, now, m.winner, m.reason)
+		return true
+	}
+	away := [2]bool{!m.away[0].IsZero(), !m.away[1].IsZero()}
+	for side, at := range m.away {
+		if away[side] && !now.Before(at.Add(m.grace[side])) {
+			winner := 1 - side
+			if away[winner] {
+				winner = -1
+			}
+			m.complete(s, now, winner, "Reconnect time expired.")
+			return true
+		}
+	}
+	if !m.paused() && !now.Before(m.deadline) {
+		m.complete(s, now, m.duel.TimedOut(), "Turn time expired.")
+		return true
+	}
+	return false
+}
+
+func (m *match) act(s *Server, c *peer, i protocol.Intent, now time.Time) {
+	if m.expire(s, now) {
+		return
+	}
+	if i.Match != m.id || i.Turn != c.p.Turn {
+		c.reject("That action belongs to an earlier duel or turn.")
+		return
+	}
+	if m.paused() && i.Op != game.ActFlee {
+		c.reject("Waiting for your opponent to reconnect.")
+		return
+	}
+	winner, advance, err := m.duel.Choose(m.side(c.p.ID), i.Op, i.Arg)
 	if err != nil {
-		c.send(protocol.Message{Kind: protocol.Error, Error: err.Error()})
+		c.reject(err.Error())
 		return
 	}
 	if winner >= 0 {
@@ -62,54 +180,77 @@ func (m *match) act(c *peer, i protocol.Intent, now time.Time) {
 		if i.Op == game.ActFlee {
 			reason = "Duel forfeited."
 		}
-		m.end(winner, reason)
+		m.complete(s, now, winner, reason)
 		return
 	}
 	if !advance {
 		c.state(nil)
 		return
 	}
-	m.deadline = now.Add(90 * time.Second)
+	m.deadline = now.Add(duelTurn)
 	for side, p := range m.peers {
 		p.p.Turn++
 		p.state(&game.Result{Beats: m.duel.Beats(side)})
 	}
 }
 
+func availableForDuel(c *peer) bool {
+	return c != nil && c.online() && c.p.Battle == nil && c.game == nil &&
+		slices.ContainsFunc(c.p.Party, func(m game.Monster) bool { return m.HP > 0 })
+}
+
+func canDuel(c, other *peer) bool {
+	return c != other && availableForDuel(c) && availableForDuel(other) && game.Nearby(c.p.Pos, other.p.Pos, 5)
+}
+
 func (s *Server) challenge(c *peer, i protocol.Intent, now time.Time) {
 	other := s.peers[int64(i.Arg)]
-	reject := func(text string) { c.send(protocol.Message{Kind: protocol.Error, Error: text}) }
-	if i.Op == game.ActDecline {
-		if c.invite.from == int64(i.Arg) {
-			c.invite = invitation{}
-			c.send(protocol.Message{Kind: protocol.Invite})
-		}
-		return
-	}
-	if other == nil || other == c || !game.Nearby(c.p.Pos, other.p.Pos, 5) ||
-		len(c.p.Party) == 0 || len(other.p.Party) == 0 || c.p.Battle != nil || other.p.Battle != nil || c.game != nil || other.game != nil {
-		reject("That trainer isn't nearby and available.")
-		return
-	}
+	invite := c.invite
 	switch i.Op {
+	case game.ActDecline, game.ActCancelInvite:
+		if invite == nil || i.Turn != invite.id ||
+			(i.Op == game.ActDecline && (invite.to != c || invite.from != other)) ||
+			(i.Op == game.ActCancelInvite && (invite.from != c || invite.to != other)) {
+			c.reject("That challenge is no longer available.")
+			return
+		}
+		reason := "Challenge declined."
+		if i.Op == game.ActCancelInvite {
+			reason = "Challenge canceled."
+		}
+		invite.clear(reason)
 	case game.ActChallenge:
-		if now.Before(c.nextInvite) || now.Before(other.invite.until) {
-			reject("Wait before sending another challenge.")
+		if !canDuel(c, other) {
+			c.reject("That trainer isn't nearby and available.")
 			return
 		}
-		c.nextInvite = now.Add(7 * time.Second)
-		other.invite = invitation{c.p.ID, now.Add(22 * time.Second)}
-		other.send(protocol.Message{Kind: protocol.Invite, From: &protocol.Avatar{ID: c.p.ID, Name: c.p.Name}})
-		c.state(&game.Result{Text: "Challenge sent to " + other.p.Name + "."})
+		if invite != nil || other.invite != nil || now.Before(c.nextInvite) || now.Before(other.inviteAfter) {
+			c.reject("Wait before sending another challenge.")
+			return
+		}
+		c.nextInvite, other.inviteAfter = now.Add(7*time.Second), now.Add(7*time.Second)
+		s.nextMatch++
+		invite = &invitation{from: c, to: other, id: s.nextMatch, until: now.Add(inviteLife)}
+		c.invite, other.invite = invite, invite
+		for _, rider := range []*peer{c, other} {
+			target := c
+			if rider == c {
+				target = other
+			}
+			challenge := &protocol.Challenge{Rider: target.presence(), ID: invite.id, Outgoing: rider == c, RemainingMS: inviteLife.Milliseconds()}
+			rider.send(protocol.Message{Kind: protocol.Invite, Challenge: challenge})
+		}
 	case game.ActAccept:
-		if c.invite.from != other.p.ID || !now.Before(c.invite.until) {
-			reject("That challenge is no longer available.")
+		if invite == nil || invite.to != c || invite.from != other || i.Turn != invite.id ||
+			!now.Before(invite.until) || !canDuel(c, other) {
+			c.reject("That challenge is no longer available.")
 			return
 		}
-		m := &match{peers: [2]*peer{c, other}, duel: game.NewDuel(c.p.Party, other.p.Party), deadline: now.Add(90 * time.Second)}
+		invite.clear("")
+		m := &match{peers: [2]*peer{c, other}, duel: game.NewDuel(c.p.Party, other.p.Party), id: invite.id,
+			key: rand.Text(), deadline: now.Add(duelTurn), grace: [2]time.Duration{duelGrace, duelGrace}}
 		for _, p := range m.peers {
-			p.invite = invitation{}
-			p.send(protocol.Message{Kind: protocol.Invite})
+			s.duels[p.p.ID] = m
 			p.game = m
 			p.p.Turn++
 			p.state(&game.Result{Sound: "encounter"})

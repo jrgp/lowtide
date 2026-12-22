@@ -35,6 +35,10 @@ const (
 	_ // wire opcode reserved for the diagnostics probe
 	ActAppearance
 	ActLearn
+	ActOnline
+	ActInteract
+	ActProfile
+	ActCancelInvite
 )
 
 type Monster struct {
@@ -116,7 +120,10 @@ type Battle struct {
 	Foes                  []Monster
 	Log                   []string
 	// Hitters are the IDs of party monsters that damaged the current foe; they share its XP.
-	Hitters []int `json:",omitempty"`
+	Hitters      []int `json:",omitempty"`
+	MatchID      int   `json:"-" msgpack:",omitempty"`
+	RemainingMS  int64 `json:"-" msgpack:",omitempty"`
+	OpponentAway bool  `json:"-" msgpack:",omitempty"`
 }
 
 type Player struct {
@@ -131,6 +138,7 @@ type Player struct {
 	Badges         [3]bool
 	Visits         uint64
 	Seen, Caught   uint64
+	Duels          DuelStats `json:",omitzero"`
 	// Respawn is where the player last stood when a nurse healed them. Nil means Start.
 	Respawn    *Pos `json:",omitempty"`
 	RespawnDir int  `json:",omitempty"`
@@ -343,6 +351,12 @@ func (p *Player) neighbor(role string) (int, *NPC) {
 		return best, &m.NPCs[best]
 	}
 	return -1, nil
+}
+
+// HasLocalInteraction gives existing NPCs and signs priority over nearby riders.
+func (p *Player) HasLocalInteraction() bool {
+	_, npc := p.neighbor("")
+	return npc != nil || World[p.Pos.Map].Tile(p.Pos.X+DX[p.Dir], p.Pos.Y+DY[p.Dir]) == SignTile
 }
 
 func (p *Player) firstHealthy(exclude int) int {

@@ -11,19 +11,7 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"lowtide/internal/game"
-	"lowtide/internal/protocol"
 )
-
-func (c *client) mergeAvatar(a protocol.Avatar, now time.Time) {
-	old, ok := c.actors[a.ID]
-	if ok && game.Nearby(a.Pos, old.Pos, 1) {
-		old = old.retarget(a.Pos, a.Dir, now, game.StepInterval)
-		old.Avatar = a
-		c.actors[a.ID] = old
-		return
-	}
-	c.actors[a.ID] = actor{Avatar: a}
-}
 
 func draw(dst, src *ebiten.Image, x, y, sx, sy float64) {
 	op := &ebiten.DrawImageOptions{}
@@ -65,6 +53,12 @@ func (c *client) Draw(screen *ebiten.Image) {
 				px, py := r.Min.X+t.x-smallFont.width(t.name)/2, r.Min.Y+t.y-smallFont.line()
 				smallFont.draw(ui, px+1, py+1, t.name, ink)
 				smallFont.draw(ui, px, py, t.name, paper)
+				if t.battling {
+					x := r.Min.X + t.x
+					badge := box(x-5, py-smallFont.line()-2, 10, smallFont.line()+2)
+					rect(ui, badge, ink)
+					smallFont.center(ui, badge, "!", gold)
+				}
 			}
 		}
 		if !c.ready(p) {

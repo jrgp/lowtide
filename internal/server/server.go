@@ -31,27 +31,32 @@ const (
 )
 
 type peer struct {
-	p           game.Player
-	session     []byte
-	expires     time.Time
-	cancel      context.CancelFunc
-	ws          *websocket.Conn
-	done        chan struct{}
-	in          chan request
-	out         chan []byte
-	head        request
-	nextStep    int64
-	move        protocol.MoveAck
-	moveChanged bool
-	dirty       bool
-	seen        bool
-	pos         game.Pos
-	dir         int
-	nearby      []protocol.Avatar
-	visits      uint64
-	game        *match
-	invite      invitation
-	nextInvite  time.Time
+	p               game.Player
+	session         []byte
+	expires         time.Time
+	cancel          context.CancelFunc
+	ws              *websocket.Conn
+	done            chan struct{}
+	in              chan request
+	out             chan []byte
+	head            request
+	nextStep        int64
+	move            protocol.MoveAck
+	moveChanged     bool
+	dirty           bool
+	seen            bool
+	pos             game.Pos
+	dir             int
+	nearby          []protocol.Avatar
+	visits          uint64
+	game            *match
+	invite          *invitation
+	nextInvite      time.Time
+	inviteAfter     time.Time
+	nextInteraction time.Time
+	nextRoster      time.Time
+	onlineCount     int
+	closing         bool
 }
 
 type Server struct {
@@ -61,14 +66,16 @@ type Server struct {
 	secure bool
 	oauth  oauth2.Config
 	// userURL is Discord's /users/@me; client bounds Discord requests.
-	userURL  string
-	client   *http.Client
-	mu       sync.Mutex
-	peers    map[int64]*peer
-	closed   bool
-	authMu   sync.Mutex
-	attempts map[string]attempt
-	limits   map[string]*rate.Limiter
+	userURL   string
+	client    *http.Client
+	mu        sync.Mutex
+	peers     map[int64]*peer
+	duels     map[int64]*match
+	nextMatch int
+	closed    bool
+	authMu    sync.Mutex
+	attempts  map[string]attempt
+	limits    map[string]*rate.Limiter
 	// authRate limits sign-in requests per address, with a burst of 10.
 	authRate     rate.Limit
 	trustedProxy net.IP
@@ -82,7 +89,7 @@ func New(db *storage.DB, static http.Handler, c Config) *Server {
 	}
 	return &Server{db: db, static: static, origin: c.PublicURL, secure: strings.HasPrefix(c.PublicURL, "https://"),
 		oauth: newOAuth(c), userURL: userURL, client: &http.Client{Timeout: 10 * time.Second},
-		peers: make(map[int64]*peer), attempts: make(map[string]attempt), limits: make(map[string]*rate.Limiter), authRate: rate.Every(3 * time.Second), trustedProxy: net.ParseIP(c.TrustedProxy)}
+		peers: make(map[int64]*peer), duels: make(map[int64]*match), attempts: make(map[string]attempt), limits: make(map[string]*rate.Limiter), authRate: rate.Every(3 * time.Second), trustedProxy: net.ParseIP(c.TrustedProxy)}
 }
 
 func (s *Server) Handler() http.Handler {
@@ -159,7 +166,7 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 	// requireSession has resolved the player from the session cookie; clients never name themselves.
 	signedIn := sessionFrom(r)
 	s.mu.Lock()
-	if s.closed || len(s.peers) >= maxPeers {
+	if s.closed || len(s.peers) >= maxPeers && s.peers[signedIn.PlayerID] == nil {
 		s.mu.Unlock()
 		reject(http.StatusServiceUnavailable, "World is full or shutting down")
 		return
@@ -173,6 +180,7 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 		// The newest connection wins. A phone that woke up or reopened the page must not
 		// wait for the server to notice its previous, possibly dead, connection.
 		ws := old.ws
+		old.closing = true
 		s.mu.Unlock()
 		log.Printf("rider %d reconnected from %s; closing the previous connection", p.ID, r.RemoteAddr)
 		if ws != nil {
@@ -203,6 +211,7 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithCancel(r.Context())
 	c := &peer{p: p, session: signedIn.hash, expires: signedIn.Expires, cancel: cancel, done: make(chan struct{}), in: make(chan request, 8), out: make(chan []byte, 24), dirty: true}
+	resuming := s.duels[p.ID]
 	s.peers[p.ID] = c
 	s.mu.Unlock()
 	defer close(c.done)
@@ -211,8 +220,11 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		if s.peers[p.ID] == c {
+			if c.invite != nil {
+				c.invite.clear("A rider disconnected.")
+			}
 			if c.game != nil {
-				c.game.end(1-c.game.side(c), "The other trainer disconnected.")
+				c.game.detach(c, time.Now())
 			}
 			s.flush(c)
 			delete(s.peers, p.ID)
@@ -227,7 +239,14 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 	defer ws.CloseNow()
 	ws.SetReadLimit(protocol.MaxIntent)
 	s.mu.Lock()
+	if s.closed || c.closing || ctx.Err() != nil {
+		s.mu.Unlock()
+		return
+	}
 	c.ws = ws
+	if resuming != nil {
+		s.resumeDuel(c, resuming, time.Now())
+	}
 	c.state(nil)
 	s.mu.Unlock()
 	go c.write(ctx, ws)
@@ -305,11 +324,17 @@ func (c *peer) send(m protocol.Message) {
 func (c *peer) state(result *game.Result) {
 	p := c.p
 	if m := c.game; m != nil {
-		side := m.side(c)
+		side := m.side(c.p.ID)
 		other := 1 - side
 		p.Party = m.duel.Parties[side]
-		p.Battle = &game.Battle{Duel: true, Waiting: m.duel.Waiting(side), Title: "Duel · " + m.peers[other].p.Name,
+		p.Battle = &game.Battle{Duel: true, MatchID: m.id, Waiting: m.paused() || m.duel.Waiting(side), Title: "Duel · " + m.peers[other].p.Name,
 			Active: m.duel.Active[side], Foes: []game.Monster{m.duel.Parties[other][m.duel.Active[other]]}, Log: m.duel.Log}
+		p.Battle.OpponentAway = !m.away[other].IsZero()
+		if p.Battle.OpponentAway {
+			p.Battle.RemainingMS = max(0, time.Until(m.away[other].Add(m.grace[other])).Milliseconds())
+		} else if !m.paused() {
+			p.Battle.RemainingMS = max(0, time.Until(m.deadline).Milliseconds())
+		}
 	}
 	c.send(protocol.Message{Kind: protocol.State, Player: &p, Result: result})
 }
@@ -320,13 +345,32 @@ func (s *Server) process(c *peer, i protocol.Intent, now time.Time) {
 		c.seen = false
 		return
 	}
-	if i.Op >= game.ActChallenge && i.Op <= game.ActDecline {
+	if i.Op >= game.ActChallenge && i.Op <= game.ActDecline || i.Op == game.ActCancelInvite {
 		s.challenge(c, i, now)
 		return
 	}
 	if c.game != nil {
-		c.game.act(c, i, now)
+		c.game.act(s, c, i, now)
 		return
+	}
+	if i.Match != 0 {
+		c.reject("That duel is no longer active.")
+		return
+	}
+	switch i.Op {
+	case game.ActOnline:
+		s.roster(c, now)
+		return
+	case game.ActInteract:
+		s.interact(c, s.peers[int64(i.Arg)], protocol.Interaction, now)
+		return
+	case game.ActProfile:
+		s.interact(c, s.peers[int64(i.Arg)], protocol.TrainerProfile, now)
+		return
+	case game.ActTalk:
+		if len(c.p.Party) != 0 && !c.battling() && s.talkRider(c, now) {
+			return
+		}
 	}
 	before := c.p
 	if i.Op != game.ActMove {
@@ -366,12 +410,16 @@ func (s *Server) flush(c *peer) {
 	}
 }
 
-func (s *Server) replicate() {
+func (s *Server) replicate(tick int64) {
 	var candidates [maxPeers]protocol.Avatar
-	n := 0
+	n, online := 0, 0
 	for _, c := range s.peers {
+		if !c.online() {
+			continue
+		}
+		online++
 		if len(c.p.Party) != 0 {
-			candidates[n] = protocol.Avatar{ID: c.p.ID, Name: c.p.Name, Pos: c.p.Pos, Dir: c.p.Dir, Appearance: c.p.Appearance}
+			candidates[n] = c.avatar()
 			n++
 		}
 	}
@@ -385,16 +433,20 @@ func (s *Server) replicate() {
 		return 0
 	})
 	var buf, changed [maxPeers]protocol.Avatar
+	var moved [maxPeers]protocol.AvatarStep
 	var left [maxPeers]int64
 	for _, c := range s.peers {
+		if !c.online() {
+			continue
+		}
 		view := buf[:0]
 		for _, a := range candidates[:n] {
-			if a.ID != c.p.ID && game.Nearby(a.Pos, c.p.Pos, 13) {
+			if a.ID != c.p.ID && a.Pos.Map == c.p.Pos.Map {
 				view = append(view, a)
 			}
 		}
 		reset := !c.seen || c.pos.Map != c.p.Pos.Map
-		updates, departed := changed[:0], left[:0]
+		updates, departed, steps := changed[:0], left[:0], moved[:0]
 		if reset {
 			updates = view
 		} else {
@@ -406,7 +458,11 @@ func (s *Server) replicate() {
 				}
 				if len(old) > 0 && old[0].ID == a.ID {
 					if old[0] != a {
-						updates = append(updates, a)
+						if old[0].Name == a.Name && old[0].Appearance == a.Appearance && old[0].Battling == a.Battling {
+							steps = append(steps, protocol.AvatarStep{ID: a.ID, X: a.Pos.X, Y: a.Pos.Y, Dir: a.Dir})
+						} else {
+							updates = append(updates, a)
+						}
 					}
 					old = old[1:]
 				} else {
@@ -417,12 +473,18 @@ func (s *Server) replicate() {
 				departed = append(departed, a.ID)
 			}
 		}
-		if !reset && !c.moveChanged && c.pos == c.p.Pos && c.dir == c.p.Dir && c.visits == c.p.Visits && len(updates) == 0 && len(departed) == 0 {
+		if !reset && !c.moveChanged && c.pos == c.p.Pos && c.dir == c.p.Dir && c.visits == c.p.Visits && c.onlineCount == online && len(updates)+len(steps)+len(departed) == 0 {
 			continue
 		}
 		c.pos, c.dir, c.seen = c.p.Pos, c.p.Dir, true
 		c.nearby = append(c.nearby[:0], view...)
-		packet := protocol.Message{Kind: protocol.World, Pos: &c.pos, Dir: c.dir, Nearby: updates, Left: departed, Reset: reset}
+		packet := protocol.Message{Kind: protocol.World, Pos: &c.pos, Dir: c.dir, Nearby: updates, Steps: steps, Left: departed, Reset: reset}
+		if len(updates)+len(steps) != 0 {
+			packet.Tick = tick
+		}
+		if reset || c.onlineCount != online {
+			packet.Online, c.onlineCount = online, online
+		}
 		if c.moveChanged {
 			packet.Move = &c.move
 			c.moveChanged = false
@@ -456,6 +518,7 @@ func (s *Server) Run(ctx context.Context) {
 				c.cancel()
 			}
 			clear(s.peers)
+			clear(s.duels)
 			s.mu.Unlock()
 			return
 		case <-save.C:
@@ -470,17 +533,23 @@ func (s *Server) Run(ctx context.Context) {
 			// Use the latest elapsed simulation slot, not the handler's jittery
 			// wall-clock time or a stale tick waiting behind a database commit.
 			slot := int64((max(scheduled.Sub(started), now.Sub(started)-tickInterval/2) + tickInterval/2) / tickInterval)
-			for _, c := range s.peers {
-				if c.game != nil && !now.Before(c.game.deadline) {
-					c.game.end(-1, "Duel ended due to inactivity.")
+			for id, m := range s.duels {
+				if id == m.peers[0].p.ID {
+					m.expire(s, now)
 				}
-				if c.invite.from != 0 && !now.Before(c.invite.until) {
-					c.invite = invitation{}
-					c.send(protocol.Message{Kind: protocol.Invite})
+			}
+			for _, c := range s.peers {
+				if !c.online() {
+					continue
 				}
 				s.processQueue(c, slot, now)
 			}
-			s.replicate()
+			for _, c := range s.peers {
+				if i := c.invite; i != nil && (!now.Before(i.until) || !canDuel(i.from, i.to)) {
+					i.clear("Challenge no longer available.")
+				}
+			}
+			s.replicate(slot)
 			s.mu.Unlock()
 		}
 	}

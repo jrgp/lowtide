@@ -328,6 +328,34 @@ func TestDuelBeatsUseEachRidersPerspective(t *testing.T) {
 		assert.Equal(t, 1-side, beats[0].Side)
 		assert.Equal(t, 1-side, beats[1].Side)
 	}
+
 	assert.Equal(t, a[0].MaxHP(), a[0].HP)
 	assert.Equal(t, b[0].MaxHP(), b[0].HP)
+}
+
+func TestDuelRequiresReplacementBeforeNextTurn(t *testing.T) {
+	a := createMonster(1, 0, 20)
+	lead, backup := createMonster(2, 2, 5), createMonster(3, 1, 5)
+	lead.HP = 1
+	// Force a guaranteed hit on a slower foe.
+	a.Learned[0] = 1
+	d := NewDuel([]Monster{a}, []Monster{lead, backup})
+	_, updated, err := d.Choose(0, ActAttack, 0)
+	require.NoError(t, err)
+	require.False(t, updated)
+	winner, updated, err := d.Choose(1, ActAttack, 0)
+	require.NoError(t, err)
+	assert.Equal(t, -1, winner)
+	assert.True(t, updated)
+	require.Zero(t, d.Parties[1][0].HP)
+	assert.True(t, d.Waiting(0))
+	assert.Equal(t, 0, d.TimedOut())
+	_, _, err = d.Choose(1, ActAttack, 0)
+	require.Error(t, err)
+	_, updated, err = d.Choose(1, ActSwitch, backup.ID)
+	require.NoError(t, err)
+	assert.True(t, updated)
+	assert.Equal(t, 1, d.Active[1])
+	assert.False(t, d.Waiting(0))
+	assert.Equal(t, -1, d.TimedOut())
 }

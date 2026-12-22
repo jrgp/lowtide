@@ -7,6 +7,10 @@ import (
 
 type duelChoice struct{ op, arg int }
 
+type DuelStats struct {
+	Wins, Losses, Completed int
+}
+
 type Duel struct {
 	Parties [2][]Monster
 	Active  [2]int
@@ -19,10 +23,26 @@ func NewDuel(a, b []Monster) *Duel {
 	d := &Duel{Parties: [2][]Monster{slices.Clone(a), slices.Clone(b)}, Log: []string{"Friendly duel. No progress or items are at stake."}}
 	for i := range d.Parties {
 		for j := range d.Parties[i] {
-			d.Parties[i][j].Heal()
+			d.Parties[i][j].Combat = combatStats{}
+		}
+		if first := slices.IndexFunc(d.Parties[i], func(m Monster) bool { return m.HP > 0 }); first >= 0 {
+			d.Active[i] = first
 		}
 	}
 	return d
+}
+
+// TimedOut returns the winner, or -1 if neither player acted and the duel is drawn.
+func (d *Duel) TimedOut() int {
+	for side := range d.Parties {
+		if d.Parties[side][d.Active[side]].HP == 0 {
+			return 1 - side
+		}
+		if d.choices[side].op != 0 {
+			return side
+		}
+	}
+	return -1
 }
 
 func (d *Duel) Waiting(side int) bool {

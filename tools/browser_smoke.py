@@ -268,6 +268,8 @@ class Game:
 
 def multiplayer(browser, url):
     a, b = Game(browser), Game(browser, mobile=False)
+    from movement_smoke import SOCKET_DELAY
+    b.page.add_init_script(f"({SOCKET_DELAY})({{rtt: 100, jitter: 35}})")
     map_requests = []
     a.page.on("request", lambda r: map_requests.append(r.url) if "/maps/atlas" in r.url or "/atlas" in r.url else None)
     a.launch(url)
@@ -289,11 +291,31 @@ def multiplayer(browser, url):
     a.page.bring_to_front()
     a.can_talk()
     a.tap(175, a.h-25)  # Guide
+    a.tap(185, 113)  # Online riders
+    a.message(lambda m: len(m.get("Riders", [])) == 2, "online rider list")
+    a.shot("online-mobile")
+    a.tap(193, 46)  # Back to Guide
     a.tap(100, 140)  # Nearby rider entry
-    b.message(lambda m: m.get("From", {}).get("ID") == one["ID"], "duel invite")
+    a.message(lambda m: m["Kind"] == 8 and m["Profile"]["ID"] == two["ID"], "rider interaction")
+    a.tap(100, 116)  # View trainer profile
+    a.message(lambda m: m["Kind"] == 9 and m["Profile"]["Caught"] == 1, "trainer profile")
+    a.shot("profile-mobile")
+    a.tap(193, 46)
+    a.tap(100, 147)  # Challenge to duel
+    b.message(lambda m: m.get("Challenge", {}).get("Rider", {}).get("ID") == one["ID"], "duel invite")
     b.page.bring_to_front()
+    b.color(b.layout()[0]-153, 126, GOLD, "accept duel button drawn")
     b.tap(b.layout()[0]-89, 134)
     a.player(lambda p: p.get("Battle", {}).get("Duel") if p.get("Battle") else False)
+    a.page.bring_to_front()
+    a.can_attack()
+    a.shot("duel-mobile")
+    a.tap(52, a.h-85)
+    a.player(lambda p: p.get("Battle", {}).get("Waiting") if p.get("Battle") else False)
+    b.page.bring_to_front()
+    b.color(b.layout()[0]-155, 115, GOLD, "desktop move enabled")
+    b.tap(b.layout()[0]-116, 128)
+    a.message(lambda m: m.get("Result", {}).get("Beats"), "both duel moves resolved")
     a.page.bring_to_front()
     a.can_attack()
     a.tap(144, a.h-17)  # Forfeit via the battle menu

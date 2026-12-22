@@ -88,6 +88,32 @@ func TestSessionsExpireAndRevoke(t *testing.T) {
 	assert.NoError(t, err, "ending sessions never removes the player")
 }
 
+func TestDuelResultIsAtomicAndIdempotent(t *testing.T) {
+	db, err := Open(filepath.Join(t.TempDir(), "world.db"))
+	require.NoError(t, err)
+	defer db.Close()
+	a, err := db.Load(login(t, db, Identity{ID: "1", Name: "Anna"}))
+	require.NoError(t, err)
+	b, err := db.Load(login(t, db, Identity{ID: "2", Name: "Ben"}))
+	require.NoError(t, err)
+	a.Duels = game.DuelStats{Wins: 1, Completed: 1}
+	b.Duels = game.DuelStats{Losses: 1, Completed: 1}
+	require.ErrorIs(t, db.SaveDuel("match", a, game.Player{ID: b.ID + 1}), sql.ErrNoRows)
+	reloaded, err := db.Load(a.ID)
+	require.NoError(t, err)
+	assert.Empty(t, reloaded.Duels)
+	require.NoError(t, db.SaveDuel("match", a, b), "the failed transaction must leave no ledger row")
+	a.Duels.Wins++
+	b.Duels.Losses++
+	require.NoError(t, db.SaveDuel("match", a, b))
+	reloaded, err = db.Load(a.ID)
+	require.NoError(t, err)
+	assert.Equal(t, game.DuelStats{Wins: 1, Completed: 1}, reloaded.Duels)
+	reloaded, err = db.Load(b.ID)
+	require.NoError(t, err)
+	assert.Equal(t, game.DuelStats{Losses: 1, Completed: 1}, reloaded.Duels)
+}
+
 func TestConcurrentLoginsCreateOnePlayer(t *testing.T) {
 	db, err := Open(filepath.Join(t.TempDir(), "world.db"))
 	require.NoError(t, err)

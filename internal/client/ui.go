@@ -133,7 +133,11 @@ func (c *client) interfaceAt(dst *ebiten.Image) {
 	}
 	status := w - 132
 	rect(dst, box(status, 10, 4, 4), dot)
-	smallFont.center(dst, box(status+8, 0, smallFont.width(c.connection), 24), c.connection, mist)
+	connection := c.connection
+	if c.wire != nil {
+		connection = fmt.Sprintf("Online: %d", c.online)
+	}
+	smallFont.draw(dst, status+8, (24-smallFont.line())/2, connection, mist)
 	if c.wire != nil && l.wide {
 		area := "The Coastal League"
 		if p != nil && len(p.Party) > 0 {
@@ -186,10 +190,17 @@ func (c *client) interfaceAt(dst *ebiten.Image) {
 		}
 	}
 	if c.invite != nil {
-		c.dialog(dst, "Duel challenge", c.invite.Name+" wants a friendly duel.", 1000)
+		i := c.invite
+		title := fmt.Sprintf("Duel challenge · %ds", secondsLeft(c.now, c.inviteUntil))
 		r := l.controls.Inset(6)
-		c.button(dst, box(r.Min.X, r.Min.Y+12, r.Dx(), 30), "Accept duel", action(game.ActAccept, int(c.invite.ID)), working, true)
-		c.button(dst, box(r.Min.X, r.Min.Y+48, r.Dx(), 30), "Decline", action(game.ActDecline, int(c.invite.ID)), working, false)
+		if i.Outgoing {
+			c.dialog(dst, title, "Waiting for "+i.Rider.Name+" to answer.", 1000)
+			c.button(dst, box(r.Min.X, r.Min.Y+12, r.Dx(), 30), "Cancel challenge", action(game.ActCancelInvite, int(i.Rider.ID)), working, false)
+		} else {
+			c.dialog(dst, title, i.Rider.Name+" wants a friendly duel.", 1000)
+			c.button(dst, box(r.Min.X, r.Min.Y+12, r.Dx(), 30), "Accept duel", action(game.ActAccept, int(i.Rider.ID)), working, true)
+			c.button(dst, box(r.Min.X, r.Min.Y+48, r.Dx(), 30), "Decline", action(game.ActDecline, int(i.Rider.ID)), working, false)
+		}
 		return
 	}
 	message := "Tall grass hides wild monsters."
@@ -205,6 +216,16 @@ func (c *client) interfaceAt(dst *ebiten.Image) {
 		}
 	} else {
 		c.dialog(dst, p.Name, message, 1000)
+	}
+	if dst == nil && working && c.panel == "" {
+		for _, t := range c.tags {
+			if a, ok := c.actors[t.id]; ok && game.Nearby(a.target, p.Pos, 5) {
+				r := box(l.scene.Min.X+t.x-13, l.scene.Min.Y+t.y-8, 26, 34).Intersect(l.scene)
+				if !r.Empty() {
+					c.input.buttons = append(c.input.buttons, button{r, action(game.ActInteract, int(t.id))})
+				}
+			}
+		}
 	}
 	c.overworldControls(dst, working)
 }
@@ -389,7 +410,9 @@ func (c *client) battleMenu(dst *ebiten.Image, p *game.Player, working bool) {
 	b := p.Battle
 	active := p.Party[b.Active]
 	message := "Choose your move."
-	if b.Waiting {
+	if b.OpponentAway {
+		message = "Opponent disconnected. Waiting to reconnect."
+	} else if b.Waiting {
 		message = "Waiting for the other trainer..."
 	} else if c.notice != "" {
 		message = c.notice
@@ -398,7 +421,12 @@ func (c *client) battleMenu(dst *ebiten.Image, p *game.Player, working bool) {
 	} else if len(b.Log) != 0 {
 		message = b.Log[len(b.Log)-1]
 	}
-	c.dialog(dst, b.Title, message, 1000)
+	title := b.Title
+	if b.Duel {
+		timer := fmt.Sprintf("%ds · ", secondsLeft(c.now, c.duelUntil))
+		title = timer + title
+	}
+	c.dialog(dst, title, message, 1000)
 	r := c.layout.controls.Inset(5)
 	sub := c.sub
 	if active.HP == 0 {
@@ -475,7 +503,9 @@ func (c *client) battleMenu(dst *ebiten.Image, p *game.Player, working bool) {
 		tab("Bag", named("items"), sub != "items")
 	}
 	tab("Swap", named("switch"), sub != "switch")
-	if b.Wild || b.Duel {
+	if b.Duel {
+		tab("Forfeit", action(game.ActFlee, 0), working)
+	} else if b.Wild {
 		tab("Run", action(game.ActFlee, 0), working)
 	}
 }
@@ -484,7 +514,7 @@ func (c *client) menu(dst *ebiten.Image, p *game.Player, working bool) {
 	r := c.layout.menu
 	panel(dst, r)
 	i := r.Inset(7)
-	title := map[string]string{"party": "Party", "storage": "Storage", "bag": "Bag", "shop": "Supply Shop", "guide": "Guide", "account": "Account", "catalog": "Collection", "lessons": "Learn moves"}[c.panel]
+	title := map[string]string{"party": "Party", "storage": "Storage", "bag": "Bag", "shop": "Supply Shop", "guide": "Guide", "account": "Account", "catalog": "Collection", "lessons": "Learn moves", "online": "Online riders", "rider": "Nearby rider", "profile": "Trainer profile"}[c.panel]
 	titleFont.center(dst, box(i.Min.X, i.Min.Y, titleFont.width(title), 23), title, gold)
 	c.button(dst, box(i.Max.X-49, i.Min.Y, 49, 23), "Back", named("back"), true, false)
 	y := i.Min.Y + 29
@@ -515,6 +545,10 @@ func (c *client) menu(dst *ebiten.Image, p *game.Player, working bool) {
 		c.catalog(dst, p, i, y)
 	case "lessons":
 		c.lessons(dst, p, i, y, working)
+	case "online":
+		c.onlineMenu(dst, i, y, working)
+	case "rider", "profile":
+		c.riderMenu(dst, i, y, working)
 	}
 }
 
@@ -602,6 +636,7 @@ func (c *client) guideMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle,
 	}
 	y += titleFont.line() + 6
 	titleFont.draw(dst, r.Min.X, y, "Nearby riders", gold)
+	c.button(dst, box(r.Max.X-88, y-3, 88, 21), fmt.Sprintf("Online (%d)", c.online), action(game.ActOnline, 0), working, false)
 	y += titleFont.line() + 3
 	var neighbors []protocol.Avatar
 	for id, a := range c.actors {
@@ -615,7 +650,7 @@ func (c *client) guideMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle,
 	first := page * rows
 	for j := first; j < min(first+rows, len(neighbors)); j++ {
 		a := neighbors[j]
-		c.button(dst, box(r.Min.X, y+(j-first)*23, r.Dx(), 22), "Duel "+a.Name, action(game.ActChallenge, int(a.ID)), working, false)
+		c.button(dst, box(r.Min.X, y+(j-first)*23, r.Dx(), 22), a.Name, action(game.ActInteract, int(a.ID)), working, false)
 	}
 	if len(neighbors) == 0 {
 		bodyFont.draw(dst, r.Min.X, y, "No riders within five steps.", mist)

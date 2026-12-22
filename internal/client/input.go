@@ -403,14 +403,20 @@ func (c *client) activate(cmd command) {
 	case "back":
 		if c.p.Battle != nil {
 			c.sub = "moves"
-		} else if c.panel == "account" || c.panel == "catalog" || c.panel == "lessons" {
+		} else if c.panel == "account" || c.panel == "catalog" || c.panel == "lessons" || c.panel == "online" {
 			c.panel = "guide"
+		} else if c.panel == "profile" {
+			c.panel = "rider"
 		} else if c.panel == "appearance" && len(c.p.Party) > 0 {
 			c.panel = "account"
 		} else if c.panel != "" {
 			c.panel = ""
 		} else if c.invite != nil {
-			c.send(game.ActDecline, int(c.invite.ID))
+			op := game.ActDecline
+			if c.invite.Outgoing {
+				op = game.ActCancelInvite
+			}
+			c.send(op, int(c.invite.Rider.ID))
 		} else {
 			c.notice = ""
 		}

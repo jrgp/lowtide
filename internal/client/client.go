@@ -50,7 +50,13 @@ type networkEvent struct {
 type client struct {
 	p                            *game.Player
 	view                         presentation
-	invite                       *protocol.Avatar
+	invite                       *protocol.Challenge
+	inviteUntil, duelUntil       time.Time
+	online                       int
+	riders                       []protocol.Presence
+	profile                      *protocol.Profile
+	remoteTick                   int64
+	remoteAt                     time.Time
 	revision                     string
 	wire                         *websocket.Conn
 	network                      chan networkEvent
@@ -75,7 +81,7 @@ type client struct {
 	playing                      *audio.Player
 	frame, world, ui             *ebiten.Image
 	scenes                       map[int]*scene
-	actors                       map[int64]actor
+	actors                       map[int64]remoteActor
 	move                         movement
 	diag                         diagnostics
 	sprites                      map[spriteSource]*ebiten.Image
@@ -90,7 +96,7 @@ func Run() error {
 	c := &client{
 		connection: "Connecting", selected: -1, sub: "moves", network: make(chan networkEvent, 32), resume: make(chan struct{}, 1), out: make(chan protocol.Intent, 8),
 		maps: make(map[int]game.Map), images: make(map[string]*ebiten.Image), pending: make(map[string]time.Time), sounds: make(map[string][]byte),
-		results: make(chan asset, 16), audio: audio.NewContext(22050), actors: make(map[int64]actor), scenes: make(map[int]*scene),
+		results: make(chan asset, 16), audio: audio.NewContext(22050), actors: make(map[int64]remoteActor), scenes: make(map[int]*scene),
 	}
 	doc := js.Global().Get("document")
 	canvas := doc.Call("querySelector", "canvas")
@@ -343,6 +349,17 @@ func (c *client) send(op, arg int) {
 	}
 	now := c.now
 	intent := protocol.Intent{Op: op, Arg: arg, Turn: c.p.Turn}
+	switch op {
+	case game.ActAccept, game.ActDecline, game.ActCancelInvite:
+		if c.invite == nil {
+			return
+		}
+		intent.Turn = c.invite.ID
+	case game.ActAttack, game.ActSwitch, game.ActFlee:
+		if b := c.p.Battle; b != nil && b.Duel {
+			intent.Match = b.MatchID
+		}
+	}
 	var dest game.Pos
 	if op == game.ActMove {
 		if !c.walkable() {
@@ -378,6 +395,9 @@ func (c *client) message(m protocol.Message) {
 		}
 		old := c.p
 		c.p = m.Player
+		if b := c.p.Battle; b != nil && b.Duel {
+			c.duelUntil = c.now.Add(time.Duration(b.RemainingMS) * time.Millisecond)
+		}
 		switch {
 		case old == nil || old.Pos.Map != c.p.Pos.Map || old.Battle != nil || len(old.Party) == 0:
 			c.move.reset(c.p.Pos, c.p.Dir)
@@ -417,11 +437,11 @@ func (c *client) message(m protocol.Message) {
 			return
 		}
 		if m.Reset {
-			for id, a := range c.actors {
-				if a.Pos.Map == m.Pos.Map {
-					delete(c.actors, id)
-				}
-			}
+			clear(c.actors)
+			c.remoteTick = 0
+		}
+		if m.Online != 0 {
+			c.online = m.Online
 		}
 		if c.p.Pos != *m.Pos || c.p.Dir != m.Dir || m.Visits != 0 && m.Visits != c.p.Visits {
 			old := c.p
@@ -448,8 +468,23 @@ func (c *client) message(m protocol.Message) {
 		} else if c.move.n == 0 && c.p.Battle == nil && (c.move.local.Pos != *m.Pos || c.move.local.Dir != m.Dir) {
 			c.move.reset(*m.Pos, m.Dir)
 		}
-		for _, a := range m.Nearby {
-			c.mergeAvatar(a, c.now)
+		if len(m.Nearby)+len(m.Steps) > 0 && m.Tick > c.remoteTick {
+			at := c.now.Add(75 * time.Millisecond)
+			if c.remoteTick != 0 {
+				at = c.remoteAt.Add(time.Duration(m.Tick-c.remoteTick) * 50 * time.Millisecond)
+				at = timeClamp(at, c.now, c.now.Add(125*time.Millisecond))
+			}
+			c.remoteTick, c.remoteAt = m.Tick, at
+			for _, a := range m.Nearby {
+				c.mergeAvatar(a, at)
+			}
+			for _, step := range m.Steps {
+				if a, ok := c.actors[step.ID]; ok {
+					next := a.Avatar
+					next.Pos.X, next.Pos.Y, next.Dir = step.X, step.Y, step.Dir
+					c.mergeAvatar(next, at)
+				}
+			}
 		}
 		for _, id := range m.Left {
 			delete(c.actors, id)
@@ -459,8 +494,26 @@ func (c *client) message(m protocol.Message) {
 		c.say(m.Error)
 	case protocol.Invite:
 		c.awaiting = time.Time{}
-		c.invite = m.From
+		c.invite = m.Challenge
+		if c.invite != nil {
+			c.inviteUntil = c.now.Add(time.Duration(c.invite.RemainingMS) * time.Millisecond)
+			c.panel = ""
+		}
+		if m.Error != "" {
+			c.say(m.Error)
+		}
 		c.closeAtlas()
+	case protocol.OnlineList:
+		c.awaiting = time.Time{}
+		c.notice = ""
+		c.riders, c.panel, c.page = m.Riders, "online", 0
+	case protocol.Interaction, protocol.TrainerProfile:
+		c.awaiting = time.Time{}
+		c.notice = ""
+		c.profile, c.panel = m.Profile, "rider"
+		if m.Kind == protocol.TrainerProfile {
+			c.panel = "profile"
+		}
 	case protocol.ProbeReply:
 		c.diag.reply(m.ProbeID, c.now)
 	}
@@ -479,6 +532,7 @@ func (c *client) Update() error {
 			c.move = movement{corrections: c.move.corrections}
 			c.diag.reconnect()
 			c.invite = nil
+			c.online, c.remoteTick, c.riders, c.profile = 0, 0, nil, nil
 			c.input.reset()
 			clear(c.actors)
 			c.p = nil
@@ -488,6 +542,11 @@ func (c *client) Update() error {
 			c.notice = ""
 		} else {
 			c.message(e.message)
+		}
+		for id, a := range c.actors {
+			if a.advance(c.now) {
+				c.actors[id] = a
+			}
 		}
 	}
 	for len(c.results) > 0 {

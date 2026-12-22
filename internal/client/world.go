@@ -3,6 +3,7 @@
 package client
 
 import (
+	"cmp"
 	"image"
 	"math"
 	"slices"
@@ -86,13 +87,19 @@ func (c *client) sprite(dst *ebiten.Image, sp scenery.Sprite, camX, camY, frame 
 	if x >= b.Max.X || y >= b.Max.Y || x+sp.Src.Dx() <= 0 || y+sp.Src.Dy() <= 0 {
 		return
 	}
+	if tile := c.spriteTile(sp, frame); tile != nil {
+		draw(dst, tile, float64(x), float64(y), 1, 1)
+	}
+}
+
+func (c *client) spriteTile(sp scenery.Sprite, frame int) *ebiten.Image {
 	src := spriteSource{sp.Sheet, sp.Src.Add(image.Pt(frame*sp.Src.Dx(), 0))}
 	tile := c.sprites[src]
 	if tile == nil {
 		img := c.images[sp.Sheet]
 		if img == nil {
 			c.load(sp.Sheet)
-			return
+			return nil
 		}
 		tile = img.SubImage(src.rect).(*ebiten.Image)
 		if c.sprites == nil {
@@ -100,13 +107,15 @@ func (c *client) sprite(dst *ebiten.Image, sp scenery.Sprite, camX, camY, frame 
 		}
 		c.sprites[src] = tile
 	}
-	draw(dst, tile, float64(x), float64(y), 1, 1)
+	return tile
 }
 
 // tag is a rider's name, drawn at interface resolution above their head.
 type tag struct {
-	x, y int
-	name string
+	id       int64
+	x, y     int
+	name     string
+	battling bool
 }
 
 // drawOverworld renders the map around the player into dst, which has twice the
@@ -165,15 +174,21 @@ func (c *client) drawOverworld(dst *ebiten.Image, p *game.Player, now time.Time)
 		}
 		objects = append(objects, sp)
 		if name != "" {
-			tags = append(tags, tag{(sp.X - camX + sp.Src.Dx()/2) / uiScale, (sp.Y - camY + 10) / uiScale, name})
+			tags = append(tags, tag{id, (sp.X - camX + sp.Src.Dx()/2) / uiScale, (sp.Y - camY + 10) / uiScale, name, a.Battling})
 		}
 	}
 	for id, a := range c.actors {
 		if a.Pos.Map == pos.Map {
-			add(id, a.Appearance, a.Name, a)
+			add(id, a.Appearance, a.Name, a.actor)
 		}
 	}
 	add(p.ID, p.Appearance, "", local)
+	slices.SortFunc(tags, func(a, b tag) int {
+		if a.y != b.y {
+			return a.y - b.y
+		}
+		return cmp.Compare(a.id, b.id)
+	})
 	slices.SortStableFunc(objects, func(a, b scenery.Sprite) int { return a.Depth - b.Depth })
 	for _, sp := range objects {
 		c.sprite(dst, sp, camX, camY, 0)

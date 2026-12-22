@@ -44,12 +44,22 @@ func TestTwoPlayersAndReconnect(t *testing.T) {
 	verifyStarter(next(t, an, protocol.State).Player, 0)
 	verifyStarter(next(t, bn, protocol.State).Player, 2)
 	send(t, an, game.ActMove, 2, 0)
+	var sawName bool
 	for {
 		m := next(t, bn, protocol.World)
-		if len(m.Nearby) > 0 && m.Nearby[0].Pos.X == game.Start.X+1 {
+		for _, avatar := range m.Nearby {
+			if avatar.ID == as.ID {
+				assert.Equal(t, "Ana Lopez", avatar.Name)
+				sawName = true
+			}
+		}
+		if len(m.Steps) > 0 && m.Steps[0].X == game.Start.X+1 || len(m.Nearby) > 0 && m.Nearby[0].Pos.X == game.Start.X+1 {
+			assert.True(t, sawName)
 			require.NotNil(t, m.Pos)
-			assert.Equal(t, as.ID, m.Nearby[0].ID)
-			assert.Equal(t, "Ana Lopez", m.Nearby[0].Name)
+			if len(m.Steps) > 0 {
+				assert.Equal(t, as.ID, m.Steps[0].ID)
+				assert.Equal(t, 2, m.Steps[0].Dir)
+			}
 			assert.Equal(t, game.Start, *m.Pos)
 			assert.Nil(t, m.Player, "other players' private state is never shared")
 			break
@@ -228,6 +238,14 @@ func TestNewestConnectionWins(t *testing.T) {
 			ids[a.ID] = true
 			view[a.ID] = a
 		}
+		for _, step := range m.Steps {
+			a, present := view[step.ID]
+			require.True(t, present, "a movement delta requires a previous snapshot")
+			assert.False(t, ids[step.ID], "duplicate avatar %d in one update", step.ID)
+			ids[step.ID] = true
+			a.Pos.X, a.Pos.Y, a.Dir = step.X, step.Y, step.Dir
+			view[step.ID] = a
+		}
 		for _, gone := range m.Left {
 			delete(view, gone)
 		}
@@ -282,14 +300,17 @@ func BenchmarkReplicate64Moving(b *testing.B) {
 		p.ID = int64(i + 1)
 		p.Pos = game.Pos{Map: 0, X: 6 + i%16, Y: 5 + i/16}
 		p.Party = []game.Monster{{HP: 30}}
-		s.peers[p.ID] = &peer{p: p, out: make(chan []byte, 1), cancel: func() {}}
+		s.peers[p.ID] = &peer{p: p, ws: &websocket.Conn{}, out: make(chan []byte, 1), cancel: func() {}}
 	}
 	b.ReportAllocs()
 	var wire, count int64
 	for i := 0; i < b.N; i++ {
-		p := s.peers[int64(1+i%64)]
-		p.p.Dir = (p.p.Dir + 1) % 4
-		s.replicate()
+		for rider := i % 3; rider < 64; rider += 3 {
+			p := s.peers[int64(rider+1)]
+			p.p.Pos.Y = 5 + rider/16 + (i/3)%2
+			p.p.Dir = 3 * ((i / 3) % 2)
+		}
+		s.replicate(int64(i + 1))
 		for _, p := range s.peers {
 			select {
 			case packet := <-p.out:

@@ -51,6 +51,9 @@ var migrations = []string{
 	);
 	CREATE INDEX sessions_player ON sessions(player_id);
 	CREATE INDEX sessions_expires ON sessions(expires);`,
+	`CREATE TABLE duel_results (
+		match_key TEXT PRIMARY KEY
+	) WITHOUT ROWID;`,
 }
 
 func setup(db *sql.DB) error {
@@ -163,11 +166,19 @@ func (db *DB) Load(id int64) (game.Player, error) {
 
 // Each player's complete state is committed in one SQLite statement.
 func (db *DB) Save(p game.Player) error {
+	return save(db.sql, p)
+}
+
+type playerWriter interface {
+	Exec(string, ...any) (sql.Result, error)
+}
+
+func save(writer playerWriter, p game.Player) error {
 	raw, err := json.Marshal(p)
 	if err != nil {
 		return err
 	}
-	result, err := db.sql.Exec("UPDATE players SET state=? WHERE id=?", string(raw), p.ID)
+	result, err := writer.Exec("UPDATE players SET state=? WHERE id=?", string(raw), p.ID)
 	if err != nil {
 		return err
 	}
@@ -176,6 +187,30 @@ func (db *DB) Save(p game.Player) error {
 		return sql.ErrNoRows
 	}
 	return err
+}
+
+// SaveDuel updates both players atomically; the match key makes completion retryable.
+func (db *DB) SaveDuel(key string, a, b game.Player) error {
+	tx, err := db.sql.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	inserted, err := tx.Exec("INSERT INTO duel_results(match_key) VALUES (?) ON CONFLICT DO NOTHING", key)
+	if err != nil {
+		return err
+	}
+	n, err := inserted.RowsAffected()
+	if err != nil || n == 0 {
+		return err
+	}
+	if err := save(tx, a); err != nil {
+		return err
+	}
+	if err := save(tx, b); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // Summary describes a saved player for administrators.

@@ -144,6 +144,8 @@ The smoke test writes screenshots in `build/` and also checks the public credits
 
 **Movement diagnostics:** turn them on under **Guide → Account → Diagnostics**, then return to the overworld. The overlay is off by default and shows FPS/TPS, WebSocket RTT and traffic, movement acknowledgments and rejections, pending inputs, corrections, server receipt-to-processing time, draw time, allocations, GC cycles and texture creation. `python tools/movement_smoke.py` exercises held touch under loopback, 50/100/200 ms simulated RTT, and jitter, and checks collision and reconnection. Set `LOWTIDE_SMOKE_HOST` to a local interface address to bind the test server there instead.
 
+**Online riders and friendly duels:** Guide → Online lists connected riders and their locations. Tap a nearby rider, talk when no NPC or sign takes precedence, or select a nearby rider in Guide to view a profile or challenge them. A challenge expires after 22 seconds. The turn limit is 30 seconds: if only one rider locked in a choice, that rider wins; no choices means a draw; missing a mandatory replacement forfeits. Disconnects pause the clock and each rider has up to 12 cumulative seconds to reconnect, including when switching devices. If both are away when grace expires, the duel is a draw. Restarting cancels unfinished duels. Your overworld party, inventory and progression are untouched, and completed results update both players' win/loss/completion records atomically.
+
 | Measurement | Result |
 |---|---:|
 | WASM, gzip transfer | 4.36 MB (18.17 MB uncompressed), including about 115 KB of fonts |
