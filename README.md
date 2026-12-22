@@ -3,10 +3,13 @@
 Lowtide is a multiplayer monster-collecting RPG you play in a web browser, sharing one
 world with everyone else on your server. You see other players walking the same towns and
 routes in real time, and you can check their trainer profiles or challenge them to a
-friendly duel. The world is an invented stretch of coast that borrows from California and
-Florida: beach towns, dune routes, sawgrass wetlands and a dry climb up into red-rock
-country. You pick a partner monster in Del Mar, catch and train a team on the road, and
-challenge the three gyms for their badges.
+friendly duel. There's a full single-player adventure alongside them: wild monsters to
+catch, a trainer waiting on each route, and three gyms whose leaders guard their badges.
+
+The world is an invented stretch of coast that borrows from California and Florida: beach
+towns, dune routes, sawgrass wetlands and a dry climb up into red-rock country. You pick a
+partner monster in Del Mar, catch and train a team on the road, and work your way through
+the gyms.
 
 It plays like a late-90s handheld RPG: a top-down tile world, turn-based battles,
 and a handful of menus. It's built for a phone held upright, and it also plays with a
