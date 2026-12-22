@@ -77,7 +77,12 @@ func (v *presentation) finish() {
 	s := v.steps[0]
 	if s.kind == battleBeat {
 		switch s.beat.Kind {
-		case game.BeatStrike, game.BeatHeal, game.BeatXP:
+		case game.BeatXP:
+			// Benched monsters that shared the XP aren't on screen; only their message shows.
+			if s.beat.Monster.ID == v.monsters[0].ID {
+				v.monsters[0] = s.beat.Monster
+			}
+		case game.BeatStrike, game.BeatHeal:
 			v.monsters[s.beat.Side] = s.beat.Monster
 		case game.BeatCapture:
 			if s.beat.Value > 0 {
@@ -176,7 +181,9 @@ func (v *presentation) posed(now time.Time) [2]game.Monster {
 		case game.BeatHeal:
 			m[side].HP += int(float64(b.Monster.HP-m[side].HP) * k)
 		case game.BeatXP:
-			m[side].Earn(int(float64(b.Value) * min(1, k/.8)))
+			if b.Monster.ID == m[0].ID {
+				m[0].Earn(int(float64(b.Value) * min(1, k/.8)))
+			}
 		}
 	}
 	return m

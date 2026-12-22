@@ -56,6 +56,31 @@ func TestVictoryPresentationKeepsOldSceneUntilAfterRewards(t *testing.T) {
 	assert.Nil(t, v.shown.Battle)
 }
 
+func TestSharedXPForBenchedMonstersLeavesTheActiveMonsterOnScreen(t *testing.T) {
+	old := battleView()
+	bench := game.Monster{ID: 2, Species: 1, Level: 4}
+	bench.Heal()
+	old.Party = append(old.Party, bench)
+	next := old.Clone()
+	next.Battle = nil
+	next.Party[0].Earn(19)
+	next.Party[1].Earn(19)
+	res := &game.Result{Sound: "victory", Text: "Victory!", Beats: []game.BattleBeat{
+		{Kind: game.BeatXP, Monster: next.Party[0], Value: 19, Text: "Smog earned 19 XP!"},
+		{Kind: game.BeatXP, Monster: next.Party[1], Value: 19, Text: "Skim earned 19 XP!"},
+	}}
+	var v presentation
+	require.True(t, v.plan(old, &next, res))
+	v.finish()
+	s, ok := v.current()
+	require.True(t, ok)
+	assert.Equal(t, "Skim earned 19 XP!", s.message(1))
+	v.start, v.duration = time.Now(), s.duration
+	assert.Equal(t, next.Party[0], v.posed(v.start.Add(v.duration))[0], "the bench XP doesn't replace the active monster")
+	v.finish()
+	assert.Equal(t, next.Party[0], v.monsters[0])
+}
+
 func TestDefeatAndMapTransitionKeepOldLocationUntilReveal(t *testing.T) {
 	old := battleView()
 	old.Pos = game.Pos{Map: 3, X: 11, Y: 15}

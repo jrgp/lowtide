@@ -249,6 +249,63 @@ func TestResolvedBattleBeats(t *testing.T) {
 	assert.Contains(t, result.Text, "+$14")
 }
 
+// Every conscious party monster that damaged a foe shares its XP; others get none.
+func TestXPIsSharedBetweenMonstersThatDamagedTheFoe(t *testing.T) {
+	now := time.Now()
+	p := NewPlayer()
+	// Bench monsters: 2 helps then faints, 3 helps and stays conscious, 4 never fights.
+	p.Party = []Monster{createMonster(1, 0, 20), createMonster(2, 1, 20), createMonster(3, 2, 20), createMonster(4, 0, 20)}
+	p.startBattle("Wild Pogo", true, -1, Trainer{Team: []int{9, 9}, Level: 30})
+	foe := &p.Battle.Foes[0]
+	foe.HP = foe.MaxHP()
+	attack := func(slot int) Result {
+		t.Helper()
+		for {
+			// The strong foe may knock out the attacker; keep it fighting.
+			p.Party[p.Battle.Active].HP = p.Party[p.Battle.Active].MaxHP()
+			before := foe.HP
+			res, err := p.Act(ActAttack, 0, p.Turn, now)
+			require.NoError(t, err)
+			if foe.HP < before || foe.HP == 0 {
+				return res
+			}
+		}
+	}
+	for _, i := range []int{1, 2} {
+		p.Party[p.Battle.Active].HP = p.Party[p.Battle.Active].MaxHP()
+		_, err := p.Act(ActSwitch, p.Party[i].ID, p.Turn, now)
+		require.NoError(t, err)
+		require.Equal(t, i, p.Battle.Active)
+		attack(0)
+		require.Positive(t, foe.HP, "the foe must survive the helpers")
+	}
+	assert.ElementsMatch(t, []int{2, 3}, p.Battle.Hitters)
+	p.Party[2].HP = p.Party[2].MaxHP()
+	_, err := p.Act(ActSwitch, p.Party[0].ID, p.Turn, now)
+	p.Party[1].HP = 0
+	require.NoError(t, err)
+	before := [4]int{}
+	for i, m := range p.Party {
+		before[i] = m.Level*1000 + m.XP
+	}
+	foe.HP = 1
+	res := attack(0)
+	var earned []int
+	for _, b := range res.Beats {
+		if b.Kind == BeatXP {
+			earned = append(earned, b.Monster.ID)
+			assert.Equal(t, (14+30*8+1)/2, b.Value, "two earners split the XP, rounding up")
+		}
+	}
+	assert.Equal(t, []int{1, 3}, earned, "the active monster first, then conscious helpers")
+	assert.Greater(t, p.Party[0].Level*1000+p.Party[0].XP, before[0])
+	assert.Equal(t, before[1], p.Party[1].Level*1000+p.Party[1].XP, "fainted helpers earn nothing")
+	assert.Greater(t, p.Party[2].Level*1000+p.Party[2].XP, before[2])
+	assert.Equal(t, before[3], p.Party[3].Level*1000+p.Party[3].XP, "monsters that never hit earn nothing")
+	require.NotNil(t, p.Battle, "a second foe follows")
+	assert.Empty(t, p.Battle.Hitters, "the next foe starts a fresh tally")
+}
+
 func TestDuelBeatsUseEachRidersPerspective(t *testing.T) {
 	a := []Monster{createMonster(1, 0, 8)}
 	b := []Monster{createMonster(1, 2, 5)}

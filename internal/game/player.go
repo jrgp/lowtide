@@ -94,6 +94,8 @@ type Battle struct {
 	Active, Enemy         int
 	Foes                  []Monster
 	Log                   []string
+	// Hitters are the IDs of party monsters that damaged the current foe; they share its XP.
+	Hitters []int `json:",omitempty"`
 }
 
 type Player struct {
@@ -422,6 +424,38 @@ func strike(m, target *Monster, slot, side int) (string, BattleBeat) {
 	return result, beat
 }
 
+// shareXP splits a defeated foe's XP evenly, rounding up, between the conscious party
+// monsters that damaged it, starting with the active one.
+func (p *Player) shareXP(xp int, cue *string) []BattleBeat {
+	b := p.Battle
+	earners := []int{b.Active}
+	for _, id := range b.Hitters {
+		if i := find(p.Party, id); i >= 0 && i != b.Active && p.Party[i].HP > 0 {
+			earners = append(earners, i)
+		}
+	}
+	share := (xp + len(earners) - 1) / len(earners)
+	enemy := Dex[b.Foes[b.Enemy].Species].Name
+	if len(earners) == 1 {
+		b.Log = append(b.Log, fmt.Sprintf("%s fainted. You earned %d XP.", enemy, share))
+	} else {
+		b.Log = append(b.Log, fmt.Sprintf("%s fainted. %d monsters shared %d XP.", enemy, len(earners), share*len(earners)))
+	}
+	var beats []BattleBeat
+	for _, i := range earners {
+		m := &p.Party[i]
+		reward := BattleBeat{Kind: BeatXP, Text: fmt.Sprintf("%s earned %d XP!", Dex[m.Species].Name, share), Value: share}
+		if m.Earn(share) {
+			b.Log = append(b.Log, fmt.Sprintf("%s reached level %d!", Dex[m.Species].Name, m.Level))
+			*cue = "level"
+			reward.Detail = b.Log[len(b.Log)-1]
+		}
+		reward.Monster = *m
+		beats = append(beats, reward)
+	}
+	return beats
+}
+
 func (p *Player) battleAction(op, a int, now time.Time) (Result, error) {
 	b := p.Battle
 	m, enemy := &p.Party[b.Active], &b.Foes[b.Enemy]
@@ -431,7 +465,11 @@ func (p *Player) battleAction(op, a int, now time.Time) (Result, error) {
 	cue := "attack"
 	var beats []BattleBeat
 	hit := func(attacker, target *Monster, slot, side int) {
+		before := target.HP
 		line, beat := strike(attacker, target, slot, side)
+		if side == 1 && target.HP < before && !slices.Contains(b.Hitters, attacker.ID) {
+			b.Hitters = append(b.Hitters, attacker.ID)
+		}
 		b.Log = append(b.Log, line)
 		beats = append(beats, beat)
 	}
@@ -504,17 +542,9 @@ func (p *Player) battleAction(op, a int, now time.Time) (Result, error) {
 		cue = "damage"
 	}
 	if enemy.HP == 0 {
-		xp := 14 + enemy.Level*8
 		beats = append(beats, faintBeat(*enemy, 1))
-		b.Log = append(b.Log, fmt.Sprintf("%s fainted. You earned %d XP.", Dex[enemy.Species].Name, xp))
-		reward := BattleBeat{Kind: BeatXP, Text: fmt.Sprintf("%s earned %d XP!", Dex[m.Species].Name, xp), Value: xp}
-		if m.Earn(xp) {
-			b.Log = append(b.Log, fmt.Sprintf("%s reached level %d!", Dex[m.Species].Name, m.Level))
-			cue = "level"
-			reward.Detail = b.Log[len(b.Log)-1]
-		}
-		reward.Monster = *m
-		beats = append(beats, reward)
+		beats = append(beats, p.shareXP(14+enemy.Level*8, &cue)...)
+		b.Hitters = nil
 		b.Enemy++
 		if b.Enemy == len(b.Foes) {
 			prize := b.Prize
