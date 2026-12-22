@@ -91,10 +91,16 @@ var DX = [...]int{0, -1, 1, 0}
 var DY = [...]int{1, 0, 0, -1}
 
 func Step(p Pos, dir int) (Pos, bool) {
-	if dir < 0 || dir >= len(DX) || p.Map < 0 || p.Map >= len(World) {
+	if p.Map < 0 || p.Map >= len(World) {
 		return p, false
 	}
-	m := World[p.Map]
+	return World[p.Map].Step(p, dir)
+}
+
+func (m Map) Step(p Pos, dir int) (Pos, bool) {
+	if dir < 0 || dir >= len(DX) {
+		return p, false
+	}
 	x, y := p.X+DX[dir], p.Y+DY[dir]
 	if !m.Passable(x, y) {
 		return p, false

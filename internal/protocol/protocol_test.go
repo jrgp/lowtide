@@ -11,14 +11,20 @@ import (
 )
 
 func TestIntent(t *testing.T) {
-	want := Intent{game.ActSwitch, 128, 5000}
-	raw, err := Encode(want)
+	for _, want := range []Intent{{Op: game.ActSwitch, Arg: 128, Turn: 5000},
+		{Op: game.ActMove, Arg: 2, Turn: 5000}, {Op: game.ActMove, Arg: 2, Seq: 300},
+		{Op: Probe, Arg: 6}} {
+		raw, err := Encode(want)
+		require.NoError(t, err)
+		got, err := Decode(raw)
+		require.NoError(t, err)
+		assert.Equal(t, want, got)
+	}
+	raw, err := Encode(Intent{Op: game.ActSwitch, Arg: 128, Turn: 5000})
 	require.NoError(t, err)
-	got, err := Decode(raw)
-	require.NoError(t, err)
-	assert.Equal(t, want, got)
 	for _, bad := range [][]byte{
 		nil, {0xdd, 0xff, 0xff, 0xff, 0xff}, {0x93, 1, 0xc0, 0}, {0x93, 44, 0, 0},
+		{0x94, byte(game.ActTalk), 0, 0, 1}, {0x94, byte(game.ActMove), 2, 0, 0},
 		{0x93, 1, 0, 0xff}, {0x93, 1, 0, 0xcf, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff},
 		append(bytes.Clone(raw), 0), append(bytes.Clone(raw), make([]byte, MaxIntent)...),
 	} {

@@ -26,30 +26,32 @@ import (
 
 const (
 	tickInterval = 50 * time.Millisecond
-	stepInterval = 150 * time.Millisecond
 	maxPeers     = 128
 	cookieName   = "lowtide_session"
 )
 
 type peer struct {
-	p          game.Player
-	session    []byte
-	expires    time.Time
-	cancel     context.CancelFunc
-	ws         *websocket.Conn
-	done       chan struct{}
-	in         chan protocol.Intent
-	out        chan []byte
-	lastMove   time.Time
-	dirty      bool
-	seen       bool
-	pos        game.Pos
-	dir        int
-	nearby     []protocol.Avatar
-	visits     uint64
-	game       *match
-	invite     invitation
-	nextInvite time.Time
+	p           game.Player
+	session     []byte
+	expires     time.Time
+	cancel      context.CancelFunc
+	ws          *websocket.Conn
+	done        chan struct{}
+	in          chan request
+	out         chan []byte
+	head        request
+	nextStep    int64
+	move        protocol.MoveAck
+	moveChanged bool
+	dirty       bool
+	seen        bool
+	pos         game.Pos
+	dir         int
+	nearby      []protocol.Avatar
+	visits      uint64
+	game        *match
+	invite      invitation
+	nextInvite  time.Time
 }
 
 type Server struct {
@@ -200,7 +202,7 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx, cancel := context.WithCancel(r.Context())
-	c := &peer{p: p, session: signedIn.hash, expires: signedIn.Expires, cancel: cancel, done: make(chan struct{}), in: make(chan protocol.Intent, 8), out: make(chan []byte, 24), dirty: true}
+	c := &peer{p: p, session: signedIn.hash, expires: signedIn.Expires, cancel: cancel, done: make(chan struct{}), in: make(chan request, 8), out: make(chan []byte, 24), dirty: true}
 	s.peers[p.ID] = c
 	s.mu.Unlock()
 	defer close(c.done)
@@ -247,8 +249,12 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 			c.send(protocol.Message{Kind: protocol.Error, Error: "Invalid gameplay packet."})
 			continue
 		}
+		if intent.Op == protocol.Probe {
+			c.send(protocol.Message{Kind: protocol.ProbeReply, ProbeID: intent.Arg})
+			continue
+		}
 		select {
-		case c.in <- intent:
+		case c.in <- request{intent, now}:
 		default:
 			ws.Close(websocket.StatusPolicyViolation, "Gameplay queue full")
 			return
@@ -322,9 +328,6 @@ func (s *Server) process(c *peer, i protocol.Intent, now time.Time) {
 		c.game.act(c, i, now)
 		return
 	}
-	if i.Op == game.ActMove && now.Sub(c.lastMove) < stepInterval {
-		return
-	}
 	before := c.p
 	if i.Op != game.ActMove {
 		before = c.p.Clone()
@@ -335,7 +338,6 @@ func (s *Server) process(c *peer, i protocol.Intent, now time.Time) {
 		return
 	}
 	if i.Op == game.ActMove {
-		c.lastMove = now
 		c.dirty = c.dirty || before.Pos != c.p.Pos || before.Dir != c.p.Dir
 		if c.p.Battle == nil && before.Visits == c.p.Visits {
 			return
@@ -415,12 +417,16 @@ func (s *Server) replicate() {
 				departed = append(departed, a.ID)
 			}
 		}
-		if !reset && c.pos == c.p.Pos && c.dir == c.p.Dir && c.visits == c.p.Visits && len(updates) == 0 && len(departed) == 0 {
+		if !reset && !c.moveChanged && c.pos == c.p.Pos && c.dir == c.p.Dir && c.visits == c.p.Visits && len(updates) == 0 && len(departed) == 0 {
 			continue
 		}
 		c.pos, c.dir, c.seen = c.p.Pos, c.p.Dir, true
 		c.nearby = append(c.nearby[:0], view...)
 		packet := protocol.Message{Kind: protocol.World, Pos: &c.pos, Dir: c.dir, Nearby: updates, Left: departed, Reset: reset}
+		if c.moveChanged {
+			packet.Move = &c.move
+			c.moveChanged = false
+		}
 		if reset || c.p.Visits != c.visits {
 			packet.Visits = c.p.Visits
 			c.visits = c.p.Visits
@@ -430,6 +436,7 @@ func (s *Server) replicate() {
 }
 
 func (s *Server) Run(ctx context.Context) {
+	started := time.Now()
 	tick := time.NewTicker(tickInterval)
 	save := time.NewTicker(5 * time.Second)
 	expire := time.NewTicker(time.Hour)
@@ -457,9 +464,12 @@ func (s *Server) Run(ctx context.Context) {
 				s.flush(c)
 			}
 			s.mu.Unlock()
-		case <-tick.C:
+		case scheduled := <-tick.C:
 			s.mu.Lock()
 			now := time.Now()
+			// Use the latest elapsed simulation slot, not the handler's jittery
+			// wall-clock time or a stale tick waiting behind a database commit.
+			slot := int64((max(scheduled.Sub(started), now.Sub(started)-tickInterval/2) + tickInterval/2) / tickInterval)
 			for _, c := range s.peers {
 				if c.game != nil && !now.Before(c.game.deadline) {
 					c.game.end(-1, "Duel ended due to inactivity.")
@@ -468,9 +478,7 @@ func (s *Server) Run(ctx context.Context) {
 					c.invite = invitation{}
 					c.send(protocol.Message{Kind: protocol.Invite})
 				}
-				for n := len(c.in); n > 0; n-- {
-					s.process(c, <-c.in, now)
-				}
+				s.processQueue(c, slot, now)
 			}
 			s.replicate()
 			s.mu.Unlock()

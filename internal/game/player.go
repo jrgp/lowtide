@@ -9,9 +9,10 @@ import (
 )
 
 const (
-	PartyMax   = 6
-	StorageMax = 120
-	MaxLevel   = 50
+	PartyMax     = 6
+	StorageMax   = 120
+	MaxLevel     = 50
+	StepInterval = 150 * time.Millisecond
 )
 
 const (

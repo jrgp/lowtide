@@ -333,6 +333,9 @@ func (c *client) activate(cmd command) {
 		// Navigating (rather than opening a window) works outside Safari's tap handlers.
 		js.Global().Get("location").Call("assign", "/credits")
 		return
+	case "diagnostics":
+		c.toggleDiagnostics()
+		return
 	case "logout":
 		if c.signingOut.Swap(true) {
 			return

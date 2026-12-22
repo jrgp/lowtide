@@ -11,18 +11,27 @@ import (
 
 const MaxIntent = 32
 
-type Intent struct{ Op, Arg, Turn int }
+const Probe = game.ActDecline + 1
 
-func Encode(i Intent) ([]byte, error) { return msgpack.Marshal([3]int{i.Op, i.Arg, i.Turn}) }
+// Seq is a connection-local movement sequence (zero for legacy movement).
+// Probe echoes Arg.
+type Intent struct{ Op, Arg, Turn, Seq int }
+
+func Encode(i Intent) ([]byte, error) {
+	if i.Seq != 0 {
+		return msgpack.Marshal([4]int{i.Op, i.Arg, i.Turn, i.Seq})
+	}
+	return msgpack.Marshal([3]int{i.Op, i.Arg, i.Turn})
+}
 
 func Decode(raw []byte) (Intent, error) {
 	bad := errors.New("invalid gameplay packet")
-	if len(raw) == 0 || len(raw) > MaxIntent || raw[0] != 0x93 {
+	if len(raw) == 0 || len(raw) > MaxIntent || raw[0] != 0x93 && raw[0] != 0x94 {
 		return Intent{}, bad
 	}
 	dec := msgpack.NewDecoder(bytes.NewReader(raw[1:]))
-	fields := [3]int{}
-	for i := range fields {
+	var fields [4]int
+	for i := range int(raw[0] - 0x90) {
 		code, err := dec.PeekCode()
 		if err != nil || !(code <= 0x7f || code >= 0xcc && code <= 0xd3) {
 			return Intent{}, bad
@@ -33,10 +42,13 @@ func Decode(raw []byte) (Intent, error) {
 		}
 		fields[i] = int(value)
 	}
-	if _, err := dec.PeekCode(); err != io.EOF || fields[0] < game.ActMove || fields[0] > game.ActDecline {
+	if _, err := dec.PeekCode(); err != io.EOF || fields[0] < game.ActMove || fields[0] > Probe {
 		return Intent{}, bad
 	}
-	return Intent{fields[0], fields[1], fields[2]}, nil
+	if raw[0] == 0x94 && (fields[0] != game.ActMove || fields[3] == 0) {
+		return Intent{}, bad
+	}
+	return Intent{fields[0], fields[1], fields[2], fields[3]}, nil
 }
 
 const (
@@ -47,7 +59,14 @@ const (
 	// Replaced is the last message on a connection superseded by the same rider
 	// connecting elsewhere; the client waits for the player instead of reconnecting.
 	Replaced
+	ProbeReply
 )
+
+type MoveAck struct {
+	Seq      int
+	Rejected int
+	ServerUS int64 // Time from WebSocket receipt through movement processing (includes tick wait).
+}
 
 type Avatar struct {
 	ID   int64
@@ -69,4 +88,6 @@ type Message struct {
 	Result   *game.Result
 	Error    string
 	From     *Avatar
+	Move     *MoveAck
+	ProbeID  int
 }

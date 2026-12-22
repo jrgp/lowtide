@@ -520,8 +520,12 @@ func PersonSheet(look int) string { return fmt.Sprintf("person-%d.png", look) }
 
 // PersonAt places a character whose feet rest on the tile at world pixels (x, y).
 func PersonAt(look, x, y, dir, frame int) Sprite {
+	return PersonFrame(PersonSheet(look), x, y, dir, frame)
+}
+
+func PersonFrame(sheet string, x, y, dir, frame int) Sprite {
 	row := personRow[clamp(dir, 0, 3)]
-	return Sprite{Sheet: PersonSheet(look), Src: image.Rect(frame*personSize, row*personSize, frame*personSize+personSize, row*personSize+personSize),
+	return Sprite{Sheet: sheet, Src: image.Rect(frame*personSize, row*personSize, frame*personSize+personSize, row*personSize+personSize),
 		X: x - (personSize-Tile)/2, Y: y + Tile - personSize + 2, Depth: y + Tile}
 }
 

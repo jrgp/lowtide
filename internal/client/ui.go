@@ -621,6 +621,12 @@ func (c *client) accountMenu(dst *ebiten.Image, p *game.Player, r image.Rectangl
 	}
 	field("Rider name", p.Name)
 	field("Discord account", cmp.Or(c.discord, "Unknown"))
+	diagnostics := "Diagnostics: off"
+	if c.diag.enabled.Load() {
+		diagnostics = "Diagnostics: on"
+	}
+	c.button(dst, box(r.Min.X, y, r.Dx(), 24), diagnostics, named("diagnostics"), true, false)
+	y += 28
 	text := "Your rider, monsters and badges are saved to this Discord account. Sign in with it on any device to continue."
 	bottom := r.Max.Y - 34 - c.menuNotice(dst, r)
 	bodyFont.paragraph(dst, box(r.Min.X, y, r.Dx(), max(0, bottom-30-y)), text, mist, 1000)

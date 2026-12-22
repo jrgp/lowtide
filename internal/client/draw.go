@@ -14,29 +14,15 @@ import (
 	"lowtide/internal/protocol"
 )
 
-type actor struct {
-	protocol.Avatar
-	fromX, fromY float64
-	start        time.Time
-}
-
-func (a actor) point(now time.Time) (float64, float64) {
-	k := min(1, max(0, now.Sub(a.start).Seconds()/.14))
-	return a.fromX + (float64(a.Pos.X)-a.fromX)*k, a.fromY + (float64(a.Pos.Y)-a.fromY)*k
-}
-
 func (c *client) mergeAvatar(a protocol.Avatar, now time.Time) {
 	old, ok := c.actors[a.ID]
-	if ok && old.Pos == a.Pos {
+	if ok && game.Nearby(a.Pos, old.Pos, 1) {
+		old = old.retarget(a.Pos, a.Dir, now, game.StepInterval)
 		old.Avatar = a
 		c.actors[a.ID] = old
 		return
 	}
-	x, y := float64(a.Pos.X), float64(a.Pos.Y)
-	if ok && game.Nearby(a.Pos, old.Pos, 1) {
-		x, y = old.point(now)
-	}
-	c.actors[a.ID] = actor{a, x, y, now}
+	c.actors[a.ID] = actor{Avatar: a}
 }
 
 func draw(dst, src *ebiten.Image, x, y, sx, sy float64) {
@@ -48,6 +34,10 @@ func draw(dst, src *ebiten.Image, x, y, sx, sy float64) {
 }
 
 func (c *client) Draw(screen *ebiten.Image) {
+	now := time.Now()
+	if c.diag.enabled.Load() {
+		defer c.diag.frame(now)
+	}
 	screen.Fill(deep)
 	b := c.layout.bounds
 	if c.ui == nil || c.ui.Bounds().Size() != b.Size() {
@@ -69,7 +59,7 @@ func (c *client) Draw(screen *ebiten.Image) {
 			// The overworld is drawn at screen resolution so LPC artwork keeps its full detail.
 			c.world = resize(c.world, r.Size().Mul(uiScale))
 			c.world.Fill(ink)
-			tags := c.drawOverworld(c.world, p)
+			tags := c.drawOverworld(c.world, p, now)
 			draw(screen, c.world, float64(r.Min.X*uiScale), float64(r.Min.Y*uiScale), 1, 1)
 			for _, t := range tags {
 				px, py := r.Min.X+t.x-smallFont.width(t.name)/2, r.Min.Y+t.y-smallFont.line()
@@ -102,6 +92,9 @@ func (c *client) Draw(screen *ebiten.Image) {
 		}
 	}
 	c.interfaceAt(ui)
+	if c.panel == "" {
+		c.diag.draw(ui, c.layout.scene)
+	}
 	draw(screen, ui, 0, 0, uiScale, uiScale)
 }
 

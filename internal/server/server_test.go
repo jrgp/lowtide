@@ -211,7 +211,7 @@ func TestNewestConnectionWins(t *testing.T) {
 	if raw, err := protocol.Encode(protocol.Intent{Op: game.ActMove, Arg: 2}); assert.NoError(t, err) {
 		old.Write(ctx, websocket.MessageBinary, raw)
 	}
-	time.Sleep(3 * stepInterval)
+	time.Sleep(3 * game.StepInterval)
 	send(t, replacement, game.ActResync, 0, 0)
 	assert.Equal(t, game.Start.X+1, next(t, replacement, protocol.State).Player.Pos.X)
 

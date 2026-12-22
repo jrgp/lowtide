@@ -24,6 +24,7 @@ import (
 	"github.com/vmihailenco/msgpack/v5"
 	"lowtide/internal/game"
 	"lowtide/internal/protocol"
+	"lowtide/internal/scenery"
 )
 
 var origin = js.Global().Get("location").Get("origin").String()
@@ -55,7 +56,7 @@ type client struct {
 	network                      chan networkEvent
 	resume                       chan struct{}
 	out                          chan protocol.Intent
-	awaiting, movedAt, noticeAt  time.Time
+	awaiting, noticeAt           time.Time
 	notice, panel, sub, sound    string
 	connection, connectionDetail string
 	discord                      string
@@ -75,6 +76,11 @@ type client struct {
 	frame, world, ui             *ebiten.Image
 	scenes                       map[int]*scene
 	actors                       map[int64]actor
+	move                         movement
+	diag                         diagnostics
+	sprites                      map[spriteSource]*ebiten.Image
+	objects                      []scenery.Sprite
+	tags                         []tag
 	layout                       layout
 	input                        controls
 	now                          time.Time
@@ -194,6 +200,12 @@ func (c *client) connected(wire *websocket.Conn) error {
 					cancel()
 					return
 				}
+				if c.diag.enabled.Load() {
+					c.diag.sent.Add(1)
+					if i.Op == game.ActMove {
+						c.diag.moves.Add(1)
+					}
+				}
 			}
 		}
 	}()
@@ -222,6 +234,9 @@ func (c *client) connected(wire *websocket.Conn) error {
 		}
 		if m.Kind == protocol.Replaced {
 			return errReplaced
+		}
+		if c.diag.enabled.Load() {
+			c.diag.received.Add(1)
 		}
 		select {
 		case c.network <- networkEvent{message: m}:
@@ -281,6 +296,7 @@ func (c *client) loaded(a asset) {
 	switch data := a.data.(type) {
 	case image.Image:
 		c.images[a.key] = ebiten.NewImageFromImage(data)
+		c.diag.textures++
 	case []byte:
 		c.sounds[a.key] = data
 	case game.Map:
@@ -326,15 +342,27 @@ func (c *client) send(op, arg int) {
 		return
 	}
 	now := c.now
+	intent := protocol.Intent{Op: op, Arg: arg, Turn: c.p.Turn}
+	var dest game.Pos
 	if op == game.ActMove {
-		if !c.walkable() || len(c.out) != 0 || now.Sub(c.movedAt) < 155*time.Millisecond {
+		if !c.walkable() {
 			return
 		}
-		c.movedAt = now
+		world, ok := c.maps[c.p.Pos.Map]
+		if !ok {
+			return
+		}
+		dest, ok = c.move.candidate(world, arg, now)
+		if !ok {
+			return
+		}
+		intent.Seq = c.move.seq + 1
 	}
 	select {
-	case c.out <- protocol.Intent{Op: op, Arg: arg, Turn: c.p.Turn}:
-		if op != game.ActMove {
+	case c.out <- intent:
+		if op == game.ActMove {
+			c.move.predict(dest, arg, now)
+		} else {
 			c.awaiting = now.Add(5 * time.Second)
 		}
 	default:
@@ -350,6 +378,17 @@ func (c *client) message(m protocol.Message) {
 		}
 		old := c.p
 		c.p = m.Player
+		switch {
+		case old == nil || old.Pos.Map != c.p.Pos.Map || old.Battle != nil || len(old.Party) == 0:
+			c.move.reset(c.p.Pos, c.p.Dir)
+		case c.p.Battle != nil:
+			if c.move.local.Pos == c.p.Pos {
+				c.move.n = 0 // Let the accepted final step finish under the encounter animation.
+			} else {
+				c.move.corrections++
+				c.move.reset(c.p.Pos, c.p.Dir)
+			}
+		}
 		c.awaiting = time.Time{}
 		if old == nil || (old.Battle == nil) != (c.p.Battle == nil) {
 			c.sub = "moves"
@@ -400,10 +439,18 @@ func (c *client) message(m protocol.Message) {
 				}
 			}
 		}
+		if m.Move != nil {
+			rejected := m.Move.Rejected > c.diag.rejected
+			c.diag.ack(*m.Move)
+			if c.p.Battle == nil {
+				c.move.reconcile(c.maps[m.Pos.Map], *m.Pos, m.Dir, *m.Move, c.now, rejected)
+			}
+		} else if c.move.n == 0 && c.p.Battle == nil && (c.move.local.Pos != *m.Pos || c.move.local.Dir != m.Dir) {
+			c.move.reset(*m.Pos, m.Dir)
+		}
 		for _, a := range m.Nearby {
 			c.mergeAvatar(a, c.now)
 		}
-		c.mergeAvatar(protocol.Avatar{ID: c.p.ID, Name: c.p.Name, Pos: c.p.Pos, Dir: c.p.Dir}, c.now)
 		for _, id := range m.Left {
 			delete(c.actors, id)
 		}
@@ -414,6 +461,8 @@ func (c *client) message(m protocol.Message) {
 		c.awaiting = time.Time{}
 		c.invite = m.From
 		c.closeAtlas()
+	case protocol.ProbeReply:
+		c.diag.reply(m.ProbeID, c.now)
 	}
 }
 
@@ -427,6 +476,8 @@ func (c *client) Update() error {
 				c.discord = s.discord
 			}
 			c.awaiting = time.Time{}
+			c.move = movement{corrections: c.move.corrections}
+			c.diag.reconnect()
 			c.invite = nil
 			c.input.reset()
 			clear(c.actors)
@@ -469,6 +520,7 @@ func (c *client) Update() error {
 		c.say("No reply. Try again.")
 	}
 	c.updateInput()
+	c.updateDiagnostics()
 	return nil
 }
 
