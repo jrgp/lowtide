@@ -1,0 +1,147 @@
+"""Capture the README screenshots from the compiled game.
+
+Runs the real server on a temporary database with the test-only fake Discord, seeds a
+mid-game save, and drives the real WASM client in Chromium at a phone-shaped viewport.
+The 480x1040 viewport maps the portrait canvas 1:1, so no pixel is resampled.
+
+Usage: python3 tools/readme_screenshots.py [OUTPUT_DIR]   (default docs/screenshots)
+"""
+import hashlib
+import io
+import json
+import re
+import sqlite3
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from PIL import Image
+from playwright.sync_api import sync_playwright
+
+import browser_smoke as smoke
+
+VIEWPORT = {"width": 480, "height": 1040}
+ROOT = Path(__file__).resolve().parent.parent
+MOVE_PP = [int(pp) for pp in re.findall(r'^\s*\{"[^"]+", \w+, \d+, \d+, (\d+),', (ROOT / "internal/game/content.go").read_text(), re.M)]
+BASE_HP = {0: 28, 1: 30, 2: 31} | {s[0]: s[4][0] for s in json.loads((ROOT / "internal/game/roster.json").read_text())}
+
+
+def monster(ident, species, level, moves, hp=None):
+    full = BASE_HP[species] + 4 * level
+    return {"ID": ident, "Species": species, "Level": level, "XP": level * 9, "HP": full if hp is None else hp,
+            "PP": [MOVE_PP[m] for m in moves] + [0] * (4 - len(moves)), "Learned": [m + 1 for m in moves] + [0] * (4 - len(moves))}
+
+
+def save(name, look, where, **extra):
+    m, x, y, facing = where
+    caught = [0, 1, 2, 13, 27, 15, 11]
+    party = [monster(1, 2, 16, [6, 7, 0, 1]), monster(2, 13, 14, [0, 4, 5]), monster(3, 0, 13, [0, 2, 3, 1])]
+    return {"Name": name, "Appearance": look, "Party": party, "NextID": 4, "Bag": [6, 2, 3], "Money": 860,
+            "Pos": {"Map": m, "X": x, "Y": y}, "Dir": facing, "Badges": [True, True, False], "Visits": 0b11111,
+            "Seen": sum(1 << s for s in caught + [7, 25, 26, 30]), "Caught": sum(1 << s for s in caught)} | extra
+
+
+def seed(game, url, db, state):
+    ctx = game.page.context
+    smoke.DISCORD.user = game.user
+    assert ctx.request.get(url + "/auth/discord/login").ok
+    token = next(c["value"] for c in ctx.cookies() if c["name"] == "lowtide_session")
+    digest = hashlib.sha256(bytes.fromhex(token)).digest()
+    with sqlite3.connect(db) as conn:
+        player = conn.execute("SELECT player_id FROM sessions WHERE token_hash=?", (digest,)).fetchone()[0]
+        conn.execute("UPDATE players SET state=? WHERE id=?", (json.dumps(state), player))
+
+
+def rider(browser, url, db, state):
+    g = smoke.Game(browser)
+    g.page.set_viewport_size(VIEWPORT)
+    if state is None:
+        g.launch(url)
+    else:
+        seed(g, url, db, state)
+        g.launch(url, signed_in=True)
+    return g
+
+
+def keep(g, out, name):
+    raw = g.page.screenshot()
+    img = Image.open(io.BytesIO(raw)).convert("RGB")
+    assert img.size == (VIEWPORT["width"], VIEWPORT["height"]), img.size
+    if img.getcolors(256):
+        img = img.quantize(colors=256, method=Image.Quantize.MAXCOVERAGE, dither=Image.Dither.NONE)
+        assert img.convert("RGB").tobytes() == Image.open(io.BytesIO(raw)).convert("RGB").tobytes()
+    img.save(out / f"{name}.png", optimize=True)
+    assert not g.errors, g.errors
+
+
+def main():
+    out = Path(sys.argv[1] if len(sys.argv) > 1 else ROOT / "docs/screenshots")
+    out.mkdir(parents=True, exist_ok=True)
+    smoke.DISCORD = smoke.FakeDiscord()
+    with TemporaryDirectory() as tmp, sync_playwright() as pw:
+        db = Path(tmp) / "game.db"
+        child, url = smoke.start(db, smoke.free_addr())
+        try:
+            browser = pw.chromium.launch()
+
+            g = rider(browser, url, db, save("Marisol", 32, (2, 20, 12, 3)))
+            g.can_talk()
+            g.page.wait_for_timeout(900)
+            keep(g, out, "key-largo")
+            g.page.context.close()
+
+            g = rider(browser, url, db, save("Marisol", 32, (3, 9, 8, 1)))
+            g.can_talk()
+            g.page.wait_for_timeout(900)
+            keep(g, out, "sawgrass")
+            g.page.context.close()
+
+            foe = monster(1, 27, 13, [0, 4], hp=41)
+            battle = {"Wild": True, "Title": "Wild Croak", "Trainer": -1, "Foes": [foe], "Log": ["Wild Croak challenges you!"]}
+            g = rider(browser, url, db, save("Marisol", 32, (3, 22, 6, 1), Battle=battle))
+            g.can_attack()
+            g.page.wait_for_timeout(1200)
+            keep(g, out, "battle")
+
+            g.page.context.close()
+
+            g = rider(browser, url, db, save("Marisol", 32, (4, 14, 12, 0)))
+            g.can_talk()
+            g.tap(175, g.h - 25)  # Guide
+            g.tap(184, g.h - 22)  # Map
+            g.color(15, 37, smoke.GOLD, "regional map")
+            g.page.wait_for_timeout(900)
+            keep(g, out, "atlas")
+            g.page.context.close()
+
+            g = rider(browser, url, db, None)
+            g.tap(64, g.h - 26)  # Appearance, during onboarding
+            y = 30 + (g.h - 150) // 2
+            for _ in range(13):
+                g.tap(204, y + 52)  # Next look
+            g.color(74, y + 114, smoke.GOLD, "appearance preview ready")
+            # The preview turns every 720 ms (internal/client/appearance.go); capture it facing the camera.
+            g.page.wait_for_function("Date.now() % 2880 < 120", polling=10)
+            keep(g, out, "appearance")
+            g.page.context.close()
+
+            a = rider(browser, url, db, save("Marisol", 32, (0, 10, 11, 2)))
+            b = rider(browser, url, db, save("Theo", 34, (0, 12, 11, 1), Badges=[True, False, False]))
+            b.can_talk()
+            a.can_talk()
+            b.page.bring_to_front()
+            b.tap(175, b.h - 25)  # Guide
+            b.tap(100, 140)  # Nearby rider
+            b.message(lambda m: m["Kind"] == 8, "rider interaction")
+            b.tap(100, 147)  # Challenge to duel
+            a.message(lambda m: m.get("Challenge"), "duel challenge")
+            a.page.bring_to_front()
+            a.page.wait_for_timeout(900)
+            keep(a, out, "duel-challenge")
+        finally:
+            smoke.stop(child)
+    print("Wrote", ", ".join(sorted(p.name for p in out.glob("*.png"))))
+
+
+if __name__ == "__main__":
+    main()

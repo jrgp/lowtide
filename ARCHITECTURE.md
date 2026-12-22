@@ -1,0 +1,679 @@
+# Lowtide architecture
+
+This document is for people who want to understand, change, build or host Lowtide. The game
+itself is described in [README.md](README.md).
+
+- [Overview](#overview)
+- [Repository layout](#repository-layout)
+- [Dependencies](#dependencies)
+- [Building](#building)
+- [Running and configuration](#running-and-configuration)
+- [Discord sign-in and sessions](#discord-sign-in-and-sessions)
+- [Persistence](#persistence)
+- [Server-authoritative simulation](#server-authoritative-simulation)
+- [Binary WebSocket protocol](#binary-websocket-protocol)
+- [Movement: prediction, reconciliation and interpolation](#movement-prediction-reconciliation-and-interpolation)
+- [Multiplayer](#multiplayer)
+- [Battles](#battles)
+- [World and content](#world-and-content)
+- [Client: rendering, input and presentation](#client-rendering-input-and-presentation)
+- [Assets](#assets)
+- [Testing and diagnostics](#testing-and-diagnostics)
+- [Deployment](#deployment)
+- [Security](#security)
+- [Performance](#performance)
+
+## Overview
+
+Lowtide is one Go server executable and one Go WebAssembly client. The server embeds the
+compiled client, its web files and all game art, so a release is a single binary plus a
+SQLite database file. No Node.js, Python or Go tooling is needed at runtime.
+
+```mermaid
+flowchart LR
+    subgraph Browser
+        Boot["index.html + boot.js<br/>(loads game.wasm)"]
+        Client["Go WASM client<br/>Ebitengine canvas"]
+    end
+    subgraph Server["lowtide (single Go process)"]
+        HTTP["Chi router<br/>sign-in, static files, maps"]
+        Socket["/play WebSocket<br/>per-connection reader/writer"]
+        Sim["20 Hz simulation loop<br/>(one mutex)"]
+        DB[(SQLite, WAL)]
+    end
+    Discord["Discord OAuth2<br/>(identify scope)"]
+
+    Boot --> Client
+    Client -- "HTTPS GET: assets, maps, session" --> HTTP
+    Client <-- "binary MessagePack" --> Socket
+    Socket --> Sim
+    Sim --> DB
+    HTTP --> DB
+    HTTP <-- "authorization code + PKCE" --> Discord
+```
+
+The server owns all gameplay state. Clients send small intents ("move left", "use move 2")
+and render whatever the server decides. The client predicts its own walking so movement
+feels immediate, and reconciles against the server's acknowledgments.
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `cmd/server` | Server entry point, flags, and the `players` and `link` admin commands |
+| `cmd/client` | WASM entry point (`client.Run`) |
+| `internal/game` | Rules and content: maps, collision, monsters, moves, combat, capture, progression, duels, the atlas, appearances. Shared by server and client. |
+| `internal/game/roster.json`, `appearances.json` | Data for species 10–49 and the 24 rider looks |
+| `internal/server` | HTTP routes, Discord OAuth2, sessions, WebSocket connections, simulation loop, replication, presence, duels |
+| `internal/protocol` | Wire format: intents and server messages |
+| `internal/storage` | SQLite schema, migrations, player load/save, sessions, duel results |
+| `internal/client` | Ebitengine client: networking, prediction, rendering, UI, atlas, presentation, diagnostics, fonts |
+| `internal/scenery` | Turns gameplay tiles into LPC sprites and layers. Visual only. |
+| `internal/web` | Embeds `internal/web/dist` into the server and serves it with caching |
+| `web/` | `index.html`, `boot.js` and `style.css` for the page that hosts the canvas |
+| `art/` | Third-party LPC artwork, licenses, manifests and generated credits ([art/README.md](art/README.md)) |
+| `tools/assetgen` | Pillow pipeline that produces every runtime sprite sheet, icon and sound |
+| `tools/*.py` | Browser smoke tests and screenshot capture (Playwright) |
+| `tools/contentreport`, `tools/scenepreview` | Go tools that print the roster and render whole maps |
+| `docs/screenshots` | README screenshots |
+
+## Dependencies
+
+Go modules are pinned in `go.mod`:
+
+| Module | Used for |
+|---|---|
+| `github.com/hajimehoshi/ebiten/v2` | Client rendering, input, audio and text |
+| `github.com/go-chi/chi/v5` | HTTP routing and middleware |
+| `github.com/coder/websocket` | WebSockets on both server and WASM client |
+| `github.com/vmihailenco/msgpack/v5` | Binary message encoding |
+| `modernc.org/sqlite` | Pure-Go SQLite driver (no cgo) |
+| `golang.org/x/oauth2` | Discord authorization code flow with PKCE |
+| `golang.org/x/time/rate` | Sign-in rate limits |
+| `github.com/joho/godotenv` | Optional `.env` file |
+| `golang.org/x/image` | Font loading for the client |
+| `github.com/stretchr/testify` | Test assertions |
+
+Asset generation uses Python 3 and Pillow (`tools/assetgen/requirements.txt`). Browser tests
+add Playwright and msgpack.
+
+## Building
+
+Install **Go 1.26**, **GNU Make**, **gzip**, and **Python 3 with Pillow**. If Pillow isn't
+installed, use a virtual environment:
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r tools/assetgen/requirements.txt
+make
+```
+
+| Command | What it does |
+|---|---|
+| `make` | Generates assets if needed, builds `internal/web/dist/game.wasm(.gz)`, and builds `build/lowtide` |
+| `make assets` | Regenerates `internal/web/dist/assets` from `art/` and `tools/assetgen` |
+| `make run` | Builds and runs on `ADDR` (default `127.0.0.1:8080`) with `DB` (default `lowtide.db`) |
+| `make test` | Builds everything, then runs `go test -race ./...` |
+| `make clean` | Removes `build/` and `internal/web/dist/`. Saves are not touched. |
+
+The first build fetches pinned Go modules. It never downloads art or sound. Run `make`
+before using `go test` or `go vet` directly, because the server embeds `internal/web/dist`.
+
+## Running and configuration
+
+### Environment variables
+
+Configuration comes from the environment, or from `.env` (`-env path` reads another file).
+Real environment variables win over the file. Copy `.env.example` to `.env`, which Git ignores.
+
+| Variable | Required | Meaning |
+|---|---|---|
+| `PUBLIC_URL` | yes | The exact address players open: scheme, host and optional port, no path. |
+| `DISCORD_CLIENT_ID` | yes | OAuth2 client ID from the Discord developer portal |
+| `DISCORD_CLIENT_SECRET` | yes | OAuth2 client secret |
+| `TRUSTED_PROXY` | no | IP address of a reverse proxy whose `X-Forwarded-For` should be trusted |
+| `DISCORD_URL` | tests only | Replaces `https://discord.com` so tests can use a fake Discord |
+
+The server refuses to start, explaining what is missing, if any required value is absent or
+malformed. It logs the Discord redirect URI at startup.
+
+`PUBLIC_URL` matters. The redirect URI is always `PUBLIC_URL/auth/discord/callback`. It is
+never derived from request headers. Browser `Origin` checks for the WebSocket and logout
+only accept this address. Open the game only at that address: another host name or port
+for the same computer won't keep you signed in. With an `https://` URL, cookies are marked
+`Secure`.
+
+### Server flags
+
+```text
+lowtide [-addr host:port] [-db lowtide.db] [-env .env]
+lowtide players [-db lowtide.db]
+lowtide link -player ID -discord DISCORD_USER_ID [-db lowtide.db]
+```
+
+The default address, `127.0.0.1:8080`, accepts connections from this computer only.
+
+### Discord application
+
+Lowtide has no guest mode. It needs a Discord application, but no bot, bot token, server
+installation or public web server.
+
+1. Create an application at <https://discord.com/developers/applications>.
+2. Open **OAuth2** in the application's settings.
+3. Copy the **Client ID**. Select **Reset Secret** and copy the **Client Secret**.
+4. Under **Redirects**, add the exact redirect URI `PUBLIC_URL/auth/discord/callback`. For
+   `PUBLIC_URL=http://10.0.0.176` that is `http://10.0.0.176/auth/discord/callback`.
+5. Fill in `.env`:
+
+   ```sh
+   PUBLIC_URL=http://10.0.0.176
+   DISCORD_CLIENT_ID=<client ID>
+   DISCORD_CLIENT_SECRET=<client secret>
+   ```
+
+6. Start Lowtide and open `PUBLIC_URL` on a phone or desktop browser.
+
+### Local development
+
+For a LAN address without a port, the server must listen on port 80. On Linux, allow the
+binary to bind low ports once after each build rather than running it as root:
+
+```sh
+make
+sudo setcap cap_net_bind_service=+ep build/lowtide
+./build/lowtide -addr :80 -db lowtide.db
+```
+
+`make run ADDR=:80` also works if the binary hasn't been rebuilt since `setcap`.
+Alternatively, put a port in `PUBLIC_URL` (for example `http://10.0.0.176:8080`, with the
+matching redirect URI in Discord) and run `make run ADDR=:8080`. Allow the port through
+the firewall if necessary.
+
+## Discord sign-in and sessions
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant S as Lowtide server
+    participant D as Discord
+    B->>S: GET /
+    S-->>B: sign-in page (no session)
+    B->>S: GET /auth/discord/login
+    S-->>B: 302 to Discord, sets lowtide_oauth cookie (state); PKCE verifier stays in server memory
+    B->>D: authorize (scope=identify)
+    D-->>B: 302 /auth/discord/callback?code&state
+    B->>S: GET /auth/discord/callback
+    S->>S: check state against cookie (single use, 10 min)
+    S->>D: exchange code + PKCE verifier (client secret in Basic auth)
+    D-->>S: access token
+    S->>D: GET /users/@me
+    D-->>S: id, username, global_name
+    S->>S: find or create player by Discord ID, store SHA-256 of a new session token
+    S-->>B: 302 /, sets HttpOnly lowtide_session cookie
+    B->>S: GET / (now serves the game)
+    B->>S: WebSocket /play (cookie + Origin checked)
+```
+
+- Lowtide asks Discord only for the `identify` scope. It doesn't see e-mail addresses or
+  servers. The access token is used once to read `/users/@me`, then discarded.
+- A player belongs to the Discord user ID, which never changes. Renaming the Discord
+  account, clearing cookies, switching devices or restarting the server keeps the same
+  rider. The first Discord display name (or user name) becomes the in-game name, limited
+  to 16 characters the game's fonts can draw.
+- Signing in creates a 30-day session. The browser keeps a random `HttpOnly`,
+  `SameSite=Lax` cookie, and the database stores only its SHA-256 hash. Expired sessions
+  are removed hourly, and any connection using an expired session is closed. Starting a
+  sign-in is rate-limited per client address (one every 3 seconds, burst of 10).
+- Without a session, `/` serves the sign-in page. Only `/credits` and the sign-in fonts
+  are public. The WASM client, art, maps, `/auth/session` and `/play` return 401.
+- **Guide → Account → Log out** posts to `/auth/logout` (Origin-checked). That revokes the
+  session, saves and closes that browser's connection, and clears the cookie. The rider is
+  never deleted.
+- Each rider has one active connection. A new connection for the same player sends the old
+  one a `Replaced` message, closes it, waits for it to save, then loads the player. The old
+  client shows **Play here** instead of reconnecting automatically, so two devices don't
+  keep taking the rider from each other.
+
+### Riders from before Discord sign-in
+
+Schema version 2 rebuilt the `players` table with a unique `discord_id` and kept every
+rider. Riders created with anonymous browser cookies can't be played until they are linked.
+Stop the server, find the rider, and link it to your Discord user ID. (In Discord, turn on
+**Developer Mode** under **Advanced**, then right-click or long-press your name and select
+**Copy User ID**.)
+
+```sh
+./build/lowtide players -db lowtide.db
+./build/lowtide link -db lowtide.db -player 4 -discord 80351110224678912
+```
+
+Linking only attaches a rider that has no Discord account. If the Discord account has
+already signed in and got a new rider, linking still works as long as that rider hasn't
+chosen a starter. The empty rider is unlinked, not deleted. Sign in again afterwards.
+
+## Persistence
+
+`internal/storage` uses one SQLite file with `journal_mode=WAL`, `synchronous=NORMAL`,
+`busy_timeout=5000` and foreign keys, through a single connection.
+
+| Table | Columns | Purpose |
+|---|---|---|
+| `players` | `id`, `discord_id` (unique), `discord_name`, `state` | One row per rider. `state` is the JSON-encoded `game.Player`. |
+| `sessions` | `token_hash`, `player_id`, `expires` | Hashed session tokens |
+| `duel_results` | `match_key` | Ledger of completed duels, so results are recorded once |
+
+`PRAGMA user_version` holds the schema version. `migrations[i]` in `storage.go` upgrades
+version `i` to `i+1` on open. Released migrations are never edited.
+
+| Version | Change |
+|---|---|
+| 1 | `players` keyed by an anonymous token |
+| 2 | Discord accounts: rebuild `players` with `discord_id`, add `sessions` |
+| 3 | `duel_results` |
+
+Most features add fields to the player JSON rather than columns. New fields use zero values
+that keep old saves valid. For example, `Appearance` 0 means the original look derived
+from the player ID, and missing `Seen`/`Caught` bits and learned moves are backfilled when
+a player loads.
+
+When saves happen:
+
+- Each important action (starter, catches, purchases, battle results, badges, appearance,
+  move lessons) is saved immediately. If the write fails, the action is rolled back and
+  the player sees an error.
+- Movement only marks the player dirty. Dirty players are saved every 5 seconds, on
+  disconnect and on graceful shutdown. First visits to a location are saved when entering it.
+- A finished duel updates both players' stats in one transaction that also inserts the
+  match key into `duel_results`. A retried save of the same match is a no-op.
+
+Back up the database with SQLite's backup tooling, or copy it after stopping the server
+cleanly.
+
+## Server-authoritative simulation
+
+`Server.Run` is a 20 Hz loop (50 ms ticks) holding one mutex for all world state. Each tick:
+
+1. Expire duel turn deadlines and reconnect grace periods.
+2. Process each connection's queued intents (`processQueue`).
+3. Cancel invitations that expired or whose riders became unavailable.
+4. Replicate positions to other riders (`replicate`).
+
+Each WebSocket has a reader goroutine that decodes intents and puts them on a bounded
+queue (8). It drops the connection if a client exceeds 16 intents per second. A writer
+goroutine drains a bounded outbound queue (24 messages). A slow client whose queue fills
+is disconnected rather than blocking the world. The writer pings every 20 seconds.
+
+A rider moves at most one tile every three ticks (150 ms, `game.StepInterval`). A movement
+intent that arrives slightly early waits at the head of the queue for its tick instead of
+being dropped. Later intents can't overtake it. All rules run on the server through
+`game.Player.Act`: collision, encounters (19% per step in tall grass), NPC interactions,
+shops, healing and battles. Up to 128 riders can be connected.
+
+## Binary WebSocket protocol
+
+Messages are MessagePack (`internal/protocol`).
+
+**Client → server intents** are fixed arrays of non-negative integers, at most 32 bytes:
+
+| Form | Meaning |
+|---|---|
+| `[op, arg, turn]` | Most actions. `turn` must match `Player.Turn`, which rejects stale or replayed actions. |
+| `[ActMove, dir, turn, seq]` | Movement with a connection-local sequence number for acknowledgments |
+| `[ActAttack/ActSwitch/ActFlee, arg, turn, match]` | Duel actions bound to a duel ID |
+
+Opcodes are the `Act*` constants in `internal/game/player.go`, and their numbers are part of
+the wire format. Opcode 17 is the diagnostics `Probe`, which the reader answers directly.
+Anything malformed is rejected with an error message. Frames over the read limit close the
+connection.
+
+**Server → client messages** are maps with a `Kind`:
+
+| Kind | Sent when | Contents |
+|---|---|---|
+| `State` | After actions, battle turns, resyncs | The player's own full state, and optional `Result` (text, sound, battle beats) |
+| `World` | Replication, at most once per tick per client | Own position and facing, movement ack, other riders, online count |
+| `Error` | Rejected action | Message text |
+| `Invite` | Duel challenge sent, received, canceled or expired | Challenger summary, invitation ID, time left |
+| `Replaced` | The rider connected elsewhere | Nothing. The client pauses. |
+| `ProbeReply` | Diagnostics round trip | Probe ID |
+| `OnlineList` | **Guide → Online** | Name, look, badge count and map for each connected rider |
+| `Interaction`, `TrainerProfile` | Tapping or talking to a nearby rider | Public profile: name, look, badges, collection count, duel record |
+
+Other riders are never sent another player's party, inventory, Discord ID or session.
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant R as Reader goroutine
+    participant L as Simulation loop (20 Hz)
+    participant W as Writer goroutine
+    C->>R: [ActMove, left, turn, seq=41]
+    R->>L: bounded queue
+    Note over C: draws the step immediately (prediction)
+    L->>L: wait for tick slot, validate collision, encounters, exits
+    L->>W: World {Pos, Dir, Move{Seq:41, Rejected}}
+    W->>C: binary frame
+    Note over C: drops acknowledged inputs, replays the rest if needed
+    L->>W: World {Steps:[{id,x,y,dir}]} to riders on the same map
+```
+
+## Movement: prediction, reconciliation and interpolation
+
+**Local rider** (`internal/client/movement.go`):
+
+- Holding a direction sends one move per step interval. The client checks each step against
+  its copy of the map's collision. If the step is legal, it starts walking immediately and
+  remembers the input (at most four pending).
+- `World` messages carry `Move{Seq, Rejected, ServerUS}`. Acknowledged inputs are dropped,
+  and the remaining inputs are replayed from the server's position. A small difference is
+  smoothed over half a step. A rejected step or a jump larger than one tile snaps
+  immediately.
+- Map exits, encounters and anything else that changes state are never predicted. The
+  client waits for the server.
+- The camera follows the interpolated position, so the rider and camera move together.
+
+**Other riders** (`internal/client/remote.go`):
+
+- Each `World` message with avatar updates carries the server tick. The first update is
+  scheduled 75 ms in the future. Later updates are spaced by the tick difference, clamped
+  to between now and now + 125 ms. This small buffer absorbs ordinary jitter without
+  adding much delay.
+- Each remote rider keeps up to four queued steps and walks between tiles over one step
+  interval using the LPC walk cycle. A jump of more than one tile, such as a map change,
+  teleport or reconnect, resets the rider in place instead of animating.
+
+## Multiplayer
+
+Riders see everyone on the same map, including interiors, regardless of distance.
+
+- On entering a map, joining or resyncing, the server sends a reset snapshot: full avatars
+  (ID, name, look, position, facing, battling flag).
+- After that, a rider whose name, look and battling flag haven't changed is sent as a
+  compact `AvatarStep` array `[id, x, y, dir]`. Riders who left the map or disconnected are
+  listed in `Left`.
+- The online count is the number of connected riders (one connection per Discord
+  account), sent on reset and when it changes.
+- Riders don't block each other's movement. Collision only considers terrain and NPCs, so
+  nobody can stand in a doorway and stop others.
+
+**Presence and interaction** (`internal/server/presence.go`): **Guide → Online** requests the
+roster (at most once per second). Tapping a rider, selecting one in Guide, or pressing
+**Talk** next to one sends `ActInteract`. **Talk** only goes to a rider when no NPC or sign
+is in front of you. The server checks that the target is online, on the same map and
+within five tiles before replying, and rate-limits these requests (250 ms).
+
+**Duels** (`internal/server/duel.go`, `internal/game/duel.go`):
+
+```mermaid
+stateDiagram-v2
+    [*] --> Invited: ActChallenge (same map, within 5 tiles, both idle)
+    Invited --> [*]: decline / cancel / 22 s / rider unavailable
+    Invited --> Turn: ActAccept (eligibility rechecked)
+    Turn --> Turn: both chose (or mandatory switch) → resolve
+    Turn --> Paused: a rider disconnects
+    Paused --> Turn: rider reconnects (any device)
+    Paused --> Finished: reconnect grace used up
+    Turn --> Finished: knockout / forfeit / 30 s turn timer
+    Finished --> [*]: stats saved once, parties untouched
+```
+
+- Invitations have unique IDs, last 22 seconds, and can be declined or canceled. A rider
+  can send one challenge every 7 seconds. A rider can have only one pending invitation or
+  duel. Accepting rechecks that both riders are online, on the same map, within five tiles,
+  not battling, and have a conscious monster. Self-duels are rejected.
+- A duel copies both parties as they are, including damage, used PP and fainted monsters.
+  Battle-only stat changes are cleared, and each side's first conscious monster leads.
+  The original parties are never modified, so duels award no experience, money, items or
+  badges.
+- Each side submits a move or switch. Choices are held on the server and not revealed
+  until both are in. Actions must carry the right duel ID and turn number. Items and
+  captures aren't available.
+- **Timeouts:** each turn has 30 seconds. If only one rider chose, that rider wins. If
+  neither did, it's a draw. A rider who must replace a fainted monster and doesn't, loses.
+- **Disconnects:** the clock pauses and the opponent is told. Each rider has up to
+  12 seconds of reconnect grace per duel, used cumulatively. Reconnecting, including from
+  another device, resumes the same duel with any submitted choice intact. If grace runs out
+  the absent rider forfeits; if both are absent, it's a draw.
+- Duels live in memory only. A server restart cancels them without changing either party.
+- The duel result is saved as described in [Persistence](#persistence). If the save fails,
+  the server keeps retrying every second rather than reporting an unsaved result.
+
+## Battles
+
+Battle rules live in `internal/game` and run only on the server. Wild battles, trainer
+battles and duels use the same `strike`, turn-order and technique code.
+
+- Faster monsters act first. Speed ties are random. Priority moves go before non-priority
+  moves. Switching or using an item normally gives the opponent a turn. Choosing a
+  replacement after a knockout is free. When no move has PP left, Struggle is available.
+- NPCs choose the available move with the best expected damage after accuracy and type.
+- Base damage is `2 + floor((8 + level) × power × attack / (35 × defense))`. A hit has an 8%
+  chance to be critical, for `floor(base × 1.5)`. The element multiplier and an 85–100%
+  roll are then applied, rounding down to at least 1.
+- Fire beats Grass, Water beats Fire, Grass beats Water. Fire, Water and Grass also resist
+  their own type and the element they beat. Normal is neutral.
+- Move effects (`techniques.go`): burn (lower attack), poison (lose 1/12 max HP per action),
+  sleep (skip one attack), attack/defense/speed/accuracy boosts, accuracy drops, healing,
+  draining, recoil and priority. Poison and recoil never knock out their own monster.
+- A knockout gives `14 + 8 × foe level` XP. It's shared evenly (rounded up) between the
+  active monster and every other conscious party monster that damaged that foe. The next
+  level needs `species curve × (2 × level + 4)` XP, and levels cap at 50. A move learned
+  with four moves already known becomes a pending lesson (**Guide → Learn moves**). Each
+  monster stores its learned moves and PP.
+- Capture chance is
+  `clamp(5, 95, floor(catch score × (3 × max HP − 2 × current HP) × item modifier / (300 × max HP)))`
+  percent. The modifier is 100 for a Snare and 150 for a Grip Snare. Every throw uses one
+  item. With a full party, catches go to storage (120 slots).
+- Nurses restore HP and PP for free and become the respawn point. A wipe returns the
+  player, healed, to the last nurse who healed them, or to Del Mar. Ordinary trainers can
+  be fought again after 45 seconds. Each gym leader awards a one-time badge.
+- Private wild and trainer battles are part of the saved player and survive reconnects and
+  restarts.
+
+**Presentation.** Each resolution produces `BattleBeat`s: strike, faint, send-out, heal,
+capture and XP events, from the receiving player's perspective (side 0 is always "you").
+The client applies the new state at once, but `internal/client/presentation.go` plays the
+beats, scene fades and encounter transitions in order before showing that state. The
+server never waits for animations. The 2× speed toggle and **Continue** only affect the
+client.
+
+## World and content
+
+- **Maps** are built in code (`internal/game/world.go`) with a fixed random seed, so they're
+  the same on every start: seven outdoor areas (`Del Mar`, `Sunline`, `Key Largo`,
+  `Sawgrass`, `Palmetto`, `Red Grade`, `Mesa Vista`) and three gym interiors. Tiles define
+  collision and encounters. Exits, NPCs and trainers sit at tile coordinates. The client
+  fetches each map as JSON from `/maps/{id}` when needed.
+- **Species and moves:** the first ten species and all 50 moves are in `content.go`.
+  Species 10–49, with stats, lessons, habitats and rarity, are in `roster.json`. Run
+  `go run ./tools/contentreport` for the full roster, learnsets, move descriptions and
+  encounter odds.
+- **Trainers** are listed in `game.Trainers` by map and NPC.
+- **Pocket Atlas:** `game.WorldAtlas()` derives the regional map points, facilities and
+  level ranges from the world data, and the local view is drawn from the actual tiles, so
+  there's no separate map drawing to keep in sync. Served from `/maps/atlas`.
+- **Appearances:** `appearances.json` lists 24 stable IDs and their LPC layer recipes.
+  ID 0 means the original look derived from the player ID.
+
+## Client: rendering, input and presentation
+
+- `index.html` and `boot.js` load `wasm_exec.js` and stream `game.wasm`. Everything after
+  that, including sign-in status, menus, the atlas and credits link, is drawn in one
+  Ebitengine canvas.
+- The interface is laid out at 240 logical pixels wide in portrait (or 240 tall in
+  landscape) and drawn at 2× so the 32 px LPC tiles keep full detail. Filtering is always
+  nearest-neighbor.
+- The overworld is drawn in layers: ground, animated water, and objects, NPCs and riders
+  sorted by their feet's Y position so people walk behind trees and buildings, with name
+  tags and battle markers on top. `internal/scenery` maps gameplay tiles to sprites and
+  never affects collision. Off-screen sprites are culled, and sub-images are cached per
+  sheet.
+- Ebitengine handles touch IDs, mouse and keyboard. Small browser hooks cover touch
+  cancel, focus loss and audio unlock. Several fingers can be on the screen at once.
+- Text uses Ebitengine `text/v2` with pixel fonts embedded at their native sizes:
+  Galmuri11 (12 px) for body text and menus, Galmuri11 Bold for headings and names,
+  Galmuri9 (10 px) for secondary text, and Silkscreen for the LOWTIDE wordmark. Text is
+  measured, wrapped and truncated by pixel width. See
+  [internal/client/fonts/README.md](internal/client/fonts/README.md).
+- If the connection drops, the client reconnects with backoff. It returns to the sign-in
+  page only when `/auth/session` reports the session has ended.
+
+## Assets
+
+`make assets` runs `tools/assetgen/generate.py`, which writes every runtime image and sound
+into `internal/web/dist/assets`:
+
+- **Original art:** monster sprites (`beasts.py`), items, the Pocket Atlas, interface icons
+  and 12 sound effects are generated by code. They're original to Lowtide.
+- **LPC art:** `lpc.py` cuts and composes the vendored Liberated Pixel Cup files in
+  `art/upstream` into terrain, water, prop, town and battle-scene sheets. `people.py`
+  composes Universal LPC character layers into rider, NPC and appearance sheets.
+- No network access is needed. Upstream files and their checksums
+  (`art/upstream/SHA256SUMS`) are in the repository.
+
+### LPC artwork and licensing
+
+Third-party art lives only in `art/`. Every file used is recorded in `art/manifest.json`
+(tiles and objects) or `art/characters.json` (character layers), with author, source,
+license and modifications. `tools/assetgen/credits.py` generates
+[art/CREDITS.md](art/CREDITS.md) and the `/credits` page (built into `internal/web/dist/credits.html`) from those manifests. Only
+CC0, CC-BY, OGA-BY and CC-BY-SA art is used, with no GPL-only or noncommercial art. Lowtide's
+prepared sheets are adaptations distributed under CC-BY-SA 4.0. That license is separate
+from the code. License texts are in `art/licenses`. To add or change artwork, follow
+[art/README.md](art/README.md), regenerate `art/CREDITS.md` and `art/upstream/SHA256SUMS`, and
+keep the manifests complete.
+
+### Loading and caching
+
+- The server embeds `internal/web/dist` (`internal/web/embed.go`). Asset URLs carry a
+  revision (`?v=` + a hash of all assets) written into `index.html`. Matching requests are
+  served `Cache-Control: public, max-age=31536000, immutable`. Everything else uses
+  `no-cache` with an ETag.
+- `game.wasm` is served pre-gzipped to browsers that accept gzip.
+- The client loads a map's sheets, character sheets, battle backgrounds, monster sprites and
+  sounds only when they're first needed. Failed loads are retried after 3 seconds. The atlas
+  data and art load only when the atlas is opened, and appearance previews only when viewed.
+
+## Testing and diagnostics
+
+`make test` builds everything and runs the race-checked Go tests. They cover:
+
+- Combat, capture, party ownership, item purchases, map connectivity and all three badges.
+- Roster, move references and obtainability.
+- SQLite WAL reopen, migrations and atomic duel results.
+- Simultaneous authenticated clients and movement replication.
+- Malformed and oversized packets, and origin rejection.
+- Reconnects and device replacement.
+- Presence, duel invitations, hidden choices, timeouts and reconnect grace.
+- A 12-socket movement load test.
+
+Discord sign-in tests use a fake Discord that checks client credentials, the redirect URI,
+single-use codes and PKCE. They cover:
+
+- Gated pages and WebSockets.
+- One rider per Discord ID across renames and concurrent sign-ins.
+- Rejected, replayed, expired or denied `state` values.
+- Expired and revoked sessions, and logout.
+- Restarts and device switching.
+- Cookie attributes over HTTP and HTTPS.
+
+```sh
+make test
+go vet ./...
+GOOS=js GOARCH=wasm go vet ./internal/client ./cmd/client
+go test ./internal/protocol -run '^$' -fuzz FuzzDecode -fuzztime=2s
+go test ./internal/server -run '^$' -bench BenchmarkReplicate64Moving -benchmem
+```
+
+The browser tests run the real server and WASM client in Chromium against a fake Discord.
+They use the real sign-in page and a temporary database:
+
+```sh
+python -m pip install playwright msgpack
+python -m playwright install chromium
+make
+python tools/browser_smoke.py      # gameplay, touch and keyboard, atlas, shop, battles, capture, duels under jitter, restart, accounts
+python tools/movement_smoke.py     # held movement at 0/50/100/200 ms simulated RTT and jitter, collision, reconnection
+python tools/appearance_smoke.py   # appearance picker and persistence
+python tools/content_smoke.py      # collection and move-lesson screens
+```
+
+`tools/browser_smoke.py` writes screenshots to `build/`. Set `LOWTIDE_SMOKE_HOST` to bind the
+movement test server to a LAN address.
+
+Other tools:
+
+- `python tools/screenshots.py DIR` captures every town, route and gym.
+- `python tools/readme_screenshots.py` regenerates `docs/screenshots`.
+- `go run ./tools/scenepreview -out build/scenes` renders whole maps.
+- `python tools/assetgen/generate.py internal/web/dist/assets build/contact.png` writes an
+  art contact sheet after `make`.
+
+**Diagnostics overlay:** turn it on under **Guide → Account → Diagnostics**, then return to
+the overworld. It's off by default and shows:
+
+- FPS/TPS, frame and draw time, allocations, GC cycles and texture creation.
+- WebSocket RTT and message rates.
+- Movement requests, acknowledgments and rejections, pending inputs and corrections.
+- Server receipt-to-processing time.
+
+## Deployment
+
+**Plain HTTP is for a trusted local network only.** It doesn't encrypt the session cookie or
+gameplay traffic. For anything public, use an HTTPS `PUBLIC_URL` behind a reverse proxy that
+forwards HTTP and upgrades WebSockets on `/play`:
+
+```sh
+PUBLIC_URL=https://game.example.org TRUSTED_PROXY=127.0.0.1 \
+    ./build/lowtide -addr 127.0.0.1:8080 -db /var/lib/lowtide/world.db
+```
+
+With `TRUSTED_PROXY` set to the proxy's IP address, sign-in rate limits use the last client
+address the proxy appended to `X-Forwarded-For`. Earlier entries can be forged and are
+ignored. Without it, every player behind the proxy shares one limit. The proxy should
+pass `Host`, `Origin`, `Upgrade` and `Connection` unchanged.
+
+## Security
+
+- **Identity** comes only from the session cookie. Intents never carry a player ID that
+  is trusted for ownership. Target IDs, such as the rider you challenge, are only looked up
+  and validated.
+- **Origins:** WebSocket upgrades and logout are only accepted from `PUBLIC_URL`. Pages are
+  sent with `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and
+  `Referrer-Policy: same-origin`. The sign-in page has a strict Content Security Policy.
+- **Input bounds:** 32-byte intents, typed integer decoding, a 16-per-second rate limit,
+  bounded inbound and outbound queues, 128 connections, and rate limits on sign-in, online
+  lists, interactions and challenges.
+- **Game rules** are checked on the server: collision, distances, turn numbers, duel IDs,
+  move and switch legality, PP, money, inventory and party ownership. Turn numbers make
+  replayed or stale actions harmless. A replaced connection's queued actions are discarded.
+- **Privacy:** other clients receive only name, look, position, facing, battling state,
+  badge count, collection count and duel record.
+- **Secrets:** `.env` and databases are ignored by Git. Session tokens are stored hashed.
+  Discord access tokens aren't stored.
+
+## Performance
+
+Measured on a Ryzen 5 5600X with Chromium. These numbers aren't from a physical iPhone,
+and they don't represent production capacity.
+
+| Measurement | Result |
+|---|---:|
+| `game.wasm`, gzip transfer | 4.42 MB (18.4 MB uncompressed), about 115 KB of it fonts |
+| All generated assets (114 files, loaded as needed) | 633 KB: 474 KB PNG, 160 KB WAV |
+| 64 riders on one map, about 21 moving each tick (`BenchmarkReplicate64Moving`) | 0.49–0.59 ms per replication pass; 20.6 KB sent per tick; about 322 bytes per client update |
+| 12 authenticated WebSocket clients, 8 steps each, same map | All 96 steps accepted; 32.4 KB of game messages received in total |
+| Held movement, 0–200 ms simulated RTT and ±35 ms jitter (`movement_smoke.py`) | Every unobstructed step accepted; authoritative step gap p95 160–188 ms at fixed latency |
+
+Design choices that keep it light:
+
+- Map-based interest: riders only receive updates for their current map.
+- Compact steps after a full snapshot.
+- Ordinary movement isn't written to SQLite on every step.
+- No database queries inside the tick loop.
+- Lazy asset loading with immutable caching.
+- Camera culling and cached sub-images in the renderer.
+
+The gzipped WASM is the largest download and exceeds the roughly 3 MB target. There is no
+background music.

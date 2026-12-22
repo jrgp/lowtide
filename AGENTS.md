@@ -58,7 +58,7 @@
   and fix the root cause. Distinguish verified behavior from assumptions.
 * Run `make test` for a build and race-checked Go tests. For meaningful runtime
   changes, also run `python tools/browser_smoke.py` after building and setting
-  up Playwright as documented in [README.md](README.md).
+  up Playwright as documented in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 Use `gofmt` on Go changes. Build the embedded assets before using direct Go
 commands on the whole project:
@@ -83,5 +83,5 @@ go vet ./...
 * Continue through implementation, testing, and debugging rather than stopping
   at scaffolding. Report genuine blockers and unverified behavior.
 
-Read [README.md](README.md) for the architecture, build prerequisites, commands,
+Read [ARCHITECTURE.md](ARCHITECTURE.md) for the architecture, build prerequisites, commands,
 and test coverage.

@@ -1,159 +1,123 @@
 # Lowtide
 
-Lowtide is a mobile-first, browser-based monster-collecting RPG set along an original coastal league. Pick a starter in Del Mar, travel the coast and inland, and earn the Water, Grass, and Fire badges. Players sign in with Discord, and their progress follows their Discord account to any browser or device. No other player is required.
+Lowtide is a small monster-collecting RPG you play in a web browser. It's set along an
+invented stretch of coast that borrows from California and Florida: beach towns, dune
+routes, sawgrass wetlands and a dry climb up into red-rock country. You pick a partner
+monster in Del Mar, catch and train a team on the road, and challenge the three gyms
+for their badges. Other riders on your server share the world with you, and you can
+stop to check their trainer profiles or challenge them to a friendly duel.
 
-## Build and play
+It plays like a late-90s handheld RPG: a top-down tile world, turn-based battles,
+and a handful of menus. It's built for a phone held upright, and it also plays with a
+keyboard on a desktop.
 
-Install **Go 1.26**, **GNU Make**, **gzip**, and **Python 3 with Pillow**. If Pillow isn't installed, use a virtual environment:
+<table>
+  <tr>
+    <td><img src="docs/screenshots/key-largo.png" width="240" alt="Key Largo, a seaside town with a gym, a shop and palm trees"></td>
+    <td><img src="docs/screenshots/sawgrass.png" width="240" alt="The Sawgrass wetland route with tall grass, reeds and trees"></td>
+    <td><img src="docs/screenshots/battle.png" width="240" alt="A wild battle in Sawgrass between Burr and a wild Croak"></td>
+  </tr>
+  <tr>
+    <td align="center">Key Largo, home of the Water Gym</td>
+    <td align="center">Sawgrass, the inland wetlands</td>
+    <td align="center">A wild battle</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/atlas.png" width="240" alt="The regional map of the Pocket Atlas"></td>
+    <td><img src="docs/screenshots/appearance.png" width="240" alt="The appearance picker showing one of 24 looks"></td>
+    <td><img src="docs/screenshots/duel-challenge.png" width="240" alt="Another rider challenges you to a duel in Del Mar"></td>
+  </tr>
+  <tr>
+    <td align="center">The Pocket Atlas</td>
+    <td align="center">Choosing a look</td>
+    <td align="center">A duel challenge from another rider</td>
+  </tr>
+</table>
 
-```sh
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install -r tools/assetgen/requirements.txt
-make
-```
+## The coast
 
-`make` builds `build/lowtide`, `make assets` rebuilds the generated asset pack when needed, `make test` builds and runs the native race-checked tests, and `make clean` removes generated build files without touching saves. The first build fetches pinned Go dependencies; it does not fetch art or sound. The finished executable embeds its web files, WASM, and art and needs no Python or Go tooling at runtime.
+The road runs from Del Mar through **Sunline**'s dunes to **Key Largo**, inland through the
+**Sawgrass** wetlands to **Palmetto**, then up **Red Grade** to **Mesa Vista**. Towns have a
+nurse who heals your party for free and a shop that sells snares and tonics. Key Largo,
+Palmetto and Mesa Vista each have a gym: Water, Grass and Fire. The routes between towns
+have tall grass where wild monsters live, plus a trainer who'll battle you again after a
+short rest. Monsters get stronger as you head farther from Del Mar.
 
-### Configure Discord sign-in
+The **Pocket Atlas** has two views. The regional map shows the places you've visited and the
+badges you've earned, with facilities and recommended levels for each stop. The local map
+is drawn from the area you're standing in and marks nurses, shops, gyms and exits.
 
-Lowtide has no guest mode. It needs a Discord application, but no bot, bot token, server installation, or public web server.
+## Monsters and battles
 
-1. Create an application named **Lowtide** at <https://discord.com/developers/applications>.
-2. Open **OAuth2** in the application's settings.
-3. Copy the **Client ID**. Select **Reset Secret** and copy the **Client Secret**.
-4. Under **Redirects**, add the exact redirect URI `PUBLIC_URL/auth/discord/callback` and save. For `PUBLIC_URL=http://10.0.0.176` that is:
+There are 50 species to find and 50 moves for them to learn. Each species and move is one
+of four elements: Fire, Water, Grass or Normal. Fire beats Grass, Grass beats Water and
+Water beats Fire. Normal is neutral against all of them.
 
-   ```text
-   http://10.0.0.176/auth/discord/callback
-   ```
+Battles are turn-based. Faster monsters usually act first, but some moves strike first
+anyway. Beyond plain attacks, moves can burn, poison or put the target to sleep. They can
+also raise your monster's stats, lower the foe's accuracy, heal the user, drain HP or cost
+the attacker some recoil. Each monster has up to four moves, each with limited uses.
+Weaken a wild monster before throwing a snare, since weaker monsters are easier to catch.
+Every monster that damaged a foe shares the experience when it's knocked out. Monsters
+level up to 50. When one learns a fifth move, you choose which move to replace, or skip
+the new one.
 
-5. Copy `.env.example` to `.env` (Git ignores it) and fill it in:
+You can carry six monsters; the rest go into storage (up to 120). **Guide → Collection**
+tracks which species you've seen and caught, and reveals where each one lives once caught.
 
-   ```sh
-   PUBLIC_URL=http://10.0.0.176
-   DISCORD_CLIENT_ID=<client ID>
-   DISCORD_CLIENT_SECRET=<client secret>
-   ```
+If your whole party faints, you wake up at the last nurse who healed you.
 
-6. Start Lowtide (see below), and open `PUBLIC_URL`, for example http://10.0.0.176, on a phone or desktop browser on the same network.
+## Your rider
 
-`PUBLIC_URL` is the exact address players open: a scheme, host, and optional port, with no path. Lowtide derives the Discord redirect URI from it and never from request headers, accepts browser and WebSocket origins only from it, and logs the redirect URI at startup. Open the game only at that address; another host name or port for the same computer won't keep you signed in. Variables already set in the environment override `.env`; use `-env path` to read another file. The server refuses to start, explaining what is missing, if any of the three values is absent or malformed.
+Choose from 24 looks when you start, and change yours any time under **Guide → Account →
+Appearance**. Everyone else sees the look you picked.
 
-### Run
+## Other riders
 
-`PUBLIC_URL=http://10.0.0.176` has no port, so the server must listen on port 80. On Linux an unprivileged user can't bind ports below 1024. Allow the binary to do so once after each build rather than running it as root:
+Everyone on the same server shares the world. Riders in the same area see each other walk
+around in real time, with names over their heads and a marker when someone is in a battle.
+The top bar shows how many riders are online, and **Guide → Online** lists where they are.
 
-```sh
-make
-sudo setcap cap_net_bind_service=+ep build/lowtide
-./build/lowtide -addr :80 -db lowtide.db
-```
+Tap a nearby rider, or press **Talk** next to them, to view their trainer profile (badges,
+collection progress and duel record) or challenge them to a **friendly duel**. They have
+to accept. Each turn, you both choose a move or a switch without seeing the other's
+choice, with 30 seconds per turn. Duels use your real teams as they are. Nothing is
+healed, used up or won: after the duel your monsters are exactly as before. Only the wins
+and losses on your profile change. If someone drops out, the duel waits briefly for them
+to reconnect.
 
-`make run ADDR=:80` also works if the binary was not rebuilt since `setcap`. Alternatively, put a port in `PUBLIC_URL` (for example `http://10.0.0.176:8080`, with the matching redirect URI in Discord) and run `make run ADDR=:8080`. The default address, `127.0.0.1:8080`, accepts connections from this computer only. Allow the port through the firewall if necessary.
+## Saving and devices
 
-**Plain HTTP is for a trusted local network only.** It does not encrypt the session cookie or gameplay traffic, so anyone on the network can intercept them. For anything public, use an HTTPS `PUBLIC_URL` behind a reverse proxy that forwards HTTP and upgrades WebSockets:
-
-```sh
-PUBLIC_URL=https://game.example.org ./build/lowtide -addr 127.0.0.1:8080 -db /var/lib/lowtide/world.db
-```
-
-With an HTTPS `PUBLIC_URL`, cookies are marked `Secure`; nothing else changes. Set `TRUSTED_PROXY` to the proxy's IP address (`127.0.0.1` above) so sign-in rate limits apply to each player, using the client address the proxy appends to `X-Forwarded-For`, rather than to the proxy as a whole. Back up the SQLite database with SQLite's backup tooling or after stopping the server cleanly.
-
-### Accounts and sessions
-
-- Lowtide asks Discord only for the `identify` scope: the account's ID, user name, and display name. It doesn't see e-mail addresses or servers. The OAuth2 flow uses a single-use `state` that expires after 10 minutes and is bound to the browser by a short-lived cookie, plus PKCE (S256). The Discord access token is used once to read `/users/@me` and then discarded.
-- A player belongs to the Discord user ID, which never changes. Renaming the Discord account, clearing cookies, switching devices, or restarting the server keeps the same rider. The first Discord display name (or user name) becomes the in-game name, limited to 16 characters the game's fonts can draw.
-- Signing in creates a new 30-day session. The browser keeps a random, `HttpOnly`, `SameSite=Lax` cookie; the database stores only its SHA-256 hash. Expired sessions are removed hourly. Starting a sign-in is rate-limited per address.
-- **Guide → Account** shows the rider and Discord names and has **Log out**. Logging out saves the rider, closes that browser's game connection, revokes its session, and returns to the sign-in page. Progress is never deleted.
-- Each rider plays in one place at a time. Opening the game on another device takes over the rider with its current state, and the earlier device pauses with **Play here** rather than taking it back automatically.
-
-### Riders from before Discord sign-in
-
-Schema version 2 rebuilds the `players` table with a unique `discord_id` and adds a `sessions` table. It keeps every rider, its ID, and its progress. Before Discord sign-in, riders belonged to anonymous browser cookies; those cookies no longer work, and unlinked riders can't be played. To attach one to a Discord account, stop the server, find the rider, and link it to your Discord user ID. To copy your user ID, turn on **Developer Mode** in Discord's **Advanced** settings, then right-click or long-press your name and select **Copy User ID**.
-
-```sh
-./build/lowtide players -db lowtide.db
-./build/lowtide link -db lowtide.db -player 4 -discord 80351110224678912
-```
-
-Linking only attaches a rider that has no Discord account. If the Discord account already signed in and got a new rider, linking still works as long as that new rider hasn't chosen a starter; the empty rider is unlinked, not deleted. Sign in again afterwards.
+There is no save button. Catches, purchases, badges and other progress are saved as they
+happen, and your position is saved every few seconds. You sign in with Discord, and your
+rider belongs to your Discord account, so you can pick up where you left off in another
+browser or on another device. A rider can only be played in one place at a time.
+Opening the game on a new device takes over from the old one.
 
 ## How to play
 
-Choose **Appearance** during onboarding or under **Guide → Account**. Browse
-24 animated LPC looks and select **Wear this**. Your choice follows your Discord
-account, and existing riders keep their original look until they change it.
+| | Phone | Keyboard |
+|---|---|---|
+| Walk | Hold the on-screen D-pad | Arrow keys or WASD |
+| Talk, check a sign | **Talk** | `E` |
+| Party, Bag | **Party**, **Bag** | `P`, `B` |
+| Map | **Guide → Map** | `M` |
+| Menus | Tap | `Tab` to move, `Enter` to choose, `Esc` to go back |
 
-**Guide → Collection** tracks 50 species. Catch a monster to reveal its
-habitats. New moves fill free slots automatically; when all four slots are
-filled, use **Guide → Learn moves** to replace one or decline. Each existing
-walkable brush route retains its original encounter chance and level range.
-Run `go run ./tools/contentreport` for the full roster, learnsets, move
-descriptions, and weighted encounter odds.
+**Guide** also holds your collection, move lessons, online riders, account and a 2× battle
+speed toggle. Pinch or use `+`/`-` to zoom the map.
 
-- **Move** by holding the on-screen D-pad or using arrows/WASD. Use **Talk** or `E` beside a healer, clerk, trainer, or sign. `P` opens Party and `B` opens Bag. Use `Tab` and `Enter` to navigate the canvas menus; `Esc` goes back.
-- **Explore** Del Mar → Sunline → Key Largo → Sawgrass → Palmetto → Red Grade → Mesa Vista. Taller grass has wild monsters; deeper routes have higher levels. Look for each gym on the north side of town.
-- **Read the Pocket Atlas** from **Guide → Map** or press `M`. **Region** shows the routes, visited areas, and gym badges; tap a location for facilities and recommended levels. **Local** shows the actual terrain, your tile, and selectable facility and exit icons. Drag to pan after zooming, pinch or use `+`/`-` to zoom, and use **Center** to find yourself again. On a keyboard use arrows to select (pan when zoomed, or hold `Alt` to select), `C` to center, and `Esc` to close. The mouse wheel also zooms.
-- **Battle and collect.** There are ten species across four types. Each monster has up to four moves, with limited uses. Weaken wild monsters before throwing a snare. Run from wild fights freely. Store or withdraw monsters in Party; there's room for six in the party and 120 in storage.
-- **Recover and progress.** Nurses restore HP and move uses for free. A wipe returns you, healed, to the last nurse who healed you (Del Mar if you have never visited one). Wild battles and repeatable trainers earn cash and experience. Ordinary trainers rest for 45 seconds. Each gym leader awards a one-time persistent badge.
-- **Duel** by standing within five tiles of a visible rider and opening Guide. The other rider has to accept. Friendly battles use temporary healed copies of both parties; there are no items, rewards, or permanent losses. Private wild/trainer battles survive reconnects and restarts; friendly duels end if someone disconnects or stops responding.
-- **Speed up** repeated battles with the `Speed: 2x` toggle in Guide or during a transition. **Continue** or `Enter` advances the current animation.
+Lowtide isn't a hosted service: someone runs the server, and everyone else opens its
+address in a browser. See [ARCHITECTURE.md](ARCHITECTURE.md) to build and host your own.
 
-### Combat rules
+## More
 
-Faster monsters act first; speed ties are random. Switching or using an item normally gives the opponent a turn. After a knockout, choosing a replacement is free. If no move has uses left, Struggle is available. NPCs choose the available move with the best expected damage after accuracy and type are taken into account.
-
-Base damage is `2 + floor((8 + level) × power × attack / (35 × defense))`. A hit has an 8% chance to critically hit for `floor(base × 1.5)`; apply the element multiplier and an 85–100% roll, rounding down to at least 1 damage. Fire beats Grass, Water beats Fire, and Grass beats Water. Fire/Water/Grass also resist their own type and the element they beat; Normal is neutral. A knockout gives `14 + 8 × foe level` XP, shared evenly (rounded up) between the active monster and every other conscious party monster that damaged that foe. Leveling requires `species curve × (2 × level + 4)` XP for the next level. The cap is 50.
-
-Capture chance is `clamp(5, 95, floor(species catch score × (3 × max HP − current HP × 2) × item modifier / (300 × max HP)))` percent. The modifier is 100 for a Snare or 150 for a Grip Snare. A throw consumes one item whether it succeeds or fails. A full party sends successful catches to storage.
-
-## How it fits together
-
-- `internal/game` defines content, tile collision, combat, and progression. `internal/server` runs a 20 Hz authoritative world; movement is capped at one tile per three ticks (150 ms). One Chi server handles Discord sign-in (`golang.org/x/oauth2`), sessions, lazy map data, static files, and WebSockets. Without a valid session it serves the sign-in page and artwork credits; the WASM client, art, maps, and WebSocket all require a session, and the server, not the client, resolves which rider a connection controls.
-- `internal/protocol` defines binary MessagePack. Clients send `[action, argument, turn]` tuples no larger than 32 bytes; movement adds a fourth field for a connection-local sequence. World updates acknowledge processed movement, including blocked requests. The client predicts up to four local inputs using the current map's collision data, then replays outstanding inputs after an acknowledgment. Map changes, encounters and all gameplay results are authoritative. Queues and message rates are bounded; up to 128 profiles can be connected.
-- `internal/storage` stores one SQLite record per rider, keyed to a unique Discord user ID, and hashed session tokens in a separate table. Versioned migrations upgrade older databases. WAL keeps a single database; each important action commits atomically. Ordinary movement is saved every five seconds and on disconnect or graceful shutdown; first visits are saved when entering a location. Old saves start with only the saved district marked visited.
-- `internal/client` renders the entire interface in an Ebitengine canvas. Ebitengine tracks touch IDs, keyboard, and mouse input; browser glue covers startup, fetching, and focus/cancel events. Server snapshots take effect immediately in the authoritative client model, while a bounded sequence of already-resolved battle events and scene fades controls what is visible. The server never waits for animations. Maps, sprites, battle backgrounds, and sounds load as needed.
-- Text uses Ebitengine `text/v2` with pixel fonts embedded in the client at their native sizes. Galmuri11 (12 px) is used for body text, menus, and dialogue, Galmuri11 Bold for headings, speakers, and monster names, and Galmuri9 (10 px) for secondary text, gauges, and map labels. Silkscreen is used only for the LOWTIDE wordmark. Full hinting keeps advances and kerning on whole pixels; text is measured, wrapped, and truncated by pixel width.
-
-## Credits
-
-Fonts are licensed under the SIL Open Font License 1.1: [Galmuri](https://github.com/quiple/galmuri) by Lee Minseo and [Silkscreen](https://github.com/googlefonts/silkscreen) by Jason Kottke. Latin subsets, licenses, and the subsetting command are in `internal/client/fonts/`. Monsters, items, the Pocket Atlas, interface art and sound are original and generated by `tools/assetgen`.
-
-The overworld, characters, buildings, gym interiors and battle backdrops use [Liberated Pixel Cup](https://lpc.opengameart.org/) artwork by bluecarrot16, Lanea Zimmerman (Sharm), Daniel Armstrong, William Thompson, Johann Charlot, Stephen Challener (Redshrike), Eliza Wyatt, the Universal LPC Spritesheet Character Generator contributors and others, under CC0, CC-BY 3.0, OGA-BY 3.0 and CC-BY-SA 3.0/4.0. Lowtide's prepared sheets are distributed under CC-BY-SA 4.0. That artwork license is separate from the code. Full per-file and per-layer attribution is in [`art/CREDITS.md`](art/CREDITS.md), at `/credits` (public, and linked from the sign-in page and Guide → Account → Artwork credits), and the pipeline is described in [`art/README.md`](art/README.md).
-
-## Verification and sizing
-
-`make test` covers combat, capture, party ownership, item purchases, map connectivity, all three badges, SQLite WAL reopen and schema migration, simultaneous clients, movement replication, malformed/oversized packets, origin rejection, and reconnects. Discord sign-in tests use a fake Discord that checks client credentials, the redirect URI, single-use codes, and PKCE. They cover gated pages and WebSockets, one rider per Discord ID across renames and concurrent sign-ins, rejected, replayed, expired, or denied `state` values, expired and revoked sessions, logout, restarts, device switching, and cookie attributes over HTTP and HTTPS. To fuzz the binary decoder or benchmark server replication:
-
-```sh
-go test ./internal/protocol -run '^$' -fuzz FuzzDecode -fuzztime=2s
-go test ./internal/server -run '^$' -bench BenchmarkReplicate64Moving -benchmem
-```
-
-The optional Chromium smoke test runs the real server against a small fake Discord (the test-only `DISCORD_URL` variable replaces `https://discord.com`) and signs in through the real sign-in page. It uses separate desktop and mobile browser contexts. It checks held and canceled touches, a second finger, keyboard movement, map fades, atlas selection and gestures, duels, the shop, wild and trainer introductions, capture, fainting, level-up and defeat recovery. It also checks visits after a server restart, logging out, and switching Discord accounts:
-
-```sh
-python -m pip install playwright msgpack
-python -m playwright install chromium
-make
-python tools/browser_smoke.py
-```
-
-The smoke test writes screenshots in `build/` and also checks the public credits page. `python tools/screenshots.py DIR` captures every town, route and gym, and `go run ./tools/scenepreview -out build/scenes` renders whole maps. To reproduce the art contact sheet, run `python tools/assetgen/generate.py internal/web/dist/assets build/contact.png` after `make`.
-
-**Movement diagnostics:** turn them on under **Guide → Account → Diagnostics**, then return to the overworld. The overlay is off by default and shows FPS/TPS, WebSocket RTT and traffic, movement acknowledgments and rejections, pending inputs, corrections, server receipt-to-processing time, draw time, allocations, GC cycles and texture creation. `python tools/movement_smoke.py` exercises held touch under loopback, 50/100/200 ms simulated RTT, and jitter, and checks collision and reconnection. Set `LOWTIDE_SMOKE_HOST` to a local interface address to bind the test server there instead.
-
-**Online riders and friendly duels:** Guide → Online lists connected riders and their locations. Tap a nearby rider, talk when no NPC or sign takes precedence, or select a nearby rider in Guide to view a profile or challenge them. A challenge expires after 22 seconds. The turn limit is 30 seconds: if only one rider locked in a choice, that rider wins; no choices means a draw; missing a mandatory replacement forfeits. Disconnects pause the clock and each rider has up to 12 cumulative seconds to reconnect, including when switching devices. If both are away when grace expires, the duel is a draw. Restarting cancels unfinished duels. Your overworld party, inventory and progression are untouched, and completed results update both players' win/loss/completion records atomically.
-
-| Measurement | Result |
-|---|---:|
-| WASM, gzip transfer | 4.36 MB (18.17 MB uncompressed), including about 115 KB of fonts |
-| Del Mar overworld graphics (terrain, props, ground, decals, water, town buildings and four character sheets) | 114 KB |
-| All PNGs and WAVs | 442 KB |
-| Two-client browser smoke, eight local moves | 224 bytes received in 8 WebSocket messages, excluding framing and transport overhead |
-| 64 clustered riders, one changing direction per simulation tick | 0.13–0.21 ms per replication pass; approximately 75 payload bytes per changed client update |
-
-The benchmark ran on a Ryzen 5 5600X and measures avatar replication, not full production capacity or database latency. Chromium was tested with desktop and mobile touch layouts. Physical iOS Safari, device FPS, and real cellular latency were not verified. The gzip WASM still exceeds the approximate 3 MB target. The game has twelve original sound effects and no background music.
-
-Recommended next steps: test on physical iPhones over Wi-Fi and cellular, tune early-game capture and gym difficulty with playtesters, then profile the WASM bundle on low-end phones.
+- [ARCHITECTURE.md](ARCHITECTURE.md): how Lowtide works, plus building, development and self-hosting.
+- [Artwork credits](art/CREDITS.md): every artist and source for the overworld and character art.
+  The running game shows the same credits at `/credits` and under **Guide → Account → Artwork credits**.
+- Licenses: the overworld and character art comes from the
+  [Liberated Pixel Cup](https://lpc.opengameart.org/) under CC0, CC-BY, OGA-BY and CC-BY-SA
+  (license texts in [art/licenses](art/licenses), details in [art/README.md](art/README.md)).
+  The fonts are under the SIL Open Font License ([internal/client/fonts](internal/client/fonts/README.md)).
+  The monsters, items, map, interface and sounds are original to Lowtide. The repository does not
+  currently include a license for Lowtide's source code.

@@ -103,7 +103,7 @@ func serve() {
 	}
 	config, err := server.ConfigFromEnv(os.Getenv)
 	if err != nil {
-		log.Fatalf("Lowtide is not configured:\n%v\nCopy .env.example to .env and fill it in; see README.md.", err)
+		log.Fatalf("Lowtide is not configured:\n%v\nCopy .env.example to .env and fill it in; see ARCHITECTURE.md.", err)
 	}
 	static, err := web.Handler()
 	if err != nil {
