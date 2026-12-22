@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#172932">
+  <title>Lowtide · Sign in</title>
+  <style>
+    @font-face { font-family: Silkscreen; src: url("/fonts/Silkscreen-Regular.ttf"); }
+    @font-face { font-family: Galmuri; src: url("/fonts/Galmuri11.ttf"); }
+    @font-face { font-family: Galmuri; font-weight: bold; src: url("/fonts/Galmuri11-Bold.ttf"); }
+    /* Galmuri is drawn at multiples of its native 12px and Silkscreen of 8px so pixels stay square. */
+    :root { color-scheme: dark; background: #172932; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      display: grid; place-items: center; min-height: 100vh; min-height: 100dvh; padding: 16px; box-sizing: border-box;
+      font: 12px/1.5 Galmuri, system-ui, sans-serif; color: #ffecd0;
+      -webkit-font-smoothing: none; font-smooth: never;
+    }
+    main {
+      width: min(100%, 360px); box-sizing: border-box; padding: 28px 22px 22px; text-align: center;
+      background: #253a41; border: 2px solid #101d26; outline: 2px solid #578077;
+      box-shadow: 0 6px 0 #101d26;
+    }
+    h1 { margin: 0; font: 32px/1 Silkscreen, monospace; letter-spacing: 2px; color: #f5bc79; }
+    .tagline { margin: 10px 0 24px; color: #aac9bc; }
+    .error { margin: 0 0 18px; padding: 10px 12px; text-align: left; color: #ffecd0; background: #101d26; border-left: 4px solid #e78a6c; }
+    .error strong { display: block; color: #e78a6c; }
+    a.button {
+      display: block; padding: 10px 12px; font-weight: bold; font-size: 24px; line-height: 1.25; text-decoration: none;
+      color: #101d26; background: #f5bc79; border: 2px solid #101d26; box-shadow: 0 4px 0 #101d26;
+      -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+    }
+    a.button:active { transform: translateY(3px); box-shadow: 0 1px 0 #101d26; }
+    a.button:focus-visible { outline: 3px solid #ffecd0; outline-offset: 2px; }
+    .note { margin: 18px 0 0; color: #aac9bc; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>LOWTIDE</h1>
+    <p class="tagline">A coastal monster league</p>
+    {{if .Error}}<p class="error" role="alert"><strong>Sign-in didn't finish</strong>{{.Error}}</p>{{end}}
+    <a class="button" href="{{.Login}}">{{if .Error}}Try again with Discord{{else}}Sign in with Discord{{end}}</a>
+    <p class="note">Your riders, monsters and badges are saved to your Discord account. Lowtide only asks Discord who you are.</p>
+  </main>
+</body>
+</html>

@@ -1,0 +1,477 @@
+package server
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"golang.org/x/oauth2"
+	"golang.org/x/time/rate"
+
+	"lowtide/internal/game"
+	"lowtide/internal/protocol"
+	"lowtide/internal/storage"
+)
+
+const (
+	testClientID = "1234567890"
+	testSecret   = "shh-secret"
+)
+
+// fakeDiscord implements the parts of Discord's OAuth2 and user API that Lowtide uses,
+// and checks the client credentials, redirect URI, single-use codes and PKCE verifier.
+type fakeDiscord struct {
+	*httptest.Server
+	t        *testing.T
+	mu       sync.Mutex
+	redirect string
+	codes    map[string]grant
+	tokens   map[string]discordUser
+	failing  bool
+}
+
+type grant struct {
+	user      discordUser
+	challenge string
+}
+
+func newFakeDiscord(t *testing.T) *fakeDiscord {
+	d := &fakeDiscord{t: t, codes: map[string]grant{}, tokens: map[string]discordUser{}}
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /api/oauth2/token", func(w http.ResponseWriter, r *http.Request) {
+		id, secret, ok := r.BasicAuth()
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		g, found := d.codes[r.FormValue("code")]
+		delete(d.codes, r.FormValue("code"))
+		sum := sha256.Sum256([]byte(r.FormValue("code_verifier")))
+		switch {
+		case d.failing:
+			http.Error(w, `{"error":"server_error"}`, http.StatusInternalServerError)
+		case !ok || id != testClientID || secret != testSecret:
+			http.Error(w, `{"error":"invalid_client"}`, http.StatusUnauthorized)
+		case !found || r.FormValue("grant_type") != "authorization_code" || r.FormValue("redirect_uri") != d.redirect ||
+			base64.RawURLEncoding.EncodeToString(sum[:]) != g.challenge:
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusBadRequest)
+			io.WriteString(w, `{"error":"invalid_grant"}`)
+		default:
+			token := rand.Text()
+			d.tokens[token] = g.user
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(map[string]any{"access_token": token, "token_type": "Bearer", "expires_in": 604800, "refresh_token": rand.Text(), "scope": "identify"})
+		}
+	})
+	mux.HandleFunc("GET /api/users/@me", func(w http.ResponseWriter, r *http.Request) {
+		d.mu.Lock()
+		u, ok := d.tokens[strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")]
+		d.mu.Unlock()
+		if !ok {
+			http.Error(w, `{"message":"401: Unauthorized"}`, http.StatusUnauthorized)
+			return
+		}
+		json.NewEncoder(w).Encode(u)
+	})
+	d.Server = httptest.NewServer(mux)
+	t.Cleanup(d.Close)
+	return d
+}
+
+// approve plays the user's part on Discord's consent page and returns the authorization code.
+func (d *fakeDiscord) approve(authorize string, u discordUser) (code, state string) {
+	d.t.Helper()
+	loc, err := url.Parse(authorize)
+	require.NoError(d.t, err)
+	q := loc.Query()
+	require.Equal(d.t, d.URL+"/oauth2/authorize", loc.Scheme+"://"+loc.Host+loc.Path)
+	assert.Equal(d.t, testClientID, q.Get("client_id"))
+	assert.Equal(d.t, "code", q.Get("response_type"))
+	assert.Equal(d.t, "identify", q.Get("scope"))
+	assert.Equal(d.t, "S256", q.Get("code_challenge_method"))
+	assert.Equal(d.t, d.redirect, q.Get("redirect_uri"))
+	require.NotEmpty(d.t, q.Get("state"))
+	code = rand.Text()
+	d.mu.Lock()
+	d.codes[code] = grant{u, q.Get("code_challenge")}
+	d.mu.Unlock()
+	return code, q.Get("state")
+}
+
+// world is a running Lowtide server with a temporary database and a fake Discord.
+type world struct {
+	t       *testing.T
+	url     string
+	s       *Server
+	db      *storage.DB
+	discord *fakeDiscord
+	stop    func()
+}
+
+// gameFiles stands in for the embedded web client.
+var gameFiles = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, "game file "+r.URL.Path) })
+
+func startWorld(t *testing.T, path string, discord *fakeDiscord) *world {
+	t.Helper()
+	db, err := storage.Open(path)
+	require.NoError(t, err)
+	ts := httptest.NewUnstartedServer(nil)
+	w := &world{t: t, url: "http://" + ts.Listener.Addr().String(), db: db, discord: discord}
+	discord.redirect = w.url + "/auth/discord/callback"
+	w.s = New(db, gameFiles, Config{PublicURL: w.url, ClientID: testClientID, ClientSecret: testSecret,
+		Endpoint: oauth2.Endpoint{AuthURL: discord.URL + "/oauth2/authorize", TokenURL: discord.URL + "/api/oauth2/token"},
+		UserURL:  discord.URL + "/api/users/@me"})
+	w.s.authRate = rate.Inf
+	ts.Config.Handler = w.s.Handler()
+	ts.Start()
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { w.s.Run(ctx); close(done) }()
+	var once sync.Once
+	w.stop = func() { once.Do(func() { cancel(); <-done; ts.Close(); db.Close() }) }
+	t.Cleanup(w.stop)
+	return w
+}
+
+func newWorld(t *testing.T) *world {
+	return startWorld(t, filepath.Join(t.TempDir(), "world.db"), newFakeDiscord(t))
+}
+
+func (w *world) do(method, path string, cookies ...*http.Cookie) *http.Response {
+	w.t.Helper()
+	req, err := http.NewRequest(method, w.url+path, nil)
+	require.NoError(w.t, err)
+	if method == http.MethodPost {
+		req.Header.Set("Origin", w.url)
+	}
+	for _, c := range cookies {
+		req.AddCookie(c)
+	}
+	client := http.Client{Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	resp, err := client.Do(req)
+	require.NoError(w.t, err)
+	w.t.Cleanup(func() { resp.Body.Close() })
+	return resp
+}
+
+func body(t *testing.T, resp *http.Response) string {
+	t.Helper()
+	raw, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+	return string(raw)
+}
+
+func cookie(resp *http.Response, name string) *http.Cookie {
+	for _, c := range resp.Cookies() {
+		if c.Name == name {
+			return c
+		}
+	}
+	return nil
+}
+
+// begin starts a sign-in and returns Discord's authorization URL and the browser's attempt cookie.
+func (w *world) begin() (string, *http.Cookie) {
+	w.t.Helper()
+	resp := w.do(http.MethodGet, "/auth/discord/login")
+	require.Equal(w.t, http.StatusFound, resp.StatusCode)
+	attempt := cookie(resp, attemptCookie)
+	require.NotNil(w.t, attempt)
+	return resp.Header.Get("Location"), attempt
+}
+
+func (w *world) callback(query url.Values, cookies ...*http.Cookie) *http.Response {
+	w.t.Helper()
+	return w.do(http.MethodGet, "/auth/discord/callback?"+query.Encode(), cookies...)
+}
+
+// login completes the whole Discord sign-in and returns the session cookie.
+func (w *world) login(u discordUser) *http.Cookie {
+	w.t.Helper()
+	authorize, attempt := w.begin()
+	code, state := w.discord.approve(authorize, u)
+	resp := w.callback(url.Values{"code": {code}, "state": {state}}, attempt)
+	require.Equal(w.t, http.StatusSeeOther, resp.StatusCode, body(w.t, resp))
+	assert.Equal(w.t, w.url+"/", resp.Header.Get("Location"))
+	session := cookie(resp, cookieName)
+	require.NotNil(w.t, session)
+	return session
+}
+
+func (w *world) dial(c *http.Cookie) *websocket.Conn { w.t.Helper(); return dial(w.t, w.url, c) }
+
+func (w *world) dialStatus(c *http.Cookie) int {
+	w.t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	h := http.Header{"Origin": {w.url}}
+	if c != nil {
+		h.Set("Cookie", c.Name+"="+c.Value)
+	}
+	conn, resp, err := websocket.Dial(ctx, "ws"+w.url[4:]+"/play", &websocket.DialOptions{HTTPHeader: h})
+	if err == nil {
+		conn.CloseNow()
+		return http.StatusSwitchingProtocols
+	}
+	require.NotNil(w.t, resp, "dial error: %v", err)
+	return resp.StatusCode
+}
+
+var (
+	ana = discordUser{ID: "80351110224678912", Username: "ana", GlobalName: "Ana Lopez"}
+	ben = discordUser{ID: "80351110224678913", Username: "ben"}
+)
+
+func TestSignedOutVisitorsOnlyReachTheSignInPage(t *testing.T) {
+	w := newWorld(t)
+	page := w.do(http.MethodGet, "/")
+	require.Equal(t, http.StatusOK, page.StatusCode)
+	html := body(t, page)
+	assert.Contains(t, html, "Sign in with Discord")
+	assert.Contains(t, html, `href="`+w.url+`/auth/discord/login"`)
+	assert.NotContains(t, html, "game file")
+	assert.Equal(t, "no-store", page.Header.Get("Cache-Control"))
+	for _, path := range []string{"/game.wasm", "/wasm_exec.js", "/boot.js", "/assets/tiles.png", "/maps/atlas", "/maps/0", "/auth/session"} {
+		assert.Equal(t, http.StatusUnauthorized, w.do(http.MethodGet, path).StatusCode, path)
+	}
+	assert.Equal(t, http.StatusOK, w.do(http.MethodGet, "/fonts/Galmuri11.ttf").StatusCode, "sign-in page fonts are public")
+	assert.Equal(t, http.StatusUnauthorized, w.dialStatus(nil))
+	assert.Equal(t, http.StatusUnauthorized, w.dialStatus(&http.Cookie{Name: cookieName, Value: strings.Repeat("ab", 32)}), "unknown token")
+
+	session := w.login(ana)
+	assert.Equal(t, "game file /", body(t, w.do(http.MethodGet, "/", session)))
+	assert.Equal(t, http.StatusOK, w.do(http.MethodGet, "/game.wasm", session).StatusCode)
+	info := w.do(http.MethodGet, "/auth/session", session)
+	require.Equal(t, http.StatusOK, info.StatusCode)
+	assert.JSONEq(t, `{"discord":"Ana Lopez (@ana)"}`, body(t, info))
+}
+
+func TestSessionCookieAttributes(t *testing.T) {
+	w := newWorld(t)
+	_, attempt := w.begin()
+	assert.True(t, attempt.HttpOnly)
+	assert.Equal(t, "/auth/discord/", attempt.Path)
+	session := w.login(ana)
+	assert.True(t, session.HttpOnly, "JavaScript must not read the session")
+	assert.False(t, session.Secure, "plain HTTP development")
+	assert.Equal(t, http.SameSiteLaxMode, session.SameSite)
+	assert.Equal(t, "/", session.Path)
+	assert.Empty(t, session.Domain)
+	assert.Equal(t, 30*24*3600, session.MaxAge)
+	assert.Len(t, session.Value, 64)
+
+	// Behind HTTPS the same flow marks both cookies Secure.
+	discord := newFakeDiscord(t)
+	discord.redirect = "https://game.example.org/auth/discord/callback"
+	db, err := storage.Open(filepath.Join(t.TempDir(), "https.db"))
+	require.NoError(t, err)
+	defer db.Close()
+	h := New(db, gameFiles, Config{PublicURL: "https://game.example.org", ClientID: testClientID, ClientSecret: testSecret,
+		Endpoint: oauth2.Endpoint{AuthURL: discord.URL + "/oauth2/authorize", TokenURL: discord.URL + "/api/oauth2/token"},
+		UserURL:  discord.URL + "/api/users/@me"}).Handler()
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "http://127.0.0.1/auth/discord/login", nil))
+	require.Equal(t, http.StatusFound, rec.Code)
+	attempt = cookie(rec.Result(), attemptCookie)
+	assert.True(t, attempt.Secure)
+	code, state := discord.approve(rec.Header().Get("Location"), ben)
+	req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1/auth/discord/callback?"+url.Values{"code": {code}, "state": {state}}.Encode(), nil)
+	req.AddCookie(attempt)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	require.Equal(t, http.StatusSeeOther, rec.Code, rec.Body.String())
+	assert.Equal(t, "https://game.example.org/", rec.Header().Get("Location"), "redirects use PUBLIC_URL, never the Host header")
+	secure := cookie(rec.Result(), cookieName)
+	require.NotNil(t, secure)
+	assert.True(t, secure.Secure)
+	assert.True(t, secure.HttpOnly)
+	assert.Equal(t, http.SameSiteLaxMode, secure.SameSite)
+}
+
+func TestOAuthStateIsBoundSingleUseAndShortLived(t *testing.T) {
+	w := newWorld(t)
+	noSession := func(resp *http.Response, status int, message string) {
+		t.Helper()
+		assert.Equal(t, status, resp.StatusCode)
+		assert.Contains(t, body(t, resp), message)
+		assert.Nil(t, cookie(resp, cookieName), "no session may be created")
+	}
+	used := "expired or was already used"
+
+	authorize, bound := w.begin()
+	code, state := w.discord.approve(authorize, ana)
+	noSession(w.callback(url.Values{"code": {code}, "state": {state}}), http.StatusBadRequest, used)
+	noSession(w.callback(url.Values{"code": {code}, "state": {state}}, bound), http.StatusBadRequest, used)
+
+	authorize, bound = w.begin()
+	code, _ = w.discord.approve(authorize, ana)
+	noSession(w.callback(url.Values{"code": {code}, "state": {"forged"}}, bound), http.StatusBadRequest, used)
+
+	authorize, bound = w.begin()
+	code, state = w.discord.approve(authorize, ana)
+	require.Equal(t, http.StatusSeeOther, w.callback(url.Values{"code": {code}, "state": {state}}, bound).StatusCode)
+	noSession(w.callback(url.Values{"code": {code}, "state": {state}}, bound), http.StatusBadRequest, used)
+
+	authorize, bound = w.begin()
+	_, state = w.discord.approve(authorize, ana)
+	w.s.authMu.Lock()
+	w.s.attempts[state] = attempt{w.s.attempts[state].verifier, time.Now().Add(-time.Second)}
+	w.s.authMu.Unlock()
+	noSession(w.callback(url.Values{"code": {"x"}, "state": {state}}, bound), http.StatusBadRequest, used)
+
+	authorize, bound = w.begin()
+	_, state = w.discord.approve(authorize, ana)
+	noSession(w.callback(url.Values{"error": {"access_denied"}, "state": {state}}, bound), http.StatusUnauthorized, "You cancelled signing in")
+
+	authorize, bound = w.begin()
+	code, state = w.discord.approve(authorize, ana)
+	w.discord.mu.Lock()
+	w.discord.failing = true
+	w.discord.mu.Unlock()
+	noSession(w.callback(url.Values{"code": {code}, "state": {state}}, bound), http.StatusBadGateway, "Try again with Discord")
+	w.discord.mu.Lock()
+	w.discord.failing = false
+	w.discord.mu.Unlock()
+
+	// A code issued to another sign-in attempt fails PKCE verification.
+	first, _ := w.begin()
+	stolen, _ := w.discord.approve(first, ana)
+	second, bound := w.begin()
+	_, state = w.discord.approve(second, ana)
+	noSession(w.callback(url.Values{"code": {stolen}, "state": {state}}, bound), http.StatusBadGateway, "confirm your Discord account")
+}
+
+func TestSignInIsRateLimited(t *testing.T) {
+	w := newWorld(t)
+	w.s.authRate = rate.Every(time.Hour)
+	limited := 0
+	for range 12 {
+		if w.do(http.MethodGet, "/auth/discord/login").StatusCode == http.StatusTooManyRequests {
+			limited++
+		}
+	}
+	assert.Equal(t, 2, limited)
+}
+
+func TestClientAddrTrustsOnlyTheConfiguredProxy(t *testing.T) {
+	req := func(remote string, forwarded ...string) *http.Request {
+		r := httptest.NewRequest(http.MethodGet, "/auth/discord/login", nil)
+		r.RemoteAddr = remote
+		for _, f := range forwarded {
+			r.Header.Add("X-Forwarded-For", f)
+		}
+		return r
+	}
+	direct := New(nil, nil, Config{})
+	assert.Equal(t, "203.0.113.9", direct.clientAddr(req("203.0.113.9:5000", "198.51.100.1")), "without a proxy the header is ignored")
+	proxied := New(nil, nil, Config{TrustedProxy: "127.0.0.1"})
+	assert.Equal(t, "198.51.100.2", proxied.clientAddr(req("127.0.0.1:5000", "6.6.6.6, 198.51.100.2")), "the proxy's own hop wins over forged ones")
+	assert.Equal(t, "198.51.100.3", proxied.clientAddr(req("127.0.0.1:5000", "6.6.6.6", "198.51.100.3")))
+	assert.Equal(t, "203.0.113.9", proxied.clientAddr(req("203.0.113.9:5000", "198.51.100.1")), "only the proxy may forward")
+	assert.Equal(t, "127.0.0.1", proxied.clientAddr(req("127.0.0.1:5000")))
+}
+
+func TestExpiredAndRevokedSessionsCannotPlay(t *testing.T) {
+	w := newWorld(t)
+	raw := make([]byte, 32)
+	rand.Read(raw)
+	sum := sha256.Sum256(raw)
+	_, err := w.db.Login(storage.Identity{ID: ana.ID, Name: "ana", DisplayName: "Ana Lopez"}, sum[:], time.Now().Add(-time.Minute))
+	require.NoError(t, err)
+	expired := &http.Cookie{Name: cookieName, Value: hex.EncodeToString(raw)}
+	assert.Equal(t, http.StatusUnauthorized, w.dialStatus(expired))
+	assert.Equal(t, http.StatusUnauthorized, w.do(http.MethodGet, "/auth/session", expired).StatusCode)
+	assert.Contains(t, body(t, w.do(http.MethodGet, "/", expired)), "Sign in with Discord")
+
+	session := w.login(ana)
+	other := w.login(ana)
+	conn := w.dial(session)
+	defer conn.CloseNow()
+	p := next(t, conn, protocol.State).Player
+	require.NotNil(t, p)
+	assert.Equal(t, "Ana Lopez", p.Name)
+	send(t, conn, game.ActStarter, 1, 0)
+	next(t, conn, protocol.State)
+	send(t, conn, game.ActMove, 2, 0)
+	for m := next(t, conn, protocol.World); m.Pos.X != game.Start.X+1; m = next(t, conn, protocol.World) {
+	}
+
+	crossSite, err := http.NewRequest(http.MethodPost, w.url+"/auth/logout", nil)
+	require.NoError(t, err)
+	crossSite.Header.Set("Origin", "https://evil.example")
+	crossSite.AddCookie(session)
+	resp, err := http.DefaultClient.Do(crossSite)
+	require.NoError(t, err)
+	resp.Body.Close()
+	assert.Equal(t, http.StatusForbidden, resp.StatusCode, "cross-site logout")
+
+	out := w.do(http.MethodPost, "/auth/logout", session)
+	require.Equal(t, http.StatusNoContent, out.StatusCode)
+	cleared := cookie(out, cookieName)
+	require.NotNil(t, cleared)
+	assert.Negative(t, cleared.MaxAge)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	for {
+		if _, _, err := conn.Read(ctx); err != nil {
+			require.NotErrorIs(t, err, context.DeadlineExceeded, "logout must close the game connection")
+			break
+		}
+	}
+	assert.Equal(t, http.StatusUnauthorized, w.dialStatus(session), "revoked session")
+	assert.Equal(t, http.StatusUnauthorized, w.do(http.MethodGet, "/auth/session", session).StatusCode)
+
+	// Logging out one browser keeps the player, its unsaved movement, and other sessions.
+	again := w.dial(other)
+	defer again.CloseNow()
+	resumed := next(t, again, protocol.State).Player
+	assert.Equal(t, p.ID, resumed.ID)
+	assert.Len(t, resumed.Party, 1)
+	assert.Equal(t, game.Start.X+1, resumed.Pos.X)
+}
+
+func TestConfigFromEnv(t *testing.T) {
+	env := func(values map[string]string) func(string) string { return func(k string) string { return values[k] } }
+	_, err := ConfigFromEnv(env(nil))
+	require.Error(t, err)
+	for _, name := range []string{"PUBLIC_URL", "DISCORD_CLIENT_ID", "DISCORD_CLIENT_SECRET"} {
+		assert.ErrorContains(t, err, name)
+	}
+	_, err = ConfigFromEnv(env(map[string]string{"PUBLIC_URL": "10.0.0.176/game", "DISCORD_CLIENT_ID": "abc", "DISCORD_CLIENT_SECRET": "s"}))
+	assert.ErrorContains(t, err, "PUBLIC_URL")
+	assert.ErrorContains(t, err, "numeric application ID")
+	_, err = ConfigFromEnv(env(map[string]string{"PUBLIC_URL": "https://a.example", "DISCORD_CLIENT_ID": "1", "DISCORD_CLIENT_SECRET": "s", "TRUSTED_PROXY": "proxy"}))
+	assert.ErrorContains(t, err, "TRUSTED_PROXY")
+	c, err := ConfigFromEnv(env(map[string]string{"PUBLIC_URL": "http://10.0.0.176/", "DISCORD_CLIENT_ID": " 1234567890 ", "DISCORD_CLIENT_SECRET": "s"}))
+	require.NoError(t, err)
+	assert.Equal(t, "http://10.0.0.176/auth/discord/callback", c.RedirectURL())
+	assert.Equal(t, "1234567890", c.ClientID)
+	assert.Equal(t, c.RedirectURL(), newOAuth(c).RedirectURL)
+	assert.Equal(t, "https://discord.com/oauth2/authorize", newOAuth(c).Endpoint.AuthURL)
+}
+
+func TestDisplayName(t *testing.T) {
+	for in, want := range map[string]string{
+		"  Ana   Lopez ":               "Ana Lopez",
+		"\u202eevil\u0000name":         "evilname",
+		"Zoë 🌊 Tide":                   "Zoë Tide",
+		"averyveryverylongdisplayname": "averyveryverylon",
+		"🌊🌊":                           "",
+	} {
+		assert.Equal(t, want, displayName(in, maxNameRunes), "%q", in)
+	}
+}

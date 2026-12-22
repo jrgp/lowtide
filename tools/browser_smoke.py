@@ -1,12 +1,19 @@
 """Play the compiled WASM client with real browser input and WebSockets."""
+import base64
 import hashlib
 import io
 import json
+import os
+import secrets
+import socket
 import sqlite3
 import subprocess
+import threading
 import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from urllib.parse import parse_qs, urlencode, urlparse
 
 import msgpack
 from PIL import Image
@@ -17,19 +24,90 @@ GOLD = (245, 188, 121)
 LEAF = (135, 205, 151)
 
 
+CLIENT_ID = "1234567890"
+CLIENT_SECRET = "smoke-secret"
+
+
+class FakeDiscord(ThreadingHTTPServer):
+    """Discord's consent page, token endpoint and /users/@me, approving as `user`."""
+
+    def __init__(self):
+        super().__init__(("127.0.0.1", 0), FakeDiscordHandler)
+        self.url = f"http://127.0.0.1:{self.server_address[1]}"
+        self.user, self.codes, self.tokens = None, {}, {}
+        threading.Thread(target=self.serve_forever, daemon=True).start()
+
+
+class FakeDiscordHandler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def reply(self, status, body):
+        raw = json.dumps(body).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def do_GET(self):
+        url = urlparse(self.path)
+        if url.path == "/oauth2/authorize":
+            q = {k: v[0] for k, v in parse_qs(url.query).items()}
+            assert q["client_id"] == CLIENT_ID and q["scope"] == "identify" and q["code_challenge_method"] == "S256"
+            code = secrets.token_hex(8)
+            self.server.codes[code] = (self.server.user, q["code_challenge"], q["redirect_uri"])
+            self.send_response(302)
+            self.send_header("Location", q["redirect_uri"] + "?" + urlencode({"code": code, "state": q["state"]}))
+            self.end_headers()
+        elif url.path == "/api/users/@me":
+            user = self.server.tokens.get(self.headers.get("Authorization", "").removeprefix("Bearer "))
+            self.reply(200 if user else 401, user or {"message": "401: Unauthorized"})
+        else:
+            self.reply(404, {})
+
+    def do_POST(self):
+        form = {k: v[0] for k, v in parse_qs(self.rfile.read(int(self.headers["Content-Length"])).decode()).items()}
+        user, challenge, redirect = self.server.codes.pop(form.get("code"), (None, None, None))
+        verifier = base64.urlsafe_b64encode(hashlib.sha256(form.get("code_verifier", "").encode()).digest()).rstrip(b"=").decode()
+        auth = base64.b64encode(f"{CLIENT_ID}:{CLIENT_SECRET}".encode()).decode()
+        if not user or verifier != challenge or form.get("redirect_uri") != redirect or self.headers.get("Authorization") != "Basic " + auth:
+            return self.reply(400, {"error": "invalid_grant"})
+        token = secrets.token_hex(16)
+        self.server.tokens[token] = user
+        self.reply(200, {"access_token": token, "token_type": "Bearer", "expires_in": 604800, "scope": "identify"})
+
+
+DISCORD = None
+SHOTS = set()
+
+
+def free_addr():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return f"127.0.0.1:{s.getsockname()[1]}"
+
+
 def start(db, addr):
+    env = dict(os.environ, PUBLIC_URL=f"http://{addr}", DISCORD_CLIENT_ID=CLIENT_ID,
+               DISCORD_CLIENT_SECRET=CLIENT_SECRET, DISCORD_URL=DISCORD.url)
     child = subprocess.Popen(
-        ["./build/lowtide", "-addr", addr, "-db", str(db)],
+        ["./build/lowtide", "-addr", addr, "-db", str(db), "-env", str(Path(db).parent / "absent.env")],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
         text=True,
+        env=env,
     )
     line = child.stderr.readline()
-    if "is ready at " not in line:
+    if "is listening on " not in line:
         child.terminate()
         child.wait(timeout=10)
         raise RuntimeError(line or "Lowtide did not start")
-    return child, line.split("is ready at ")[1].strip()
+    return child, f"http://{addr}"
+
+
+def discord_user(n):
+    return {"id": str(80351110224678900 + n), "username": f"rider{n}", "global_name": f"Smoke Rider {n}"}
 
 
 def stop(child):
@@ -50,7 +128,11 @@ def wait(page, pred, name, timeout=7):
 
 
 class Game:
+    users = 0
+
     def __init__(self, browser, mobile=True):
+        Game.users += 1
+        self.user = discord_user(Game.users)
         size = {"width": 390, "height": 844} if mobile else {"width": 1280, "height": 800}
         self.page = browser.new_page(viewport=size, is_mobile=mobile, has_touch=mobile)
         self.mobile = mobile
@@ -65,8 +147,23 @@ class Game:
         ws.on("framereceived", lambda raw: self.incoming.append(msgpack.unpackb(raw, raw=False)))
         ws.on("framesent", lambda raw: self.outgoing.append(msgpack.unpackb(raw, raw=False)))
 
-    def launch(self, url):
+    def sign_in(self, url, user=None, shot=None):
+        """Sign in through the real sign-in page and the fake Discord consent page."""
+        button = self.page.get_by_role("link", name="Sign in with Discord")
+        button.wait_for(timeout=10_000)
+        assert self.page.locator("canvas").count() == 0, "the game must not load before signing in"
+        if shot:
+            self.page.screenshot(path=f"build/{shot}.png")
+        DISCORD.user = user or self.user
+        self.incoming.clear()
+        button.click()
+
+    def launch(self, url, signed_in=False):
         self.page.goto(url)
+        if not signed_in:
+            shot = "login-mobile" if self.mobile else "login-desktop"
+            self.sign_in(url, shot=None if Path(f"build/{shot}.png").exists() and shot in SHOTS else shot)
+            SHOTS.add(shot)
         self.page.locator("canvas").wait_for(timeout=20_000)
         self.message(lambda m: m.get("Player") is not None, "initial rider", timeout=20)
         assert self.page.locator("button").count() == 0
@@ -348,10 +445,13 @@ def atlas(a, b):
 def seed(game, url, db, mode):
     # Real SQLite save fixtures make knockouts and level-ups deterministic.
     ctx = game.page.context
-    response = ctx.request.post(url+"/session", headers={"Origin": url})
-    assert response.status == 204
+    DISCORD.user = game.user
+    response = ctx.request.get(url+"/auth/discord/login")
+    assert response.ok and response.url == url + "/", response.url
     token = next(c["value"] for c in ctx.cookies() if c["name"] == "lowtide_session")
     digest = hashlib.sha256(bytes.fromhex(token)).digest()
+    with sqlite3.connect(db) as conn:
+        player_id = conn.execute("SELECT player_id FROM sessions WHERE token_hash=?", (digest,)).fetchone()[0]
     ally = {"ID": 1, "Species": 0, "Level": 5, "XP": 125, "HP": 48, "PP": [25, 16, 0, 0]}
     foe = {"ID": 0, "Species": 9, "Level": 3, "HP": 1, "PP": [25, 20, 0, 0]}
     save = {"Party": [ally], "NextID": 2, "Bag": [5, 0, 3], "Money": 140,
@@ -365,14 +465,14 @@ def seed(game, url, db, mode):
         save["Battle"] = {"Wild": True, "Title": "Wild Pogo", "Foes": [foe],
                           "Log": ["Wild Pogo appeared!"]}
     with sqlite3.connect(db) as conn:
-        assert conn.execute("UPDATE players SET state=? WHERE token_hash=?", (json.dumps(save), digest)).rowcount == 1
+        assert conn.execute("UPDATE players SET state=? WHERE id=?", (json.dumps(save), player_id)).rowcount == 1
 
 
 def battles(browser, url, db):
     for mode in ("shop", "trainer", "victory", "capture", "defeat"):
         a = Game(browser)
         seed(a, url, db, mode)
-        a.launch(url)
+        a.launch(url, signed_in=True)
         if mode == "shop":
             a.can_talk()
             a.talk()
@@ -429,11 +529,42 @@ def battles(browser, url, db):
         a.page.context.close()
 
 
+def accounts(browser, url):
+    """Log out from the Account menu, play as someone else, then resume the first rider."""
+    c = Game(browser)
+    c.launch(url)
+    c.starter(1)
+    first = c.player(lambda p: len(p["Party"] or []) == 1)
+    c.can_talk()
+    c.tap(175, c.h-25)  # Guide
+    c.page.wait_for_timeout(400)
+    c.shot("guide-mobile")
+    c.tap(130, c.h-22)  # Account
+    c.color(30, c.h-58, GOLD, "Log out button")
+    c.shot("account-mobile")
+    c.tap(120, c.h-58)
+    other = discord_user(99)
+    c.sign_in(url, user=other)
+    c.page.locator("canvas").wait_for(timeout=20_000)
+    p = c.player(lambda p: True)
+    assert p["ID"] != first["ID"] and not p["Party"] and p["Name"] == other["global_name"], p
+    c.page.context.clear_cookies()
+    c.page.goto(url)
+    c.sign_in(url)
+    c.page.locator("canvas").wait_for(timeout=20_000)
+    p = c.player(lambda p: True)
+    assert p["ID"] == first["ID"] and p["Party"] == first["Party"] and p["Pos"] == first["Pos"], p
+    assert not c.errors, c.errors
+    c.page.context.close()
+
+
 def main():
+    global DISCORD
     Path("build").mkdir(exist_ok=True)
+    DISCORD = FakeDiscord()
     with TemporaryDirectory() as tmp, sync_playwright() as pw:
         db = Path(tmp) / "game.db"
-        child, url = start(db, "127.0.0.1:0")
+        child, url = start(db, free_addr())
         try:
             browser = pw.chromium.launch()
             mobile, desktop = multiplayer(browser, url)
@@ -448,10 +579,12 @@ def main():
                 assert bool(p.get("Battle")) == (g is mobile)
                 assert p["Visits"] == (3 if g is mobile else 1)
                 assert not g.errors, g.errors
+            accounts(browser, url)
         finally:
             stop(child)
     print("Passed: real WASM canvas, keyboard, held touch, multitouch, release/cancel/blur, map fade, pocket atlas, "
-          "shop, wild/trainer intros, capture, fainting, victory, defeat recovery and restart.")
+          "shop, wild/trainer intros, capture, fainting, victory, defeat recovery, restart, Discord sign-in, "
+          "logout and switching accounts.")
 
 
 if __name__ == "__main__":

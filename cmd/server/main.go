@@ -2,27 +2,108 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
+	"fmt"
+	"io/fs"
 	"log"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
+	"text/tabwriter"
 	"time"
 
+	"github.com/joho/godotenv"
 	"lowtide/internal/server"
 	"lowtide/internal/storage"
 	"lowtide/internal/web"
 )
 
+const usage = `Usage:
+  lowtide [-addr host:port] [-db lowtide.db] [-env .env]
+      Run the game server. PUBLIC_URL, DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET
+      come from the environment or the -env file.
+  lowtide players [-db lowtide.db]
+      List saved players and their linked Discord user IDs.
+  lowtide link -player ID -discord DISCORD_USER_ID [-db lowtide.db]
+      Development migration: attach an unlinked pre-Discord player to a Discord account.
+      Stop the server first.
+`
+
 func main() {
+	log.SetFlags(log.LstdFlags)
+	if len(os.Args) > 1 && !strings.HasPrefix(os.Args[1], "-") {
+		if err := admin(os.Args[1], os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, "lowtide:", err)
+			os.Exit(1)
+		}
+		return
+	}
+	serve()
+}
+
+func admin(command string, args []string) error {
+	flags := flag.NewFlagSet(command, flag.ExitOnError)
+	dbPath := flags.String("db", "lowtide.db", "SQLite database path")
+	player := flags.Int64("player", 0, "player ID shown by `lowtide players`")
+	discord := flags.String("discord", "", "numeric Discord user ID")
+	flags.Usage = func() { fmt.Fprint(os.Stderr, usage) }
+	switch command {
+	case "players", "link":
+	default:
+		flags.Usage()
+		return fmt.Errorf("unknown command %q", command)
+	}
+	flags.Parse(args)
+	if _, err := os.Stat(*dbPath); err != nil {
+		return err
+	}
+	db, err := storage.Open(*dbPath)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	if command == "link" {
+		if *player <= 0 || *discord == "" {
+			return errors.New("link needs -player and -discord")
+		}
+		if err := db.Link(*player, *discord); err != nil {
+			return err
+		}
+		fmt.Printf("Player %d now belongs to Discord user %s.\n", *player, *discord)
+		return nil
+	}
+	players, err := db.Players()
+	if err != nil {
+		return err
+	}
+	w := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
+	fmt.Fprintln(w, "ID\tNAME\tPARTY\tSTORED\tCASH\tBADGES\tDISCORD ID\tDISCORD NAME")
+	for _, p := range players {
+		discordID := p.DiscordID
+		if discordID == "" {
+			discordID = "(unlinked)"
+		}
+		fmt.Fprintf(w, "%d\t%s\t%d\t%d\t$%d\t%d\t%s\t%s\n", p.ID, p.Name, p.Party, p.Stored, p.Money, p.Badges, discordID, p.DiscordName)
+	}
+	return w.Flush()
+}
+
+func serve() {
 	addr := flag.String("addr", "127.0.0.1:8080", "HTTP listen address (host:port)")
 	dbPath := flag.String("db", "lowtide.db", "SQLite database path")
-	origin := flag.String("origin", "", "exact external origin, e.g. https://game.example.org")
+	envPath := flag.String("env", ".env", "optional file of environment variables; real environment variables take precedence")
+	flag.Usage = func() { fmt.Fprint(os.Stderr, usage) }
 	flag.Parse()
-	if err := server.ValidOrigin(*origin); err != nil {
-		log.Fatal(err)
+	if err := godotenv.Load(*envPath); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		log.Fatalf("read %s: %v", *envPath, err)
+	}
+	config, err := server.ConfigFromEnv(os.Getenv)
+	if err != nil {
+		log.Fatalf("Lowtide is not configured:\n%v\nCopy .env.example to .env and fill it in; see README.md.", err)
 	}
 	static, err := web.Handler()
 	if err != nil {
@@ -33,21 +114,20 @@ func main() {
 		log.Fatal(err)
 	}
 	defer db.Close()
-	s := server.New(db, static, *origin)
+	s := server.New(db, static, config)
 	listener, err := net.Listen("tcp", *addr)
 	if err != nil {
 		log.Fatal(err)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	httpServer := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second, WriteTimeout: 12 * time.Second, MaxHeaderBytes: 16 << 10}
+	httpServer := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second, WriteTimeout: 20 * time.Second, MaxHeaderBytes: 16 << 10}
 	done := make(chan struct{})
 	go func() { s.Run(ctx); close(done) }()
-	url := *origin
-	if url == "" {
-		url = "http://" + listener.Addr().String()
+	log.Printf("Lowtide is listening on %s. Players open %s; Discord redirect URI: %s", listener.Addr(), config.PublicURL, config.RedirectURL())
+	if strings.HasPrefix(config.PublicURL, "http://") {
+		log.Print("PUBLIC_URL uses plain HTTP: sessions and gameplay are not encrypted. Use it only on a trusted network.")
 	}
-	log.Printf("Lowtide is ready at %s", url)
 	failure := make(chan error, 1)
 	go func() { failure <- httpServer.Serve(listener) }()
 	select {

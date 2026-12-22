@@ -13,6 +13,7 @@ import (
 	"io"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall/js"
 	"time"
 
@@ -37,6 +38,7 @@ type status struct {
 	wire    *websocket.Conn
 	message string
 	detail  string
+	discord string
 }
 
 type networkEvent struct {
@@ -56,10 +58,12 @@ type client struct {
 	awaiting, movedAt, noticeAt  time.Time
 	notice, panel, sub, sound    string
 	connection, connectionDetail string
+	discord                      string
 	page, selected               int
 	noticePage                   int
 	muted, unlocked, fast        bool
 	soundPrefetched              bool
+	signingOut                   atomic.Bool
 	maps                         map[int]game.Map
 	atlas                        atlasView
 	images                       map[string]*ebiten.Image
@@ -105,7 +109,18 @@ func (c *client) connect() {
 	wait := 300 * time.Millisecond
 	failures := 0
 	for {
-		_, err := fetch("/session", "POST", 204)
+		// The server authenticates the WebSocket too; this check only lets an expired
+		// session return to the sign-in page instead of retrying forever.
+		raw, err := fetch("/auth/session", "GET", 200)
+		if errors.Is(err, errSignedOut) {
+			c.network <- networkEvent{status: &status{nil, "Signing in", "Your session ended. Returning to sign-in…", ""}}
+			signIn()
+			return
+		}
+		var account struct{ Discord string }
+		if err == nil {
+			err = json.Unmarshal(raw, &account)
+		}
 		var wire *websocket.Conn
 		if err == nil {
 			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
@@ -121,7 +136,7 @@ func (c *client) connect() {
 			for len(c.out) > 0 {
 				<-c.out
 			}
-			c.network <- networkEvent{status: &status{wire, "Online", ""}}
+			c.network <- networkEvent{status: &status{wire, "Online", "", account.Discord}}
 			err = c.connected(wire)
 			wire.CloseNow()
 			wait = 300 * time.Millisecond
@@ -132,7 +147,7 @@ func (c *client) connect() {
 				case <-c.resume:
 				default:
 				}
-				c.network <- networkEvent{status: &status{nil, "Paused", "Lowtide was opened in another tab or on another device."}}
+				c.network <- networkEvent{status: &status{nil, "Paused", "Lowtide was opened in another tab or on another device.", ""}}
 				<-c.resume
 				continue
 			}
@@ -149,7 +164,7 @@ func (c *client) connect() {
 			}
 			detail = fmt.Sprintf("%s Still trying (attempt %d).", reason, failures)
 		}
-		c.network <- networkEvent{status: &status{nil, "Reconnecting", detail}}
+		c.network <- networkEvent{status: &status{nil, "Reconnecting", detail, ""}}
 		time.Sleep(wait)
 		wait = min(4*time.Second, wait*2)
 	}
@@ -407,6 +422,9 @@ func (c *client) Update() error {
 		e := <-c.network
 		if s := e.status; s != nil {
 			c.wire, c.connection, c.connectionDetail = s.wire, s.message, s.detail
+			if s.discord != "" {
+				c.discord = s.discord
+			}
 			c.awaiting = time.Time{}
 			c.invite = nil
 			c.input.reset()

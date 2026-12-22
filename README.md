@@ -1,6 +1,6 @@
 # Lowtide
 
-Lowtide is a mobile-first, browser-based monster-collecting RPG set along an original coastal league. Pick a starter in Del Mar, travel the coast and inland, and earn the Water, Grass, and Fire badges. No account or other player is required.
+Lowtide is a mobile-first, browser-based monster-collecting RPG set along an original coastal league. Pick a starter in Del Mar, travel the coast and inland, and earn the Water, Grass, and Fire badges. Players sign in with Discord, and their progress follows their Discord account to any browser or device. No other player is required.
 
 ## Build and play
 
@@ -10,21 +10,74 @@ Install **Go 1.26**, **GNU Make**, **gzip**, and **Python 3 with Pillow**. If Pi
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r tools/assetgen/requirements.txt
-make run
+make
 ```
-
-Open **http://127.0.0.1:8080**. For a phone on the same trusted Wi-Fi network, run `make run ADDR=0.0.0.0:8080` and open `http://<computer-LAN-IP>:8080` on the phone. Allow that port through your local firewall if necessary. The default binds to loopback only.
 
 `make` builds `build/lowtide`, `make assets` rebuilds the generated asset pack when needed, `make test` builds and runs the native race-checked tests, and `make clean` removes generated build files without touching saves. The first build fetches pinned Go dependencies; it does not fetch art or sound. The finished executable embeds its web files, WASM, and art and needs no Python or Go tooling at runtime.
 
+### Configure Discord sign-in
+
+Lowtide has no guest mode. It needs a Discord application, but no bot, bot token, server installation, or public web server.
+
+1. Create an application named **Lowtide** at <https://discord.com/developers/applications>.
+2. Open **OAuth2** in the application's settings.
+3. Copy the **Client ID**. Select **Reset Secret** and copy the **Client Secret**.
+4. Under **Redirects**, add the exact redirect URI `PUBLIC_URL/auth/discord/callback` and save. For `PUBLIC_URL=http://10.0.0.176` that is:
+
+   ```text
+   http://10.0.0.176/auth/discord/callback
+   ```
+
+5. Copy `.env.example` to `.env` (Git ignores it) and fill it in:
+
+   ```sh
+   PUBLIC_URL=http://10.0.0.176
+   DISCORD_CLIENT_ID=<client ID>
+   DISCORD_CLIENT_SECRET=<client secret>
+   ```
+
+6. Start Lowtide (see below), and open `PUBLIC_URL`, for example http://10.0.0.176, on a phone or desktop browser on the same network.
+
+`PUBLIC_URL` is the exact address players open: a scheme, host, and optional port, with no path. Lowtide derives the Discord redirect URI from it and never from request headers, accepts browser and WebSocket origins only from it, and logs the redirect URI at startup. Open the game only at that address; another host name or port for the same computer won't keep you signed in. Variables already set in the environment override `.env`; use `-env path` to read another file. The server refuses to start, explaining what is missing, if any of the three values is absent or malformed.
+
+### Run
+
+`PUBLIC_URL=http://10.0.0.176` has no port, so the server must listen on port 80. On Linux an unprivileged user can't bind ports below 1024. Allow the binary to do so once after each build rather than running it as root:
+
 ```sh
-./build/lowtide -addr 127.0.0.1:8080 -db ./lowtide.db
-# Behind an HTTPS reverse proxy that forwards HTTP and upgrades WebSockets:
-./build/lowtide -addr 127.0.0.1:8080 -db /var/lib/lowtide/world.db \
-  -origin https://game.example.org
+make
+sudo setcap cap_net_bind_service=+ep build/lowtide
+./build/lowtide -addr :80 -db lowtide.db
 ```
 
-Use the exact public origin, without a trailing slash. This enforces the browser origin and sets `Secure` on the session cookie. Back up the SQLite database with SQLite's backup tooling or after stopping the server cleanly. The cookie is the key to your rider: clearing it, switching browsers or profiles, or opening the game at a different address (`localhost`, `127.0.0.1`, or a LAN IP) creates a new rider. Lowtide automatically assigns display names; there is no password recovery or cross-device syncing. Opening the game in a second tab or on another device with the same rider takes it over; the earlier one pauses and offers **Play here**.
+`make run ADDR=:80` also works if the binary was not rebuilt since `setcap`. Alternatively, put a port in `PUBLIC_URL` (for example `http://10.0.0.176:8080`, with the matching redirect URI in Discord) and run `make run ADDR=:8080`. The default address, `127.0.0.1:8080`, accepts connections from this computer only. Allow the port through the firewall if necessary.
+
+**Plain HTTP is for a trusted local network only.** It does not encrypt the session cookie or gameplay traffic, so anyone on the network can intercept them. For anything public, use an HTTPS `PUBLIC_URL` behind a reverse proxy that forwards HTTP and upgrades WebSockets:
+
+```sh
+PUBLIC_URL=https://game.example.org ./build/lowtide -addr 127.0.0.1:8080 -db /var/lib/lowtide/world.db
+```
+
+With an HTTPS `PUBLIC_URL`, cookies are marked `Secure`; nothing else changes. Set `TRUSTED_PROXY` to the proxy's IP address (`127.0.0.1` above) so sign-in rate limits apply to each player, using the client address the proxy appends to `X-Forwarded-For`, rather than to the proxy as a whole. Back up the SQLite database with SQLite's backup tooling or after stopping the server cleanly.
+
+### Accounts and sessions
+
+- Lowtide asks Discord only for the `identify` scope: the account's ID, user name, and display name. It doesn't see e-mail addresses or servers. The OAuth2 flow uses a single-use `state` that expires after 10 minutes and is bound to the browser by a short-lived cookie, plus PKCE (S256). The Discord access token is used once to read `/users/@me` and then discarded.
+- A player belongs to the Discord user ID, which never changes. Renaming the Discord account, clearing cookies, switching devices, or restarting the server keeps the same rider. The first Discord display name (or user name) becomes the in-game name, limited to 16 characters the game's fonts can draw.
+- Signing in creates a new 30-day session. The browser keeps a random, `HttpOnly`, `SameSite=Lax` cookie; the database stores only its SHA-256 hash. Expired sessions are removed hourly. Starting a sign-in is rate-limited per address.
+- **Guide → Account** shows the rider and Discord names and has **Log out**. Logging out saves the rider, closes that browser's game connection, revokes its session, and returns to the sign-in page. Progress is never deleted.
+- Each rider plays in one place at a time. Opening the game on another device takes over the rider with its current state, and the earlier device pauses with **Play here** rather than taking it back automatically.
+
+### Riders from before Discord sign-in
+
+Schema version 2 rebuilds the `players` table with a unique `discord_id` and adds a `sessions` table. It keeps every rider, its ID, and its progress. Before Discord sign-in, riders belonged to anonymous browser cookies; those cookies no longer work, and unlinked riders can't be played. To attach one to a Discord account, stop the server, find the rider, and link it to your Discord user ID. To copy your user ID, turn on **Developer Mode** in Discord's **Advanced** settings, then right-click or long-press your name and select **Copy User ID**.
+
+```sh
+./build/lowtide players -db lowtide.db
+./build/lowtide link -db lowtide.db -player 4 -discord 80351110224678912
+```
+
+Linking only attaches a rider that has no Discord account. If the Discord account already signed in and got a new rider, linking still works as long as that new rider hasn't chosen a starter; the empty rider is unlinked, not deleted. Sign in again afterwards.
 
 ## How to play
 
@@ -46,9 +99,9 @@ Capture chance is `clamp(5, 95, floor(species catch score × (3 × max HP − cu
 
 ## How it fits together
 
-- `internal/game` defines content, tile collision, combat, and progression. `internal/server` runs a 20 Hz authoritative world; movement is capped at one tile per 150 ms. One Chi server serves static files, anonymous sessions, lazy map data, and WebSockets.
+- `internal/game` defines content, tile collision, combat, and progression. `internal/server` runs a 20 Hz authoritative world; movement is capped at one tile per 150 ms. One Chi server handles Discord sign-in (`golang.org/x/oauth2`), sessions, lazy map data, static files, and WebSockets. Without a valid session it serves only the sign-in page and its fonts; the WASM client, art, maps, and the WebSocket all require one, and the server, not the client, resolves which rider a connection controls.
 - `internal/protocol` defines binary MessagePack. Clients send `[action, argument, turn]` tuples no larger than 32 bytes. The turn number rejects stale battle actions; the server decides all results. Server messages are a private full state, nearby avatar deltas (including appearances/removals), errors, duel invitations, or a notice that the rider was opened elsewhere. A fresh connection always receives an authoritative snapshot. Queues and message rates are bounded; up to 128 profiles can be connected.
-- `internal/storage` stores one versioned SQLite record per rider, keyed to a hash of the opaque cookie token. WAL keeps a single database; each important action commits atomically. Ordinary movement is saved every five seconds and on disconnect or graceful shutdown; first visits are saved when entering a location. Old saves start with only the saved district marked visited.
+- `internal/storage` stores one SQLite record per rider, keyed to a unique Discord user ID, and hashed session tokens in a separate table. Versioned migrations upgrade older databases. WAL keeps a single database; each important action commits atomically. Ordinary movement is saved every five seconds and on disconnect or graceful shutdown; first visits are saved when entering a location. Old saves start with only the saved district marked visited.
 - `internal/client` renders the entire interface in an Ebitengine canvas. Ebitengine tracks touch IDs, keyboard, and mouse input; browser glue covers startup, fetching, and focus/cancel events. Server snapshots take effect immediately in the authoritative client model, while a bounded sequence of already-resolved battle events and scene fades controls what is visible. The server never waits for animations. Maps, sprites, battle backgrounds, and sounds load as needed.
 - Text uses Ebitengine `text/v2` with pixel fonts embedded in the client at their native sizes. Galmuri11 (12 px) is used for body text, menus, and dialogue, Galmuri11 Bold for headings, speakers, and monster names, and Galmuri9 (10 px) for secondary text, gauges, and map labels. Silkscreen is used only for the LOWTIDE wordmark. Full hinting keeps advances and kerning on whole pixels; text is measured, wrapped, and truncated by pixel width.
 
@@ -58,14 +111,14 @@ Fonts are licensed under the SIL Open Font License 1.1: [Galmuri](https://github
 
 ## Verification and sizing
 
-`make test` covers combat, capture, party ownership, item purchases, map connectivity, all three badges, SQLite WAL reopen, session isolation, simultaneous clients, movement replication, malformed/oversized packets, origin rejection, and reconnects. To fuzz the binary decoder or benchmark server replication:
+`make test` covers combat, capture, party ownership, item purchases, map connectivity, all three badges, SQLite WAL reopen and schema migration, simultaneous clients, movement replication, malformed/oversized packets, origin rejection, and reconnects. Discord sign-in tests use a fake Discord that checks client credentials, the redirect URI, single-use codes, and PKCE. They cover gated pages and WebSockets, one rider per Discord ID across renames and concurrent sign-ins, rejected, replayed, expired, or denied `state` values, expired and revoked sessions, logout, restarts, device switching, and cookie attributes over HTTP and HTTPS. To fuzz the binary decoder or benchmark server replication:
 
 ```sh
 go test ./internal/protocol -run '^$' -fuzz FuzzDecode -fuzztime=2s
 go test ./internal/server -run '^$' -bench BenchmarkReplicate64Moving -benchmem
 ```
 
-The optional Chromium smoke test uses separate desktop and mobile browser contexts. It checks held and canceled touches, a second finger, keyboard movement, map fades, atlas selection and gestures, duels, the shop, wild and trainer introductions, capture, fainting, level-up and defeat recovery. It also checks visits after a server restart:
+The optional Chromium smoke test runs the real server against a small fake Discord (the test-only `DISCORD_URL` variable replaces `https://discord.com`) and signs in through the real sign-in page. It uses separate desktop and mobile browser contexts. It checks held and canceled touches, a second finger, keyboard movement, map fades, atlas selection and gestures, duels, the shop, wild and trainer introductions, capture, fainting, level-up and defeat recovery. It also checks visits after a server restart, logging out, and switching Discord accounts:
 
 ```sh
 python -m pip install playwright msgpack

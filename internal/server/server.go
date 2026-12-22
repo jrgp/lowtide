@@ -2,12 +2,7 @@ package server
 
 import (
 	"context"
-	"crypto/rand"
-	"crypto/sha256"
-	"database/sql"
-	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log"
 	"net"
@@ -22,6 +17,8 @@ import (
 	"github.com/coder/websocket"
 	"github.com/go-chi/chi/v5"
 	"github.com/vmihailenco/msgpack/v5"
+	"golang.org/x/oauth2"
+	"golang.org/x/time/rate"
 	"lowtide/internal/game"
 	"lowtide/internal/protocol"
 	"lowtide/internal/storage"
@@ -36,6 +33,8 @@ const (
 
 type peer struct {
 	p          game.Player
+	session    []byte
+	expires    time.Time
 	cancel     context.CancelFunc
 	ws         *websocket.Conn
 	done       chan struct{}
@@ -54,18 +53,34 @@ type peer struct {
 }
 
 type Server struct {
-	db          *storage.DB
-	static      http.Handler
-	origin      string
-	mu          sync.Mutex
-	peers       map[int64]*peer
-	closed      bool
-	newSessions float64
-	lastSession time.Time
+	db     *storage.DB
+	static http.Handler
+	origin string
+	secure bool
+	oauth  oauth2.Config
+	// userURL is Discord's /users/@me; client bounds Discord requests.
+	userURL  string
+	client   *http.Client
+	mu       sync.Mutex
+	peers    map[int64]*peer
+	closed   bool
+	authMu   sync.Mutex
+	attempts map[string]attempt
+	limits   map[string]*rate.Limiter
+	// authRate limits sign-in requests per address, with a burst of 10.
+	authRate     rate.Limit
+	trustedProxy net.IP
 }
 
-func New(db *storage.DB, static http.Handler, origin string) *Server {
-	return &Server{db: db, static: static, origin: origin, peers: make(map[int64]*peer), newSessions: 24}
+// New expects a Config validated by ConfigFromEnv or built by tests.
+func New(db *storage.DB, static http.Handler, c Config) *Server {
+	userURL := c.UserURL
+	if userURL == "" {
+		userURL = "https://discord.com/api/users/@me"
+	}
+	return &Server{db: db, static: static, origin: c.PublicURL, secure: strings.HasPrefix(c.PublicURL, "https://"),
+		oauth: newOAuth(c), userURL: userURL, client: &http.Client{Timeout: 10 * time.Second},
+		peers: make(map[int64]*peer), attempts: make(map[string]attempt), limits: make(map[string]*rate.Limiter), authRate: rate.Every(3 * time.Second), trustedProxy: net.ParseIP(c.TrustedProxy)}
 }
 
 func (s *Server) Handler() http.Handler {
@@ -78,7 +93,23 @@ func (s *Server) Handler() http.Handler {
 			next.ServeHTTP(w, r)
 		})
 	})
-	r.Post("/session", s.session)
+	r.Get("/", s.home)
+	r.Get("/auth/discord/login", s.discordLogin)
+	r.Get("/auth/discord/callback", s.discordCallback)
+	r.Post("/auth/logout", s.logout)
+	if s.static != nil {
+		// The sign-in page's fonts are the only game files served before signing in.
+		r.Get("/fonts/*", s.static.ServeHTTP)
+	}
+	r.Group(func(r chi.Router) {
+		r.Use(s.requireSession)
+		s.gameRoutes(r)
+	})
+	return r
+}
+
+func (s *Server) gameRoutes(r chi.Router) {
+	r.Get("/auth/session", s.sessionInfo)
 	r.Get("/play", s.socket)
 	atlas := game.WorldAtlas()
 	r.Get("/maps/atlas", func(w http.ResponseWriter, r *http.Request) {
@@ -101,91 +132,12 @@ func (s *Server) Handler() http.Handler {
 		}
 	})
 	if s.static != nil {
-		r.Mount("/", s.static)
+		r.Handle("/*", s.static)
 	}
-	return r
-}
-
-func (s *Server) expectedOrigin(r *http.Request) string {
-	if s.origin != "" {
-		return s.origin
-	}
-	scheme := "http"
-	if r.TLS != nil {
-		scheme = "https"
-	}
-	return scheme + "://" + r.Host
 }
 
 func (s *Server) checkOrigin(r *http.Request) bool {
-	return strings.EqualFold(r.Header.Get("Origin"), s.expectedOrigin(r))
-}
-
-func tokenHash(r *http.Request) []byte {
-	c, err := r.Cookie(cookieName)
-	if err != nil || len(c.Value) != 64 {
-		return nil
-	}
-	raw, err := hex.DecodeString(c.Value)
-	if err != nil {
-		return nil
-	}
-	sum := sha256.Sum256(raw)
-	return sum[:]
-}
-
-func (s *Server) session(w http.ResponseWriter, r *http.Request) {
-	if !s.checkOrigin(r) {
-		http.Error(w, "Origin not allowed", http.StatusForbidden)
-		return
-	}
-	w.Header().Set("Cache-Control", "no-store")
-	if hash := tokenHash(r); hash != nil {
-		if _, err := s.db.Load(hash); err == nil {
-			// Re-issue known riders so older Strict cookies become Lax and active riders never expire.
-			c, _ := r.Cookie(cookieName)
-			s.setCookie(w, r, c.Value)
-			w.WriteHeader(http.StatusNoContent)
-			return
-		} else if !errors.Is(err, sql.ErrNoRows) {
-			log.Printf("load session: %v", err)
-			http.Error(w, "Could not load session", 500)
-			return
-		}
-	}
-	now := time.Now()
-	s.mu.Lock()
-	s.newSessions = min(24, s.newSessions+now.Sub(s.lastSession).Seconds()*3)
-	s.lastSession = now
-	allowed := s.newSessions >= 1
-	if allowed {
-		s.newSessions--
-	}
-	s.mu.Unlock()
-	if !allowed {
-		w.Header().Set("Retry-After", "1")
-		http.Error(w, "Too many new sessions", http.StatusTooManyRequests)
-		return
-	}
-	raw := make([]byte, 32)
-	rand.Read(raw)
-	sum := sha256.Sum256(raw)
-	if _, err := s.db.Create(sum[:]); err != nil {
-		log.Printf("create session: %v", err)
-		http.Error(w, "Could not create session", 500)
-		return
-	}
-	s.setCookie(w, r, hex.EncodeToString(raw))
-	log.Printf("new rider for %s", r.RemoteAddr)
-	w.WriteHeader(http.StatusNoContent)
-}
-
-// The Origin check on /session and /play guards against cross-site use. Lax rather
-// than Strict keeps WebKit from hiding the cookie when the game is opened from a
-// link in another site or app, which would otherwise start a new rider.
-func (s *Server) setCookie(w http.ResponseWriter, r *http.Request, token string) {
-	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: token, Path: "/", HttpOnly: true,
-		Secure: strings.HasPrefix(s.expectedOrigin(r), "https://"), SameSite: http.SameSiteLaxMode, MaxAge: 365 * 86400})
+	return strings.EqualFold(r.Header.Get("Origin"), s.origin)
 }
 
 func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
@@ -197,18 +149,15 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 		reject(http.StatusForbidden, "Origin not allowed")
 		return
 	}
-	hash := tokenHash(r)
-	if hash == nil {
-		reject(http.StatusUnauthorized, "Session required")
-		return
-	}
+	// requireSession has resolved the player from the session cookie; clients never name themselves.
+	signedIn := sessionFrom(r)
 	s.mu.Lock()
 	if s.closed || len(s.peers) >= maxPeers {
 		s.mu.Unlock()
 		reject(http.StatusServiceUnavailable, "World is full or shutting down")
 		return
 	}
-	p, err := s.db.Load(hash)
+	p, err := s.db.Load(signedIn.PlayerID)
 	for err == nil {
 		old := s.peers[p.ID]
 		if old == nil {
@@ -237,20 +186,16 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		// Reload after the previous connection saved its final state.
-		p, err = s.db.Load(hash)
+		p, err = s.db.Load(signedIn.PlayerID)
 	}
 	if err != nil {
 		s.mu.Unlock()
-		if errors.Is(err, sql.ErrNoRows) {
-			reject(http.StatusUnauthorized, "Unknown session")
-			return
-		}
-		log.Printf("socket session: %v", err)
-		http.Error(w, "Could not load session", 500)
+		log.Printf("load player %d: %v", signedIn.PlayerID, err)
+		http.Error(w, "Could not load player", 500)
 		return
 	}
 	ctx, cancel := context.WithCancel(r.Context())
-	c := &peer{p: p, cancel: cancel, done: make(chan struct{}), in: make(chan protocol.Intent, 8), out: make(chan []byte, 24), dirty: true}
+	c := &peer{p: p, session: signedIn.hash, expires: signedIn.Expires, cancel: cancel, done: make(chan struct{}), in: make(chan protocol.Intent, 8), out: make(chan []byte, 24), dirty: true}
 	s.peers[p.ID] = c
 	s.mu.Unlock()
 	defer close(c.done)
@@ -267,7 +212,7 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 		}
 	}()
 
-	origin, _ := url.Parse(s.expectedOrigin(r))
+	origin, _ := url.Parse(s.origin)
 	ws, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: []string{origin.Scheme + "://" + origin.Host}})
 	if err != nil {
 		return
@@ -482,10 +427,15 @@ func (s *Server) replicate() {
 func (s *Server) Run(ctx context.Context) {
 	tick := time.NewTicker(tickInterval)
 	save := time.NewTicker(5 * time.Second)
+	expire := time.NewTicker(time.Hour)
 	defer tick.Stop()
 	defer save.Stop()
+	defer expire.Stop()
+	s.expire(time.Now())
 	for {
 		select {
+		case now := <-expire.C:
+			s.expire(now)
 		case <-ctx.Done():
 			s.mu.Lock()
 			s.closed = true
@@ -521,6 +471,24 @@ func (s *Server) Run(ctx context.Context) {
 			s.mu.Unlock()
 		}
 	}
+}
+
+// expire removes expired sessions and sign-in attempts and closes connections whose
+// session has ended. The players themselves are kept.
+func (s *Server) expire(now time.Time) {
+	if n, err := s.db.DeleteExpiredSessions(now); err != nil {
+		log.Printf("delete expired sessions: %v", err)
+	} else if n > 0 {
+		log.Printf("deleted %d expired sessions", n)
+	}
+	s.authMu.Lock()
+	for k, a := range s.attempts {
+		if now.After(a.expires) {
+			delete(s.attempts, k)
+		}
+	}
+	s.authMu.Unlock()
+	go s.disconnect(func(c *peer) bool { return now.After(c.expires) })
 }
 
 func ValidOrigin(raw string) error {

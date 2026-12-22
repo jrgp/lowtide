@@ -2,11 +2,10 @@ package server
 
 import (
 	"context"
-	"io"
 	"net/http"
-	"net/http/httptest"
+	"net/url"
 	"path/filepath"
-	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -17,36 +16,15 @@ import (
 
 	"lowtide/internal/game"
 	"lowtide/internal/protocol"
-	"lowtide/internal/storage"
 )
 
 func TestTwoPlayersAndReconnect(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "world.db")
-	start := func() (*httptest.Server, func()) {
-		db, err := storage.Open(path)
-		require.NoError(t, err)
-		s := New(db, nil, "")
-		ctx, cancel := context.WithCancel(context.Background())
-		done := make(chan struct{})
-		go func() { s.Run(ctx); close(done) }()
-		ts := httptest.NewServer(s.Handler())
-		return ts, func() { cancel(); <-done; ts.Close(); db.Close() }
-	}
-	ts, stop := start()
-	defer func() { stop() }()
-	a := join(t, ts.URL)
-	b := join(t, ts.URL)
-	verifyCookie := func(c *http.Cookie) {
-		t.Helper()
-		assert.False(t, c.Secure)
-		assert.True(t, c.HttpOnly)
-		assert.Equal(t, http.SameSiteLaxMode, c.SameSite)
-		assert.Len(t, c.Value, 64)
-	}
-	verifyCookie(a)
-	verifyCookie(b)
-	require.NotEqual(t, a.Value, b.Value, "profiles must not share a session")
-	an, bn := dial(t, ts.URL, a), dial(t, ts.URL, b)
+	discord := newFakeDiscord(t)
+	w := startWorld(t, path, discord)
+	a, b := w.login(ana), w.login(ben)
+	require.NotEqual(t, a.Value, b.Value, "players must not share a session")
+	an, bn := w.dial(a), w.dial(b)
 	defer an.CloseNow()
 	defer bn.CloseNow()
 	as, bs := next(t, an, protocol.State).Player, next(t, bn, protocol.State).Player
@@ -71,8 +49,9 @@ func TestTwoPlayersAndReconnect(t *testing.T) {
 		if len(m.Nearby) > 0 && m.Nearby[0].Pos.X == game.Start.X+1 {
 			require.NotNil(t, m.Pos)
 			assert.Equal(t, as.ID, m.Nearby[0].ID)
+			assert.Equal(t, "Ana Lopez", m.Nearby[0].Name)
 			assert.Equal(t, game.Start, *m.Pos)
-			assert.Nil(t, m.Player)
+			assert.Nil(t, m.Player, "other players' private state is never shared")
 			break
 		}
 	}
@@ -84,8 +63,8 @@ func TestTwoPlayersAndReconnect(t *testing.T) {
 	assert.NotEmpty(t, next(t, an, protocol.Error).Error, "remote purchase must be rejected")
 	send(t, an, game.ActUse, 2, 0)
 	assert.NotEmpty(t, next(t, an, protocol.Error).Error, "unowned monster access must be rejected")
-	unauth := http.Header{"Origin": []string{"https://unrelated.example"}}
-	_, resp, err := websocket.Dial(ctx, "ws"+ts.URL[4:]+"/play", &websocket.DialOptions{HTTPHeader: unauth})
+	unauth := http.Header{"Origin": []string{"https://unrelated.example"}, "Cookie": {a.Name + "=" + a.Value}}
+	_, resp, err := websocket.Dial(ctx, "ws"+w.url[4:]+"/play", &websocket.DialOptions{HTTPHeader: unauth})
 	require.Error(t, err, "cross-origin connection")
 	require.NotNil(t, resp)
 	assert.Equal(t, http.StatusForbidden, resp.StatusCode)
@@ -98,13 +77,13 @@ func TestTwoPlayersAndReconnect(t *testing.T) {
 		assert.Equal(t, websocket.StatusMessageTooBig, websocket.CloseStatus(err), "oversized packet: %v", err)
 		break
 	}
-	// B observes removal before A resumes its former identity.
+	// B observes removal before A resumes.
 	for {
 		if m := next(t, bn, protocol.World); len(m.Left) == 1 && m.Left[0] == as.ID {
 			break
 		}
 	}
-	rejoined := dial(t, ts.URL, a)
+	rejoined := w.dial(a)
 	defer rejoined.CloseNow()
 	verifyResume := func(res *game.Player, phase string) {
 		t.Helper()
@@ -115,68 +94,82 @@ func TestTwoPlayersAndReconnect(t *testing.T) {
 	verifyResume(next(t, rejoined, protocol.State).Player, "reconnect")
 	rejoined.CloseNow()
 	bn.CloseNow()
-	stop()
-	ts, stop = start()
-	restarted := dial(t, ts.URL, a)
-	defer restarted.CloseNow()
+	w.stop()
+
+	// Sessions and progress survive a restart, and signing in again finds the same player.
+	w = startWorld(t, path, discord)
+	restarted := w.dial(a)
 	verifyResume(next(t, restarted, protocol.State).Player, "restart")
+	restarted.CloseNow()
+	fresh := w.dial(w.login(ana))
+	defer fresh.CloseNow()
+	verifyResume(next(t, fresh, protocol.State).Player, "new sign-in after restart")
 }
 
-func join(t *testing.T, url string) *http.Cookie {
-	t.Helper()
-	return postSession(t, url, nil)
-}
+// Players are keyed by Discord's immutable user ID, never by name, browser or session.
+func TestDiscordAccountKeepsOnePlayer(t *testing.T) {
+	w := newWorld(t)
+	phone := w.dial(w.login(ana))
+	defer phone.CloseNow()
+	first := next(t, phone, protocol.State).Player
+	send(t, phone, game.ActStarter, 1, 0)
+	started := next(t, phone, protocol.State).Player
+	require.Len(t, started.Party, 1)
+	send(t, phone, game.ActStarter, 0, 0)
+	assert.NotEmpty(t, next(t, phone, protocol.Error).Error, "a second starter must be refused")
+	phone.CloseNow()
 
-func postSession(t *testing.T, url string, existing *http.Cookie) *http.Cookie {
-	t.Helper()
-	c := http.Client{Timeout: 3 * time.Second}
-	req, err := http.NewRequest(http.MethodPost, url+"/session", nil)
+	renamed := ana
+	renamed.Username, renamed.GlobalName = "ana_tides", "Captain Ana"
+	desktop := w.dial(w.login(renamed))
+	defer desktop.CloseNow()
+	resumed := next(t, desktop, protocol.State).Player
+	assert.Equal(t, first.ID, resumed.ID, "a renamed Discord account keeps its player")
+	assert.Equal(t, "Ana Lopez", resumed.Name, "the in-game name is chosen once")
+	assert.Equal(t, started.Party, resumed.Party, "no duplicate starter")
+	assert.Equal(t, started.Money, resumed.Money)
+	assert.Equal(t, started.Bag, resumed.Bag, "no duplicate starting items")
+	info := w.do(http.MethodGet, "/auth/session", w.login(renamed))
+	assert.JSONEq(t, `{"discord":"Captain Ana (@ana_tides)"}`, body(t, info))
+
+	other := w.dial(w.login(ben))
+	defer other.CloseNow()
+	bp := next(t, other, protocol.State).Player
+	assert.NotEqual(t, first.ID, bp.ID)
+	assert.Equal(t, "ben", bp.Name)
+	assert.Empty(t, bp.Party, "a different account has independent progress")
+	players, err := w.db.Players()
 	require.NoError(t, err)
-	req.Header.Set("Origin", url)
-	if existing != nil {
-		req.AddCookie(existing)
+	assert.Len(t, players, 2)
+}
+
+func TestConcurrentSignInsCreateOnePlayer(t *testing.T) {
+	w := newWorld(t)
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() {
+			authorize, bound := w.begin()
+			code, state := w.discord.approve(authorize, ana)
+			assert.Equal(t, http.StatusSeeOther, w.callback(url.Values{"code": {code}, "state": {state}}, bound).StatusCode)
+		})
 	}
-	resp, err := c.Do(req)
+	wg.Wait()
+	players, err := w.db.Players()
 	require.NoError(t, err)
-	defer resp.Body.Close()
-	require.Equal(t, http.StatusNoContent, resp.StatusCode)
-	cookies := resp.Cookies()
-	require.Len(t, cookies, 1)
-	return cookies[0]
+	assert.Len(t, players, 1)
 }
 
-// A returning browser keeps its rider, and an older Strict cookie is re-issued as Lax.
-func TestSessionReissuesKnownRider(t *testing.T) {
-	db, err := storage.Open(filepath.Join(t.TempDir(), "world.db"))
-	require.NoError(t, err)
-	defer db.Close()
-	ts := httptest.NewServer(New(db, nil, "").Handler())
-	defer ts.Close()
-	first := join(t, ts.URL)
-	legacy := &http.Cookie{Name: first.Name, Value: first.Value, SameSite: http.SameSiteStrictMode}
-	again := postSession(t, ts.URL, legacy)
-	assert.Equal(t, first.Value, again.Value, "a known rider must keep its token")
-	assert.Equal(t, http.SameSiteLaxMode, again.SameSite)
-	assert.Equal(t, 365*86400, again.MaxAge)
-	stale := &http.Cookie{Name: first.Name, Value: strings.Repeat("ab", 32)}
-	assert.NotEqual(t, stale.Value, postSession(t, ts.URL, stale).Value, "an unknown token starts a new rider")
-}
-
-// A phone that wakes up or reopens the page must not be locked out by its earlier connection.
+// Switching devices resumes the same rider: one avatar, and the old device can no longer act.
 func TestNewestConnectionWins(t *testing.T) {
-	db, err := storage.Open(filepath.Join(t.TempDir(), "world.db"))
-	require.NoError(t, err)
-	defer db.Close()
-	s := New(db, nil, "")
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan struct{})
-	go func() { s.Run(ctx); close(done) }()
-	defer func() { cancel(); <-done }()
-	ts := httptest.NewServer(s.Handler())
-	defer ts.Close()
+	w := newWorld(t)
+	phoneSession, desktopSession := w.login(ana), w.login(ana)
+	observer := w.dial(w.login(ben))
+	defer observer.CloseNow()
+	next(t, observer, protocol.State)
+	send(t, observer, game.ActStarter, 0, 0)
+	next(t, observer, protocol.State)
 
-	cookie := join(t, ts.URL)
-	old := dial(t, ts.URL, cookie)
+	old := w.dial(phoneSession)
 	defer old.CloseNow()
 	id := next(t, old, protocol.State).Player.ID
 	send(t, old, game.ActStarter, 1, 0)
@@ -200,7 +193,7 @@ func TestNewestConnectionWins(t *testing.T) {
 		}
 	}()
 
-	replacement := dial(t, ts.URL, cookie)
+	replacement := w.dial(desktopSession)
 	defer replacement.CloseNow()
 	p := next(t, replacement, protocol.State).Player
 	assert.Equal(t, id, p.ID)
@@ -211,6 +204,38 @@ func TestNewestConnectionWins(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("the replaced connection was not closed")
 	}
+
+	// The displaced device's actions go nowhere.
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	if raw, err := protocol.Encode(protocol.Intent{Op: game.ActMove, Arg: 2}); assert.NoError(t, err) {
+		old.Write(ctx, websocket.MessageBinary, raw)
+	}
+	time.Sleep(3 * stepInterval)
+	send(t, replacement, game.ActResync, 0, 0)
+	assert.Equal(t, game.Start.X+1, next(t, replacement, protocol.State).Player.Pos.X)
+
+	// The observer never sees two copies of the rider, and still sees the one that moved.
+	view := map[int64]protocol.Avatar{}
+	for view[id].Pos.X != game.Start.X+1 {
+		m := next(t, observer, protocol.World)
+		if m.Reset {
+			clear(view)
+		}
+		ids := map[int64]bool{}
+		for _, a := range m.Nearby {
+			assert.False(t, ids[a.ID], "duplicate avatar %d in one update", a.ID)
+			ids[a.ID] = true
+			view[a.ID] = a
+		}
+		for _, gone := range m.Left {
+			delete(view, gone)
+		}
+	}
+	assert.Len(t, view, 1)
+	w.s.mu.Lock()
+	assert.Len(t, w.s.peers, 2, "one connection per player")
+	w.s.mu.Unlock()
 }
 
 func dial(t *testing.T, url string, c *http.Cookie) *websocket.Conn {
@@ -251,7 +276,7 @@ func send(t *testing.T, c *websocket.Conn, op, arg, turn int) {
 }
 
 func BenchmarkReplicate64Moving(b *testing.B) {
-	s := New(nil, nil, "")
+	s := New(nil, nil, Config{})
 	for i := range 64 {
 		p := game.NewPlayer()
 		p.ID = int64(i + 1)
@@ -282,26 +307,7 @@ func TestValidOrigin(t *testing.T) {
 	for _, bad := range []string{"https://*.example.com", "http://[bogus]:80", "https://example.com/", "example.com", "https://example.com?", "https://example.com/#test"} {
 		assert.Error(t, ValidOrigin(bad), "origin %q", bad)
 	}
-	for _, good := range []string{"", "https://game.example.com", "http://[::1]:8080"} {
+	for _, good := range []string{"https://game.example.com", "http://[::1]:8080", "http://10.0.0.176"} {
 		assert.NoError(t, ValidOrigin(good), "origin %q", good)
 	}
-}
-
-func TestSecureSession(t *testing.T) {
-	db, err := storage.Open(filepath.Join(t.TempDir(), "world.db"))
-	require.NoError(t, err)
-	defer db.Close()
-	s := New(db, nil, "https://game.example.com")
-	r := httptest.NewRequest(http.MethodPost, "http://127.0.0.1/session", nil)
-	r.Header.Set("Origin", "https://game.example.com")
-	w := httptest.NewRecorder()
-	s.Handler().ServeHTTP(w, r)
-	resp := w.Result()
-	defer resp.Body.Close()
-	_, err = io.Copy(io.Discard, resp.Body)
-	require.NoError(t, err)
-	require.Equal(t, http.StatusNoContent, resp.StatusCode)
-	cookies := resp.Cookies()
-	require.Len(t, cookies, 1)
-	assert.True(t, cookies[0].Secure)
 }

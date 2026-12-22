@@ -5,7 +5,9 @@ DB ?= lowtide.db
 FLAGS ?=
 DIST := internal/web/dist
 CLIENT := $(shell find cmd/client internal/client internal/game internal/protocol -name '*.go' 2>/dev/null)
-SERVER := $(shell find cmd/server internal -name '*.go' 2>/dev/null)
+SERVER := $(shell find cmd/server internal -name '*.go' -o -name '*.html' 2>/dev/null)
+# Fonts for the sign-in page, which is shown before the game client loads.
+LOGIN_FONTS := $(addprefix $(DIST)/fonts/,Galmuri11.ttf Galmuri11-Bold.ttf Silkscreen-Regular.ttf)
 
 .PHONY: all run test assets clean
 all: build/lowtide
@@ -24,11 +26,15 @@ $(DIST)/game.wasm.gz: $(DIST)/game.wasm
 $(DIST)/wasm_exec.js: $(DIST)/game.wasm
 	cp "$$($(GO) env GOROOT)/lib/wasm/wasm_exec.js" $@
 
+$(DIST)/fonts/%.ttf: internal/client/fonts/%.ttf
+	mkdir -p $(DIST)/fonts
+	cp $< $@
+
 $(DIST)/%: web/%
 	mkdir -p $(DIST)
 	cp $< $@
 
-build/lowtide: $(DIST)/assets/.ready $(DIST)/wasm_exec.js $(DIST)/game.wasm.gz $(DIST)/index.html $(DIST)/style.css $(DIST)/boot.js $(SERVER) go.mod go.sum
+build/lowtide: $(DIST)/assets/.ready $(DIST)/wasm_exec.js $(DIST)/game.wasm.gz $(DIST)/index.html $(DIST)/style.css $(DIST)/boot.js $(LOGIN_FONTS) $(SERVER) go.mod go.sum
 	mkdir -p build
 	$(GO) build -trimpath -o $@ ./cmd/server
 

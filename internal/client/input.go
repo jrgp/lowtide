@@ -3,7 +3,9 @@
 package client
 
 import (
+	"errors"
 	"image"
+	"lowtide/internal/protocol"
 	"strings"
 	"syscall/js"
 
@@ -327,6 +329,20 @@ func (c *client) activate(cmd command) {
 	case "read":
 		c.revealNotice()
 		return
+	case "logout":
+		if c.signingOut.Swap(true) {
+			return
+		}
+		c.cue("select")
+		go func() {
+			if _, err := fetch("/auth/logout", "POST", 204); err != nil && !errors.Is(err, errSignedOut) {
+				c.signingOut.Store(false)
+				c.network <- networkEvent{message: protocol.Message{Kind: protocol.Error, Error: "Couldn't log out. Check your connection and try again."}}
+				return
+			}
+			signIn()
+		}()
+		return
 	case "mute":
 		c.muted = !c.muted
 		if c.muted {
@@ -356,7 +372,7 @@ func (c *client) activate(cmd command) {
 	switch cmd.name {
 	case "moves", "items", "switch":
 		c.sub = cmd.name
-	case "party", "storage", "bag", "guide":
+	case "party", "storage", "bag", "guide", "account":
 		c.panel = cmd.name
 		c.page, c.selected = 0, -1
 	case "select":
@@ -366,6 +382,8 @@ func (c *client) activate(cmd command) {
 	case "back":
 		if c.p.Battle != nil {
 			c.sub = "moves"
+		} else if c.panel == "account" {
+			c.panel = "guide"
 		} else if c.panel != "" {
 			c.panel = ""
 		} else if c.invite != nil {

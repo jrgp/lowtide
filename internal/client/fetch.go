@@ -3,6 +3,7 @@
 package client
 
 import (
+	"errors"
 	"fmt"
 	"syscall/js"
 	"time"
@@ -26,6 +27,11 @@ func await(p js.Value) (js.Value, error) {
 	return r.value, r.err
 }
 
+var errSignedOut = errors.New("signed out")
+
+// signIn leaves the game for the sign-in page, which the server shows without a session.
+func signIn() { js.Global().Get("location").Call("replace", "/") }
+
 func fetch(path, method string, expected int) ([]byte, error) {
 	controller := js.Global().Get("AbortController").New()
 	timer := time.AfterFunc(8*time.Second, func() { controller.Call("abort") })
@@ -36,7 +42,11 @@ func fetch(path, method string, expected int) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if code := resp.Get("status").Int(); code != expected {
+	code := resp.Get("status").Int()
+	if code == 401 {
+		return nil, errSignedOut
+	}
+	if code != expected {
 		return nil, fmt.Errorf("%s: HTTP %d", path, code)
 	}
 	if expected == 204 {

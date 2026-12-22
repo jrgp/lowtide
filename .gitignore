@@ -2,3 +2,5 @@
 /lowtide.db*
 /internal/web/dist/
 /.venv/
+/.env
+/backups/

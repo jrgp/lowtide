@@ -3,6 +3,7 @@
 package client
 
 import (
+	"cmp"
 	"fmt"
 	"image"
 	"image/color"
@@ -471,7 +472,7 @@ func (c *client) menu(dst *ebiten.Image, p *game.Player, working bool) {
 	r := c.layout.menu
 	panel(dst, r)
 	i := r.Inset(7)
-	title := map[string]string{"party": "Party", "storage": "Storage", "bag": "Bag", "shop": "Supply Shop", "guide": "Guide"}[c.panel]
+	title := map[string]string{"party": "Party", "storage": "Storage", "bag": "Bag", "shop": "Supply Shop", "guide": "Guide", "account": "Account"}[c.panel]
 	titleFont.center(dst, box(i.Min.X, i.Min.Y, titleFont.width(title), 23), title, gold)
 	c.button(dst, box(i.Max.X-49, i.Min.Y, 49, 23), "Back", named("back"), true, false)
 	y := i.Min.Y + 29
@@ -496,6 +497,8 @@ func (c *client) menu(dst *ebiten.Image, p *game.Player, working bool) {
 		bodyFont.paragraph(dst, box(i.Min.X, y+5, i.Dx(), max(0, bottom-y-5)), "Snares catch wild monsters. Tonics heal from Party or in battle.", mist, 1000)
 	case "guide":
 		c.guideMenu(dst, p, i, y, working)
+	case "account":
+		c.accountMenu(dst, p, i, y)
 	}
 }
 
@@ -602,8 +605,30 @@ func (c *client) guideMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle,
 		c.button(dst, box(r.Min.X, r.Max.Y-49, 59, 21), "« Prev", choice("page", page-1), page > 0, false)
 		c.button(dst, box(r.Max.X-59, r.Max.Y-49, 59, 21), "Next »", choice("page", page+1), first+rows < len(neighbors), false)
 	}
-	c.speedButton(dst, box(r.Min.X, r.Max.Y-25, 82, 23))
-	c.button(dst, box(r.Max.X-77, r.Max.Y-25, 77, 23), "Map", named("atlas"), true, true)
+	mapW := 52
+	w = (r.Dx() - mapW - 8) / 2
+	c.speedButton(dst, box(r.Min.X, r.Max.Y-25, w, 23))
+	c.button(dst, box(r.Min.X+w+4, r.Max.Y-25, r.Dx()-mapW-w-8, 23), "Account", named("account"), true, false)
+	c.button(dst, box(r.Max.X-mapW, r.Max.Y-25, mapW, 23), "Map", named("atlas"), true, true)
+}
+
+func (c *client) accountMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle, y int) {
+	field := func(label, value string) {
+		smallFont.draw(dst, r.Min.X, y, label, mist)
+		y += smallFont.line() + 1
+		bodyFont.draw(dst, r.Min.X, y, bodyFont.fit(value, r.Dx()), paper)
+		y += bodyFont.line() + 8
+	}
+	field("Rider name", p.Name)
+	field("Discord account", cmp.Or(c.discord, "Unknown"))
+	text := "Your rider, monsters and badges are saved to this Discord account. Sign in with it on any device to continue."
+	bottom := r.Max.Y - 34 - c.menuNotice(dst, r)
+	bodyFont.paragraph(dst, box(r.Min.X, y, r.Dx(), max(0, bottom-y)), text, mist, 1000)
+	label := "Log out"
+	if c.signingOut.Load() {
+		label = "Logging out…"
+	}
+	c.button(dst, box(r.Min.X, bottom+4, r.Dx(), 28), label, named("logout"), !c.signingOut.Load(), true)
 }
 
 // listRow is a selectable menu row with a name on the left and details on the right.
