@@ -57,7 +57,7 @@ func (c *client) Layout(w, h int) (int, int) {
 				box(6, 28, 228, lenH-36), false}
 		}
 	}
-	return lenW, lenH
+	return lenW * uiScale, lenH * uiScale
 }
 
 func rect(dst *ebiten.Image, r image.Rectangle, tint color.Color) {
@@ -623,7 +623,8 @@ func (c *client) accountMenu(dst *ebiten.Image, p *game.Player, r image.Rectangl
 	field("Discord account", cmp.Or(c.discord, "Unknown"))
 	text := "Your rider, monsters and badges are saved to this Discord account. Sign in with it on any device to continue."
 	bottom := r.Max.Y - 34 - c.menuNotice(dst, r)
-	bodyFont.paragraph(dst, box(r.Min.X, y, r.Dx(), max(0, bottom-y)), text, mist, 1000)
+	bodyFont.paragraph(dst, box(r.Min.X, y, r.Dx(), max(0, bottom-30-y)), text, mist, 1000)
+	c.button(dst, box(r.Min.X, bottom-26, r.Dx(), 24), "Artwork credits", named("credits"), true, false)
 	label := "Log out"
 	if c.signingOut.Load() {
 		label = "Logging out…"

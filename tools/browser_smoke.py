@@ -130,11 +130,11 @@ def wait(page, pred, name, timeout=7):
 class Game:
     users = 0
 
-    def __init__(self, browser, mobile=True):
+    def __init__(self, browser, mobile=True, scale=1):
         Game.users += 1
         self.user = discord_user(Game.users)
         size = {"width": 390, "height": 844} if mobile else {"width": 1280, "height": 800}
-        self.page = browser.new_page(viewport=size, is_mobile=mobile, has_touch=mobile)
+        self.page = browser.new_page(viewport=size, is_mobile=mobile, has_touch=mobile, device_scale_factor=scale)
         self.mobile = mobile
         self.cdp = self.page.context.new_cdp_session(self.page)
         self.incoming, self.outgoing, self.errors = [], [], []
@@ -195,7 +195,10 @@ class Game:
         return Image.open(io.BytesIO(data)).convert("RGB")
 
     def pixel(self, x, y):
-        return self.shot().getpixel(self.xy(x, y))
+        img = self.shot()
+        k = img.width // self.page.viewport_size["width"]
+        px, py = self.xy(x, y)
+        return img.getpixel((px * k, py * k))
 
     def color(self, x, y, rgb, name):
         wait(self.page, lambda: self.pixel(x, y) == rgb, name)
@@ -278,6 +281,10 @@ def multiplayer(browser, url):
     b.message(lambda m: m.get("Pos", {}).get("X", 0) >= 8, "continuous keyboard movement")
     b.page.keyboard.up("ArrowRight")
     b.shot("town-desktop")
+    # The LPC overworld is far richer than a flat fill; also check the rider's walk-cycle sheets loaded.
+    scene = a.shot().crop((*a.xy(10, 40), *a.xy(230, a.h - 200)))
+    assert len(scene.getcolors(1 << 16) or range(1 << 16)) > 300, "overworld artwork missing"
+    assert any("/assets/person-" in r for r in a.page.evaluate("performance.getEntriesByType('resource').map(r => r.name)"))
 
     a.page.bring_to_front()
     a.can_talk()
@@ -568,8 +575,30 @@ def accounts(browser, url):
     c.page.locator("canvas").wait_for(timeout=20_000)
     p = c.player(lambda p: True)
     assert p["ID"] == first["ID"] and p["Party"] == first["Party"] and p["Pos"] == first["Pos"], p
+    c.can_talk()
+    c.tap(175, c.h-25)  # Guide
+    c.tap(130, c.h-22)  # Account
+    c.color(30, c.h-58, GOLD, "Log out button")
+    # The credits button sits just above Log out, whose height depends on the menu notice.
+    img, top = c.shot(), c.h - 58
+    k = img.width // c.page.viewport_size["width"]
+    while img.getpixel(tuple(v * k for v in c.xy(30, top - 1))) == GOLD:
+        top -= 1
+    c.tap(120, top - 16)  # Artwork credits
+    c.page.wait_for_url(url + "/credits", timeout=10_000)
+    text = c.page.locator("main").inner_text()
+    assert "Artwork credits" in text and "bluecarrot16" in text and "CC-BY-SA" in text, text[:200]
+    c.page.get_by_role("link", name="Back to Lowtide").click()
+    c.page.locator("canvas").wait_for(timeout=20_000)
     assert not c.errors, c.errors
     c.page.context.close()
+    # The credits page is public, and the sign-in page links to it.
+    guest = browser.new_page()
+    guest.goto(url + "/credits")
+    assert "Universal LPC" in guest.locator("main").inner_text()
+    guest.goto(url)
+    guest.get_by_role("link", name="Artwork credits").wait_for()
+    guest.context.close()
 
 
 def main():

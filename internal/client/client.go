@@ -72,7 +72,8 @@ type client struct {
 	results                      chan asset
 	audio                        *audio.Context
 	playing                      *audio.Player
-	frame                        *ebiten.Image
+	frame, world, ui             *ebiten.Image
+	scenes                       map[int]*scene
 	actors                       map[int64]actor
 	layout                       layout
 	input                        controls
@@ -83,7 +84,7 @@ func Run() error {
 	c := &client{
 		connection: "Connecting", selected: -1, sub: "moves", network: make(chan networkEvent, 32), resume: make(chan struct{}, 1), out: make(chan protocol.Intent, 8),
 		maps: make(map[int]game.Map), images: make(map[string]*ebiten.Image), pending: make(map[string]time.Time), sounds: make(map[string][]byte),
-		results: make(chan asset, 16), audio: audio.NewContext(22050), actors: make(map[int64]actor),
+		results: make(chan asset, 16), audio: audio.NewContext(22050), actors: make(map[int64]actor), scenes: make(map[int]*scene),
 	}
 	doc := js.Global().Get("document")
 	canvas := doc.Call("querySelector", "canvas")
@@ -95,8 +96,6 @@ func Run() error {
 	c.bindBrowser(doc, canvas)
 	doc.Call("getElementById", "boot-status").Set("hidden", true)
 	canvas.Call("focus")
-	c.load("tiles.png")
-	c.load("people.png")
 	go c.connect()
 	// iOS Safari can report document.hasFocus() as false for a canvas-only page, which
 	// would freeze Ebitengine on its first frame. Input pauses while the page is hidden.
@@ -319,8 +318,7 @@ func (c *client) ready(p *game.Player) bool {
 	if b := p.Battle; b != nil {
 		return c.images[battleScene(p)] != nil && c.images[spriteKey(p.Party[b.Active].Species)] != nil && c.images[spriteKey(b.Foes[b.Enemy].Species)] != nil
 	}
-	_, ok := c.maps[p.Pos.Map]
-	return ok && c.images["tiles.png"] != nil && c.images["people.png"] != nil
+	return c.sceneReady(p)
 }
 
 func (c *client) send(op, arg int) {
@@ -446,8 +444,6 @@ func (c *client) Update() error {
 	}
 	c.preload(c.p)
 	c.refreshAtlas()
-	c.load("tiles.png")
-	c.load("people.png")
 	if c.unlocked && !c.muted && !c.soundPrefetched {
 		c.soundPrefetched = true
 		for _, name := range []string{"select", "encounter", "attack", "damage", "faint", "defeat", "throw", "break", "capture", "xp", "level", "victory"} {

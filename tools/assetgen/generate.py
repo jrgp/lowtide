@@ -1,4 +1,4 @@
-"""Rebuild Lowtide's original pixel art and PCM sound effects."""
+"""Rebuild Lowtide's assets: original monsters, icons and sounds plus prepared LPC artwork."""
 import math
 import random
 import struct
@@ -7,6 +7,9 @@ import wave
 from pathlib import Path
 
 from PIL import Image, ImageDraw
+
+import credits
+import lpc
 
 
 ROOT = Path(sys.argv[1])
@@ -20,146 +23,24 @@ def art(w, h, color=None):
 
 
 def save(im, name):
+    """Save a PNG, using an exact palette when the image has at most 256 colours."""
+    im = im.convert("RGBA")
+    clear = [(0, 0, 0, 0) if p[3] == 0 else p for p in lpc.pixels(im)]
+    im.putdata(clear)
+    colors = im.getcolors(256)
+    if colors is not None:
+        palette = [c for _, c in colors]
+        index = {c: i for i, c in enumerate(palette)}
+        out = Image.new("P", im.size)
+        out.putpalette([v for c in palette for v in c[:3]])
+        out.putdata([index[p] for p in clear])
+        out.save(ROOT / (name + ".png"), optimize=True, transparency=bytes(c[3] for c in palette))
+        return
     im.save(ROOT / (name + ".png"), optimize=True)
 
 
 def shape(d, color, *points):
     d.polygon(points, fill=color, outline=INK)
-
-
-THEMES = [
-    ("#83bb81", "#a4cd94", "#678592", "#ffd9a1", "#45aab1", "#ed8d65"),
-    ("#9ec68c", "#b9d597", "#82818c", "#ffe4ab", "#37b8c0", "#ce8769"),
-    ("#76ba9e", "#97d8ad", "#617e8e", "#ffe2aa", "#3da8c5", "#58a4af"),
-    ("#79a876", "#92ba80", "#777d7a", "#c5bd87", "#4b9390", "#9d795c"),
-    ("#70ae80", "#95c28e", "#718388", "#e7d49a", "#3c9b9b", "#6ca86d"),
-    ("#b9a875", "#cfb880", "#8d7f79", "#e8c28e", "#6395a8", "#bd7259"),
-    ("#c1aa7a", "#d9ba84", "#8c7c78", "#f0ca9a", "#6596aa", "#ca765c"),
-]
-
-
-def tiles():
-    atlas, _ = art(336, 112)
-    for row, (grass, light, road, sand, water, roof) in enumerate(THEMES):
-        rng = random.Random(12 + row)
-        for tile in range(21):
-            tile_im, d = art(16, 16, grass)
-            for _ in range(12):
-                x, y = rng.randrange(16), rng.randrange(16)
-                d.point((x, y), fill=light)
-            if tile in (1, 20):
-                d.rectangle((0, 0, 15, 15), road)
-                if tile == 1:
-                    d.line((0, 1, 15, 1), "#566676")
-                    d.line((2, 15, 10, 15), "#e8c98a")
-                else:
-                    d.line((0, 14, 15, 14), "#566676")
-                    d.line((2, 0, 10, 0), "#e8c98a")
-                d.point((10, 5), "#a7adb0")
-            elif tile == 2:
-                d.rectangle((0, 0, 15, 15), sand)
-                for x, y in [(2, 4), (9, 3), (14, 9), (3, 13)]:
-                    d.line((x, y, x + 1, y), "#d8b786")
-            elif tile == 3:
-                d.rectangle((0, 0, 15, 15), water)
-                for x, y in [(1, 4), (9, 9), (2, 14)]:
-                    d.line((x, y, x + 4, y), "#a1ddcf")
-                    d.point((x + 5, y - 1), "#d1f6df")
-            elif tile == 4:
-                d.rectangle((0, 0, 15, 15), "#64996c")
-                for x, y in [(2, 6), (9, 7), (6, 14), (13, 14)]:
-                    d.line((x - 2, y - 4, x, y, x + 3, y - 5), "#365f55", 2)
-                    d.line((x, y, x + 1, y - 4), "#bbe09b")
-            elif tile in (5, 6):
-                d.ellipse((2, 11, 15, 15), "#629471")
-                d.line((7, 14, 8, 6), "#704f47", 3)
-                if tile == 5:
-                    shape(d, "#397c64", (0, 7), (2, 3), (6, 2), (8, 4), (11, 1), (15, 3), (15, 7), (11, 5), (15, 11), (11, 10), (8, 7), (4, 12), (4, 7))
-                    d.line((2, 5, 6, 4, 8, 5, 12, 3, 14, 4), "#8fcb83")
-                else:
-                    shape(d, "#407b61", (8, 0), (12, 6), (10, 6), (15, 12), (1, 12), (5, 6), (3, 6))
-                    d.line((8, 2, 5, 7, 7, 7, 4, 10), "#88ad77")
-            elif tile == 7:
-                for y in (6, 11):
-                    d.line((0, y, 15, y), "#7c655a", 3)
-                    d.line((0, y - 1, 15, y - 1), "#e6c6a0")
-                d.polygon([(5, 14), (5, 4), (7, 2), (9, 4), (9, 14)], "#b88e68", INK)
-            elif tile == 8:
-                d.rectangle((0, 0, 15, 15), roof)
-                for y in (3, 8, 13):
-                    d.line((0, y, 15, y), "#795b59")
-                    d.line((2+(y % 3)*3, y-2, 2+(y % 3)*3, y), "#795b59")
-                d.point((4, 1), "#f2bc93")
-            elif tile in (9, 10):
-                d.rectangle((0, 0, 15, 15), "#f1d5a5")
-                d.line((0, 0, 15, 0), "#876c69", 2)
-                d.line((0, 15, 15, 15), "#ba9275")
-                if tile == 9:
-                    d.rectangle((3, 4, 12, 11), "#557b86", INK)
-                    d.line((4, 5, 10, 5, 6, 9), "#add8ce")
-                    d.line((8, 5, 8, 10), "#f8e6bf")
-                else:
-                    d.rectangle((3, 2, 12, 15), "#4d756f", INK)
-                    d.rectangle((5, 4, 10, 8), "#aad7bd", "#729387")
-                    d.point((10, 11), "#ffe199")
-            elif tile in (11, 12):
-                d.rectangle((0, 0, 15, 15), "#d9cba7" if tile == 11 else "#567279")
-                d.line((0, 15, 15, 15, 15, 0), "#ada78e" if tile == 11 else "#435760")
-                d.point((5, 5), "#f4dfb6" if tile == 11 else "#6c8285")
-            elif tile == 13:
-                d.rectangle((0, 0, 15, 15), "#344757")
-                d.line((0, 3, 15, 3), "#485d69")
-                d.line((0, 11, 15, 11), "#293946")
-                d.line((4, 4, 4, 10), "#293946")
-                d.line((12, 12, 12, 15), "#293946")
-            elif tile in (14, 15, 16):
-                colors = ("#b75e50", "#398fa4", "#43856b")
-                d.rectangle((0, 0, 15, 15), colors[tile-14])
-                d.line((0, 15, 15, 15, 15, 0), "#3c5361")
-                d.line((4, 8, 8, 4, 12, 8, 8, 12, 4, 8), "#f4d0a1")
-            elif tile == 17:
-                d.line((8, 9, 8, 14), "#725956", 3)
-                d.rectangle((2, 3, 13, 10), "#bd916a", INK)
-                d.line((4, 5, 10, 5), "#ffe2a9")
-                d.line((4, 7, 8, 7), "#775b54")
-            elif tile == 18:
-                shape(d, "#ab836c", (0, 13), (3, 5), (9, 2), (13, 6), (15, 13), (8, 15))
-                d.line((2, 11, 5, 6, 9, 4), "#e2aa84", 2)
-            elif tile == 19:
-                for x,y in [(4,7),(9,12),(12,5)]:
-                    d.line((x, y, x-1, y+3), "#5b956e")
-                    d.line((x-1, y, x+1, y), "#f8dda0")
-                    d.point((x, y-1), "#fff0bb")
-            atlas.paste(tile_im, (tile*16,row*16))
-    save(atlas, "tiles")
-
-
-def people():
-    atlas, _ = art(192, 120)
-    for look, shirt in enumerate(("#f8be74", "#f4e3bf", "#7bbdb1", "#d7806c", "#acc57d", "#8bb4d3")):
-        for facing in range(4):
-            for step in range(3):
-                im, d = art(16,20)
-                lift = int(step != 0)
-                d.ellipse((2, 16, 13, 19), "#31495385")
-                d.rectangle((4, 14-lift, 6, 17-(step==1)*2), "#3a5669", INK)
-                d.rectangle((9, 14-lift, 11, 17-(step==2)*2), "#3a5669", INK)
-                shape(d, shirt, (5, 9-lift), (10, 9-lift), (13, 12-lift), (12, 15-lift), (3, 15-lift), (2, 12-lift))
-                shape(d, "#eeb686", (3, 5-lift), (5, 2-lift), (10, 2-lift), (12, 5-lift), (12, 8-lift), (10, 10-lift), (5, 10-lift), (3, 8-lift))
-                d.line((4, 4-lift, 11, 4-lift), INK, 3)
-                d.line((5, 2-lift, 9, 2-lift), shirt)
-                if facing == 0:
-                    for x in (5,10):
-                        d.point((x, 7-lift), INK)
-                elif facing == 3:
-                    d.rectangle((4,5-lift,11,8-lift),INK)
-                    d.rectangle((5,11-lift,10,14-lift),"#48646c",INK)
-                else:
-                    x = 4 if facing == 1 else 11
-                    d.point((x,7-lift),INK)
-                    d.line((x,4-lift,x+(-2 if facing == 1 else 2),4-lift),shirt,2)
-                atlas.alpha_composite(im, ((facing*3+step)*16, look*20))
-    save(atlas, "people")
 
 
 def beasts():
@@ -227,29 +108,6 @@ def beasts():
         d.rectangle((x-1,y-1,x+1,y+1),INK)
         d.point((x-1,y-1),"#fff0c7")
         save(im, f"beast-{i}")
-
-
-def scenes():
-    for theme in range(4):
-        sky = ("#90c9cb","#80b9cb","#9bc9ac","#dea481")[theme]
-        far = ("#688f91","#478da2","#629889","#b07571")[theme]
-        near = ("#779b7c","#559e9c","#76996e","#b97f60")[theme]
-        ground = ("#89ad7b","#8eb4a2","#88aa72","#cd9d72")[theme]
-        im, d = art(240,140,sky)
-        rng = random.Random(391+theme)
-        d.ellipse((168,9,188,29),"#ffe2a6")
-        for x,y in [(17,18),(40,23),(104,12),(125,22),(198,33)]:
-            d.polygon([(x,y+3),(x+6,y),(x+18,y),(x+24,y+3),(x+40,y+3),(x+42,y+5),(x,y+5)],"#e0e1b5")
-        d.polygon([(0,62),(26,44),(45,49),(78,32),(98,52),(125,59),(161,40),(184,47),(211,36),(239,54),(239,95),(0,95)],far)
-        d.polygon([(0,62),(33,68),(70,53),(126,69),(176,60),(216,66),(239,55),(239,105),(0,105)],near)
-        d.polygon([(0,89),(46,84),(82,89),(119,79),(162,83),(207,77),(239,83),(239,139),(0,139)],ground)
-        for _ in range(80):
-            x,y=rng.randrange(240),rng.randrange(90,140)
-            d.line((x,y,x+rng.randrange(1,5),y),near)
-        for x,y,w in [(28,116,77),(139,85,79)]:
-            d.ellipse((x,y,x+w,y+13),near)
-            d.arc((x,y-2,x+w,y+12),185,355,"#d4d7a1")
-        save(im,f"scene-{theme}")
 
 
 def details():
@@ -345,10 +203,16 @@ def atlas():
     save(im,"atlas-icons")
 
 
-tiles()
-people()
+lpc.characters(save)
+terrain_atlas = lpc.terrain(save)
+prop_atlas = lpc.props(save)
+lpc.decals(save)
+lpc.ground(save)
+lpc.water(save)
+lpc.towns(save)
+lpc.battle_scenes(save, terrain_atlas, prop_atlas)
+(ROOT.parent / "credits.html").write_text(credits.page())
 beasts()
-scenes()
 details()
 atlas()
 audio()
@@ -356,11 +220,11 @@ audio()
 if len(sys.argv)>2:
     sheet,d=art(400,270,"#314554")
     for i in range(10):
-        im=Image.open(ROOT/f"beast-{i}.png")
+        im=Image.open(ROOT/f"beast-{i}.png").convert("RGBA")
         sheet.alpha_composite(im,((i%5)*80+8,(i//5)*68))
         d.text(((i%5)*80+9,(i//5)*68+53),["Smog","Skim","Burr","Rev","Wick","Gulp","Lock","Sedge","Knap","Pogo"][i],fill="#f7dbab")
     for i in range(4):
-        im=Image.open(ROOT/f"scene-{i}.png").resize((96,56),Image.Resampling.NEAREST)
+        im=Image.open(ROOT/f"scene-{i}.png").convert("RGBA").resize((96,56),Image.Resampling.NEAREST)
         sheet.alpha_composite(im,(i*100+2,138))
-    sheet.alpha_composite(Image.open(ROOT/"tiles.png").crop((0,0,336,64)),(32,200))
+    sheet.alpha_composite(Image.open(ROOT/"terrain.png").convert("RGBA").crop((0,0,336,64)),(32,200))
     sheet.save(sys.argv[2])

@@ -34,6 +34,7 @@
     a.button:active { transform: translateY(3px); box-shadow: 0 1px 0 #101d26; }
     a.button:focus-visible { outline: 3px solid #ffecd0; outline-offset: 2px; }
     .note { margin: 18px 0 0; color: #aac9bc; }
+    .credits { display: block; margin-top: 14px; color: #8fd3c7; font-size: 13px; }
   </style>
 </head>
 <body>
@@ -43,6 +44,7 @@
     {{if .Error}}<p class="error" role="alert"><strong>Sign-in didn't finish</strong>{{.Error}}</p>{{end}}
     <a class="button" href="{{.Login}}">{{if .Error}}Try again with Discord{{else}}Sign in with Discord{{end}}</a>
     <p class="note">Your riders, monsters and badges are saved to your Discord account. Lowtide only asks Discord who you are.</p>
+    <a class="credits" href="/credits">Artwork credits</a>
   </main>
 </body>
 </html>

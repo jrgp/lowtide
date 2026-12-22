@@ -1,0 +1,171 @@
+"""Copy the Universal LPC layers Lowtide's characters use into art/upstream/ulpc.
+
+This runs once during development, not during ordinary builds:
+
+    git clone --filter=blob:none --no-checkout \
+        https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator.git ulpc
+    python3 tools/assetgen/vendor_ulpc.py ulpc
+
+It resolves each character recipe through the generator's sheet definitions, checks out only
+the walk-cycle sheets it needs, copies them with their palettes and credits, and writes
+art/characters.json for tools/assetgen/generate.py.
+"""
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT = ROOT / "art" / "upstream" / "ulpc"
+
+# Index = NPC Look (players use 0-5, chosen from their ID). Each layer is
+# (sheet definition, colour), where colour is a palette or variant name.
+SKIN = "body/body.json"
+CHARACTERS = [
+    ("Rider A", "male", "light", [("head/heads/human/heads_human_male.json", "light", "blue"), ("hair/short/hair_plain.json", "chestnut"),
+                                   ("torso/shirts/shortsleeve/torso_clothes_tshirt.json", "blue"), ("legs/pants/legs_pants.json", "navy"),
+                                   ("feet/shoes/feet_shoes_basic.json", "black")]),
+    ("Rider B", "female", "olive", [("head/heads/human/heads_human_female.json", "olive", "brown"), ("hair/braids/hair_ponytail.json", "black"),
+                                     ("torso/shirts/shortsleeve/torso_clothes_tshirt_scoop.json", "red"), ("legs/shorts/legs_shorts.json", "blue"),
+                                     ("feet/shoes/feet_shoes_basic.json", "white")]),
+    ("Rider C", "male", "brown", [("head/heads/human/heads_human_male.json", "brown", "brown"), ("hair/afro/hair_afro.json", "black"),
+                                  ("torso/shirts/shortsleeve/torso_clothes_shortsleeve_polo.json", "green"), ("legs/pants/legs_pants.json", "tan"),
+                                  ("feet/shoes/feet_shoes_basic.json", "brown")]),
+    ("Rider D", "female", "light", [("head/heads/human/heads_human_female.json", "light", "green"), ("hair/bob/hair_bob.json", "blonde"),
+                                     ("torso/shirts/longsleeve/torso_clothes_longsleeve2.json", "teal"), ("legs/pants/legs_pants.json", "blue"),
+                                     ("feet/shoes/feet_shoes_basic.json", "gray")]),
+    ("Rider E", "male", "amber", [("head/heads/human/heads_human_male.json", "amber", "brown"), ("hair/curly/hair_curly_short.json", "dark_brown"),
+                                  ("torso/shirts/shortsleeve/torso_clothes_tshirt_vneck.json", "orange"), ("legs/shorts/legs_shorts.json", "gray"),
+                                  ("feet/feet_sandals.json", "brown")]),
+    ("Rider F", "female", "black", [("head/heads/human/heads_human_female.json", "black", "brown"), ("hair/afro/hair_natural.json", "black"),
+                                     ("torso/shirts/shortsleeve/torso_clothes_tshirt.json", "yellow"), ("legs/skirts/legs_skirts_plain.json", "purple"),
+                                     ("feet/shoes/feet_shoes_basic.json", "black")]),
+    ("Nurse Jo", "female", "light", [("head/heads/human/heads_human_female.json", "light", "blue"), ("hair/braids/hair_bangs_bun.json", "rose"),
+                                      ("torso/shirts/longsleeve/torso_clothes_longsleeve2_buttoned.json", "white"),
+                                      ("legs/skirts/legs_skirt_straight.json", "pink"), ("feet/shoes/feet_shoes_basic.json", "white")]),
+    ("Clerk Sol", "male", "bronze", [("head/heads/human/heads_human_male.json", "bronze", "brown"), ("hair/bald/hair_buzzcut.json", "black"),
+                                      ("torso/shirts/shortsleeve/torso_clothes_shortsleeve_polo.json", "sky"),
+                                      ("torso/aprons/torso_aprons_overalls.json", "navy"), ("legs/pants/legs_pants.json", "charcoal"),
+                                      ("feet/shoes/feet_shoes_basic.json", "black")]),
+    ("Local", "male", "taupe", [("head/heads/human/heads_human_male_elderly.json", "taupe", "gray"), ("hair/bald/hair_balding.json", "gray"),
+                                 ("torso/shirts/shortsleeve/torso_clothes_shortsleeve_cardigan.json", "maroon"),
+                                 ("legs/pants/legs_pants.json", "tan"), ("feet/shoes/feet_shoes_basic.json", "brown"),
+                                 ("headwear/accessories/glasses/facial_glasses.json", "brown")]),
+    ("Dale", "male", "light", [("head/heads/human/heads_human_male.json", "light", "blue"), ("hair/short/hair_messy1.json", "blonde"),
+                                ("torso/shirts/sleeveless/torso_clothes_sleeveless2_vneck.json", "sky"), ("legs/shorts/legs_shorts.json", "orange"),
+                                ("feet/feet_sandals.json", "tan")]),
+    ("Marsh", "male", "olive", [("head/heads/human/heads_human_male.json", "olive", "green"), ("hair/short/hair_parted.json", "dark_brown"),
+                                 ("torso/shirts/longsleeve/torso_clothes_longsleeve2_buttoned.json", "forest"),
+                                 ("legs/pants/legs_pants.json", "brown"), ("feet/shoes/feet_shoes_basic.json", "black"),
+                                 ("headwear/coverings/bandana/hat_bandana.json", "green")]),
+    ("June", "female", "amber", [("head/heads/human/heads_human_female.json", "amber", "brown"), ("hair/braids/hair_high_ponytail.json", "ginger"),
+                                  ("torso/shirts/shortsleeve/torso_clothes_tshirt.json", "maroon"), ("legs/shorts/legs_shorts.json", "tan"),
+                                  ("feet/shoes/feet_shoes_basic.json", "brown")]),
+    ("Water Gym Trainer", "male", "brown", [("head/heads/human/heads_human_male.json", "brown", "blue"), ("hair/short/hair_plain.json", "black"),
+                                             ("torso/shirts/shortsleeve/torso_clothes_tshirt.json", "navy"), ("legs/shorts/legs_shorts.json", "sky"),
+                                             ("feet/feet_sandals.json", "blue")]),
+    ("Grass Gym Trainer", "female", "taupe", [("head/heads/human/heads_human_female.json", "taupe", "green"), ("hair/braids/hair_ponytail.json", "chestnut"),
+                                               ("torso/shirts/shortsleeve/torso_clothes_shortsleeve_polo.json", "forest"),
+                                               ("legs/pants/legs_pants.json", "tan"), ("feet/shoes/feet_shoes_basic.json", "brown")]),
+    ("Fire Gym Trainer", "male", "light", [("head/heads/human/heads_human_male.json", "light", "brown"), ("hair/short/hair_bedhead.json", "redhead"),
+                                            ("torso/shirts/shortsleeve/torso_clothes_tshirt.json", "red"), ("legs/pants/legs_pants.json", "charcoal"),
+                                            ("feet/shoes/feet_shoes_basic.json", "black")]),
+    ("Captain Rio", "male", "bronze", [("head/heads/human/heads_human_male.json", "bronze", "blue"), ("hair/short/hair_swoop.json", "black"),
+                                        ("hair/beards/beards_trimmed.json", "black"),
+                                        ("torso/shirts/sleeveless/torso_clothes_sleeveless_striped.json", "navy"),
+                                        ("legs/pants/legs_pants.json", "white"), ("feet/shoes/feet_shoes_basic.json", "navy"),
+                                        ("headwear/accessories/glasses/facial_glasses_sunglasses.json", "sunglasses")]),
+    ("Gardener Lee", "female", "olive", [("head/heads/human/heads_human_female.json", "olive", "green"), ("hair/braids/hair_braid.json", "dark_brown"),
+                                          ("torso/shirts/longsleeve/torso_clothes_longsleeve2.json", "yellow"),
+                                          ("torso/aprons/torso_aprons_overalls.json", "green"), ("legs/pants/legs_pants.json", "forest"),
+                                          ("feet/shoes/feet_shoes_basic.json", "brown"), ("headwear/coverings/bandana/hat_bandana.json", "yellow")]),
+    ("Chief Ash", "male", "amber", [("head/heads/human/heads_human_male.json", "amber", "orange"), ("hair/bald/hair_shorthawk.json", "red"),
+                                     ("hair/beards/beards_5oclock_shadow.json", "dark_brown"),
+                                     ("torso/shirts/shortsleeve/torso_clothes_tshirt.json", "black"),
+                                     ("torso/vest/torso_clothes_vest.json", "red"), ("legs/pants/legs_pants.json", "charcoal"),
+                                     ("feet/shoes/feet_shoes_basic.json", "black")]),
+]
+MATERIAL_BASE = {"cloth": "white", "hair": "orange", "body": "light", "eye": "blue"}
+# Allowed licenses, most permissive first; GPL-only layers are rejected.
+PREFERENCE = ["CC0", "CC-BY 3.0+", "CC-BY 3.0", "CC-BY 4.0", "CC-BY", "OGA-BY 3.0+", "OGA-BY 3.0", "CC-BY-SA 3.0", "CC-BY-SA 4.0"]
+
+
+def git(src, *args):
+    subprocess.run(["git", "-C", str(src), *args], check=True, stdout=subprocess.DEVNULL)
+
+
+def main():
+    src = Path(sys.argv[1]).resolve()
+    tree = set(subprocess.run(["git", "-C", str(src), "ls-tree", "-r", "--name-only", "HEAD"],
+                              check=True, capture_output=True, text=True).stdout.split())
+    commit = subprocess.run(["git", "-C", str(src), "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+    git(src, "checkout", "HEAD", "--", "sheet_definitions", "palette_definitions")
+    credits = {}
+
+    def layers(defn, body, color, eyes=None):
+        d = json.load(open(src / "sheet_definitions" / defn))
+        for c in d.get("credits", []):
+            credits[c["file"]] = c
+        out = []
+        for key in sorted(k for k in d if k.startswith("layer_")):
+            base = d[key].get(body)
+            if not base:
+                raise SystemExit(f"{defn} has no {body} layer")
+            rec = d.get("recolors")
+            if rec:
+                file = f"{base}walk.png"
+                material = rec.get("material") or rec["color_1"]["material"]
+                layer = {"file": file, "z": d[key]["zPos"], "material": material, "color": color}
+                if eyes:
+                    layer["eyes"] = eyes
+            else:
+                file = f"{base}walk/{color}.png"
+                layer = {"file": file, "z": d[key]["zPos"]}
+            if "spritesheets/" + file not in tree:
+                raise SystemExit(f"missing {file} for {defn}")
+            out.append(layer)
+        return out
+
+    chars, used = [], {}
+    for name, body, skin, parts in CHARACTERS:
+        ls = layers(SKIN, body, skin)
+        for part in parts:
+            ls += layers(part[0], body, part[1], part[2] if len(part) > 2 else None)
+        ls.sort(key=lambda l: l["z"])
+        chars.append({"name": name, "layers": ls})
+        for l in ls:
+            used[l["file"]] = None
+    files = ["spritesheets/" + f for f in used]
+    git(src, "checkout", "HEAD", "--", *files)
+    if OUT.exists():
+        shutil.rmtree(OUT)
+    rows = []
+    for f in used:
+        dst = OUT / "spritesheets" / f
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(src / "spritesheets" / f, dst)
+        # Credits apply to the longest matching file or directory in the sheet definitions.
+        key = max((k for k in credits if f == k or f.startswith(k.rstrip("/") + "/")), key=len, default=None)
+        if key is None:
+            raise SystemExit(f"no credits for {f}")
+        row = credits[key]
+        licenses = row["licenses"]
+        chosen = next((p for p in PREFERENCE if p in licenses), None)
+        if chosen is None:
+            raise SystemExit(f"{f} has no acceptable license: {licenses}")
+        rows.append({"file": f, "authors": row["authors"], "licenses": licenses, "selected": chosen,
+                     "notes": row.get("notes", ""), "urls": row["urls"]})
+    for material in MATERIAL_BASE:
+        p = src / "palette_definitions" / material / f"{material}_ulpc.json"
+        (OUT / "palette_definitions" / material).mkdir(parents=True, exist_ok=True)
+        shutil.copy(p, OUT / "palette_definitions" / material / p.name)
+    json.dump({"commit": commit, "source": "https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator",
+               "layers": rows}, open(OUT / "credits.json", "w"), indent=1)
+    json.dump({"commit": commit, "materials": MATERIAL_BASE, "characters": chars},
+              open(ROOT / "art" / "characters.json", "w"), indent=1)
+    print(f"{len(chars)} characters, {len(used)} layer sheets from {commit}")
+
+
+if __name__ == "__main__":
+    main()

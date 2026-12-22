@@ -245,10 +245,12 @@ func TestSignedOutVisitorsOnlyReachTheSignInPage(t *testing.T) {
 	assert.Contains(t, html, `href="`+w.url+`/auth/discord/login"`)
 	assert.NotContains(t, html, "game file")
 	assert.Equal(t, "no-store", page.Header.Get("Cache-Control"))
-	for _, path := range []string{"/game.wasm", "/wasm_exec.js", "/boot.js", "/assets/tiles.png", "/maps/atlas", "/maps/0", "/auth/session"} {
+	for _, path := range []string{"/game.wasm", "/wasm_exec.js", "/boot.js", "/assets/terrain.png", "/maps/atlas", "/maps/0", "/auth/session"} {
 		assert.Equal(t, http.StatusUnauthorized, w.do(http.MethodGet, path).StatusCode, path)
 	}
 	assert.Equal(t, http.StatusOK, w.do(http.MethodGet, "/fonts/Galmuri11.ttf").StatusCode, "sign-in page fonts are public")
+	assert.Equal(t, "game file /credits.html", body(t, w.do(http.MethodGet, "/credits")), "artwork credits are public")
+	assert.Contains(t, html, `href="/credits"`)
 	assert.Equal(t, http.StatusUnauthorized, w.dialStatus(nil))
 	assert.Equal(t, http.StatusUnauthorized, w.dialStatus(&http.Cookie{Name: cookieName, Value: strings.Repeat("ab", 32)}), "unknown token")
 

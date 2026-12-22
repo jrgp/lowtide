@@ -35,6 +35,7 @@ type Exit struct {
 	To   Pos
 }
 type NPC struct {
+	// Look picks the character artwork (person-<Look>.png); looks 0-5 are reserved for riders.
 	X, Y, Look       int
 	Name, Role, Text string
 }
@@ -191,7 +192,7 @@ func maps() []Map {
 			m.rect(20, 4, 9, 6, Brush)
 			m.rect(11, 14, 9, 4, Brush)
 			m.rect(16, 6, 3, 5, Lawn)
-			m.NPCs = []NPC{{17, 9, 3, []string{"", "Dale", "", "Marsh", "", "June"}[id], "trainer", "Up for a practice match?"}}
+			m.NPCs = []NPC{{17, 9, 8 + id/2 + 1, []string{"", "Dale", "", "Marsh", "", "June"}[id], "trainer", "Up for a practice match?"}}
 			m.rect(17, 10, 1, 2, Walk)
 		} else {
 			m.rect(3, 6, 26, 12, Lawn)
@@ -206,7 +207,7 @@ func maps() []Map {
 			if id > 0 {
 				text = "The gym entrance is uphill, beneath the far-right roof."
 			}
-			m.NPCs = []NPC{{7, 10, 1, "Nurse Jo", "heal", "Your party and moves are fully restored."}, {14, 10, 2, "Clerk Sol", "shop", "Grab supplies before you hit the road."}, {19, 10, 4, "Local", "guide", text}}
+			m.NPCs = []NPC{{7, 10, 6, "Nurse Jo", "heal", "Your party and moves are fully restored."}, {14, 10, 7, "Clerk Sol", "shop", "Grab supplies before you hit the road."}, {19, 10, 8, "Local", "guide", text}}
 			if id > 0 {
 				gym := 6 + id/2
 				m.Exits = append(m.Exits, Exit{25, 9, Pos{gym, 8, 13}})
@@ -219,7 +220,7 @@ func maps() []Map {
 				}
 				build.rect(8, 14, 1, 1, Door)
 				build.Exits = []Exit{{8, 14, Pos{id, 25, 10}}}
-				build.NPCs = []NPC{{7, 8, 3, "Gym Trainer", "trainer", "Here for a warm-up?"}, {8, 4, 5, []string{"Captain Rio", "Gardener Lee", "Chief Ash"}[id/2-1], "trainer", "Let's see what your party can do."}}
+				build.NPCs = []NPC{{7, 8, 11 + id/2, "Gym Trainer", "trainer", "Here for a warm-up?"}, {8, 4, 14 + id/2, []string{"Captain Rio", "Gardener Lee", "Chief Ash"}[id/2-1], "trainer", "Let's see what your party can do."}}
 				out[gym] = build
 			}
 		}

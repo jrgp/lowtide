@@ -7,7 +7,6 @@ import (
 	"image"
 	"image/color"
 	"math"
-	"sort"
 	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -50,124 +49,71 @@ func draw(dst, src *ebiten.Image, x, y, sx, sy float64) {
 
 func (c *client) Draw(screen *ebiten.Image) {
 	screen.Fill(deep)
+	b := c.layout.bounds
+	if c.ui == nil || c.ui.Bounds().Size() != b.Size() {
+		if c.ui != nil {
+			c.ui.Deallocate()
+		}
+		c.ui = ebiten.NewImage(b.Dx(), b.Dy())
+	}
+	ui := c.ui
+	ui.Clear()
 	r := c.layout.scene
 	if p := c.view.shown; p != nil && len(p.Party) > 0 {
-		if c.frame == nil || c.frame.Bounds().Size() != r.Size() {
-			if c.frame != nil {
-				c.frame.Deallocate()
-			}
-			c.frame = ebiten.NewImage(r.Dx(), r.Dy())
-		}
-		c.frame.Fill(ink)
 		if p.Battle != nil {
+			c.frame = resize(c.frame, r.Size())
+			c.frame.Fill(ink)
 			c.drawBattle(p)
+			draw(ui, c.frame, float64(r.Min.X), float64(r.Min.Y), 1, 1)
 		} else {
-			c.drawOverworld(p)
+			// The overworld is drawn at screen resolution so LPC artwork keeps its full detail.
+			c.world = resize(c.world, r.Size().Mul(uiScale))
+			c.world.Fill(ink)
+			tags := c.drawOverworld(c.world, p)
+			draw(screen, c.world, float64(r.Min.X*uiScale), float64(r.Min.Y*uiScale), 1, 1)
+			for _, t := range tags {
+				px, py := r.Min.X+t.x-smallFont.width(t.name)/2, r.Min.Y+t.y-smallFont.line()
+				smallFont.draw(ui, px+1, py+1, t.name, ink)
+				smallFont.draw(ui, px, py, t.name, paper)
+			}
 		}
-		draw(screen, c.frame, float64(r.Min.X), float64(r.Min.Y), 1, 1)
 		if !c.ready(p) {
-			bodyFont.center(screen, r, "Charting the coast…", paper)
+			bodyFont.center(ui, r, "Charting the coast…", paper)
 		}
 		if s, ok := c.view.current(); ok {
 			k := c.view.progress(c.now)
 			switch s.kind {
 			case encounter:
 				if k < .33 {
-					rect(screen, r, color.NRGBA{255, 223, 175, uint8(110 * (1 - 3*k))})
+					rect(ui, r, color.NRGBA{255, 223, 175, uint8(110 * (1 - 3*k))})
 				} else {
 					w := int(float64(r.Dx()) * (k - .33) / 1.34)
-					rect(screen, box(r.Min.X, r.Min.Y, w, r.Dy()), ink)
-					rect(screen, box(r.Max.X-w, r.Min.Y, w, r.Dy()), ink)
+					rect(ui, box(r.Min.X, r.Min.Y, w, r.Dy()), ink)
+					rect(ui, box(r.Max.X-w, r.Min.Y, w, r.Dy()), ink)
 				}
 			case fadeOut:
-				rect(screen, r, color.NRGBA{16, 29, 38, uint8(255 * min(1, k*1.6))})
+				rect(ui, r, color.NRGBA{16, 29, 38, uint8(255 * min(1, k*1.6))})
 			case fadeIn:
-				rect(screen, r, color.NRGBA{16, 29, 38, uint8(255 * (1 - min(1, k*2)))})
+				rect(ui, r, color.NRGBA{16, 29, 38, uint8(255 * (1 - min(1, k*2)))})
 			case recovery:
-				rect(screen, r, ink)
-				titleFont.center(screen, r, "Back to safety", gold)
+				rect(ui, r, ink)
+				titleFont.center(ui, r, "Back to safety", gold)
 			}
 		}
 	}
-	c.interfaceAt(screen)
+	c.interfaceAt(ui)
+	draw(screen, ui, 0, 0, uiScale, uiScale)
 }
 
-type walker struct {
-	x, y, look, dir, frame int
-	name                   string
-}
-
-func (c *client) drawOverworld(p *game.Player) {
-	pos := p.Pos
-	m, ok := c.maps[pos.Map]
-	atlas, people := c.images["tiles.png"], c.images["people.png"]
-	if !ok || atlas == nil || people == nil {
-		return
+// resize reuses img when it already has the given size.
+func resize(img *ebiten.Image, size image.Point) *ebiten.Image {
+	if img != nil && img.Bounds().Size() == size {
+		return img
 	}
-	now := c.now
-	w, h := c.frame.Bounds().Dx(), c.frame.Bounds().Dy()
-	x, y := float64(pos.X), float64(pos.Y)
-	if a, ok := c.actors[p.ID]; ok && a.Pos.Map == pos.Map {
-		x, y = a.point(now)
+	if img != nil {
+		img.Deallocate()
 	}
-	camera := func(size, view int, at float64) int {
-		if size < view {
-			return (size - view) / 2
-		}
-		return max(0, min(size-view, int(math.Round(at*16+8))-view/2))
-	}
-	camX, camY := camera(m.W*16, w, x), camera(m.H*16, h, y)
-	anim := int(now.UnixMilli() / 190 % 12)
-	for row := max(0, camY/16); row < m.H && row*16 < camY+h; row++ {
-		for col := max(0, camX/16); col < m.W && col*16 < camX+w; col++ {
-			t := m.Tile(col, row)
-			src := atlas.SubImage(image.Rect(t*16, m.Theme*16, t*16+16, m.Theme*16+16)).(*ebiten.Image)
-			x, y := col*16-camX, row*16-camY
-			draw(c.frame, src, float64(x), float64(y), 1, 1)
-			if t == game.Surf {
-				phase := (anim + col*3 + row) % 12
-				rect(c.frame, box(x+phase, y+6+(col+row)%3, 3, 1), color.NRGBA{193, 237, 214, 138})
-			} else if t == game.Flower && (anim+row+col*3)%12 < 2 {
-				rect(c.frame, box(x+5, y+5, 1, 1), color.NRGBA{255, 233, 170, 190})
-			}
-		}
-	}
-	sprites := make([]walker, 0, len(m.NPCs)+len(c.actors)+1)
-	for _, npc := range m.NPCs {
-		sprites = append(sprites, walker{npc.X*16 - camX, npc.Y*16 - camY, npc.Look, 0, 0, ""})
-	}
-	for id, a := range c.actors {
-		if a.Pos.Map != pos.Map {
-			continue
-		}
-		x, y := a.point(now)
-		frame := 0
-		if now.Sub(a.start) < 170*time.Millisecond && (a.fromX != float64(a.Pos.X) || a.fromY != float64(a.Pos.Y)) {
-			frame = 1 + (a.Pos.X+a.Pos.Y)%2
-		}
-		name := a.Name
-		if id == p.ID {
-			name = ""
-		}
-		sprites = append(sprites, walker{int(math.Round(x*16)) - camX, int(math.Round(y*16)) - camY, 0, a.Dir, frame, name})
-	}
-	if a, ok := c.actors[p.ID]; !ok || a.Pos.Map != pos.Map {
-		sprites = append(sprites, walker{pos.X*16 - camX, pos.Y*16 - camY, 0, p.Dir, 0, ""})
-	}
-	sort.SliceStable(sprites, func(i, j int) bool { return sprites[i].y < sprites[j].y })
-	for _, a := range sprites {
-		if a.x < -24 || a.x > w+12 || a.y < -16 || a.y > h+20 {
-			continue
-		}
-		i := (3*a.dir + a.frame) * 16
-		src := people.SubImage(image.Rect(i, a.look*20, i+16, a.look*20+20)).(*ebiten.Image)
-		draw(c.frame, src, float64(a.x), float64(a.y-5), 1, 1)
-		if a.name != "" {
-			px, py := a.x+8-smallFont.width(a.name)/2, a.y-7-smallFont.line()
-			smallFont.draw(c.frame, px+1, py+1, a.name, ink)
-			smallFont.draw(c.frame, px, py, a.name, paper)
-		}
-	}
+	return ebiten.NewImage(size.X, size.Y)
 }
 
 func spriteKey(species int) string { return fmt.Sprintf("beast-%d.png", species) }

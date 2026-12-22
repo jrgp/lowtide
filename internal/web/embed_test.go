@@ -25,10 +25,10 @@ func TestEmbeddedCacheAndCompression(t *testing.T) {
 	page := request(http.MethodGet, "/", "", "")
 	version := regexp.MustCompile(`name="assets-version" content="([a-f0-9]+)"`).FindStringSubmatch(page.Body.String())
 	require.Len(t, version, 2, "asset revision")
-	png := request(http.MethodGet, "/assets/tiles.png?v="+version[1], "", "")
+	png := request(http.MethodGet, "/assets/terrain.png?v="+version[1], "", "")
 	require.Equal(t, http.StatusOK, png.Code)
 	assert.Contains(t, png.Header().Get("Cache-Control"), "immutable")
-	cached := request(http.MethodGet, "/assets/tiles.png", "If-None-Match", png.Header().Get("ETag"))
+	cached := request(http.MethodGet, "/assets/terrain.png", "If-None-Match", png.Header().Get("ETag"))
 	assert.Equal(t, http.StatusNotModified, cached.Code)
 	for _, tt := range []struct{ header, want string }{{"br, gzip", "gzip"}, {"gzip; q=0", ""}} {
 		wasm := request(http.MethodHead, "/game.wasm", "Accept-Encoding", tt.header)

@@ -1,0 +1,72 @@
+"""Capture representative overworld screenshots from the compiled game.
+
+Usage: python3 tools/screenshots.py OUTPUT_DIR [PREFIX]
+"""
+import hashlib
+import json
+import sqlite3
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from playwright.sync_api import sync_playwright
+
+import browser_smoke as smoke
+
+# Name, map, x, y, facing (0 down, 1 left, 2 right, 3 up).
+PLACES = [
+    ("del-mar", 0, 14, 11, 0),
+    ("del-mar-beach", 0, 9, 17, 0),
+    ("sunline", 1, 17, 12, 3),
+    ("key-largo", 2, 25, 12, 3),
+    ("key-largo-shore", 2, 16, 18, 0),
+    ("sawgrass", 3, 9, 8, 1),
+    ("palmetto", 4, 14, 12, 3),
+    ("red-grade", 5, 17, 12, 3),
+    ("mesa-vista", 6, 14, 12, 3),
+    ("water-gym", 7, 8, 12, 3),
+    ("grass-gym", 8, 8, 12, 3),
+    ("fire-gym", 9, 8, 12, 3),
+]
+
+
+def place(game, url, db, where):
+    ctx = game.page.context
+    smoke.DISCORD.user = game.user
+    response = ctx.request.get(url + "/auth/discord/login")
+    assert response.ok, response.url
+    token = next(c["value"] for c in ctx.cookies() if c["name"] == "lowtide_session")
+    digest = hashlib.sha256(bytes.fromhex(token)).digest()
+    _, m, x, y, facing = where
+    save = {"Party": [{"ID": 1, "Species": 0, "Level": 5, "XP": 125, "HP": 48, "PP": [25, 16, 0, 0]}],
+            "NextID": 2, "Bag": [5, 0, 3], "Money": 140, "Pos": {"Map": m, "X": x, "Y": y}, "Dir": facing}
+    with sqlite3.connect(db) as conn:
+        player_id = conn.execute("SELECT player_id FROM sessions WHERE token_hash=?", (digest,)).fetchone()[0]
+        conn.execute("UPDATE players SET state=? WHERE id=?", (json.dumps(save), player_id))
+
+
+def main():
+    out = Path(sys.argv[1])
+    prefix = sys.argv[2] if len(sys.argv) > 2 else ""
+    out.mkdir(parents=True, exist_ok=True)
+    smoke.DISCORD = smoke.FakeDiscord()
+    with TemporaryDirectory() as tmp, sync_playwright() as pw:
+        db = Path(tmp) / "game.db"
+        child, url = smoke.start(db, smoke.free_addr())
+        try:
+            browser = pw.chromium.launch()
+            for where in PLACES:
+                g = smoke.Game(browser, scale=2)
+                place(g, url, db, where)
+                g.launch(url, signed_in=True)
+                g.can_talk()
+                g.page.wait_for_timeout(900)
+                g.page.screenshot(path=str(out / f"{prefix}{where[0]}.png"))
+                assert not g.errors, g.errors
+                g.page.context.close()
+        finally:
+            smoke.stop(child)
+
+
+if __name__ == "__main__":
+    main()

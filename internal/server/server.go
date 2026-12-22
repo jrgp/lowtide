@@ -98,8 +98,13 @@ func (s *Server) Handler() http.Handler {
 	r.Get("/auth/discord/callback", s.discordCallback)
 	r.Post("/auth/logout", s.logout)
 	if s.static != nil {
-		// The sign-in page's fonts are the only game files served before signing in.
+		// The sign-in page's fonts and the artwork credits are the only game files served before signing in.
 		r.Get("/fonts/*", s.static.ServeHTTP)
+		r.Get("/credits", func(w http.ResponseWriter, r *http.Request) {
+			r = r.Clone(r.Context())
+			r.URL.Path = "/credits.html"
+			s.static.ServeHTTP(w, r)
+		})
 	}
 	r.Group(func(r chi.Router) {
 		r.Use(s.requireSession)

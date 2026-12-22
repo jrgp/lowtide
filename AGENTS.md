@@ -31,6 +31,12 @@
 * Keep gameplay content data-driven where straightforward. Keep browser assets
   original, reproducible, and loaded as needed. Preserve mobile touch controls
   and desktop keyboard play.
+* Third-party art lives only in `art/` with verified licenses (no GPL-only or
+  noncommercial art). Record every used file in `art/manifest.json` or
+  `art/characters.json`, regenerate `art/CREDITS.md` and
+  `art/upstream/SHA256SUMS`, and keep it separate from the code license.
+  `internal/scenery` turns gameplay tiles into visuals only; it must never
+  change collision, encounters, or coordinates.
 
 ## Verify real behavior
 

@@ -12,7 +12,10 @@ LOGIN_FONTS := $(addprefix $(DIST)/fonts/,Galmuri11.ttf Galmuri11-Bold.ttf Silks
 .PHONY: all run test assets clean
 all: build/lowtide
 
-$(DIST)/assets/.ready: tools/assetgen/generate.py
+ART := $(shell find art -type f 2>/dev/null)
+
+$(DIST)/assets/.ready: tools/assetgen/generate.py tools/assetgen/lpc.py $(ART)
+	rm -rf $(DIST)/assets
 	$(PYTHON) tools/assetgen/generate.py $(DIST)/assets
 	touch $@
 

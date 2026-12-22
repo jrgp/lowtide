@@ -143,7 +143,7 @@ func (c *client) updateInput() {
 	i.restarted = i.restarted[:0]
 	for _, id := range i.pressedIDs {
 		if _, exists := i.touches[id]; !exists && !i.canceled[id] && inpututil.TouchPressDuration(id) > 0 {
-			x, y := ebiten.TouchPosition(id)
+			x, y := touchAt(id)
 			if p := i.pressAt(x, y); p.command != (command{}) {
 				i.touches[id] = p
 				i.focus = -1
@@ -159,7 +159,7 @@ func (c *client) updateInput() {
 		}
 	}
 	i.touchIDs = ebiten.AppendTouchIDs(i.touchIDs[:0])
-	mx, my := ebiten.CursorPosition()
+	mx, my := cursor()
 	if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) && len(i.touchIDs) == 0 {
 		i.mouse = i.pressAt(mx, my)
 		i.focus = -1
@@ -167,7 +167,7 @@ func (c *client) updateInput() {
 	c.atlasPointer()
 	for _, id := range i.touchIDs {
 		if p, ok := i.touches[id]; ok {
-			x, y := ebiten.TouchPosition(id)
+			x, y := touchAt(id)
 			track(p, x, y)
 		}
 	}
@@ -175,7 +175,7 @@ func (c *client) updateInput() {
 		if inpututil.TouchPressDuration(id) == 0 {
 			delete(i.touches, id)
 			if inpututil.IsTouchJustReleased(id) && p.op != game.ActMove {
-				x, y := inpututil.TouchPositionInPreviousTick(id)
+				x, y := touchBefore(id)
 				if p.button == i.at(x, y) {
 					if p.name == "atlas-map" {
 						c.atlasTap(image.Pt(x, y))
@@ -329,6 +329,10 @@ func (c *client) activate(cmd command) {
 	case "read":
 		c.revealNotice()
 		return
+	case "credits":
+		// Navigating (rather than opening a window) works outside Safari's tap handlers.
+		js.Global().Get("location").Call("assign", "/credits")
+		return
 	case "logout":
 		if c.signingOut.Swap(true) {
 			return
@@ -396,4 +400,23 @@ func (c *client) activate(cmd command) {
 	}
 	c.input.reset()
 	c.cue("select")
+}
+
+// The screen has twice the interface's resolution so the overworld can use full-size
+// artwork; pointers are reported in interface pixels.
+const uiScale = 2
+
+func cursor() (int, int) {
+	x, y := ebiten.CursorPosition()
+	return x / uiScale, y / uiScale
+}
+
+func touchAt(id ebiten.TouchID) (int, int) {
+	x, y := ebiten.TouchPosition(id)
+	return x / uiScale, y / uiScale
+}
+
+func touchBefore(id ebiten.TouchID) (int, int) {
+	x, y := inpututil.TouchPositionInPreviousTick(id)
+	return x / uiScale, y / uiScale
 }

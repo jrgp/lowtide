@@ -1,0 +1,134 @@
+{
+  "about": "Third-party artwork in Lowtide. Each source keeps its own license; files under art/upstream are unmodified copies. Lowtide's prepared sheets (internal/web/dist/assets) are adaptations distributed under CC-BY-SA 4.0. Lowtide's Go source code is licensed separately and is not covered by these licenses.",
+  "derived_license": "CC-BY-SA 4.0",
+  "packs": [
+    {
+      "id": "lpc-terrains",
+      "title": "[LPC] Terrains",
+      "files": ["lpc-terrains/terrain-v7.png", "lpc-terrains/terrain-v7.tsx"],
+      "credits": "lpc-terrains/CREDITS-terrain.txt",
+      "authors": "bluecarrot16, Lanea Zimmerman (Sharm), Daniel Eddeland (Daneeklu), Richard Kettering (Jetrel), Zachariah Husiar (Zabin), Hyptosis, Casper Nilsson, Buko Studios, Nushio, ZaPaper, billknye, William Thompson, caeles, Redshrike, Bertram, and Rayane Félix (RayaneFLX)",
+      "url": "https://opengameart.org/content/lpc-terrains",
+      "licenses": ["CC-BY-SA 3.0", "CC-BY-SA 4.0"],
+      "selected": "CC-BY-SA 4.0",
+      "used_for": "terrain.png, water.png, scene-*.png",
+      "modifications": "Cropped the grass, sand, water, dirt and stone transition sets into one atlas; built three missing inner corners from quadrants of neighbouring tiles; lifted water highlights into four drifting animation frames."
+    },
+    {
+      "id": "lpc-trees",
+      "title": "[LPC] Trees",
+      "files": ["lpc-trees/trees-green.png"],
+      "credits": "lpc-trees/CREDITS-trees.txt",
+      "authors": "bluecarrot16, Jetrel, Zabin, Hyptosis, Surt, Buch, Johann Charlot, Stephen Challener and the Open Surge team, Gaurav Munjal, Ivan Voirol (Silver IV)",
+      "url": "https://opengameart.org/content/lpc-trees",
+      "licenses": ["CC-BY-SA 3.0"],
+      "selected": "CC-BY-SA 3.0",
+      "used_for": "props.png, scene-*.png",
+      "modifications": "Cropped individual trees and bushes and aligned their bases on a common grid."
+    },
+    {
+      "id": "lpc-beach-desert",
+      "title": "[LPC] Beach / Desert",
+      "files": ["lpc-beach-desert/beach-desert.png"],
+      "credits": "lpc-beach-desert/CREDITS-beach-desert.txt",
+      "authors": "bluecarrot16, Guillaume Lecollinet, Johann Charlot, cynicmusic, Surt, vk, Yar, Michele Bucelli (Buch), Richard Kettering (Jetrel), Zachariah Husiar (Zabin), Hyptosis, Lanea Zimmerman (Sharm), Frode Lindeijer (Modanung)",
+      "url": "https://opengameart.org/content/lpc-beach-desert",
+      "licenses": ["CC-BY-SA 3.0"],
+      "selected": "CC-BY-SA 3.0",
+      "used_for": "props.png, decals.png, scene-*.png",
+      "modifications": "Cropped palms, cacti and shells and aligned their bases on a common grid."
+    },
+    {
+      "id": "lpc-rocks",
+      "title": "[LPC] Rocks",
+      "files": ["lpc-rocks/rocks.png"],
+      "credits": "lpc-rocks/CREDITS-rocks.txt",
+      "authors": "bluecarrot16, Johann Charlot, Yar, Hyptosis, Evert, Lanea Zimmerman (Sharm), Guillaume Lecollinet, Richard Kettering (Jetrel), Zachariah Husiar (Zabin), Redshrike, Rayane Félix (RayaneFLX), Michele Bucelli (Buch)",
+      "url": "https://opengameart.org/content/lpc-rocks",
+      "licenses": ["CC-BY-SA 3.0", "CC-BY-SA 4.0"],
+      "selected": "CC-BY-SA 4.0",
+      "used_for": "props.png, decals.png, scene-*.png",
+      "modifications": "Cropped boulders, rock piles and pebbles."
+    },
+    {
+      "id": "lpc-flowers-plants-fungi-wood",
+      "title": "[LPC] Flowers / Plants / Fungi / Wood",
+      "files": ["lpc-flowers-plants-fungi-wood/plants.png"],
+      "credits": "lpc-flowers-plants-fungi-wood/CREDITS-plants.txt",
+      "authors": "bluecarrot16, Guido Bos, Ivan Voirol (Silver IV), SpiderDave, William.Thompsonj, Yar, Stephen Challener and the Open Surge team, Gaurav Munjal, Johann Charlot, Casper Nilsson, Jetrel, Zabin, Hyptosis, Surt, Lanea Zimmerman, George Bailey, ansimuz, Buch, and the Open Pixel Project contributors",
+      "url": "https://opengameart.org/content/lpc-flowers-plants-fungi-wood",
+      "licenses": ["CC-BY-SA 3.0"],
+      "selected": "CC-BY-SA 3.0",
+      "used_for": "props.png, decals.png, scene-*.png",
+      "modifications": "Cropped flowers, tall grass, reeds, cattails and lily pads."
+    },
+    {
+      "id": "lpc-roofs",
+      "title": "[LPC] Roofs (including its [LPC] Colonial Buildings preview tileset)",
+      "files": ["lpc-roofs/roofs.png", "lpc-roofs/colonial.png"],
+      "credits": "lpc-roofs/CREDITS-roofs.txt",
+      "extra_credits": "lpc-roofs/CREDITS-colonial.txt",
+      "authors": "bluecarrot16, Lanea Zimmerman (Sharm), Michele Bucelli (Buch), Casper Nilsson, Xenodora, keith karnage, NaRNeRZz, Talon (Talosaurus); colonial walls by bluecarrot16, Lanea Zimmerman (Sharm), Wolthera van Hövell tot Westerflier (TheraHedwig) and Guido Bos",
+      "url": "https://opengameart.org/content/lpc-roofs",
+      "licenses": ["CC-BY-SA 3.0", "GPL 3.0"],
+      "selected": "CC-BY-SA 3.0",
+      "used_for": "town-*.png",
+      "modifications": "Assembled roofs and siding into complete clinic, shop, gym and house sprites using the tile arrangements from the pack's preview map."
+    },
+    {
+      "id": "lpc-windows-doors",
+      "title": "[LPC] Windows & Doors",
+      "files": ["lpc-windows-doors/windows-doors.png"],
+      "credits": "lpc-windows-doors/CREDITS-windows-doors.txt",
+      "authors": "bluecarrot16, Lanea Zimmerman (Sharm), Daniel Armstrong (HughSpectrum), Casper Nilsson, Anamaris, Krusmira, Keith Karnage, Guido Bos, Talosaurus",
+      "url": "https://opengameart.org/content/lpc-windows-doors",
+      "licenses": ["CC-BY-SA 3.0", "GPL 3.0"],
+      "selected": "CC-BY-SA 3.0",
+      "used_for": "town-*.png",
+      "modifications": "Placed windows and an open doorway on building fronts."
+    },
+    {
+      "id": "lpc-floors",
+      "title": "[LPC] Floors",
+      "files": ["lpc-floors/floors.png"],
+      "credits": "lpc-floors/CREDITS-floors.txt",
+      "authors": "bluecarrot16, Lanea Zimmerman (Sharm), William Thompson (William.Thompsonj), Hyptosis, SpiderDave, Cougarmint, Stephen Challener (Redshrike), Bonsaiheldin, Tyler Olsen (Roots), Jetrel, jestan, The Open Surge team, Gaurav Munjal, Reemax, Silveira Neto, bleutailfly, Casper Nilsson, NaRNeRZz, Buch, keith karnage, Arthur Carvalho, Guilherme Vieira (n2liquid), Chris Hamons",
+      "url": "https://opengameart.org/content/lpc-floors",
+      "licenses": ["CC-BY-SA 4.0"],
+      "selected": "CC-BY-SA 4.0",
+      "used_for": "ground.png, town-*.png",
+      "modifications": "Cropped wooden floors, carpets and a doormat; used a plank as the backing for building signs, with lettering added."
+    },
+    {
+      "id": "lpc-walls",
+      "title": "[LPC] Walls",
+      "files": ["lpc-walls/walls.png"],
+      "credits": "lpc-walls/CREDITS-walls.txt",
+      "authors": "bluecarrot16, Lanea Zimmerman (Sharm), Daniel Armstrong (HughSpectrum), William Thompson (William.Thompsonj), Hyptosis, Zabin, Daniel Cook, Guido Bos, SpiderDave, Cougarmint, Stephen Challener (Redshrike), Matthew Nash, Wolthera van Hövell tot Westerflier (TheraHedwig), Reemax, bleutailfly, NaRNeRZz, Sir Spummington, Casper Nilsson, KnoblePersona",
+      "url": "https://opengameart.org/content/lpc-walls",
+      "licenses": ["CC-BY-SA 3.0"],
+      "selected": "CC-BY-SA 3.0",
+      "used_for": "ground.png",
+      "modifications": "Cropped wall faces and wall-top trim; added a plain fill tile sampled from the trim's shadow."
+    },
+    {
+      "id": "lpc-modern-streets",
+      "title": "LPC Modern Streets",
+      "files": ["lpc-modern-streets/sidewalk_terrain.png", "lpc-modern-streets/base_road_tile.png", "lpc-modern-streets/traffic_markings.png", "lpc-modern-streets/sign_poles.png", "lpc-modern-streets/traffic_sign_base.png", "lpc-modern-streets/traffic_signs_pictograms.png"],
+      "authors": "Faufilage",
+      "url": "https://opengameart.org/content/lpc-modern-streets",
+      "licenses": ["CC0"],
+      "selected": "CC0",
+      "used_for": "ground.png, props.png, town-*.png",
+      "modifications": "Built sidewalk tiles from the sidewalk terrain's quadrants; combined a pole, sign plate and pictograms into a signpost and a clinic sign."
+    }
+  ],
+  "characters": {
+    "title": "Universal LPC Spritesheet Character Generator",
+    "url": "https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator",
+    "credits": "ulpc/credits.json",
+    "used_for": "person-*.png",
+    "modifications": "Recoloured layers with the generator's own palettes and composited the walk-cycle rows into one sheet per character (art/characters.json lists each character's layers)."
+  },
+  "fonts": "The sign lettering on buildings uses Silkscreen (SIL Open Font License), which also ships with the game interface; see internal/client/fonts."
+}
