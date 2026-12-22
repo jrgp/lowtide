@@ -9,13 +9,14 @@ SERVER := $(shell find cmd/server internal -name '*.go' -o -name '*.html' 2>/dev
 # Fonts for the sign-in page, which is shown before the game client loads.
 LOGIN_FONTS := $(addprefix $(DIST)/fonts/,Galmuri11.ttf Galmuri11-Bold.ttf Silkscreen-Regular.ttf)
 
-.PHONY: all run test assets docs docs-check clean
+.PHONY: all run test assets monster-sprites docs docs-check clean
 all: build/lowtide
 
 ART := $(shell find art -type f 2>/dev/null)
 CONTENT := $(wildcard internal/game/*.json)
+MONSTER_SPRITES := $(wildcard assets/monsters/*.png)
 
-$(DIST)/assets/.ready: $(wildcard tools/assetgen/*.py) $(CONTENT) $(ART) LICENSE $(wildcard internal/client/fonts/OFL-*.txt)
+$(DIST)/assets/.ready: $(wildcard tools/assetgen/*.py) $(CONTENT) $(ART) $(MONSTER_SPRITES) LICENSE $(wildcard internal/client/fonts/OFL-*.txt)
 	rm -rf $(DIST)/assets
 	$(PYTHON) tools/assetgen/generate.py $(DIST)/assets
 	touch $@
@@ -48,12 +49,16 @@ run: build/lowtide
 test: build/lowtide docs-check
 	$(GO) test -race ./...
 
-# Generated documentation (MONSTERS.md and its sprites) comes from the game content.
-docs: $(DIST)/assets/.ready
-	$(GO) run ./tools/docgen -assets $(DIST)/assets
+# Generated documentation (MONSTERS.md) comes from the game content and assets/monsters.
+docs:
+	$(GO) run ./tools/docgen
 
-docs-check: $(DIST)/assets/.ready
-	$(GO) run ./tools/docgen -assets $(DIST)/assets -check
+docs-check:
+	$(GO) run ./tools/docgen -check
+
+# Redraw the committed monster sprites from tools/assetgen after changing their drawings.
+monster-sprites:
+	$(PYTHON) tools/assetgen/generate.py --draw-monsters
 
 assets: $(DIST)/assets/.ready
 

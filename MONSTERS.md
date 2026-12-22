@@ -20,56 +20,56 @@ encounters on each route that are that species; rarity is for the route where it
 
 | ID | Sprite | Name | Element | HP | Atk | Def | Spd | Total | Rarity | Habitats |
 |---:|:---:|---|---|---:|---:|---:|---:|---:|---|---|
-| 0 | <img src="docs/monsters/beast-0.png" width="64" height="56" alt="Smog"> | **Smog** | Fire | 28 | 15 | 11 | 14 | 68 | uncommon | Sunline 3.6%, Red Grade 5.4% |
-| 1 | <img src="docs/monsters/beast-1.png" width="64" height="56" alt="Skim"> | **Skim** | Water | 30 | 13 | 12 | 13 | 68 | uncommon | Sunline 3.6%, Sawgrass 3.7% |
-| 2 | <img src="docs/monsters/beast-2.png" width="64" height="56" alt="Burr"> | **Burr** | Grass | 31 | 12 | 14 | 12 | 69 | uncommon | Sunline 3.6%, Sawgrass 3.7% |
-| 3 | <img src="docs/monsters/beast-3.png" width="64" height="56" alt="Rev"> | **Rev** | Fire | 34 | 16 | 16 | 9 | 75 | uncommon | Red Grade 6.8% |
-| 4 | <img src="docs/monsters/beast-4.png" width="64" height="56" alt="Wick"> | **Wick** | Fire | 26 | 17 | 10 | 19 | 72 | uncommon | Red Grade 6.8% |
-| 5 | <img src="docs/monsters/beast-5.png" width="64" height="56" alt="Gulp"> | **Gulp** | Water | 35 | 14 | 13 | 11 | 73 | uncommon | Sunline 5.2%, Sawgrass 4.7% |
-| 6 | <img src="docs/monsters/beast-6.png" width="64" height="56" alt="Lock"> | **Lock** | Water | 35 | 18 | 15 | 8 | 76 | uncommon | Sawgrass 4.2% |
-| 7 | <img src="docs/monsters/beast-7.png" width="64" height="56" alt="Sedge"> | **Sedge** | Grass | 27 | 16 | 11 | 18 | 72 | uncommon | Sawgrass 4.7%, Red Grade 6.8% |
-| 8 | <img src="docs/monsters/beast-8.png" width="64" height="56" alt="Knap"> | **Knap** | Grass | 39 | 13 | 19 | 7 | 78 | uncommon | Sawgrass 4.2% |
-| 9 | <img src="docs/monsters/beast-9.png" width="64" height="56" alt="Pogo"> | **Pogo** | Normal | 27 | 14 | 10 | 20 | 71 | common | Sunline 9.8%, Red Grade 6.8% |
-| 10 | <img src="docs/monsters/beast-10.png" width="64" height="56" alt="Chips"> | **Chips** | Normal | 29 | 13 | 10 | 19 | 71 | common | Sunline 7.3% |
-| 11 | <img src="docs/monsters/beast-11.png" width="64" height="56" alt="Pip"> | **Pip** | Normal | 25 | 11 | 11 | 24 | 71 | common | Sunline 7.3% |
-| 12 | <img src="docs/monsters/beast-12.png" width="64" height="56" alt="Crimp"> | **Crimp** | Water | 27 | 15 | 17 | 9 | 68 | common | Sunline 6.7% |
-| 13 | <img src="docs/monsters/beast-13.png" width="64" height="56" alt="Foam"> | **Foam** | Water | 32 | 12 | 12 | 16 | 72 | common | Sunline 6.7% |
-| 14 | <img src="docs/monsters/beast-14.png" width="64" height="56" alt="Taffy"> | **Taffy** | Water | 36 | 10 | 16 | 8 | 70 | common | Sunline 6.2% |
-| 15 | <img src="docs/monsters/beast-15.png" width="64" height="56" alt="Kelp"> | **Kelp** | Grass | 30 | 11 | 14 | 13 | 68 | common | Sunline 6.2% |
-| 16 | <img src="docs/monsters/beast-16.png" width="64" height="56" alt="Dart"> | **Dart** | Water | 23 | 16 | 8 | 25 | 72 | uncommon | Sunline 5.2% |
-| 17 | <img src="docs/monsters/beast-17.png" width="64" height="56" alt="Flint"> | **Flint** | Normal | 29 | 14 | 17 | 10 | 70 | uncommon | Sunline 5.2% |
-| 18 | <img src="docs/monsters/beast-18.png" width="64" height="56" alt="Wisp"> | **Wisp** | Fire | 24 | 14 | 9 | 21 | 68 | uncommon | Sunline 4.1% |
-| 19 | <img src="docs/monsters/beast-19.png" width="64" height="56" alt="Fleck"> | **Fleck** | Normal | 23 | 13 | 8 | 25 | 69 | uncommon | Sunline 4.1% |
-| 20 | <img src="docs/monsters/beast-20.png" width="64" height="56" alt="Drift"> | **Drift** | Water | 38 | 10 | 11 | 11 | 70 | uncommon | Sunline 4.1% |
-| 21 | <img src="docs/monsters/beast-21.png" width="64" height="56" alt="Scrap"> | **Scrap** | Normal | 32 | 14 | 12 | 14 | 72 | uncommon | Sunline 3.6% |
-| 22 | <img src="docs/monsters/beast-22.png" width="64" height="56" alt="Soot"> | **Soot** | Fire | 25 | 17 | 9 | 22 | 73 | rare | Sunline 2.6% |
-| 23 | <img src="docs/monsters/beast-23.png" width="64" height="56" alt="Pod"> | **Pod** | Grass | 34 | 13 | 14 | 10 | 71 | rare | Sunline 2.6% |
-| 24 | <img src="docs/monsters/beast-24.png" width="64" height="56" alt="Fluke"> | **Fluke** | Water | 43 | 14 | 13 | 8 | 78 | rare | Sunline 2.1% |
-| 25 | <img src="docs/monsters/beast-25.png" width="64" height="56" alt="Slough"> | **Slough** | Water | 31 | 13 | 15 | 12 | 71 | common | Sawgrass 7.3% |
-| 26 | <img src="docs/monsters/beast-26.png" width="64" height="56" alt="Buzz"> | **Buzz** | Grass | 24 | 15 | 9 | 24 | 72 | common | Sawgrass 7.3% |
-| 27 | <img src="docs/monsters/beast-27.png" width="64" height="56" alt="Croak"> | **Croak** | Water | 35 | 12 | 16 | 9 | 72 | common | Sawgrass 6.8% |
-| 28 | <img src="docs/monsters/beast-28.png" width="64" height="56" alt="Nub"> | **Nub** | Grass | 30 | 12 | 17 | 10 | 69 | common | Sawgrass 6.8% |
-| 29 | <img src="docs/monsters/beast-29.png" width="64" height="56" alt="Moss"> | **Moss** | Grass | 41 | 10 | 19 | 6 | 76 | common | Sawgrass 6.3% |
-| 30 | <img src="docs/monsters/beast-30.png" width="64" height="56" alt="Spoon"> | **Spoon** | Water | 32 | 14 | 12 | 16 | 74 | common | Sawgrass 6.3% |
-| 31 | <img src="docs/monsters/beast-31.png" width="64" height="56" alt="Yap"> | **Yap** | Normal | 30 | 16 | 11 | 19 | 76 | uncommon | Sawgrass 5.2% |
-| 32 | <img src="docs/monsters/beast-32.png" width="64" height="56" alt="Cane"> | **Cane** | Grass | 26 | 13 | 12 | 18 | 69 | uncommon | Sawgrass 5.2% |
-| 33 | <img src="docs/monsters/beast-33.png" width="64" height="56" alt="Skein"> | **Skein** | Grass | 26 | 16 | 12 | 17 | 71 | uncommon | Sawgrass 4.2% |
-| 34 | <img src="docs/monsters/beast-34.png" width="64" height="56" alt="Pronk"> | **Pronk** | Normal | 36 | 16 | 12 | 17 | 81 | uncommon | Sawgrass 4.2% |
-| 35 | <img src="docs/monsters/beast-35.png" width="64" height="56" alt="Loaf"> | **Loaf** | Water | 47 | 10 | 18 | 6 | 81 | uncommon | Sawgrass 3.7% |
-| 36 | <img src="docs/monsters/beast-36.png" width="64" height="56" alt="Cinder"> | **Cinder** | Fire | 24 | 15 | 10 | 22 | 71 | uncommon | Sawgrass 3.7% |
-| 37 | <img src="docs/monsters/beast-37.png" width="64" height="56" alt="Rind"> | **Rind** | Grass | 34 | 14 | 15 | 10 | 73 | rare | Sawgrass 3.1% |
-| 38 | <img src="docs/monsters/beast-38.png" width="64" height="56" alt="Brack"> | **Brack** | Water | 40 | 17 | 17 | 6 | 80 | rare | Sawgrass 2.6% |
-| 39 | <img src="docs/monsters/beast-39.png" width="64" height="56" alt="Graft"> | **Graft** | Grass | 42 | 12 | 18 | 7 | 79 | rare | Sawgrass 2.1% |
-| 40 | <img src="docs/monsters/beast-40.png" width="64" height="56" alt="Toast"> | **Toast** | Fire | 25 | 15 | 10 | 22 | 72 | common | Red Grade 9.5% |
-| 41 | <img src="docs/monsters/beast-41.png" width="64" height="56" alt="Scald"> | **Scald** | Fire | 29 | 17 | 15 | 13 | 74 | common | Red Grade 8.8% |
-| 42 | <img src="docs/monsters/beast-42.png" width="64" height="56" alt="Spur"> | **Spur** | Fire | 26 | 16 | 10 | 25 | 77 | common | Red Grade 8.8% |
-| 43 | <img src="docs/monsters/beast-43.png" width="64" height="56" alt="Crag"> | **Crag** | Normal | 39 | 17 | 17 | 8 | 81 | common | Red Grade 8.1% |
-| 44 | <img src="docs/monsters/beast-44.png" width="64" height="56" alt="Kindle"> | **Kindle** | Fire | 33 | 17 | 12 | 17 | 79 | common | Red Grade 7.4% |
-| 45 | <img src="docs/monsters/beast-45.png" width="64" height="56" alt="Pumice"> | **Pumice** | Fire | 44 | 12 | 17 | 6 | 79 | uncommon | Red Grade 6.8% |
-| 46 | <img src="docs/monsters/beast-46.png" width="64" height="56" alt="Prick"> | **Prick** | Grass | 28 | 15 | 14 | 17 | 74 | uncommon | Red Grade 6.1% |
-| 47 | <img src="docs/monsters/beast-47.png" width="64" height="56" alt="Kite"> | **Kite** | Normal | 35 | 15 | 13 | 18 | 81 | uncommon | Red Grade 5.4% |
-| 48 | <img src="docs/monsters/beast-48.png" width="64" height="56" alt="Hush"> | **Hush** | Fire | 29 | 16 | 13 | 17 | 75 | rare | Red Grade 4.1% |
-| 49 | <img src="docs/monsters/beast-49.png" width="64" height="56" alt="Tumble"> | **Tumble** | Grass | 30 | 14 | 12 | 21 | 77 | rare | Red Grade 2.7% |
+| 0 | <img src="assets/monsters/beast-0.png" width="64" height="56" alt="Smog"> | **Smog** | Fire | 28 | 15 | 11 | 14 | 68 | uncommon | Sunline 3.6%, Red Grade 5.4% |
+| 1 | <img src="assets/monsters/beast-1.png" width="64" height="56" alt="Skim"> | **Skim** | Water | 30 | 13 | 12 | 13 | 68 | uncommon | Sunline 3.6%, Sawgrass 3.7% |
+| 2 | <img src="assets/monsters/beast-2.png" width="64" height="56" alt="Burr"> | **Burr** | Grass | 31 | 12 | 14 | 12 | 69 | uncommon | Sunline 3.6%, Sawgrass 3.7% |
+| 3 | <img src="assets/monsters/beast-3.png" width="64" height="56" alt="Rev"> | **Rev** | Fire | 34 | 16 | 16 | 9 | 75 | uncommon | Red Grade 6.8% |
+| 4 | <img src="assets/monsters/beast-4.png" width="64" height="56" alt="Wick"> | **Wick** | Fire | 26 | 17 | 10 | 19 | 72 | uncommon | Red Grade 6.8% |
+| 5 | <img src="assets/monsters/beast-5.png" width="64" height="56" alt="Gulp"> | **Gulp** | Water | 35 | 14 | 13 | 11 | 73 | uncommon | Sunline 5.2%, Sawgrass 4.7% |
+| 6 | <img src="assets/monsters/beast-6.png" width="64" height="56" alt="Lock"> | **Lock** | Water | 35 | 18 | 15 | 8 | 76 | uncommon | Sawgrass 4.2% |
+| 7 | <img src="assets/monsters/beast-7.png" width="64" height="56" alt="Sedge"> | **Sedge** | Grass | 27 | 16 | 11 | 18 | 72 | uncommon | Sawgrass 4.7%, Red Grade 6.8% |
+| 8 | <img src="assets/monsters/beast-8.png" width="64" height="56" alt="Knap"> | **Knap** | Grass | 39 | 13 | 19 | 7 | 78 | uncommon | Sawgrass 4.2% |
+| 9 | <img src="assets/monsters/beast-9.png" width="64" height="56" alt="Pogo"> | **Pogo** | Normal | 27 | 14 | 10 | 20 | 71 | common | Sunline 9.8%, Red Grade 6.8% |
+| 10 | <img src="assets/monsters/beast-10.png" width="64" height="56" alt="Chips"> | **Chips** | Normal | 29 | 13 | 10 | 19 | 71 | common | Sunline 7.3% |
+| 11 | <img src="assets/monsters/beast-11.png" width="64" height="56" alt="Pip"> | **Pip** | Normal | 25 | 11 | 11 | 24 | 71 | common | Sunline 7.3% |
+| 12 | <img src="assets/monsters/beast-12.png" width="64" height="56" alt="Crimp"> | **Crimp** | Water | 27 | 15 | 17 | 9 | 68 | common | Sunline 6.7% |
+| 13 | <img src="assets/monsters/beast-13.png" width="64" height="56" alt="Foam"> | **Foam** | Water | 32 | 12 | 12 | 16 | 72 | common | Sunline 6.7% |
+| 14 | <img src="assets/monsters/beast-14.png" width="64" height="56" alt="Taffy"> | **Taffy** | Water | 36 | 10 | 16 | 8 | 70 | common | Sunline 6.2% |
+| 15 | <img src="assets/monsters/beast-15.png" width="64" height="56" alt="Kelp"> | **Kelp** | Grass | 30 | 11 | 14 | 13 | 68 | common | Sunline 6.2% |
+| 16 | <img src="assets/monsters/beast-16.png" width="64" height="56" alt="Dart"> | **Dart** | Water | 23 | 16 | 8 | 25 | 72 | uncommon | Sunline 5.2% |
+| 17 | <img src="assets/monsters/beast-17.png" width="64" height="56" alt="Flint"> | **Flint** | Normal | 29 | 14 | 17 | 10 | 70 | uncommon | Sunline 5.2% |
+| 18 | <img src="assets/monsters/beast-18.png" width="64" height="56" alt="Wisp"> | **Wisp** | Fire | 24 | 14 | 9 | 21 | 68 | uncommon | Sunline 4.1% |
+| 19 | <img src="assets/monsters/beast-19.png" width="64" height="56" alt="Fleck"> | **Fleck** | Normal | 23 | 13 | 8 | 25 | 69 | uncommon | Sunline 4.1% |
+| 20 | <img src="assets/monsters/beast-20.png" width="64" height="56" alt="Drift"> | **Drift** | Water | 38 | 10 | 11 | 11 | 70 | uncommon | Sunline 4.1% |
+| 21 | <img src="assets/monsters/beast-21.png" width="64" height="56" alt="Scrap"> | **Scrap** | Normal | 32 | 14 | 12 | 14 | 72 | uncommon | Sunline 3.6% |
+| 22 | <img src="assets/monsters/beast-22.png" width="64" height="56" alt="Soot"> | **Soot** | Fire | 25 | 17 | 9 | 22 | 73 | rare | Sunline 2.6% |
+| 23 | <img src="assets/monsters/beast-23.png" width="64" height="56" alt="Pod"> | **Pod** | Grass | 34 | 13 | 14 | 10 | 71 | rare | Sunline 2.6% |
+| 24 | <img src="assets/monsters/beast-24.png" width="64" height="56" alt="Fluke"> | **Fluke** | Water | 43 | 14 | 13 | 8 | 78 | rare | Sunline 2.1% |
+| 25 | <img src="assets/monsters/beast-25.png" width="64" height="56" alt="Slough"> | **Slough** | Water | 31 | 13 | 15 | 12 | 71 | common | Sawgrass 7.3% |
+| 26 | <img src="assets/monsters/beast-26.png" width="64" height="56" alt="Buzz"> | **Buzz** | Grass | 24 | 15 | 9 | 24 | 72 | common | Sawgrass 7.3% |
+| 27 | <img src="assets/monsters/beast-27.png" width="64" height="56" alt="Croak"> | **Croak** | Water | 35 | 12 | 16 | 9 | 72 | common | Sawgrass 6.8% |
+| 28 | <img src="assets/monsters/beast-28.png" width="64" height="56" alt="Nub"> | **Nub** | Grass | 30 | 12 | 17 | 10 | 69 | common | Sawgrass 6.8% |
+| 29 | <img src="assets/monsters/beast-29.png" width="64" height="56" alt="Moss"> | **Moss** | Grass | 41 | 10 | 19 | 6 | 76 | common | Sawgrass 6.3% |
+| 30 | <img src="assets/monsters/beast-30.png" width="64" height="56" alt="Spoon"> | **Spoon** | Water | 32 | 14 | 12 | 16 | 74 | common | Sawgrass 6.3% |
+| 31 | <img src="assets/monsters/beast-31.png" width="64" height="56" alt="Yap"> | **Yap** | Normal | 30 | 16 | 11 | 19 | 76 | uncommon | Sawgrass 5.2% |
+| 32 | <img src="assets/monsters/beast-32.png" width="64" height="56" alt="Cane"> | **Cane** | Grass | 26 | 13 | 12 | 18 | 69 | uncommon | Sawgrass 5.2% |
+| 33 | <img src="assets/monsters/beast-33.png" width="64" height="56" alt="Skein"> | **Skein** | Grass | 26 | 16 | 12 | 17 | 71 | uncommon | Sawgrass 4.2% |
+| 34 | <img src="assets/monsters/beast-34.png" width="64" height="56" alt="Pronk"> | **Pronk** | Normal | 36 | 16 | 12 | 17 | 81 | uncommon | Sawgrass 4.2% |
+| 35 | <img src="assets/monsters/beast-35.png" width="64" height="56" alt="Loaf"> | **Loaf** | Water | 47 | 10 | 18 | 6 | 81 | uncommon | Sawgrass 3.7% |
+| 36 | <img src="assets/monsters/beast-36.png" width="64" height="56" alt="Cinder"> | **Cinder** | Fire | 24 | 15 | 10 | 22 | 71 | uncommon | Sawgrass 3.7% |
+| 37 | <img src="assets/monsters/beast-37.png" width="64" height="56" alt="Rind"> | **Rind** | Grass | 34 | 14 | 15 | 10 | 73 | rare | Sawgrass 3.1% |
+| 38 | <img src="assets/monsters/beast-38.png" width="64" height="56" alt="Brack"> | **Brack** | Water | 40 | 17 | 17 | 6 | 80 | rare | Sawgrass 2.6% |
+| 39 | <img src="assets/monsters/beast-39.png" width="64" height="56" alt="Graft"> | **Graft** | Grass | 42 | 12 | 18 | 7 | 79 | rare | Sawgrass 2.1% |
+| 40 | <img src="assets/monsters/beast-40.png" width="64" height="56" alt="Toast"> | **Toast** | Fire | 25 | 15 | 10 | 22 | 72 | common | Red Grade 9.5% |
+| 41 | <img src="assets/monsters/beast-41.png" width="64" height="56" alt="Scald"> | **Scald** | Fire | 29 | 17 | 15 | 13 | 74 | common | Red Grade 8.8% |
+| 42 | <img src="assets/monsters/beast-42.png" width="64" height="56" alt="Spur"> | **Spur** | Fire | 26 | 16 | 10 | 25 | 77 | common | Red Grade 8.8% |
+| 43 | <img src="assets/monsters/beast-43.png" width="64" height="56" alt="Crag"> | **Crag** | Normal | 39 | 17 | 17 | 8 | 81 | common | Red Grade 8.1% |
+| 44 | <img src="assets/monsters/beast-44.png" width="64" height="56" alt="Kindle"> | **Kindle** | Fire | 33 | 17 | 12 | 17 | 79 | common | Red Grade 7.4% |
+| 45 | <img src="assets/monsters/beast-45.png" width="64" height="56" alt="Pumice"> | **Pumice** | Fire | 44 | 12 | 17 | 6 | 79 | uncommon | Red Grade 6.8% |
+| 46 | <img src="assets/monsters/beast-46.png" width="64" height="56" alt="Prick"> | **Prick** | Grass | 28 | 15 | 14 | 17 | 74 | uncommon | Red Grade 6.1% |
+| 47 | <img src="assets/monsters/beast-47.png" width="64" height="56" alt="Kite"> | **Kite** | Normal | 35 | 15 | 13 | 18 | 81 | uncommon | Red Grade 5.4% |
+| 48 | <img src="assets/monsters/beast-48.png" width="64" height="56" alt="Hush"> | **Hush** | Fire | 29 | 16 | 13 | 17 | 75 | rare | Red Grade 4.1% |
+| 49 | <img src="assets/monsters/beast-49.png" width="64" height="56" alt="Tumble"> | **Tumble** | Grass | 30 | 14 | 12 | 21 | 77 | rare | Red Grade 2.7% |
 
 ## Learnsets
 

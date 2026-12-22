@@ -1,7 +1,12 @@
-"""Rebuild Lowtide's assets: original monsters, icons and sounds plus prepared LPC artwork."""
+"""Rebuild Lowtide's assets: original monsters, icons and sounds plus prepared LPC artwork.
+
+    generate.py OUT              build every runtime asset into OUT
+    generate.py --draw-monsters  redraw the committed monster sprites in assets/monsters
+"""
 import math
 import json
 import random
+import shutil
 import struct
 import sys
 import wave
@@ -14,7 +19,10 @@ import lpc
 from beasts import draw_beasts
 
 
-ROOT = Path(sys.argv[1])
+# Monster sprites are committed so the game and MONSTERS.md share one copy.
+MONSTERS = Path(__file__).resolve().parents[2] / "assets" / "monsters"
+DRAW_MONSTERS = sys.argv[1] == "--draw-monsters"
+ROOT = MONSTERS if DRAW_MONSTERS else Path(sys.argv[1])
 ROOT.mkdir(parents=True, exist_ok=True)
 INK = "#263345"
 
@@ -205,6 +213,13 @@ def atlas():
     save(im,"atlas-icons")
 
 
+if DRAW_MONSTERS:
+    for old in MONSTERS.glob("beast-*.png"):
+        old.unlink()
+    beasts()
+    draw_beasts(save, INK)
+    sys.exit()
+
 lpc.characters(save)
 terrain_atlas = lpc.terrain(save)
 prop_atlas = lpc.props(save)
@@ -214,8 +229,8 @@ lpc.water(save)
 lpc.towns(save)
 lpc.battle_scenes(save, terrain_atlas, prop_atlas)
 (ROOT.parent / "credits.html").write_text(credits.page())
-beasts()
-draw_beasts(save, INK)
+for sprite in sorted(MONSTERS.glob("beast-*.png")):
+    shutil.copyfile(sprite, ROOT / sprite.name)
 details()
 atlas()
 audio()
