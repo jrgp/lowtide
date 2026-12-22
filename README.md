@@ -53,8 +53,9 @@ is drawn from the area you're standing in and marks nurses, shops, gyms and exit
 
 ## Monsters and battles
 
-There are 50 species to find and 50 moves for them to learn. Each species and move is one
-of four elements: Fire, Water, Grass or Normal. Fire beats Grass, Grass beats Water and
+There are 50 species to find and 50 moves for them to learn. **[Browse every monster in
+the illustrated catalog](MONSTERS.md)**, with their sprites, stats, habitats and moves.
+Each species and move is one of four elements: Fire, Water, Grass or Normal. Fire beats Grass, Grass beats Water and
 Water beats Fire. Normal is neutral against all of them.
 
 Battles are turn-based. Faster monsters usually act first, but some moves strike first
@@ -116,6 +117,7 @@ address in a browser. See [ARCHITECTURE.md](ARCHITECTURE.md) to build and host y
 
 ## More
 
+- [MONSTERS.md](MONSTERS.md): every species with its sprite, stats, habitats and learnset.
 - [ARCHITECTURE.md](ARCHITECTURE.md): how Lowtide works, plus building, development and self-hosting.
 - [Artwork credits](art/CREDITS.md): every artist and source for the overworld and character art.
   The running game shows the same credits at `/credits` and under **Guide → Account → Artwork credits**.

@@ -59,6 +59,8 @@
 * Run `make test` for a build and race-checked Go tests. For meaningful runtime
   changes, also run `python tools/browser_smoke.py` after building and setting
   up Playwright as documented in [ARCHITECTURE.md](ARCHITECTURE.md).
+* `MONSTERS.md` and `docs/monsters/` are generated. After changing species, moves
+  or encounters, run `make docs` and commit the result; `make test` runs `make docs-check`.
 
 Use `gofmt` on Go changes. Build the embedded assets before using direct Go
 commands on the whole project:

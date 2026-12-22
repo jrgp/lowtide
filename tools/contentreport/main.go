@@ -17,16 +17,10 @@ func main() {
 		for _, lesson := range s.Lessons {
 			lessons = append(lessons, fmt.Sprintf("%s (%d)", game.Moves[lesson.Move].Name, lesson.Level))
 		}
-		for _, route := range []int{1, 3, 5} {
+		for _, route := range game.WildRoutes() {
 			n, total := game.EncounterWeight(route, i)
 			if n != 0 {
-				rarity := "common"
-				if n <= 6 {
-					rarity = "rare"
-				} else if n < 11 {
-					rarity = "uncommon"
-				}
-				habitats = append(habitats, fmt.Sprintf("%s %.1f%% (%s)", game.World[route].Name, 100*float64(n)/float64(total), rarity))
+				habitats = append(habitats, fmt.Sprintf("%s %.1f%% (%s)", game.World[route].Name, 100*float64(n)/float64(total), game.Rarity(n)))
 			}
 		}
 		fmt.Printf("| %d | %s | %s | %d/%d/%d/%d | %s | %s |\n",

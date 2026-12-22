@@ -9,7 +9,7 @@ SERVER := $(shell find cmd/server internal -name '*.go' -o -name '*.html' 2>/dev
 # Fonts for the sign-in page, which is shown before the game client loads.
 LOGIN_FONTS := $(addprefix $(DIST)/fonts/,Galmuri11.ttf Galmuri11-Bold.ttf Silkscreen-Regular.ttf)
 
-.PHONY: all run test assets clean
+.PHONY: all run test assets docs docs-check clean
 all: build/lowtide
 
 ART := $(shell find art -type f 2>/dev/null)
@@ -45,8 +45,15 @@ build/lowtide: $(DIST)/assets/.ready $(DIST)/wasm_exec.js $(DIST)/game.wasm.gz $
 run: build/lowtide
 	./build/lowtide -addr "$(ADDR)" -db "$(DB)" $(FLAGS)
 
-test: build/lowtide
+test: build/lowtide docs-check
 	$(GO) test -race ./...
+
+# Generated documentation (MONSTERS.md and its sprites) comes from the game content.
+docs: $(DIST)/assets/.ready
+	$(GO) run ./tools/docgen -assets $(DIST)/assets
+
+docs-check: $(DIST)/assets/.ready
+	$(GO) run ./tools/docgen -assets $(DIST)/assets -check
 
 assets: $(DIST)/assets/.ready
 

@@ -24,6 +24,27 @@ func EncounterWeight(route, species int) (weight, total int) {
 	return weight, total
 }
 
+// WildRoutes returns the maps that have wild encounters, in map order.
+func WildRoutes() []int {
+	routes := make([]int, 0, len(wild))
+	for route := range wild {
+		routes = append(routes, route)
+	}
+	slices.Sort(routes)
+	return routes
+}
+
+// Rarity names the tier of an encounter weight from roster.json.
+func Rarity(weight int) string {
+	switch {
+	case weight <= 6:
+		return "rare"
+	case weight < 11:
+		return "uncommon"
+	}
+	return "common"
+}
+
 func loadRoster() ([]Species, map[int][]encounterSlot) {
 	dex := append([]Species(nil), legacyDex[:]...)
 	wild := map[int][]encounterSlot{

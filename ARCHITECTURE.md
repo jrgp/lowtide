@@ -76,6 +76,8 @@ feels immediate, and reconciles against the server's acknowledgments.
 | `tools/*.py` | Browser smoke tests and screenshot capture (Playwright) |
 | `LICENSE` | MIT license for Lowtide's code |
 | `tools/contentreport`, `tools/scenepreview` | Go tools that print the roster and render whole maps |
+| `tools/docgen` | Go generator for `MONSTERS.md` and `docs/monsters/` |
+| `MONSTERS.md`, `docs/monsters` | Generated monster catalog and the sprites it shows. Don't edit by hand. |
 | `docs/screenshots` | README screenshots |
 
 ## Dependencies
@@ -115,7 +117,9 @@ make
 | `make` | Generates assets if needed, builds `internal/web/dist/game.wasm(.gz)`, and builds `build/lowtide` |
 | `make assets` | Regenerates `internal/web/dist/assets` from `art/` and `tools/assetgen` |
 | `make run` | Builds and runs on `ADDR` (default `127.0.0.1:8080`) with `DB` (default `lowtide.db`) |
-| `make test` | Builds everything, then runs `go test -race ./...` |
+| `make test` | Builds everything, runs `make docs-check`, then runs `go test -race ./...` |
+| `make docs` | Regenerates `MONSTERS.md` and `docs/monsters/` from the game content |
+| `make docs-check` | Fails if the committed generated docs are out of date. Writes nothing. |
 | `make clean` | Removes `build/` and `internal/web/dist/`. Saves are not touched. |
 
 The first build fetches pinned Go modules. It never downloads art or sound. Run `make`
@@ -490,6 +494,17 @@ client.
   Species 10–49, with stats, lessons, habitats and rarity, are in `roster.json`. Run
   `go run ./tools/contentreport` for the full roster, learnsets, move descriptions and
   encounter odds.
+- **Generated documentation:** `MONSTERS.md` is built by `tools/docgen` from `game.Dex`,
+  `game.Moves`, `game.Elements`, the encounter tables (`game.WildRoutes`,
+  `game.EncounterWeight`, `game.Rarity`) and map names, so it uses the same loading and
+  validation as the game. Sprites are the game's own `beast-N.png` from `make assets`,
+  copied unchanged into `docs/monsters/` so GitHub can show them. After changing species,
+  moves or encounters, run `make docs` and commit the result. `make docs-check` compares in
+  memory and lists stale or leftover files; it needs no server, database, browser or network.
+  Output has no timestamps, so unchanged content gives no diff. The generator fails on a
+  missing or wrongly sized sprite, an unknown element or an unknown move. To add another
+  generated document, such as `MOVES.md`, write a function like `monsters` that adds its
+  files to the output set and call it from `main`.
 - **Trainers** are listed in `game.Trainers` by map and NPC.
 - **Pocket Atlas:** `game.WorldAtlas()` derives the regional map points, facilities and
   level ranges from the world data, and the local view is drawn from the actual tiles, so
