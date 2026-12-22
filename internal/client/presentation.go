@@ -148,7 +148,7 @@ func (v *presentation) plan(old, next *game.Player, res *game.Result) bool {
 			}
 			add(fadeOut, 210, "", "")
 			if defeat {
-				add(recovery, 850, "Nurse Jo healed your party and brought you to Del Mar.", "")
+				add(recovery, 850, res.Text, "")
 			}
 			add(fadeIn, 250, "", "")
 			v.steps[len(v.steps)-1].show = next

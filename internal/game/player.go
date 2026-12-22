@@ -106,9 +106,12 @@ type Player struct {
 	Bag            [3]int
 	Badges         [3]bool
 	Visits         uint64
-	ReadyAt        [10][2]int64
-	Battle         *Battle
-	Turn           int
+	// Respawn is where the player last stood when a nurse healed them. Nil means Start.
+	Respawn    *Pos `json:",omitempty"`
+	RespawnDir int  `json:",omitempty"`
+	ReadyAt    [10][2]int64
+	Battle     *Battle
+	Turn       int
 }
 
 func NewPlayer() Player {
@@ -199,6 +202,8 @@ func (p *Player) Act(op, a, turn int, now time.Time) (Result, error) {
 		switch npc.Role {
 		case "heal":
 			p.heal()
+			spot := p.Pos
+			p.Respawn, p.RespawnDir = &spot, p.Dir
 			return Result{Text: npc.Text, Sound: "select"}, nil
 		case "shop":
 			return Result{Text: npc.Text, Panel: "shop", Sound: "select"}, nil
@@ -537,9 +542,15 @@ func (p *Player) battleAction(op, a int, now time.Time) (Result, error) {
 		beats = append(beats, faintBeat(*m, 0))
 		if p.firstHealthy(-1) < 0 {
 			p.Battle = nil
-			p.Enter(Start)
+			if p.Respawn != nil {
+				p.Enter(*p.Respawn)
+				p.Dir = p.RespawnDir
+			} else {
+				p.Enter(Start)
+			}
 			p.heal()
-			return Result{Text: "Your party fainted. Nurse Jo brought you back to Del Mar and healed your team.", Sound: "damage", Outcome: OutcomeDefeat, Beats: beats}, nil
+			text := "Nurse Jo healed your party and brought you back to " + World[districtID(p.Pos.Map)].Name + "."
+			return Result{Text: text, Sound: "damage", Outcome: OutcomeDefeat, Beats: beats}, nil
 		}
 		b.Log = append(b.Log, "Your monster fainted. Choose a replacement.")
 	}

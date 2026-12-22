@@ -172,11 +172,41 @@ func TestBattleTurnsBadgesAndRecovery(t *testing.T) {
 		result, err := p.Act(ActAttack, 0, p.Turn, now)
 		require.NoError(t, err)
 		if p.Battle == nil {
-			assert.Contains(t, result.Text, "fainted")
+			assert.Equal(t, OutcomeDefeat, result.Outcome)
 		}
 	}
 	assert.Equal(t, Start, p.Pos)
 	assert.Equal(t, p.Party[0].MaxHP(), p.Party[0].HP)
+}
+
+// A wipe returns the player to the nurse who last healed them, not to Del Mar.
+func TestDefeatReturnsToLastNurse(t *testing.T) {
+	p := NewPlayer()
+	p.Party = []Monster{createMonster(1, 0, 5)}
+	now := time.Now()
+	nurse := Pos{Map: 2, X: 7, Y: 11}
+	p.Enter(nurse)
+	p.Dir = 3
+	result, err := p.Act(ActTalk, 0, 0, now)
+	require.NoError(t, err)
+	require.Equal(t, "Your party and moves are fully restored.", result.Text)
+
+	p.Enter(Pos{Map: 3, X: 1, Y: 12})
+	p.Dir = 2
+	p.Party[0].HP = 1
+	p.startBattle("Wild Wick", true, -1, Trainer{Team: []int{4}, Level: 50})
+	for i := 0; i < 15 && p.Battle != nil; i++ {
+		result, err = p.Act(ActAttack, 0, p.Turn, now)
+		require.NoError(t, err)
+	}
+	require.Nil(t, p.Battle)
+	assert.Equal(t, OutcomeDefeat, result.Outcome)
+	assert.Equal(t, nurse, p.Pos)
+	assert.Equal(t, 3, p.Dir, "facing the nurse")
+	assert.Equal(t, "Nurse Jo healed your party and brought you back to "+World[2].Name+".", result.Text)
+	assert.Equal(t, p.Party[0].MaxHP(), p.Party[0].HP)
+	_, npc := p.neighbor("heal")
+	assert.NotNil(t, npc, "the nurse is right there")
 }
 
 func TestAllGymsAwardDistinctBadges(t *testing.T) {
