@@ -11,6 +11,7 @@ from people import recipes
 
 ART = Path(__file__).resolve().parents[2] / "art"
 REPO = ART.parent
+FONTS = REPO / "internal" / "client" / "fonts"
 LICENSE_URLS = {
     "CC0": "https://creativecommons.org/publicdomain/zero/1.0/",
     "CC-BY 3.0": "https://creativecommons.org/licenses/by/3.0/",
@@ -61,7 +62,7 @@ def markdown():
     c = manifest["characters"]
     out += ["## Characters", "",
             f"Composited from layers of the [{c['title']}]({c['url']}) at commit `{layers['commit']}`. {c['modifications']}",
-            "Every layer keeps its own authors and license; the selected license is the most permissive non-GPL option offered.", ""]
+            "Every layer keeps its own authors and license; the selected license is the most permissive non-GPL option offered, and art also offered under GPL uses its Creative Commons option.", ""]
     for ch in people["characters"]:
         out += [f"### {ch['sheet']}: {ch['name']}", "", "| Layer | Authors | Selected license (offered) | Sources |", "|---|---|---|---|"]
         for l in ch["layers"]:
@@ -119,12 +120,12 @@ The monsters, icons, sounds and interface are Lowtide's own.</p>
 <p>Built from layers of the <a href="{e(c['url'])}">{e(c['title'])}</a> (commit <code>{e(layers['commit'][:12])}</code>). {e(c['modifications'])}</p>
 {''.join(chars)}
 <h2>Fonts</h2><p>{e(manifest['fonts'])}</p>
-<h2>Software licenses</h2>
-<p>Lowtide's own code is released under the MIT License. The game also includes open source
-software and the Galmuri and Silkscreen fonts under their own licenses. This artwork is not
-covered by the MIT License.</p>
+<h2>Licenses</h2>
+<p>Lowtide's own code is released under the MIT License. The artwork above and the fonts keep
+their own licenses and are not covered by the MIT License.</p>
 <details><summary>Lowtide (MIT License)</summary><pre>{e((REPO / "LICENSE").read_text())}</pre></details>
-<details><summary>Third-party software and font licenses</summary><pre>{e((REPO / "THIRD_PARTY_NOTICES.md").read_text())}</pre></details>
+<details><summary>Galmuri font (SIL Open Font License 1.1)</summary><pre>{e((FONTS / "OFL-Galmuri.txt").read_text())}</pre></details>
+<details><summary>Silkscreen font (SIL Open Font License 1.1)</summary><pre>{e((FONTS / "OFL-Silkscreen.txt").read_text())}</pre></details>
 <p><a href="/">Back to Lowtide</a></p>
 </main></body></html>
 """

@@ -25,7 +25,7 @@ c030845b8fb15fd4d03a3e2e5a74dad881e3478c8c192634fb061a5e051bab14  ./lpc-terrains
 6b55f7b5be42da1614cbf0983e62ce1a0b2010171a0bd5b99dbd0e44803678b8  ./lpc-walls/walls.png
 6c875a18b664b163073b3da048646855869bcb3419cdee20fb84b9f747446fac  ./lpc-windows-doors/CREDITS-windows-doors.txt
 6d1838535ae1470e5c481002954ed04cacddab669402b33d16e693f18c7950cd  ./lpc-windows-doors/windows-doors.png
-4bfab14d428388d7d4730f93872aed997b90f4daa6f15b7e863111d46b883eff  ./ulpc/credits.json
+183cd907a35557d2f59f7e80841ceb6273fb8dc263b5bfddc9fa8a5c55cb2c95  ./ulpc/credits.json
 1a6881b68a640ac3ea870d5e74497f9122c187ee57a4983a2c2a537c5dbf8366  ./ulpc/palette_definitions/body/body_ulpc.json
 5958053c1492f79a5a994b5e0c5c3bd07c14b8f7431e08444f164e0902301411  ./ulpc/palette_definitions/cloth/cloth_ulpc.json
 3d2dc48bd4a5f48c4ae78bda65581f0304a6e4aaaa81ef34ee8facb8777c6912  ./ulpc/palette_definitions/eye/eye_ulpc.json

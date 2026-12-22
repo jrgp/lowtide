@@ -91,6 +91,14 @@ MATERIAL_BASE = {"cloth": "white", "hair": "orange", "body": "light", "eye": "bl
 PREFERENCE = ["CC0", "CC-BY 3.0+", "CC-BY 3.0", "CC-BY 4.0", "CC-BY", "OGA-BY 3.0+", "OGA-BY 3.0", "CC-BY-SA 3.0", "CC-BY-SA 4.0"]
 
 
+def select_license(licenses):
+    """Pick a layer's license. Art also offered under GPL uses its Creative Commons option."""
+    allowed = PREFERENCE
+    if any("GPL" in l for l in licenses) and any(l.startswith("CC") for l in licenses):
+        allowed = [l for l in PREFERENCE if l.startswith("CC")]
+    return next((l for l in allowed if l in licenses), None)
+
+
 def git(src, *args):
     subprocess.run(["git", "-C", str(src), *args], check=True, stdout=subprocess.DEVNULL)
 
@@ -151,7 +159,7 @@ def main():
             raise SystemExit(f"no credits for {f}")
         row = credits[key]
         licenses = row["licenses"]
-        chosen = next((p for p in PREFERENCE if p in licenses), None)
+        chosen = select_license(licenses)
         if chosen is None:
             raise SystemExit(f"{f} has no acceptable license: {licenses}")
         rows.append({"file": f, "authors": row["authors"], "licenses": licenses, "selected": chosen,

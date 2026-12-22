@@ -125,13 +125,11 @@ and sound effects that `tools/assetgen` generates.
 Other parts keep their own licenses, and the MIT License does not apply to them:
 
 - **Overworld and character artwork** comes from the [Liberated Pixel Cup](https://lpc.opengameart.org/)
-  under CC0, CC-BY 3.0, OGA-BY 3.0 and CC-BY-SA 3.0/4.0. Where an artist offered GPL or Creative
-  Commons, Lowtide uses the Creative Commons or OGA-BY option. Lowtide's prepared sprite sheets are
+  under CC0, CC-BY 3.0, OGA-BY 3.0 and CC-BY-SA 3.0/4.0. Where an artist offered GPL alongside a
+  Creative Commons license, Lowtide uses the Creative Commons license. Lowtide's prepared sprite sheets are
   shared under CC-BY-SA 4.0, so changes to them must be shared under the same license with credit.
   See [art/CREDITS.md](art/CREDITS.md), [art/licenses](art/licenses) and [art/README.md](art/README.md).
 - **Fonts:** Galmuri and Silkscreen, under the SIL Open Font License 1.1
   ([internal/client/fonts](internal/client/fonts/README.md)).
-- **Go libraries** compiled into the game use MIT, BSD, ISC and Apache-2.0 licenses, listed with
-  their full texts in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 A running server shows all of these credits and licenses at `/credits`.

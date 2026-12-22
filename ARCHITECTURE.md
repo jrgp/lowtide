@@ -73,8 +73,8 @@ feels immediate, and reconciles against the server's acknowledgments.
 | `web/` | `index.html`, `boot.js` and `style.css` for the page that hosts the canvas |
 | `art/` | Third-party LPC artwork, licenses, manifests and generated credits ([art/README.md](art/README.md)) |
 | `tools/assetgen` | Pillow pipeline that produces every runtime sprite sheet, icon and sound |
-| `tools/*.py` | Browser smoke tests, screenshot capture (Playwright) and `notices.py` for third-party license notices |
-| `LICENSE`, `THIRD_PARTY_NOTICES.md` | MIT license for Lowtide's code; licenses of compiled-in Go modules, Go and fonts |
+| `tools/*.py` | Browser smoke tests and screenshot capture (Playwright) |
+| `LICENSE` | MIT license for Lowtide's code |
 | `tools/contentreport`, `tools/scenepreview` | Go tools that print the roster and render whole maps |
 | `docs/screenshots` | README screenshots |
 
@@ -540,18 +540,11 @@ into `internal/web/dist/assets`:
 | Lowtide's code, tools and generated original art and sounds | MIT | [LICENSE](LICENSE) |
 | LPC artwork and Lowtide's prepared sheets made from it | CC0, CC-BY, OGA-BY, CC-BY-SA (sheets: CC-BY-SA 4.0) | `art/`, [art/CREDITS.md](art/CREDITS.md) |
 | Galmuri and Silkscreen fonts | SIL OFL 1.1 | `internal/client/fonts/` |
-| Go standard library, runtime, `wasm_exec.js` and linked modules | BSD, MIT, ISC, Apache-2.0 | [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
 
-The server executable bundles all four, but each keeps its own license. The `/credits` page
+The server executable bundles all three, but each keeps its own license. The `/credits` page
 is built into the executable. It's public and linked from the sign-in page and from
 **Guide → Account → Artwork credits**. It carries the artwork credits, Lowtide's MIT license
-and the full third-party notices, so they're available wherever the game is distributed.
-
-`tools/notices.py` writes `THIRD_PARTY_NOTICES.md` from the modules actually compiled into
-`cmd/server` and `cmd/client` (js/wasm). It refuses unrecognized or copyleft licenses. After
-changing `go.mod`, run `python3 tools/notices.py` and `make`; `python3 tools/notices.py --check`
-reports a stale file. Test-only modules in `go.sum` aren't distributed. Don't add GPL, AGPL or
-LGPL dependencies.
+and the font licenses, so they're available wherever the game is distributed.
 
 ### LPC artwork
 
@@ -559,7 +552,8 @@ Third-party art lives only in `art/`. Every file used is recorded in `art/manife
 (tiles and objects) or `art/characters.json` (character layers), with author, source,
 license and modifications. `tools/assetgen/credits.py` generates
 [art/CREDITS.md](art/CREDITS.md) and the `/credits` page (built into `internal/web/dist/credits.html`) from those manifests. Only
-CC0, CC-BY, OGA-BY and CC-BY-SA art is used, with no GPL-only or noncommercial art. Lowtide's
+CC0, CC-BY, OGA-BY and CC-BY-SA art is used, with no GPL-only or noncommercial art. Art also
+offered under GPL uses its Creative Commons license (`select_license` in `tools/assetgen/vendor_ulpc.py`). Lowtide's
 prepared sheets are adaptations distributed under CC-BY-SA 4.0. That license is separate
 from the code. License texts are in `art/licenses`. To add or change artwork, follow
 [art/README.md](art/README.md), regenerate `art/CREDITS.md` and `art/upstream/SHA256SUMS`, and
