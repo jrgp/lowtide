@@ -66,7 +66,7 @@ func (c *client) Draw(screen *ebiten.Image) {
 		}
 		draw(screen, c.frame, float64(r.Min.X), float64(r.Min.Y), 1, 1)
 		if !c.ready(p) {
-			center(screen, r, "Charting the coast...", paper)
+			bodyFont.center(screen, r, "Charting the coast…", paper)
 		}
 		if s, ok := c.view.current(); ok {
 			k := c.view.progress(c.now)
@@ -85,7 +85,7 @@ func (c *client) Draw(screen *ebiten.Image) {
 				rect(screen, r, color.NRGBA{16, 29, 38, uint8(255 * (1 - min(1, k*2)))})
 			case recovery:
 				rect(screen, r, ink)
-				center(screen, r, "BACK TO SAFETY", gold)
+				titleFont.center(screen, r, "Back to safety", gold)
 			}
 		}
 	}
@@ -163,9 +163,9 @@ func (c *client) drawOverworld(p *game.Player) {
 		src := people.SubImage(image.Rect(i, a.look*20, i+16, a.look*20+20)).(*ebiten.Image)
 		draw(c.frame, src, float64(a.x), float64(a.y-5), 1, 1)
 		if a.name != "" {
-			px := a.x + 8 - 7*len(a.name)/2
-			words(c.frame, px+1, a.y-18, a.name, ink)
-			words(c.frame, px, a.y-19, a.name, paper)
+			px, py := a.x+8-smallFont.width(a.name)/2, a.y-7-smallFont.line()
+			smallFont.draw(c.frame, px+1, py+1, a.name, ink)
+			smallFont.draw(c.frame, px, py, a.name, paper)
 		}
 	}
 }
@@ -260,24 +260,35 @@ func (c *client) drawBattle(p *game.Player) {
 		if visible {
 			c.beast(dst, m.Species, x, y, size, flash, i == 1)
 		}
-		card := box(5, 5, 106, 34)
+		card := box(5, 5, 108, 40)
 		if i == 0 {
-			card = box(w-111, h-49, 106, 44)
+			card = box(w-113, h-50, 108, 45)
 		}
-		panel(dst, card)
-		words(dst, card.Min.X+5, card.Min.Y+2, fmt.Sprintf("%s L%d", game.Dex[m.Species].Name, m.Level), paper)
 		hpColor := leaf
 		if m.HP*3 < m.MaxHP() {
 			hpColor = ember
 		}
-		gauge(dst, box(card.Min.X+4, card.Min.Y+16, card.Dx()-8, 6), cardHP, m.MaxHP(), hpColor)
-		words(dst, card.Min.X+5, card.Min.Y+21, fmt.Sprintf("HP %d/%d", cardHP, m.MaxHP()), mist)
-		if i == 0 {
-			gauge(dst, box(card.Min.X+4, card.Min.Y+35, card.Dx()-8, 5), m.XP, m.NextXP(), gold)
-		}
+		statusCard(dst, card, m, cardHP, hpColor, i == 0)
 	}
 }
 
 func abs(n int) int {
 	return max(n, -n)
+}
+
+// statusCard shows a monster's name, level, HP and, for the player's side, XP.
+func statusCard(dst *ebiten.Image, card image.Rectangle, m game.Monster, hp int, hpColor color.RGBA, mine bool) {
+	panel(dst, card)
+	left, right, top := card.Min.X+6, card.Max.X-6, card.Min.Y
+	baseline := top + 16
+	titleFont.draw(dst, left, baseline-titleFont.ascent, game.Dex[m.Species].Name, paper)
+	level := fmt.Sprintf("Lv%d", m.Level)
+	smallFont.draw(dst, right-smallFont.width(level), baseline-smallFont.ascent, level, gold)
+	smallFont.draw(dst, left, top+26-smallFont.ascent, "HP", gold)
+	gauge(dst, box(left+15, top+20, right-left-15, 6), hp, m.MaxHP(), hpColor)
+	numbers := fmt.Sprintf("%d/%d", hp, m.MaxHP())
+	smallFont.draw(dst, right-smallFont.width(numbers), top+36-smallFont.ascent, numbers, mist)
+	if mine {
+		gauge(dst, box(left, top+39, right-left, 3), m.XP, m.NextXP(), gold)
+	}
 }

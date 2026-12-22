@@ -12,9 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/hajimehoshi/ebiten/v2"
-	"github.com/hajimehoshi/ebiten/v2/text"
 	"github.com/hajimehoshi/ebiten/v2/vector"
-	"golang.org/x/image/font/basicfont"
 	"lowtide/internal/game"
 	"lowtide/internal/protocol"
 )
@@ -51,10 +49,10 @@ func (c *client) Layout(w, h int) (int, int) {
 			// Keep the playfield at handheld resolution and leave the right hand free.
 			side := lenW - 164
 			c.layout = layout{box(0, 0, lenW, lenH), box(8, 29, side-14, 202),
-				box(side, 29, 156, 66), box(side, 101, 156, 130), box(8, 28, lenW-16, 204), true}
+				box(side, 29, 156, 72), box(side, 106, 156, 125), box(8, 28, lenW-16, 204), true}
 		} else {
-			c.layout = layout{box(0, 0, lenW, lenH), box(6, 28, 228, lenH-213),
-				box(6, lenH-180, 228, 64), box(6, lenH-111, 228, 103),
+			c.layout = layout{box(0, 0, lenW, lenH), box(6, 28, 228, lenH-219),
+				box(6, lenH-186, 228, 70), box(6, lenH-111, 228, 103),
 				box(6, 28, 228, lenH-36), false}
 		}
 	}
@@ -64,57 +62,6 @@ func (c *client) Layout(w, h int) (int, int) {
 func rect(dst *ebiten.Image, r image.Rectangle, tint color.Color) {
 	if dst != nil && !r.Empty() {
 		vector.FillRect(dst, float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), tint, false)
-	}
-}
-
-func words(dst *ebiten.Image, x, y int, label string, tint color.Color) {
-	if dst != nil {
-		text.Draw(dst, label, basicfont.Face7x13, x, y+11, tint)
-	}
-}
-
-func center(dst *ebiten.Image, r image.Rectangle, label string, tint color.Color) {
-	words(dst, r.Min.X+(r.Dx()-7*utf8.RuneCountInString(label))/2, r.Min.Y+(r.Dy()-13)/2, label, tint)
-}
-
-func fit(s string, n int) string {
-	r := []rune(s)
-	if len(r) <= n {
-		return s
-	}
-	return string(r[:max(0, n-1)]) + "~"
-}
-
-func wrap(s string, width int) []string {
-	var out []string
-	line := ""
-	for _, w := range strings.Fields(s) {
-		if line != "" && utf8.RuneCountInString(line)+1+utf8.RuneCountInString(w) > width {
-			out = append(out, line)
-			line = ""
-		}
-		if line != "" {
-			line += " "
-		}
-		line += fit(w, width)
-	}
-	if line != "" {
-		out = append(out, line)
-	}
-	return out
-}
-
-func paragraph(dst *ebiten.Image, r image.Rectangle, s string, tint color.Color, letters int) {
-	if dst == nil {
-		return
-	}
-	for i, line := range wrap(s, r.Dx()/7) {
-		if r.Min.Y+i*14+13 > r.Max.Y || letters <= 0 {
-			break
-		}
-		runes := []rune(line)
-		words(dst, r.Min.X, r.Min.Y+i*14, string(runes[:min(letters, len(runes))]), tint)
-		letters -= len(runes) + 1
 	}
 }
 
@@ -160,7 +107,7 @@ func (c *client) button(dst *ebiten.Image, r image.Rectangle, label string, cmd 
 		h--
 	}
 	rect(dst, box(r.Min.X+2, r.Min.Y+1, r.Dx()-4, h), bg)
-	center(dst, r, fit(label, (r.Dx()-4)/7), fg)
+	bodyFont.center(dst, r, bodyFont.fit(label, r.Dx()-8), fg)
 }
 
 func gauge(dst *ebiten.Image, r image.Rectangle, value, total int, tint color.RGBA) {
@@ -178,27 +125,26 @@ func (c *client) interfaceAt(dst *ebiten.Image) {
 	s, movingScene := c.view.current()
 	rect(dst, box(0, 0, w, 24), plate)
 	rect(dst, box(0, 23, w, 1), rim)
-	words(dst, 8, 5, "L O W T I D E", gold)
+	logoFont.center(dst, box(8, 0, logoFont.width("LOWTIDE"), 24), "LOWTIDE", gold)
 	dot := ember
 	if c.wire != nil {
 		dot = leaf
 	}
-	rect(dst, box(w-123, 10, 4, 4), dot)
-	words(dst, w-115, 5, c.connection, mist)
-	if c.wire != nil {
-		area := "THE COASTAL LEAGUE"
-		if p != nil && len(p.Party) > 0 && l.wide {
+	status := w - 132
+	rect(dst, box(status, 10, 4, 4), dot)
+	smallFont.center(dst, box(status+8, 0, smallFont.width(c.connection), 24), c.connection, mist)
+	if c.wire != nil && l.wide {
+		area := "The Coastal League"
+		if p != nil && len(p.Party) > 0 {
 			area = p.Name
 		}
-		if l.wide {
-			words(dst, 135, 5, area, mist)
-		}
+		smallFont.center(dst, box(118, 0, smallFont.width(area), 24), area, mist)
 	}
-	sound := "SND"
+	sound := "Sound"
 	if c.muted {
-		sound = "OFF"
+		sound = "Muted"
 	}
-	c.button(dst, box(w-35, 3, 31, 18), sound, named("mute"), true, false)
+	c.button(dst, box(w-52, 2, 48, 20), sound, named("mute"), true, false)
 
 	if p == nil || len(p.Party) == 0 {
 		c.starters(dst, p, working)
@@ -227,14 +173,15 @@ func (c *client) interfaceAt(dst *ebiten.Image) {
 	}
 	if dst != nil {
 		if m, ok := c.maps[p.Pos.Map]; ok {
-			label := fit(m.Name, (l.scene.Dx()-20)/7)
-			r := box(l.scene.Min.X+5, l.scene.Min.Y+5, len(label)*7+10, 17)
+			label := titleFont.fit(m.Name, l.scene.Dx()-22)
+			r := box(l.scene.Min.X+5, l.scene.Min.Y+5, titleFont.width(label)+12, 19)
 			rect(dst, r, plate)
-			words(dst, r.Min.X+5, r.Min.Y+2, label, paper)
+			rect(dst, box(r.Min.X, r.Max.Y-1, r.Dx(), 1), rim)
+			titleFont.center(dst, r, label, paper)
 		}
 	}
 	if c.invite != nil {
-		c.dialog(dst, "DUEL CHALLENGE", c.invite.Name+" wants a friendly duel.", 1000)
+		c.dialog(dst, "Duel challenge", c.invite.Name+" wants a friendly duel.", 1000)
 		r := l.controls.Inset(6)
 		c.button(dst, box(r.Min.X, r.Min.Y+12, r.Dx(), 30), "Accept duel", action(game.ActAccept, int(c.invite.ID)), working, true)
 		c.button(dst, box(r.Min.X, r.Min.Y+48, r.Dx(), 30), "Decline", action(game.ActDecline, int(c.invite.ID)), working, false)
@@ -249,7 +196,7 @@ func (c *client) interfaceAt(dst *ebiten.Image) {
 		c.dialog(dst, p.Name, chunk, c.letters(c.now.Sub(c.noticeAt)))
 		if more {
 			r := l.dialogue
-			c.button(dst, box(r.Max.X-30, r.Min.Y+4, 25, 16), ">>", named("read"), true, false)
+			c.button(dst, box(r.Max.X-31, r.Min.Y+4, 26, 18), "»", named("read"), true, false)
 		}
 	} else {
 		c.dialog(dst, p.Name, message, 1000)
@@ -266,14 +213,23 @@ func (c *client) letters(elapsed time.Duration) int {
 }
 
 func (c *client) dialog(dst *ebiten.Image, title, s string, letters int) {
+	r := c.dialogueText()
+	titleFont.draw(dst, r.Min.X, r.Min.Y-titleFont.line()-1, titleFont.fit(title, r.Dx()-30), gold)
+	bodyFont.paragraph(dst, r, s, paper, letters)
+}
+
+// dialogueText is the area below the speaker's name in the dialogue box.
+func (c *client) dialogueText() image.Rectangle {
 	r := c.layout.dialogue.Inset(6)
-	words(dst, r.Min.X, r.Min.Y, fit(title, r.Dx()/7), gold)
-	paragraph(dst, image.Rect(r.Min.X, r.Min.Y+15, r.Max.X, r.Max.Y+1), s, paper, letters)
+	r.Min.Y += titleFont.line() + 1
+	r.Max.Y += 2 // The last line's descenders may overlap the inner padding.
+	return r
 }
 
 func (c *client) noticeChunk() (string, bool) {
-	lines := wrap(c.notice, (c.layout.dialogue.Dx()-12)/7)
-	const pageSize = 3
+	r := c.dialogueText()
+	lines := bodyFont.wrap(c.notice, r.Dx())
+	pageSize := bodyFont.lines(r.Dy())
 	page := min(c.noticePage, max(0, (len(lines)-1)/pageSize))
 	from := page * pageSize
 	to := min(len(lines), from+pageSize)
@@ -296,7 +252,7 @@ func (c *client) revealNotice() bool {
 
 func (c *client) transitionUI(dst *ebiten.Image, s step) {
 	k := c.view.progress(c.now)
-	title := "COASTAL LEAGUE"
+	title := "Coastal League"
 	if p := c.view.shown; p.Battle != nil {
 		title = p.Battle.Title
 	}
@@ -310,8 +266,8 @@ func (c *client) transitionUI(dst *ebiten.Image, s step) {
 	}
 	c.dialog(dst, title, msg, letters)
 	r := c.layout.controls.Inset(6)
-	words(dst, r.Min.X, r.Min.Y+7, "FIELD NOTES", mist)
-	c.button(dst, box(r.Min.X, r.Min.Y+30, r.Dx(), 28), "Continue  >>", named("skip"), !c.view.start.IsZero(), true)
+	smallFont.draw(dst, r.Min.X+1, r.Min.Y+8, "Tap Continue or press Enter to skip", mist)
+	c.button(dst, box(r.Min.X, r.Min.Y+30, r.Dx(), 28), "Continue  »", named("skip"), !c.view.start.IsZero(), true)
 	c.speedButton(dst, box(r.Min.X, r.Min.Y+63, r.Dx(), 24))
 }
 
@@ -327,8 +283,19 @@ func (c *client) starters(dst *ebiten.Image, p *game.Player, working bool) {
 	r := c.layout.menu
 	panel(dst, r)
 	if p == nil {
-		center(dst, box(r.Min.X, r.Min.Y+12, r.Dx(), 18), "THE COASTAL LEAGUE", gold)
-		center(dst, r, "Connecting to Del Mar...", paper)
+		titleFont.center(dst, box(r.Min.X, r.Min.Y+12, r.Dx(), 18), "The Coastal League", gold)
+		heading := "Connecting to Del Mar…"
+		if c.connection == "Paused" {
+			heading = "Paused"
+		}
+		bodyFont.center(dst, r, heading, paper)
+		middle := r.Min.Y + r.Dy()/2
+		if c.connection == "Paused" {
+			bodyFont.paragraph(dst, box(r.Min.X+14, middle+14, r.Dx()-28, 3*bodyFont.line()), c.connectionDetail, mist, 1000)
+			c.button(dst, box(r.Min.X+(r.Dx()-120)/2, middle+22+3*bodyFont.line(), 120, 30), "Play here", named("resume"), true, true)
+		} else if c.connectionDetail != "" {
+			smallFont.paragraph(dst, box(r.Min.X+14, middle+14, r.Dx()-28, 4*smallFont.line()), c.connectionDetail, mist, 1000)
+		}
 		return
 	}
 	y := r.Min.Y + max(58, (r.Dy()-101)/2)
@@ -341,8 +308,8 @@ func (c *client) starters(dst *ebiten.Image, p *game.Player, working bool) {
 		}
 	}
 	title := box(r.Min.X, y-49, r.Dx(), 22)
-	center(dst, title, "THE COASTAL LEAGUE", gold)
-	center(dst, title.Add(image.Pt(0, 20)), "Choose a starter", paper)
+	titleFont.center(dst, title, "The Coastal League", gold)
+	bodyFont.center(dst, title.Add(image.Pt(0, 20)), "Choose your first partner", paper)
 	gap := 4
 	w := (r.Dx() - 20 - 2*gap) / 3
 	for i := range 3 {
@@ -353,10 +320,10 @@ func (c *client) starters(dst *ebiten.Image, p *game.Player, working bool) {
 		if dst != nil {
 			c.beast(dst, i, float64(x+w/2-29), float64(y+1), .9, 0, false)
 		}
-		center(dst, box(x, y+47, w, 16), game.Elements[d.Type], elemental(d.Type))
+		smallFont.center(dst, box(x, y+47, w, 16), game.Elements[d.Type], elemental(d.Type))
 		c.button(dst, box(x+3, y+64, w-6, 28), d.Name, action(game.ActStarter, i), working, true)
 	}
-	center(dst, box(r.Min.X, min(r.Max.Y-21, y+109), r.Dx(), 16), "DEL MAR  /  DISTRICT 01", mist)
+	smallFont.center(dst, box(r.Min.X, min(r.Max.Y-21, y+109), r.Dx(), 16), "Del Mar · District 01", mist)
 }
 
 func elemental(e game.Element) color.RGBA {
@@ -453,13 +420,13 @@ func (c *client) battleMenu(dst *ebiten.Image, p *game.Player, working bool) {
 				if name == "Grip Snare" && c.layout.wide {
 					name = "Grip"
 				}
-				c.button(dst, cell(i), fmt.Sprintf("%s %d", name, p.Bag[j]), action(game.ActItem, j), working && p.Bag[j] > 0 && (j != 2 || active.HP < active.MaxHP()), true)
+				c.button(dst, cell(i), fmt.Sprintf("%s ×%d", name, p.Bag[j]), action(game.ActItem, j), working && p.Bag[j] > 0 && (j != 2 || active.HP < active.MaxHP()), true)
 				i++
 			}
 		case "switch":
 			for i, m := range p.Party {
 				name := game.Dex[m.Species].Name
-				c.button(dst, cell(i), fmt.Sprintf("%s %d", name, m.HP), action(game.ActSwitch, m.ID), working && i != b.Active && m.HP > 0, true)
+				c.button(dst, cell(i), fmt.Sprintf("%s  %d HP", name, m.HP), action(game.ActSwitch, m.ID), working && i != b.Active && m.HP > 0, true)
 			}
 		default:
 			hasPP := false
@@ -504,37 +471,46 @@ func (c *client) menu(dst *ebiten.Image, p *game.Player, working bool) {
 	r := c.layout.menu
 	panel(dst, r)
 	i := r.Inset(7)
-	title := map[string]string{"party": "PARTY", "storage": "STORAGE", "bag": "BAG", "shop": "SUPPLY SHOP", "guide": "GUIDE"}[c.panel]
-	words(dst, i.Min.X, i.Min.Y+5, title, gold)
+	title := map[string]string{"party": "Party", "storage": "Storage", "bag": "Bag", "shop": "Supply Shop", "guide": "Guide"}[c.panel]
+	titleFont.center(dst, box(i.Min.X, i.Min.Y, titleFont.width(title), 23), title, gold)
 	c.button(dst, box(i.Max.X-49, i.Min.Y, 49, 23), "Back", named("back"), true, false)
 	y := i.Min.Y + 29
 	switch c.panel {
 	case "party", "storage":
-		c.partyMenu(dst, p, i, y, working)
-		if c.notice != "" {
-			words(dst, i.Min.X, i.Max.Y-12, fit(c.notice, i.Dx()/7), gold)
-		}
+		c.partyMenu(dst, p, i, y, c.menuNotice(dst, i), working)
 	case "bag", "shop":
-		words(dst, i.Min.X, y, fmt.Sprintf("Cash $%d", p.Money), gold)
+		titleFont.draw(dst, i.Min.X, y, fmt.Sprintf("Cash $%d", p.Money), gold)
 		y += 22
 		for j, item := range game.Items {
 			c.itemIcon(dst, j, i.Min.X, y+3, 1)
-			words(dst, i.Min.X+21, y+5, fmt.Sprintf("%s x%d", item.Name, p.Bag[j]), paper)
+			row := box(i.Min.X+21, y, bodyFont.width(item.Name), 23)
+			bodyFont.center(dst, row, item.Name, paper)
+			baseline := row.Min.Y + (row.Dy()-bodyFont.cap+1)/2 + bodyFont.cap
+			smallFont.draw(dst, row.Max.X+5, baseline-smallFont.ascent, fmt.Sprintf("×%d", p.Bag[j]), mist)
 			if c.panel == "shop" {
 				c.button(dst, box(i.Max.X-68, y, 68, 23), fmt.Sprintf("Buy $%d", item.Price), action(game.ActBuy, j), working && p.Money >= item.Price && p.Bag[j] < 99, true)
 			}
 			y += 25
 		}
-		paragraph(dst, box(i.Min.X, y+5, i.Dx(), max(0, i.Max.Y-y-32)), "Snares catch wild monsters. Tonics heal from Party or in battle.", mist, 1000)
-		if c.notice != "" {
-			words(dst, i.Min.X, i.Max.Y-16, fit(c.notice, i.Dx()/7), gold)
-		}
+		bottom := i.Max.Y - c.menuNotice(dst, i) - 4
+		bodyFont.paragraph(dst, box(i.Min.X, y+5, i.Dx(), max(0, bottom-y-5)), "Snares catch wild monsters. Tonics heal from Party or in battle.", mist, 1000)
 	case "guide":
 		c.guideMenu(dst, p, i, y, working)
 	}
 }
 
-func (c *client) partyMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle, y int, working bool) {
+// menuNotice wraps the latest message at the bottom of a menu and returns the height reserved for it.
+func (c *client) menuNotice(dst *ebiten.Image, r image.Rectangle) int {
+	lines := 2
+	if c.layout.wide {
+		lines = 1
+	}
+	h := lines * bodyFont.line()
+	bodyFont.paragraph(dst, box(r.Min.X, r.Max.Y-h, r.Dx(), h+2), c.notice, gold, 1000)
+	return h
+}
+
+func (c *client) partyMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle, y, notice int, working bool) {
 	list, other := p.Party, "storage"
 	if c.panel == "storage" {
 		list, other = p.Storage, "party"
@@ -544,25 +520,31 @@ func (c *client) partyMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle,
 		label = fmt.Sprintf("Party %d", len(p.Party))
 	}
 	c.button(dst, box(r.Max.X-94, y-2, 94, 23), label, named(other), true, false)
-	words(dst, r.Min.X, y+2, fmt.Sprintf("%d monsters", len(list)), mist)
+	count := fmt.Sprintf("%d monsters", len(list))
+	bodyFont.center(dst, box(r.Min.X, y-2, bodyFont.width(count), 23), count, mist)
 	y += 25
-	rows := max(1, min(8, (r.Max.Y-y-70)/24))
+	// The selected monster's details sit above the menu notice; page buttons sit above those.
+	details := r.Max.Y - notice - 49
+	rows := max(1, min(8, (details-24-y)/24))
 	page := min(c.page, max(0, (len(list)-1)/rows))
 	first := page * rows
 	for j := first; j < min(first+rows, len(list)); j++ {
 		m := list[j]
 		line := box(r.Min.X, y+(j-first)*24, r.Dx(), 22)
-		c.button(dst, line, fmt.Sprintf("%s  Lv%d  %d/%d HP", game.Dex[m.Species].Name, m.Level, m.HP, m.MaxHP()), choice("select", m.ID), true, m.ID == c.selected)
+		c.listRow(dst, line, choice("select", m.ID), m.ID == c.selected, game.Dex[m.Species].Name, fmt.Sprintf("Lv%d  ·  HP %d/%d", m.Level, m.HP, m.MaxHP()))
 	}
 	if len(list) == 0 {
-		words(dst, r.Min.X, y+3, "No monsters here yet.", mist)
+		bodyFont.draw(dst, r.Min.X, y+3, "No monsters here yet.", mist)
 	}
 	for _, m := range list {
 		if m.ID != c.selected {
 			continue
 		}
-		y := r.Max.Y - 59
-		words(dst, r.Min.X, y, fit(fmt.Sprintf("%s / %s / XP %d", game.Dex[m.Species].Name, game.Elements[game.Dex[m.Species].Type], m.XP), r.Dx()/7), paper)
+		y := details
+		d := game.Dex[m.Species]
+		titleFont.draw(dst, r.Min.X, y-1, d.Name, paper)
+		detail := fmt.Sprintf("%s  ·  XP %d/%d", game.Elements[d.Type], m.XP, m.NextXP())
+		smallFont.draw(dst, r.Max.X-smallFont.width(detail), y-1+titleFont.ascent-smallFont.ascent, detail, mist)
 		gauge(dst, box(r.Min.X, y+15, r.Dx(), 5), m.XP, m.NextXP(), gold)
 		if c.panel == "storage" {
 			c.button(dst, box(r.Min.X, y+23, r.Dx(), 24), "Withdraw", action(game.ActWithdraw, m.ID), working && len(p.Party) < game.PartyMax, true)
@@ -576,25 +558,29 @@ func (c *client) partyMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle,
 	}
 	if page > 0 || first+rows < len(list) {
 		pos := y + rows*24
-		c.button(dst, box(r.Min.X, pos, 59, 22), "< Prev", choice("page", page-1), page > 0, false)
-		c.button(dst, box(r.Max.X-59, pos, 59, 22), "Next >", choice("page", page+1), first+rows < len(list), false)
+		c.button(dst, box(r.Min.X, pos, 59, 22), "« Prev", choice("page", page-1), page > 0, false)
+		c.button(dst, box(r.Max.X-59, pos, 59, 22), "Next »", choice("page", page+1), first+rows < len(list), false)
 	}
 }
 
 func (c *client) guideMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle, y int, working bool) {
-	paragraph(dst, box(r.Min.X, y, r.Dx(), 29), "Arrows/WASD move. E talks. Tab selects. Enter confirms or skips.", paper, 1000)
-	y += 31
-	for j, name := range []string{"WATER", "GRASS", "FIRE"} {
-		w := r.Dx() / 3
-		tint, label := mist, name+" -"
+	bodyFont.paragraph(dst, box(r.Min.X, y, r.Dx(), 2*bodyFont.line()), "Arrows/WASD move. E talks. Tab selects. Enter confirms or skips.", mist, 1000)
+	y += 2*bodyFont.line() + 4
+	titleFont.draw(dst, r.Min.X, y, "Badges", gold)
+	w := (r.Dx() - 50) / 3
+	for j, name := range []string{"Water", "Grass", "Fire"} {
+		x, tint := r.Min.X+50+j*w, mist
+		mark := box(x, y+4, 8, 8)
+		rect(dst, mark, ink)
 		if p.Badges[j] {
-			tint, label = leaf, name+" +"
+			tint = leaf
+			rect(dst, mark.Inset(1), elemental(game.Element(j+1)%3))
 		}
-		center(dst, box(r.Min.X+j*w, y, w, 17), label, tint)
+		smallFont.draw(dst, x+11, y+titleFont.ascent-smallFont.ascent, name, tint)
 	}
-	y += 20
-	words(dst, r.Min.X, y, "NEARBY TRAINERS", gold)
-	y += 16
+	y += titleFont.line() + 6
+	titleFont.draw(dst, r.Min.X, y, "Nearby riders", gold)
+	y += titleFont.line() + 3
 	var neighbors []protocol.Avatar
 	for id, a := range c.actors {
 		if id != p.ID && game.Nearby(a.Pos, p.Pos, 5) {
@@ -610,12 +596,32 @@ func (c *client) guideMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle,
 		c.button(dst, box(r.Min.X, y+(j-first)*23, r.Dx(), 22), "Duel "+a.Name, action(game.ActChallenge, int(a.ID)), working, false)
 	}
 	if len(neighbors) == 0 {
-		words(dst, r.Min.X, y, "No riders within reach.", mist)
+		bodyFont.draw(dst, r.Min.X, y, "No riders within five steps.", mist)
 	}
 	if page > 0 || first+rows < len(neighbors) {
-		c.button(dst, box(r.Min.X, r.Max.Y-49, 59, 21), "< Prev", choice("page", page-1), page > 0, false)
-		c.button(dst, box(r.Max.X-59, r.Max.Y-49, 59, 21), "Next >", choice("page", page+1), first+rows < len(neighbors), false)
+		c.button(dst, box(r.Min.X, r.Max.Y-49, 59, 21), "« Prev", choice("page", page-1), page > 0, false)
+		c.button(dst, box(r.Max.X-59, r.Max.Y-49, 59, 21), "Next »", choice("page", page+1), first+rows < len(neighbors), false)
 	}
 	c.speedButton(dst, box(r.Min.X, r.Max.Y-25, 82, 23))
 	c.button(dst, box(r.Max.X-77, r.Max.Y-25, 77, 23), "Map", named("atlas"), true, true)
+}
+
+// listRow is a selectable menu row with a name on the left and details on the right.
+func (c *client) listRow(dst *ebiten.Image, r image.Rectangle, cmd command, selected bool, name, detail string) {
+	c.button(dst, r, "", cmd, true, selected)
+	if dst == nil {
+		return
+	}
+	fg, dim := paper, mist
+	if selected {
+		fg, dim = ink, deep
+	}
+	if c.input.pressed(button{r, cmd}) {
+		fg, dim = ink, deep
+		r = r.Add(image.Pt(0, 1))
+	}
+	baseline := r.Min.Y + (r.Dy()-bodyFont.cap+1)/2 + bodyFont.cap
+	bodyFont.draw(dst, r.Min.X+7, baseline-bodyFont.ascent, name, fg)
+	detail = smallFont.fit(detail, r.Dx()-bodyFont.width(name)-20)
+	smallFont.draw(dst, r.Max.X-7-smallFont.width(detail), baseline-smallFont.ascent, detail, dim)
 }

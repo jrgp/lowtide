@@ -130,7 +130,7 @@ var moveKeys = [4][2]ebiten.Key{
 func (c *client) updateInput() {
 	i := &c.input
 	i.dir = -1
-	if !ebiten.IsFocused() {
+	if js.Global().Get("document").Get("hidden").Bool() {
 		i.reset()
 		return
 	}
@@ -317,6 +317,13 @@ func (c *client) activate(cmd command) {
 		return
 	}
 	switch cmd.name {
+	case "resume":
+		select {
+		case c.resume <- struct{}{}:
+		default:
+		}
+		c.connection, c.connectionDetail = "Connecting", ""
+		return
 	case "read":
 		c.revealNotice()
 		return

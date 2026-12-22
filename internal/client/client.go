@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image"
 	_ "image/png"
@@ -35,6 +36,7 @@ type asset struct {
 type status struct {
 	wire    *websocket.Conn
 	message string
+	detail  string
 }
 
 type networkEvent struct {
@@ -43,38 +45,39 @@ type networkEvent struct {
 }
 
 type client struct {
-	p                           *game.Player
-	view                        presentation
-	invite                      *protocol.Avatar
-	revision                    string
-	wire                        *websocket.Conn
-	network                     chan networkEvent
-	out                         chan protocol.Intent
-	awaiting, movedAt, noticeAt time.Time
-	notice, panel, sub, sound   string
-	connection                  string
-	page, selected              int
-	noticePage                  int
-	muted, unlocked, fast       bool
-	soundPrefetched             bool
-	maps                        map[int]game.Map
-	atlas                       atlasView
-	images                      map[string]*ebiten.Image
-	pending                     map[string]time.Time
-	sounds                      map[string][]byte
-	results                     chan asset
-	audio                       *audio.Context
-	playing                     *audio.Player
-	frame                       *ebiten.Image
-	actors                      map[int64]actor
-	layout                      layout
-	input                       controls
-	now                         time.Time
+	p                            *game.Player
+	view                         presentation
+	invite                       *protocol.Avatar
+	revision                     string
+	wire                         *websocket.Conn
+	network                      chan networkEvent
+	resume                       chan struct{}
+	out                          chan protocol.Intent
+	awaiting, movedAt, noticeAt  time.Time
+	notice, panel, sub, sound    string
+	connection, connectionDetail string
+	page, selected               int
+	noticePage                   int
+	muted, unlocked, fast        bool
+	soundPrefetched              bool
+	maps                         map[int]game.Map
+	atlas                        atlasView
+	images                       map[string]*ebiten.Image
+	pending                      map[string]time.Time
+	sounds                       map[string][]byte
+	results                      chan asset
+	audio                        *audio.Context
+	playing                      *audio.Player
+	frame                        *ebiten.Image
+	actors                       map[int64]actor
+	layout                       layout
+	input                        controls
+	now                          time.Time
 }
 
 func Run() error {
 	c := &client{
-		connection: "Connecting", selected: -1, sub: "moves", network: make(chan networkEvent, 32), out: make(chan protocol.Intent, 8),
+		connection: "Connecting", selected: -1, sub: "moves", network: make(chan networkEvent, 32), resume: make(chan struct{}, 1), out: make(chan protocol.Intent, 8),
 		maps: make(map[int]game.Map), images: make(map[string]*ebiten.Image), pending: make(map[string]time.Time), sounds: make(map[string][]byte),
 		results: make(chan asset, 16), audio: audio.NewContext(22050), actors: make(map[int64]actor),
 	}
@@ -91,13 +94,16 @@ func Run() error {
 	c.load("tiles.png")
 	c.load("people.png")
 	go c.connect()
-	ebiten.SetRunnableOnUnfocused(false)
+	// iOS Safari can report document.hasFocus() as false for a canvas-only page, which
+	// would freeze Ebitengine on its first frame. Input pauses while the page is hidden.
+	ebiten.SetRunnableOnUnfocused(true)
 	ebiten.SetTPS(60)
 	return ebiten.RunGame(c)
 }
 
 func (c *client) connect() {
 	wait := 300 * time.Millisecond
+	failures := 0
 	for {
 		_, err := fetch("/session", "POST", 204)
 		var wire *websocket.Conn
@@ -105,23 +111,55 @@ func (c *client) connect() {
 			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 			wire, _, err = websocket.Dial(ctx, "ws"+strings.TrimPrefix(origin, "http")+"/play", nil)
 			cancel()
+			if err != nil {
+				// Browsers hide the handshake status; the server log records the reason.
+				err = fmt.Errorf("%w: %w", errRefused, err)
+			}
 		}
 		if err == nil {
 			wire.SetReadLimit(128 << 10)
 			for len(c.out) > 0 {
 				<-c.out
 			}
-			c.network <- networkEvent{status: &status{wire, "Online"}}
+			c.network <- networkEvent{status: &status{wire, "Online", ""}}
 			err = c.connected(wire)
 			wire.CloseNow()
 			wait = 300 * time.Millisecond
+			failures = 0
+			if errors.Is(err, errReplaced) {
+				// Reconnecting automatically would take the rider back from the newer tab or device.
+				select {
+				case <-c.resume:
+				default:
+				}
+				c.network <- networkEvent{status: &status{nil, "Paused", "Lowtide was opened in another tab or on another device."}}
+				<-c.resume
+				continue
+			}
 		}
+		failures++
 		js.Global().Get("console").Call("warn", "Lowtide connection: "+err.Error())
-		c.network <- networkEvent{status: &status{nil, "Reconnecting"}}
+		detail := ""
+		if failures >= 3 {
+			reason := "Can't reach the server. Check that this device is on the same network."
+			if errors.Is(err, errRefused) {
+				reason = "The server refused the game connection."
+			} else if errors.Is(err, errSilent) {
+				reason = "The server stopped responding."
+			}
+			detail = fmt.Sprintf("%s Still trying (attempt %d).", reason, failures)
+		}
+		c.network <- networkEvent{status: &status{nil, "Reconnecting", detail}}
 		time.Sleep(wait)
 		wait = min(4*time.Second, wait*2)
 	}
 }
+
+var (
+	errReplaced = errors.New("rider opened elsewhere")
+	errRefused  = errors.New("game connection refused")
+	errSilent   = errors.New("no reply from the server")
+)
 
 func (c *client) connected(wire *websocket.Conn) error {
 	ctx, cancel := context.WithCancel(context.Background())
@@ -145,17 +183,31 @@ func (c *client) connected(wire *websocket.Conn) error {
 			}
 		}
 	}()
+	first := true
 	for {
-		typ, raw, err := wire.Read(ctx)
+		readCtx, stop := ctx, context.CancelFunc(func() {})
+		if first {
+			// The server sends the rider's state immediately; a silent socket is a stalled connection.
+			readCtx, stop = context.WithTimeout(ctx, 10*time.Second)
+		}
+		typ, raw, err := wire.Read(readCtx)
+		stop()
 		if err != nil {
+			if first && errors.Is(err, context.DeadlineExceeded) {
+				return errSilent
+			}
 			return err
 		}
+		first = false
 		var m protocol.Message
 		if typ != websocket.MessageBinary {
 			return fmt.Errorf("unexpected non-binary message")
 		}
 		if err = msgpack.Unmarshal(raw, &m); err != nil {
 			return err
+		}
+		if m.Kind == protocol.Replaced {
+			return errReplaced
 		}
 		select {
 		case c.network <- networkEvent{message: m}:
@@ -354,7 +406,7 @@ func (c *client) Update() error {
 	for len(c.network) > 0 {
 		e := <-c.network
 		if s := e.status; s != nil {
-			c.wire, c.connection = s.wire, s.message
+			c.wire, c.connection, c.connectionDetail = s.wire, s.message, s.detail
 			c.awaiting = time.Time{}
 			c.invite = nil
 			c.input.reset()

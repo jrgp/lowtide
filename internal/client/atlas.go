@@ -289,7 +289,7 @@ func (c *client) drawChart(dst *ebiten.Image, chart image.Rectangle) {
 		layer = a.local.layer
 	}
 	if layer == nil || a.data == nil {
-		center(dst, chart, "Unfolding the map...", mist)
+		bodyFont.center(dst, chart, "Unfolding the map…", mist)
 		return
 	}
 	w, h := c.chartSize()
@@ -334,7 +334,7 @@ func (c *client) drawChart(dst *ebiten.Image, chart image.Rectangle) {
 				if d.ID == a.selection {
 					caption = gold
 				}
-				words(clip, label.Min.X+1, label.Min.Y, d.Name, caption)
+				smallFont.draw(clip, label.Min.X+2, label.Min.Y, d.Name, caption)
 			}
 			if current == d.ID {
 				c.youAreHere(clip, x, y-9)
@@ -354,9 +354,9 @@ func (c *client) drawChart(dst *ebiten.Image, chart image.Rectangle) {
 }
 
 func regionLabel(chart image.Rectangle, x, y int, name string) image.Rectangle {
-	w := len(name)*7 + 2
+	w := smallFont.width(name) + 4
 	x = max(chart.Min.X+2, min(chart.Max.X-w-2, x-w/2))
-	return box(x, y+7, w, 14)
+	return box(x, y+7, w, smallFont.line()+1)
 }
 
 func (c *client) mapIcon(dst *ebiten.Image, icon, x, y int) {
@@ -376,16 +376,16 @@ func (c *client) chartDetails(dst *ebiten.Image, r image.Rectangle) {
 	a := &c.atlas
 	panel(dst, r)
 	content := r.Inset(5)
-	title, desc, detail := "POCKET ATLAS", "", ""
+	title, desc, detail := "Pocket Atlas", "", ""
 	if a.legend {
-		title = "MAP KEY"
+		title = "Map key"
 		desc = "Icons mark facilities, exits and your current position."
 	} else if a.mode == regionView {
 		if d, ok := a.district(a.selection); ok {
 			title, desc = d.Name, d.Description+"."
-			var facilities []string
+			var facilities, progress []string
 			if d.Heal {
-				facilities = append(facilities, "Heal")
+				facilities = append(facilities, "Healing")
 			}
 			if d.Shop {
 				facilities = append(facilities, "Shop")
@@ -396,21 +396,23 @@ func (c *client) chartDetails(dst *ebiten.Image, r image.Rectangle) {
 			if d.Trainer {
 				facilities = append(facilities, "Trainer")
 			}
-			detail = strings.Join(facilities, " / ")
 			if d.MinLevel > 0 {
-				recommend := fmt.Sprintf("Lv %d-%d", d.MinLevel, d.MaxLevel)
+				recommend := fmt.Sprintf("Lv %d–%d", d.MinLevel, d.MaxLevel)
 				if d.Badge == 0 {
 					recommend = "Wild " + recommend
+				} else {
+					recommend = "Gym " + recommend
 				}
-				detail += "  " + recommend
+				progress = append(progress, recommend)
 			}
 			if d.Badge > 0 {
 				status := "Badge not earned"
 				if c.p.Badges[d.Badge-1] {
 					status = "Badge earned"
 				}
-				detail += " / " + status
+				progress = append(progress, status)
 			}
+			detail = strings.Join(facilities, " · ") + "\n" + strings.Join(progress, " · ")
 		}
 	} else if m, ok := c.maps[c.p.Pos.Map]; ok {
 		title = m.Name
@@ -421,8 +423,8 @@ func (c *client) chartDetails(dst *ebiten.Image, r image.Rectangle) {
 			title, detail = l.Label, l.Description
 		}
 	}
-	words(dst, content.Min.X, content.Min.Y, fit(title, content.Dx()/7), gold)
-	paragraph(dst, image.Rect(content.Min.X, content.Min.Y+15, content.Max.X, content.Max.Y), strings.TrimSpace(desc+" "+detail), paper, 1000)
+	titleFont.draw(dst, content.Min.X, content.Min.Y-1, titleFont.fit(title, content.Dx()), gold)
+	bodyFont.paragraph(dst, image.Rect(content.Min.X, content.Min.Y+titleFont.line(), content.Max.X, content.Max.Y+2), strings.TrimSpace(desc+"\n"+detail), paper, 1000)
 }
 
 func (c *client) drawLegend(dst *ebiten.Image, r image.Rectangle) {
@@ -436,15 +438,15 @@ func (c *client) drawLegend(dst *ebiten.Image, r image.Rectangle) {
 	for i, label := range labels {
 		x, y := r.Min.X+12+(i%n)*(r.Dx()/n), r.Min.Y+16+(i/n)*18
 		c.mapIcon(dst, i, x, y)
-		words(dst, x+10, y-7, label, paper)
+		bodyFont.center(dst, box(x+10, y-7, bodyFont.width(label), 14), label, paper)
 	}
 	y := r.Min.Y + 16 + ((len(labels)+n-1)/n)*18
 	if c.atlas.mode == regionView {
 		rect(dst, box(r.Min.X+7, y-4, 9, 9), gold)
-		words(dst, r.Min.X+22, y-6, "Visited", paper)
+		bodyFont.center(dst, box(r.Min.X+22, y-7, bodyFont.width("Visited"), 14), "Visited", paper)
 		rect(dst, box(r.Min.X+7, y+13, 9, 9), mist)
 		rect(dst, box(r.Min.X+9, y+15, 5, 5), deep)
-		words(dst, r.Min.X+22, y+11, "Unvisited", paper)
+		bodyFont.center(dst, box(r.Min.X+22, y+10, bodyFont.width("Unvisited"), 14), "Unvisited", paper)
 	} else {
 		for i, s := range []struct {
 			color color.Color
@@ -453,7 +455,7 @@ func (c *client) drawLegend(dst *ebiten.Image, r image.Rectangle) {
 			x := r.Min.X + 12 + i%n*(r.Dx()/n)
 			at := y + i/n*17
 			rect(dst, box(x-4, at-4, 9, 9), s.color)
-			words(dst, x+10, at-7, s.label, paper)
+			bodyFont.center(dst, box(x+10, at-7, bodyFont.width(s.label), 14), s.label, paper)
 		}
 	}
 }

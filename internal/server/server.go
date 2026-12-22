@@ -37,6 +37,8 @@ const (
 type peer struct {
 	p          game.Player
 	cancel     context.CancelFunc
+	ws         *websocket.Conn
+	done       chan struct{}
 	in         chan protocol.Intent
 	out        chan []byte
 	lastMove   time.Time
@@ -140,6 +142,9 @@ func (s *Server) session(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	if hash := tokenHash(r); hash != nil {
 		if _, err := s.db.Load(hash); err == nil {
+			// Re-issue known riders so older Strict cookies become Lax and active riders never expire.
+			c, _ := r.Cookie(cookieName)
+			s.setCookie(w, r, c.Value)
 			w.WriteHeader(http.StatusNoContent)
 			return
 		} else if !errors.Is(err, sql.ErrNoRows) {
@@ -170,47 +175,85 @@ func (s *Server) session(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Could not create session", 500)
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: hex.EncodeToString(raw), Path: "/", HttpOnly: true,
-		Secure: strings.HasPrefix(s.expectedOrigin(r), "https://"), SameSite: http.SameSiteStrictMode, MaxAge: 365 * 86400})
+	s.setCookie(w, r, hex.EncodeToString(raw))
+	log.Printf("new rider for %s", r.RemoteAddr)
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// The Origin check on /session and /play guards against cross-site use. Lax rather
+// than Strict keeps WebKit from hiding the cookie when the game is opened from a
+// link in another site or app, which would otherwise start a new rider.
+func (s *Server) setCookie(w http.ResponseWriter, r *http.Request, token string) {
+	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: token, Path: "/", HttpOnly: true,
+		Secure: strings.HasPrefix(s.expectedOrigin(r), "https://"), SameSite: http.SameSiteLaxMode, MaxAge: 365 * 86400})
+}
+
 func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
+	reject := func(status int, reason string) {
+		log.Printf("rejected game connection from %s: %s", r.RemoteAddr, reason)
+		http.Error(w, reason, status)
+	}
 	if !s.checkOrigin(r) {
-		http.Error(w, "Origin not allowed", http.StatusForbidden)
+		reject(http.StatusForbidden, "Origin not allowed")
 		return
 	}
 	hash := tokenHash(r)
 	if hash == nil {
-		http.Error(w, "Session required", http.StatusUnauthorized)
+		reject(http.StatusUnauthorized, "Session required")
 		return
 	}
 	s.mu.Lock()
 	if s.closed || len(s.peers) >= maxPeers {
 		s.mu.Unlock()
-		http.Error(w, "World is full or shutting down", http.StatusServiceUnavailable)
+		reject(http.StatusServiceUnavailable, "World is full or shutting down")
 		return
 	}
 	p, err := s.db.Load(hash)
+	for err == nil {
+		old := s.peers[p.ID]
+		if old == nil {
+			break
+		}
+		// The newest connection wins. A phone that woke up or reopened the page must not
+		// wait for the server to notice its previous, possibly dead, connection.
+		ws := old.ws
+		s.mu.Unlock()
+		log.Printf("rider %d reconnected from %s; closing the previous connection", p.ID, r.RemoteAddr)
+		if ws != nil {
+			// Browsers can't see close codes through the WebSocket library, so say it in-band.
+			if raw, err := msgpack.Marshal(protocol.Message{Kind: protocol.Replaced}); err == nil {
+				ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+				ws.Write(ctx, websocket.MessageBinary, raw)
+				cancel()
+			}
+		}
+		// Cancelling closes the socket without waiting for an old, possibly dead, client to reply.
+		old.cancel()
+		<-old.done
+		s.mu.Lock()
+		if s.closed {
+			s.mu.Unlock()
+			reject(http.StatusServiceUnavailable, "World is shutting down")
+			return
+		}
+		// Reload after the previous connection saved its final state.
+		p, err = s.db.Load(hash)
+	}
 	if err != nil {
 		s.mu.Unlock()
 		if errors.Is(err, sql.ErrNoRows) {
-			http.Error(w, "Session required", http.StatusUnauthorized)
+			reject(http.StatusUnauthorized, "Unknown session")
 			return
 		}
 		log.Printf("socket session: %v", err)
 		http.Error(w, "Could not load session", 500)
 		return
 	}
-	if s.peers[p.ID] != nil {
-		s.mu.Unlock()
-		http.Error(w, "This rider is already connected", http.StatusConflict)
-		return
-	}
 	ctx, cancel := context.WithCancel(r.Context())
-	c := &peer{p: p, cancel: cancel, in: make(chan protocol.Intent, 8), out: make(chan []byte, 24), dirty: true}
+	c := &peer{p: p, cancel: cancel, done: make(chan struct{}), in: make(chan protocol.Intent, 8), out: make(chan []byte, 24), dirty: true}
 	s.peers[p.ID] = c
 	s.mu.Unlock()
+	defer close(c.done)
 	defer func() {
 		cancel()
 		s.mu.Lock()
@@ -232,6 +275,7 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 	defer ws.CloseNow()
 	ws.SetReadLimit(protocol.MaxIntent)
 	s.mu.Lock()
+	c.ws = ws
 	c.state(nil)
 	s.mu.Unlock()
 	go c.write(ctx, ws)

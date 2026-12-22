@@ -4,9 +4,9 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"net/http/cookiejar"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -40,7 +40,7 @@ func TestTwoPlayersAndReconnect(t *testing.T) {
 		t.Helper()
 		assert.False(t, c.Secure)
 		assert.True(t, c.HttpOnly)
-		assert.Equal(t, http.SameSiteStrictMode, c.SameSite)
+		assert.Equal(t, http.SameSiteLaxMode, c.SameSite)
 		assert.Len(t, c.Value, 64)
 	}
 	verifyCookie(a)
@@ -124,12 +124,18 @@ func TestTwoPlayersAndReconnect(t *testing.T) {
 
 func join(t *testing.T, url string) *http.Cookie {
 	t.Helper()
-	jar, err := cookiejar.New(nil)
-	require.NoError(t, err)
-	c := http.Client{Jar: jar, Timeout: 3 * time.Second}
+	return postSession(t, url, nil)
+}
+
+func postSession(t *testing.T, url string, existing *http.Cookie) *http.Cookie {
+	t.Helper()
+	c := http.Client{Timeout: 3 * time.Second}
 	req, err := http.NewRequest(http.MethodPost, url+"/session", nil)
 	require.NoError(t, err)
 	req.Header.Set("Origin", url)
+	if existing != nil {
+		req.AddCookie(existing)
+	}
 	resp, err := c.Do(req)
 	require.NoError(t, err)
 	defer resp.Body.Close()
@@ -137,6 +143,74 @@ func join(t *testing.T, url string) *http.Cookie {
 	cookies := resp.Cookies()
 	require.Len(t, cookies, 1)
 	return cookies[0]
+}
+
+// A returning browser keeps its rider, and an older Strict cookie is re-issued as Lax.
+func TestSessionReissuesKnownRider(t *testing.T) {
+	db, err := storage.Open(filepath.Join(t.TempDir(), "world.db"))
+	require.NoError(t, err)
+	defer db.Close()
+	ts := httptest.NewServer(New(db, nil, "").Handler())
+	defer ts.Close()
+	first := join(t, ts.URL)
+	legacy := &http.Cookie{Name: first.Name, Value: first.Value, SameSite: http.SameSiteStrictMode}
+	again := postSession(t, ts.URL, legacy)
+	assert.Equal(t, first.Value, again.Value, "a known rider must keep its token")
+	assert.Equal(t, http.SameSiteLaxMode, again.SameSite)
+	assert.Equal(t, 365*86400, again.MaxAge)
+	stale := &http.Cookie{Name: first.Name, Value: strings.Repeat("ab", 32)}
+	assert.NotEqual(t, stale.Value, postSession(t, ts.URL, stale).Value, "an unknown token starts a new rider")
+}
+
+// A phone that wakes up or reopens the page must not be locked out by its earlier connection.
+func TestNewestConnectionWins(t *testing.T) {
+	db, err := storage.Open(filepath.Join(t.TempDir(), "world.db"))
+	require.NoError(t, err)
+	defer db.Close()
+	s := New(db, nil, "")
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { s.Run(ctx); close(done) }()
+	defer func() { cancel(); <-done }()
+	ts := httptest.NewServer(s.Handler())
+	defer ts.Close()
+
+	cookie := join(t, ts.URL)
+	old := dial(t, ts.URL, cookie)
+	defer old.CloseNow()
+	id := next(t, old, protocol.State).Player.ID
+	send(t, old, game.ActStarter, 1, 0)
+	next(t, old, protocol.State)
+	send(t, old, game.ActMove, 2, 0)
+	for m := next(t, old, protocol.World); m.Pos.X != game.Start.X+1; m = next(t, old, protocol.World) {
+	}
+	replaced := make(chan bool, 1)
+	go func() {
+		for {
+			_, raw, err := old.Read(context.Background())
+			if err != nil {
+				replaced <- false
+				return
+			}
+			var m protocol.Message
+			if msgpack.Unmarshal(raw, &m) == nil && m.Kind == protocol.Replaced {
+				replaced <- true
+				return
+			}
+		}
+	}()
+
+	replacement := dial(t, ts.URL, cookie)
+	defer replacement.CloseNow()
+	p := next(t, replacement, protocol.State).Player
+	assert.Equal(t, id, p.ID)
+	assert.Equal(t, game.Start.X+1, p.Pos.X, "the new connection sees the old one's unsaved movement")
+	select {
+	case ok := <-replaced:
+		assert.True(t, ok, "the replaced connection is told why before it closes")
+	case <-time.After(3 * time.Second):
+		t.Fatal("the replaced connection was not closed")
+	}
 }
 
 func dial(t *testing.T, url string, c *http.Cookie) *websocket.Conn {

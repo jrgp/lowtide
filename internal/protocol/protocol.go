@@ -44,6 +44,9 @@ const (
 	World
 	Error
 	Invite
+	// Replaced is the last message on a connection superseded by the same rider
+	// connecting elsewhere; the client waits for the player instead of reconnecting.
+	Replaced
 )
 
 type Avatar struct {
