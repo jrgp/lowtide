@@ -15,7 +15,7 @@ all: build/lowtide
 ART := $(shell find art -type f 2>/dev/null)
 CONTENT := $(wildcard internal/game/*.json)
 
-$(DIST)/assets/.ready: $(wildcard tools/assetgen/*.py) $(CONTENT) $(ART)
+$(DIST)/assets/.ready: $(wildcard tools/assetgen/*.py) $(CONTENT) $(ART) LICENSE THIRD_PARTY_NOTICES.md
 	rm -rf $(DIST)/assets
 	$(PYTHON) tools/assetgen/generate.py $(DIST)/assets
 	touch $@

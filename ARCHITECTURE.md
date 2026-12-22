@@ -73,7 +73,8 @@ feels immediate, and reconciles against the server's acknowledgments.
 | `web/` | `index.html`, `boot.js` and `style.css` for the page that hosts the canvas |
 | `art/` | Third-party LPC artwork, licenses, manifests and generated credits ([art/README.md](art/README.md)) |
 | `tools/assetgen` | Pillow pipeline that produces every runtime sprite sheet, icon and sound |
-| `tools/*.py` | Browser smoke tests and screenshot capture (Playwright) |
+| `tools/*.py` | Browser smoke tests, screenshot capture (Playwright) and `notices.py` for third-party license notices |
+| `LICENSE`, `THIRD_PARTY_NOTICES.md` | MIT license for Lowtide's code; licenses of compiled-in Go modules, Go and fonts |
 | `tools/contentreport`, `tools/scenepreview` | Go tools that print the roster and render whole maps |
 | `docs/screenshots` | README screenshots |
 
@@ -532,7 +533,27 @@ into `internal/web/dist/assets`:
 - No network access is needed. Upstream files and their checksums
   (`art/upstream/SHA256SUMS`) are in the repository.
 
-### LPC artwork and licensing
+### Licensing boundaries
+
+| Part | License | Where |
+|---|---|---|
+| Lowtide's code, tools and generated original art and sounds | MIT | [LICENSE](LICENSE) |
+| LPC artwork and Lowtide's prepared sheets made from it | CC0, CC-BY, OGA-BY, CC-BY-SA (sheets: CC-BY-SA 4.0) | `art/`, [art/CREDITS.md](art/CREDITS.md) |
+| Galmuri and Silkscreen fonts | SIL OFL 1.1 | `internal/client/fonts/` |
+| Go standard library, runtime, `wasm_exec.js` and linked modules | BSD, MIT, ISC, Apache-2.0 | [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
+
+The server executable bundles all four, but each keeps its own license. The `/credits` page
+is built into the executable. It's public and linked from the sign-in page and from
+**Guide → Account → Artwork credits**. It carries the artwork credits, Lowtide's MIT license
+and the full third-party notices, so they're available wherever the game is distributed.
+
+`tools/notices.py` writes `THIRD_PARTY_NOTICES.md` from the modules actually compiled into
+`cmd/server` and `cmd/client` (js/wasm). It refuses unrecognized or copyleft licenses. After
+changing `go.mod`, run `python3 tools/notices.py` and `make`; `python3 tools/notices.py --check`
+reports a stale file. Test-only modules in `go.sum` aren't distributed. Don't add GPL, AGPL or
+LGPL dependencies.
+
+### LPC artwork
 
 Third-party art lives only in `art/`. Every file used is recorded in `art/manifest.json`
 (tiles and objects) or `art/characters.json` (character layers), with author, source,

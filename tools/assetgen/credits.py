@@ -10,6 +10,7 @@ from pathlib import Path
 from people import recipes
 
 ART = Path(__file__).resolve().parents[2] / "art"
+REPO = ART.parent
 LICENSE_URLS = {
     "CC0": "https://creativecommons.org/publicdomain/zero/1.0/",
     "CC-BY 3.0": "https://creativecommons.org/licenses/by/3.0/",
@@ -105,6 +106,7 @@ h1{{color:#f5bc79;font-size:26px;margin:0 0 8px}} h2{{color:#f5bc79;margin-top:3
 a{{color:#8fd3c7}} article,details{{background:#1a2c38;border:1px solid #33505f;border-radius:6px;padding:12px 14px;margin:10px 0}}
 .meta{{color:#b5c6c8;font-size:13px;margin:4px 0}} summary{{cursor:pointer;font-weight:600}} code{{font-size:12px;color:#d6c7a6}}
 ul{{padding-left:18px}} li{{margin:6px 0;font-size:13px}}
+pre{{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;color:#d6c7a6}}
 </style></head><body><main>
 <h1>Artwork credits</h1>
 <p>Lowtide's overworld, characters and battle backdrops use artwork from the
@@ -117,6 +119,12 @@ The monsters, icons, sounds and interface are Lowtide's own.</p>
 <p>Built from layers of the <a href="{e(c['url'])}">{e(c['title'])}</a> (commit <code>{e(layers['commit'][:12])}</code>). {e(c['modifications'])}</p>
 {''.join(chars)}
 <h2>Fonts</h2><p>{e(manifest['fonts'])}</p>
+<h2>Software licenses</h2>
+<p>Lowtide's own code is released under the MIT License. The game also includes open source
+software and the Galmuri and Silkscreen fonts under their own licenses. This artwork is not
+covered by the MIT License.</p>
+<details><summary>Lowtide (MIT License)</summary><pre>{e((REPO / "LICENSE").read_text())}</pre></details>
+<details><summary>Third-party software and font licenses</summary><pre>{e((REPO / "THIRD_PARTY_NOTICES.md").read_text())}</pre></details>
 <p><a href="/">Back to Lowtide</a></p>
 </main></body></html>
 """

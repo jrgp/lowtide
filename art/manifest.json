@@ -1,5 +1,5 @@
 {
-  "about": "Third-party artwork in Lowtide. Each source keeps its own license; files under art/upstream are unmodified copies. Lowtide's prepared sheets (internal/web/dist/assets) are adaptations distributed under CC-BY-SA 4.0. Lowtide's Go source code is licensed separately and is not covered by these licenses.",
+  "about": "Third-party artwork in Lowtide. Each source keeps its own license; files under art/upstream are unmodified copies. Lowtide's prepared sheets (internal/web/dist/assets) are adaptations distributed under CC-BY-SA 4.0. Lowtide's own source code is under the MIT License (LICENSE); that license does not cover this artwork, and these artwork licenses do not cover the code.",
   "derived_license": "CC-BY-SA 4.0",
   "packs": [
     {
