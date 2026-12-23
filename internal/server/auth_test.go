@@ -254,6 +254,7 @@ func TestSignedOutVisitorsOnlyReachTheSignInPage(t *testing.T) {
 	assert.Equal(t, "game file /assets/beast-12.png", body(t, w.do(http.MethodGet, "/assets/beast-12.png")), "the guide's monster sprites are public")
 	assert.Contains(t, html, `href="/credits"`)
 	assert.Contains(t, html, `href="/docs"`)
+	assert.Contains(t, html, `href="https://github.com/jrgp/lowtide"`)
 	assert.Contains(t, html, `href="/favicon.ico"`)
 	for _, icon := range []string{"/favicon.ico", "/icon-192.png", "/apple-touch-icon.png"} {
 		assert.Equal(t, "game file "+icon, body(t, w.do(http.MethodGet, icon)), "%s is public", icon)
