@@ -225,3 +225,86 @@ func TestDuelXPOnlyForKnockouts(t *testing.T) {
 		assert.Zero(t, gained(t, 1, saved.Party[0]))
 	})
 }
+
+func TestAbsentRiderSeesDuelResultsLater(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "world.db")
+	discord := newFakeDiscord(t)
+	w := startWorld(t, path, discord)
+	d := newDuelists(t, w)
+	weak, strong := sureMonster(1, 0, 2), sureMonster(2, 1, 50)
+	weak.HP = 1
+	rival := sureMonster(1, 2, 49)
+	rival.XP = rival.NextXP() - 1
+	d.start(t, [2][]game.Monster{{weak, strong}, {rival}})
+
+	// Ben knocks out Ana's lead, then drops out for good and loses by disconnect.
+	d.round(t)
+	d.conns[1].CloseNow()
+	assert.True(t, d.state(t, 0).Player.Battle.OpponentAway)
+	w.s.mu.Lock()
+	m := w.s.duels[d.ids[0]]
+	m.grace[m.side(d.ids[1])] = 0
+	w.s.mu.Unlock()
+	won := d.state(t, 0).Result.Duel
+	require.NotNil(t, won)
+	assert.Equal(t, game.EndDisconnect, won.Reason)
+
+	// The results screen waits in Ben's save, through a restart, until he connects.
+	w.stop()
+	w = startWorld(t, path, discord)
+	ben1 := w.dial(w.login(ben))
+	defer ben1.CloseNow()
+	first := next(t, ben1, protocol.State)
+	require.NotNil(t, first.Result)
+	lost := first.Result.Duel
+	require.NotNil(t, lost, "the absent rider sees the duel results when they return")
+	assert.Equal(t, game.DuelLost, lost.Result)
+	assert.Equal(t, game.EndDisconnect, lost.Reason)
+	assert.Equal(t, d.ids[0], lost.OpponentID)
+	assert.Equal(t, []game.DuelReward{{Species: 2, XP: duelXP(2), Level: 49, Reached: 50}}, lost.Rewards)
+	require.NotNil(t, lost.Rivalry)
+	assert.Equal(t, 1, lost.Rivalry.Losses)
+	assert.Equal(t, -1, lost.Rivalry.Streak)
+	require.NotNil(t, lost.Lifetime)
+	assert.Equal(t, 1, lost.Lifetime.Losses)
+	assert.Equal(t, 50, first.Player.Party[0].Level, "the reward was settled with the record")
+	assert.Nil(t, first.Player.Battle)
+
+	// It is shown once, on one device.
+	ben1.CloseNow()
+	ben2 := w.dial(w.login(ben))
+	defer ben2.CloseNow()
+	assert.Nil(t, next(t, ben2, protocol.State).Result, "the results screen is not repeated")
+	ana2 := w.dial(w.login(ana))
+	defer ana2.CloseNow()
+	assert.Nil(t, next(t, ana2, protocol.State).Result, "the rider who saw the results live has none waiting")
+	history, _, err := w.db.History(d.ids[1], 0, nil, 0, 10)
+	require.NoError(t, err)
+	require.Len(t, history, 1, "the duel is still recorded once")
+}
+
+func TestPendingDuelResultIsShownOnReconnectWithoutRestart(t *testing.T) {
+	w := newWorld(t)
+	d := newDuelists(t, w)
+	d.start(t, [2][]game.Monster{{sureMonster(1, 0, 5)}, {sureMonster(1, 2, 5)}})
+	d.conns[0].CloseNow()
+	d.conns[1].CloseNow()
+	w.s.mu.Lock()
+	m := w.s.duels[d.ids[0]]
+	m.grace = [2]time.Duration{}
+	w.s.mu.Unlock()
+	require.Eventually(t, func() bool {
+		w.s.mu.Lock()
+		defer w.s.mu.Unlock()
+		return w.s.duels[d.ids[0]] == nil
+	}, 3*time.Second, 10*time.Millisecond)
+	for _, u := range []discordUser{ana, ben} {
+		c := w.dial(w.login(u))
+		defer c.CloseNow()
+		msg := next(t, c, protocol.State)
+		require.NotNil(t, msg.Result)
+		require.NotNil(t, msg.Result.Duel, "both absent riders see the draw")
+		assert.Equal(t, game.DuelDrawn, msg.Result.Duel.Result)
+		assert.Equal(t, 1, msg.Result.Duel.Rivalry.Draws)
+	}
+}

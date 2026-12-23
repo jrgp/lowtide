@@ -476,6 +476,10 @@ stateDiagram-v2
   levels and moves, and the updated head-to-head and lifetime records). The client plays
   the normal XP beats, then shows **Duel results** with a **Rematch** button that sends an
   ordinary challenge, and a **Rivalry** button.
+- A rider who is away when the duel ends gets the same results screen later: their summary
+  is stored as `Player.DuelResult` in the save written by the duel's transaction, so it
+  survives restarts. The first state after they next connect carries it, with records read
+  at that moment, and clears it, so it's shown once on whichever device connects.
 - **What counts:** knockouts, forfeits, disconnect losses and timeouts are recorded, once
   per duel. Declined, canceled or expired invitations and duels canceled by a restart are
   not. Turns count resolved rounds, not forced replacements.

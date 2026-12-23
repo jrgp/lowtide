@@ -90,7 +90,8 @@ choice, with 30 seconds per turn. Duels use your real teams as they are. Every m
 you knock out earns your team half the XP it would be worth in the wild, whether you win
 or lose, so an evening of duels with friends trains your team too. Levels and new moves
 stick; everything else is put back as it was, so nobody loses HP, PP or items. If someone
-drops out, the duel waits briefly for them to reconnect.
+drops out, the duel waits briefly for them to reconnect. If they don't make it back in
+time, they still get the XP they earned and see the results the next time they play.
 
 Every finished duel is kept for good. The results screen shows your head-to-head score
 and streak against that rider, and a **Rematch** button. **Guide → Records** opens your

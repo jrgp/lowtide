@@ -110,16 +110,25 @@ func (m *match) complete(s *Server, now time.Time, winner int, reason string) {
 		results[m.winner], results[1-m.winner] = game.DuelWon, game.DuelLost
 	}
 	record := storage.Duel{Key: m.key, Started: m.started, Finished: m.ended, Turns: m.duel.Turns, Reason: m.reason}
-	var rewards [2][]game.DuelReward
+	var shown [2]game.Result
 	for i := range players {
 		p := &players[i]
-		rewards[i] = m.duel.Settle(i, p)
+		rewards := m.duel.Settle(i, p)
 		p.Turn++
 		side := game.DuelSide{Player: p.ID, Result: results[i], Defeated: m.duel.Defeated[i], Team: m.duel.Team(i, p.Party)}
 		for _, member := range side.Team {
 			side.XP += member.XP
 		}
 		record.Sides[i] = side
+		msg := endings[m.reason] + " " + map[int]string{game.DuelWon: "You won the friendly duel.",
+			game.DuelLost: "Your opponent won the friendly duel.", game.DuelDrawn: "The duel ended in a draw."}[results[i]]
+		shown[i] = game.Result{Text: strings.TrimSpace(msg), Sound: "victory", Duel: &game.DuelSummary{Opponent: players[1-i].Name,
+			OpponentID: players[1-i].ID, Result: results[i], Reason: m.reason, Rewards: rewards}}
+		if !m.away[i].IsZero() {
+			// Nobody is watching this side; keep its results screen for the next connection.
+			pending := shown[i]
+			p.DuelResult = &pending
+		}
 	}
 	err := s.db.SaveDuel(record, players[0], players[1])
 	if errors.Is(err, storage.ErrDuelRecorded) {
@@ -148,29 +157,43 @@ func (m *match) complete(s *Server, now time.Time, winner int, reason string) {
 		if !m.away[i].IsZero() {
 			continue
 		}
-		summary := &game.DuelSummary{Opponent: players[1-i].Name, OpponentID: players[1-i].ID, Result: results[i],
-			Reason: m.reason, Rewards: rewards[i]}
-		// The result is saved; a failed read only leaves the records off the results screen.
-		if rivalry, err := s.db.Record(players[i].ID, players[1-i].ID); err == nil {
-			summary.Rivalry = &rivalry
-		} else {
-			log.Printf("head-to-head record for %d: %v", players[i].ID, err)
-		}
-		if lifetime, err := s.db.Record(players[i].ID, 0); err == nil {
-			lifetime = lifetime.Totals(players[i].EarlierDuels)
-			summary.Lifetime = &lifetime
-		} else {
-			log.Printf("duel record for %d: %v", players[i].ID, err)
-		}
-		msg := endings[m.reason] + " " + map[int]string{game.DuelWon: "You won the friendly duel.",
-			game.DuelLost: "Your opponent won the friendly duel.", game.DuelDrawn: "The duel ended in a draw."}[results[i]]
-		var beats []game.BattleBeat
+		res := shown[i]
+		s.addRecords(&c.p, res.Duel)
 		if m.reason == game.EndKnockout {
-			beats = m.duel.Beats(i)
+			res.Beats = m.duel.Beats(i)
 		}
-		beats = append(beats, m.duel.RewardBeats(i)...)
-		c.state(&game.Result{Text: strings.TrimSpace(msg), Sound: "victory", Beats: beats, Duel: summary})
+		res.Beats = append(res.Beats, m.duel.RewardBeats(i)...)
+		c.state(&res)
 	}
+}
+
+// addRecords puts the rider's head-to-head and lifetime records, which include the duel,
+// on its results screen. The result is already saved, so a failed read only leaves them off.
+func (s *Server) addRecords(p *game.Player, summary *game.DuelSummary) {
+	if rivalry, err := s.db.Record(p.ID, summary.OpponentID); err == nil {
+		summary.Rivalry = &rivalry
+	} else {
+		log.Printf("head-to-head record for %d: %v", p.ID, err)
+	}
+	if lifetime, err := s.db.Record(p.ID, 0); err == nil {
+		lifetime = lifetime.Totals(p.EarlierDuels)
+		summary.Lifetime = &lifetime
+	} else {
+		log.Printf("duel record for %d: %v", p.ID, err)
+	}
+}
+
+// pendingDuel returns, and clears, the results of a duel that ended while c was away.
+func (s *Server) pendingDuel(c *peer) *game.Result {
+	res := c.p.DuelResult
+	if res == nil || c.game != nil {
+		return nil
+	}
+	c.p.DuelResult, c.dirty = nil, true
+	if res.Duel != nil {
+		s.addRecords(&c.p, res.Duel)
+	}
+	return res
 }
 
 func (m *match) expire(s *Server, now time.Time) bool {

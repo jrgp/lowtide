@@ -126,6 +126,29 @@ def records(a, b, b_id):
     b.shot("pvp-profile")
 
 
+def absent(a, b, b_id, url):
+    """Ryan leaves mid-duel and loses by disconnect; his results screen waits for his return."""
+    a.launch(url, signed_in=True)
+    b.launch(url, signed_in=True)
+    challenge(a, b, b_id)
+    a.player(lambda p: p["Battle"] is not None)
+    b.page.goto("about:blank")
+    won = a.message(lambda m: (m.get("Result") or {}).get("Duel"), "disconnect win", since=len(a.incoming) - 1, timeout=25)
+    assert won["Result"]["Duel"]["Reason"] == "disconnect", won
+    since = len(b.incoming)
+    b.launch(url, signed_in=True)
+    lost = b.message(lambda m: (m.get("Result") or {}).get("Duel"), "returning rider's results", since=since)["Result"]["Duel"]
+    assert lost["Result"] == -1 and lost["Reason"] == "disconnect", lost
+    assert lost["Rivalry"]["Losses"] == 3 and lost["Lifetime"]["Losses"] == 3, lost
+    b.color(17, b.h - 20, GOLD, "returning rider's results screen")
+    b.page.wait_for_timeout(300)
+    b.shot("pvp-result-returning")
+    since = len(b.incoming)
+    b.launch(url, signed_in=True)
+    b.page.wait_for_timeout(500)
+    assert not any((m.get("Result") or {}).get("Duel") for m in b.incoming[since:]), "results are shown once"
+
+
 def tap_until(g, tap, pred, name):
     since = len(g.incoming)
     tap()
@@ -168,10 +191,11 @@ def main():
             assert lost["Lifetime"]["Losses"] == 2, lost
             a.shot("pvp-result-rematch")
             records(a, b, b_id)
+            absent(a, b, b_id, url)
             assert not a.errors and not b.errors, (a.errors, b.errors)
         finally:
             stop(child)
-    print("Passed: duel XP for both riders, level-ups, party restoration and results screens.")
+    print("Passed: duel XP for both riders, level-ups, party restoration, records and results screens, including for a rider who returns after the duel.")
 
 
 if __name__ == "__main__":

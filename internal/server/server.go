@@ -249,7 +249,7 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 	if resuming != nil {
 		s.resumeDuel(c, resuming, time.Now())
 	}
-	c.state(nil)
+	c.state(s.pendingDuel(c))
 	s.mu.Unlock()
 	go c.write(ctx, ws)
 	tokens, last := 16.0, time.Now()
