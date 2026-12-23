@@ -319,6 +319,11 @@ so SQLite doesn't rewrite those indexes.
   last saved state and uses it for every action, so ordinary saves read nothing.
 - `SavePositions` writes the positions of many riders in one transaction.
 
+Every query names its columns; none uses a star projection, so adding a column never
+changes what an existing query returns or breaks the struct `sqlx` scans it into.
+`TestNoWildcardProjections` scans the source for star projections, and
+`TestNewColumnsDontBreakQueries` adds a column to every table and runs every read.
+
 `statements.go` prepares the player queries once when the database opens. The database
 has a single connection, so every transaction reuses them through `tx.Stmtx` and
 `tx.NamedStmt` instead of parsing SQL again, which was most of the cost of a save. They

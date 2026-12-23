@@ -125,7 +125,9 @@ type table[R comparable] struct {
 
 var (
 	monsters = table[monsterRow]{
-		load: `SELECT * FROM player_monsters WHERE player_id=? ORDER BY party_slot IS NULL, party_slot, storage_slot`,
+		load: `SELECT player_id, id, species, level, xp, hp, party_slot, storage_slot, attack_stage, defense_stage,
+			speed_stage, aim_stage, condition, actions, battle_hit_order
+			FROM player_monsters WHERE player_id=? ORDER BY party_slot IS NULL, party_slot, storage_slot`,
 		insert: `INSERT INTO player_monsters(player_id, id, species, level, xp, hp, party_slot, storage_slot,
 			attack_stage, defense_stage, speed_stage, aim_stage, condition, actions, battle_hit_order) VALUES (:player_id, :id, :species, :level, :xp, :hp, :party_slot, :storage_slot,
 			:attack_stage, :defense_stage, :speed_stage, :aim_stage, :condition, :actions, :battle_hit_order)`,
@@ -137,7 +139,8 @@ var (
 		place:  func(r monsterRow) any { return [2]sql.NullInt64{r.PartySlot, r.StorageSlot} },
 	}
 	foes = table[foeRow]{
-		load: `SELECT * FROM battle_foes WHERE player_id=? ORDER BY slot`,
+		load: `SELECT player_id, slot, species, level, hp, pp_0, pp_1, pp_2, pp_3, attack_stage, defense_stage, speed_stage,
+			aim_stage, condition, actions FROM battle_foes WHERE player_id=? ORDER BY slot`,
 		insert: `INSERT INTO battle_foes(player_id, slot, species, level, hp, pp_0, pp_1, pp_2, pp_3, attack_stage, defense_stage,
 			speed_stage, aim_stage, condition, actions) VALUES (:player_id, :slot, :species, :level, :hp, :pp_0, :pp_1, :pp_2, :pp_3,
 			:attack_stage, :defense_stage, :speed_stage, :aim_stage, :condition, :actions)`,
@@ -148,7 +151,7 @@ var (
 		key:    func(r foeRow) any { return r.Slot },
 	}
 	moves = table[moveRow]{
-		load:   `SELECT * FROM monster_moves WHERE player_id=? ORDER BY monster_id, slot IS NULL, slot, move`,
+		load:   `SELECT player_id, monster_id, move, slot, pp FROM monster_moves WHERE player_id=? ORDER BY monster_id, slot IS NULL, slot, move`,
 		insert: `INSERT INTO monster_moves(player_id, monster_id, move, slot, pp) VALUES (:player_id, :monster_id, :move, :slot, :pp)`,
 		update: `UPDATE monster_moves SET pp=:pp WHERE player_id=:player_id AND monster_id=:monster_id AND move=:move`,
 		delete: `DELETE FROM monster_moves WHERE player_id=:player_id AND monster_id=:monster_id AND move=:move`,
@@ -156,33 +159,33 @@ var (
 		place:  func(r moveRow) any { return r.Slot },
 	}
 	inventory = table[inventoryRow]{
-		load:   `SELECT * FROM player_inventory WHERE player_id=? ORDER BY item`,
+		load:   `SELECT player_id, item, quantity FROM player_inventory WHERE player_id=? ORDER BY item`,
 		insert: `INSERT INTO player_inventory(player_id, item, quantity) VALUES (:player_id, :item, :quantity)`,
 		update: `UPDATE player_inventory SET quantity=:quantity WHERE player_id=:player_id AND item=:item`,
 		delete: `DELETE FROM player_inventory WHERE player_id=:player_id AND item=:item`,
 		key:    func(r inventoryRow) any { return r.Item },
 	}
 	badges = table[badgeRow]{
-		load:   `SELECT * FROM player_badges WHERE player_id=? ORDER BY badge`,
+		load:   `SELECT player_id, badge FROM player_badges WHERE player_id=? ORDER BY badge`,
 		insert: `INSERT INTO player_badges(player_id, badge) VALUES (:player_id, :badge)`,
 		delete: `DELETE FROM player_badges WHERE player_id=:player_id AND badge=:badge`,
 		key:    func(r badgeRow) any { return r.Badge },
 	}
 	collection = table[collectionRow]{
-		load:   `SELECT * FROM player_collection WHERE player_id=? ORDER BY species`,
+		load:   `SELECT player_id, species, caught FROM player_collection WHERE player_id=? ORDER BY species`,
 		insert: `INSERT INTO player_collection(player_id, species, caught) VALUES (:player_id, :species, :caught)`,
 		update: `UPDATE player_collection SET caught=:caught WHERE player_id=:player_id AND species=:species`,
 		delete: `DELETE FROM player_collection WHERE player_id=:player_id AND species=:species`,
 		key:    func(r collectionRow) any { return r.Species },
 	}
 	discoveries = table[discoveryRow]{
-		load:   `SELECT * FROM player_discoveries WHERE player_id=? ORDER BY map`,
+		load:   `SELECT player_id, map FROM player_discoveries WHERE player_id=? ORDER BY map`,
 		insert: `INSERT INTO player_discoveries(player_id, map) VALUES (:player_id, :map)`,
 		delete: `DELETE FROM player_discoveries WHERE player_id=:player_id AND map=:map`,
 		key:    func(r discoveryRow) any { return r.Map },
 	}
 	rematches = table[rematchRow]{
-		load:   `SELECT * FROM player_trainer_rematches WHERE player_id=? ORDER BY map, trainer`,
+		load:   `SELECT player_id, map, trainer, ready_at FROM player_trainer_rematches WHERE player_id=? ORDER BY map, trainer`,
 		insert: `INSERT INTO player_trainer_rematches(player_id, map, trainer, ready_at) VALUES (:player_id, :map, :trainer, :ready_at)`,
 		update: `UPDATE player_trainer_rematches SET ready_at=:ready_at WHERE player_id=:player_id AND map=:map AND trainer=:trainer`,
 		delete: `DELETE FROM player_trainer_rematches WHERE player_id=:player_id AND map=:map AND trainer=:trainer`,
@@ -534,7 +537,7 @@ const (
 		earlier_duel_completed=:earlier_duel_completed, battle_title=:battle_title, battle_wild=:battle_wild,
 		battle_trainer=:battle_trainer, battle_badge=:battle_badge, battle_prize=:battle_prize, battle_active=:battle_active,
 		battle_enemy=:battle_enemy, battle_log=:battle_log, unseen_duel_id=:unseen_duel_id WHERE id=:id`
-	loadPosition   = `SELECT * FROM player_positions WHERE player_id=?`
+	loadPosition   = `SELECT player_id, map, x, y, dir FROM player_positions WHERE player_id=?`
 	upsertPosition = `INSERT INTO player_positions(player_id, map, x, y, dir) VALUES (:player_id, :map, :x, :y, :dir)
 		ON CONFLICT(player_id) DO UPDATE SET map=excluded.map, x=excluded.x, y=excluded.y, dir=excluded.dir`
 )
