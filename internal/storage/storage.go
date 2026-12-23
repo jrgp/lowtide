@@ -124,6 +124,8 @@ var migrations = []migration{
 		recent_history TEXT NOT NULL DEFAULT '[]',
 		PRIMARY KEY (player_id, gym_id)
 	) WITHOUT ROWID;`),
+	script(`ALTER TABLE players ADD COLUMN last_seen INTEGER;
+	CREATE INDEX players_directory ON players(last_seen DESC, id) WHERE discord_id IS NOT NULL;`),
 }
 
 func setup(db *sqlx.DB) error {
@@ -177,19 +179,21 @@ func setup(db *sqlx.DB) error {
 type Identity struct{ ID, Name, DisplayName string }
 
 // Login finds or creates the player for a Discord account and starts a session for it.
-// A returning account keeps its player and progress; only its Discord name is refreshed.
+// A returning account keeps its rider name and progress; Discord name and activity are refreshed.
 func (db *DB) Login(who Identity, tokenHash []byte, expires time.Time) (int64, error) {
 	var id int64
 	return id, db.transact(func(tx txn) error {
-		err := tx.Get(&id, `INSERT INTO players(discord_id, discord_name, name) VALUES (?,?,?)
-			ON CONFLICT(discord_id) DO NOTHING RETURNING id`, who.ID, who.Name, who.DisplayName)
+		now := time.Now().UnixMilli()
+		err := tx.Get(&id, `INSERT INTO players(discord_id, discord_name, name, last_seen) VALUES (?,?,?,?)
+			ON CONFLICT(discord_id) DO NOTHING RETURNING id`, who.ID, who.Name, who.DisplayName, now)
 		switch {
 		case err == nil:
 			fresh := game.NewPlayer()
 			fresh.ID, fresh.Name = id, who.DisplayName
 			err = save(tx, fresh)
 		case errors.Is(err, sql.ErrNoRows):
-			err = tx.Get(&id, "UPDATE players SET discord_name=? WHERE discord_id=? RETURNING id", who.Name, who.ID)
+			err = tx.Get(&id, `UPDATE players SET discord_name=?, last_seen=MAX(COALESCE(last_seen, ?), ?)
+				WHERE discord_id=? RETURNING id`, who.Name, now, now, who.ID)
 		}
 		if err != nil {
 			return err

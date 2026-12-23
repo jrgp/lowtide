@@ -367,10 +367,39 @@ func riderColumns(r image.Rectangle, y, details int, wide bool) (info, side imag
 	return box(r.Min.X, y, r.Dx(), details), box(r.Min.X, y+details, r.Dx(), r.Max.Y-y-details)
 }
 
+// Directory pages keep a fixed number of riders when turned between orientations.
+const directoryPageSize = 4
+
+type directoryLayout struct {
+	online, all, refresh image.Rectangle
+	rows                 [directoryPageSize]image.Rectangle
+	prev, page, next     image.Rectangle
+}
+
+func directoryGeometry(r image.Rectangle, y, bottom int, wide bool) directoryLayout {
+	g := directoryLayout{
+		online:  box(r.Min.X, y, 61, 25),
+		all:     box(r.Min.X+65, y, 80, 25),
+		refresh: box(r.Max.X-65, y, 65, 25),
+		prev:    box(r.Min.X, bottom-26, 60, 26),
+		page:    box(r.Min.X+64, bottom-26, r.Dx()-128, 26),
+		next:    box(r.Max.X-60, bottom-26, 60, 26),
+	}
+	columns, gap := 1, 6
+	if wide {
+		columns = 2
+	}
+	width := (r.Dx() - (columns-1)*gap) / columns
+	for i := range g.rows {
+		g.rows[i] = box(r.Min.X+i%columns*(width+gap), y+31+i/columns*39, width, 36)
+	}
+	return g
+}
+
 // Rider menu heights: the rider's name and badges, and the profile's collection and record.
 const (
 	riderHeader  = 40
-	profileStats = 56
+	profileStats = 81
 )
 
 // Menus have a title on the left and Back on the right of their first row.

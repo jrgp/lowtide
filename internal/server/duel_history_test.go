@@ -85,7 +85,24 @@ func TestDuelHistoryAndRivalries(t *testing.T) {
 	renamed, err := w.db.Load(benID)
 	require.NoError(t, err)
 	renamed.Name, renamed.Appearance = "Benji", 31
+	renamed.Badges[0] = true
+	renamed.Enter(game.Pos{Map: 1, X: 1, Y: 12})
 	require.NoError(t, w.db.Save(renamed))
+
+	send(t, a, game.ActDirectoryProfile, int(benID), 0)
+	profile := next(t, a, protocol.TrainerProfile).Profile
+	require.NotNil(t, profile)
+	assert.False(t, profile.Online)
+	assert.Positive(t, profile.LastSeen)
+	assert.Equal(t, "Benji", profile.Name)
+	assert.Equal(t, 31, profile.Appearance)
+	assert.Equal(t, 1, profile.Badges)
+	assert.Equal(t, 2, profile.Places)
+	assert.Positive(t, profile.Caught)
+	assert.GreaterOrEqual(t, profile.Seen, profile.Caught)
+	assert.Equal(t, game.DuelRecord{Wins: 1, Losses: 1, Draws: 1}, profile.Record)
+	require.NotNil(t, profile.Rivalry)
+	assert.Equal(t, 3, profile.Rivalry.Duels())
 
 	records := ask(t, w, a, anaID, game.ActRecords, 0, page(0, 6, 0), protocol.BattleRecord).Records
 	require.NotNil(t, records)
@@ -128,6 +145,10 @@ func TestDuelHistoryAndRivalries(t *testing.T) {
 	c := w.dial(w.login(cyd))
 	defer c.CloseNow()
 	cy := next(t, c, protocol.State).Player.ID
+	send(t, c, game.ActDirectoryProfile, int(benID), 0)
+	public := next(t, c, protocol.TrainerProfile).Profile
+	assert.Equal(t, profile.Record, public.Record)
+	assert.Nil(t, public.Rivalry, "a public profile does not expose anyone else's rivalry")
 	assert.Contains(t, ask(t, w, c, cy, game.ActDuelDetail, int(won.ID), 0, protocol.Error).Error, "isn't in your history")
 	empty := ask(t, w, c, cy, game.ActHistory, int(benID), page(0, 6, 0), protocol.DuelHistory).History
 	assert.Empty(t, empty.Duels)

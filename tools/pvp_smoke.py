@@ -149,6 +149,63 @@ def absent(a, b, b_id, url):
     assert not any((m.get("Result") or {}).get("Duel") for m in b.incoming[since:]), "results are shown once"
 
 
+def offline_directory(a, b, b_id, browser, url):
+    """Open the paged directory and follow an offline rider back to shared history."""
+    for i in range(3):
+        ctx = browser.new_context()
+        try:
+            smoke.DISCORD.user = smoke.discord_user(100 + i)
+            assert ctx.request.get(url + "/auth/discord/login").ok
+        finally:
+            ctx.close()
+    b.page.goto("about:blank")
+    start = len(a.incoming)
+    a.launch(url, signed_in=True)
+    a.message(lambda m: m.get("Online") == 1, "other rider is offline", since=start)
+    a.can_talk()
+    tap_until(a, lambda: a.tap(130, 12), lambda m: len(m.get("Riders", [])) == 1, "online tab")
+    start = len(a.incoming)
+    a.tap(116, 75)  # All Players
+    first = a.message(lambda m: m.get("Directory"), "first directory page", since=start)["Directory"]
+    assert first["More"] and len(first["Riders"]) == 4, first
+    a.page.wait_for_timeout(300)  # Directory request rate limit.
+    a.shot("directory-portrait")
+    start = len(a.incoming)
+    a.tap(192, a.h - 28)  # Next
+    last = a.message(lambda m: (m.get("Directory") or {}).get("Query", {}).get("Page") == 1,
+                     "next directory page", since=start)["Directory"]
+    assert not last.get("More") and len(last["Riders"]) == 1, last
+
+    a.page.wait_for_timeout(300)
+    start = len(a.incoming)
+    a.tap(40, a.h - 28)  # Prev
+    riders = a.message(lambda m: m.get("Directory"), "previous directory page", since=start)["Directory"]["Riders"]
+    assert [r["ID"] for r in riders] == [r["ID"] for r in first["Riders"]]
+    (i, rider), = [(i, r) for i, r in enumerate(riders) if r["ID"] == b_id]
+    assert not rider.get("Online") and rider["LastSeen"] > 0, rider
+
+    size = a.page.viewport_size
+    a.page.set_viewport_size({"width": size["height"], "height": size["width"]})
+    a.page.wait_for_timeout(400)
+    a.shot("directory-landscape")
+    w, _, _, _, _ = a.layout()
+    start = len(a.incoming)
+    a.tap(w // 4 * (1 + 2 * (i % 2)), 110 + 39 * (i // 2))
+    profile = a.message(lambda m: m["Kind"] == 9, "offline trainer profile", since=start)["Profile"]
+    assert profile["ID"] == b_id and profile["Rivalry"]["Wins"] == 2 and profile["Record"]["Losses"] == 2, profile
+    a.shot("directory-offline-profile-landscape")
+    start = len(a.incoming)
+    a.tap(3 * w // 4, 140)  # Rivalry history
+    history = a.message(lambda m: m.get("History"), "offline rivalry history", since=start)["History"]
+    assert history["Rival"]["ID"] == b_id and len(history["Duels"]) == 2, history
+    a.tap(w - 40, 46)  # Back to profile
+    a.page.set_viewport_size(size)
+    a.page.wait_for_timeout(400)
+    a.shot("directory-offline-profile-portrait")
+    a.tap(193, 46)  # Back to the same directory page.
+    tap_until(a, lambda: a.tap(120, 110 + 39 * i), lambda m: m["Kind"] == 9, "reopen offline profile")
+
+
 def tap_until(g, tap, pred, name):
     since = len(g.incoming)
     tap()
@@ -191,11 +248,12 @@ def main():
             assert lost["Lifetime"]["Losses"] == 2, lost
             a.shot("pvp-result-rematch")
             records(a, b, b_id)
+            offline_directory(a, b, b_id, browser, url)
             absent(a, b, b_id, url)
             assert not a.errors and not b.errors, (a.errors, b.errors)
         finally:
             stop(child)
-    print("Passed: duel XP for both riders, level-ups, party restoration, records and results screens, including for a rider who returns after the duel.")
+    print("Passed: duel XP, level-ups, party restoration, records, returning rider results, paged directory, and offline profiles and rivalry history.")
 
 
 if __name__ == "__main__":

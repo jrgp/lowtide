@@ -54,7 +54,9 @@ type client struct {
 	inviteUntil, duelUntil       time.Time
 	online                       int
 	riders                       []protocol.Presence
+	directory                    *protocol.DirectoryPage
 	profile                      *protocol.Profile
+	profileFrom                  string
 	duelResult                   *game.DuelSummary
 	records                      *protocol.RecordPage
 	history                      *protocol.HistoryPage
@@ -522,13 +524,22 @@ func (c *client) message(m protocol.Message) {
 	case protocol.OnlineList:
 		c.awaiting = time.Time{}
 		c.notice = line{}
+		c.directory = nil
 		c.riders, c.panel, c.page = m.Riders, "online", 0
-	case protocol.Interaction, protocol.TrainerProfile:
+	case protocol.PlayerDirectory:
+		c.awaiting = time.Time{}
+		if c.panel == "online" && m.Directory != nil {
+			c.notice, c.directory = line{}, m.Directory
+		}
+	case protocol.Interaction:
 		c.awaiting = time.Time{}
 		c.notice = line{}
 		c.profile, c.panel = m.Profile, "rider"
-		if m.Kind == protocol.TrainerProfile {
-			c.panel = "profile"
+	case protocol.TrainerProfile:
+		c.awaiting = time.Time{}
+		if c.asking == c.panel && (c.panel == "online" || c.panel == "rider") {
+			c.notice = line{}
+			c.profile, c.profileFrom, c.panel = m.Profile, c.panel, "profile"
 		}
 	case protocol.BattleRecord, protocol.DuelHistory, protocol.DuelDetail:
 		c.awaiting = time.Time{}
@@ -567,6 +578,7 @@ func (c *client) Update() error {
 			c.diag.reconnect()
 			c.invite = nil
 			c.online, c.remoteTick, c.riders, c.profile = 0, 0, nil, nil
+			c.directory = nil
 			c.input.reset()
 			clear(c.actors)
 			c.p = nil

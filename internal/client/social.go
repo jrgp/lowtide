@@ -26,13 +26,30 @@ func (c *client) riderPreview(dst *ebiten.Image, x, y int, rider protocol.Presen
 	}
 }
 
-func (c *client) onlineMenu(dst *ebiten.Image, r image.Rectangle, y int, working bool) {
-	c.button(dst, box(r.Min.X, y, 65, 22), "Refresh", action(game.ActOnline, 0), working, false)
-	y += 28
+func directoryQuery(page int) command {
+	return query(game.ActDirectory, 0, protocol.PageQuery{Page: page, Size: directoryPageSize})
+}
+
+func (c *client) directoryMenu(dst *ebiten.Image, r image.Rectangle, y int, working bool) {
 	bottom := r.Max.Y
 	if c.said().text != "" {
 		bottom -= c.menuNotice(dst, r)
 	}
+	g := directoryGeometry(r, y, bottom, c.layout.wide)
+	all := c.directory != nil
+	c.button(dst, g.online, "Online", named("directory-online"), working && all, false)
+	c.button(dst, g.all, "All Players", directoryQuery(0), working && !all, false)
+	tab := g.online
+	if all {
+		tab = g.all
+	}
+	rect(dst, box(tab.Min.X+2, tab.Max.Y-2, tab.Dx()-4, 2), gold)
+	if all {
+		c.allPlayersMenu(dst, g, working)
+		return
+	}
+	c.button(dst, g.refresh, "Refresh", action(game.ActOnline, 0), working, false)
+	y += 31
 	rows := max(1, (bottom-y-22)/39)
 	page := min(c.page, max(0, (len(c.riders)-1)/rows))
 	first := rows * page
@@ -51,6 +68,37 @@ func (c *client) onlineMenu(dst *ebiten.Image, r image.Rectangle, y int, working
 	}
 }
 
+func (c *client) allPlayersMenu(dst *ebiten.Image, g directoryLayout, working bool) {
+	list := c.directory
+	c.button(dst, g.refresh, "Refresh", directoryQuery(0), working, false)
+	for i, rider := range list.Riders[:min(len(list.Riders), len(g.rows))] {
+		row := g.rows[i]
+		c.button(dst, row, "", action(game.ActDirectoryProfile, int(rider.ID)), working, false)
+		c.riderPreview(dst, row.Min.X+1, row.Min.Y+3, rider)
+		x := row.Min.X + 44
+		room := row.Max.X - x - 5
+		status, tint := "Offline", mist
+		if rider.Online {
+			status, tint = "Online", leaf
+		}
+		w := smallFont.width(status)
+		titleFont.draw(dst, x, row.Min.Y+3, titleFont.fit(rider.Name, room-w-5), paper)
+		smallFont.draw(dst, row.Max.X-5-w, row.Min.Y+5, status, tint)
+		detail := lastSeenText(rider.LastSeen, c.now)
+		if rider.Online {
+			detail = game.World[rider.Map].Name
+		}
+		smallFont.draw(dst, x, row.Min.Y+20, smallFont.fit(detail, room), mist)
+	}
+	if len(list.Riders) == 0 {
+		bodyFont.draw(dst, g.rows[0].Min.X, g.rows[0].Min.Y+3, "No riders on this page.", mist)
+	}
+	page := list.Query.Page
+	c.button(dst, g.prev, "« Prev", directoryQuery(page-1), working && page > 0, false)
+	bodyFont.center(dst, g.page, fmt.Sprintf("Page %d", page+1), mist)
+	c.button(dst, g.next, "Next »", directoryQuery(page+1), working && list.More, false)
+}
+
 func (c *client) riderMenu(dst *ebiten.Image, r image.Rectangle, y int, working bool) {
 	if c.profile == nil {
 		return
@@ -63,17 +111,19 @@ func (c *client) riderMenu(dst *ebiten.Image, r image.Rectangle, y int, working 
 	info, side := riderColumns(r, y, details, c.layout.wide)
 	c.riderPreview(dst, info.Min.X, y, a.Presence)
 	titleFont.draw(dst, info.Min.X+44, y, titleFont.fit(a.Name, info.Dx()-44), paper)
-	bodyFont.draw(dst, info.Min.X+44, y+17, fmt.Sprintf("%d badges", a.Badges), mist)
+	bodyFont.draw(dst, info.Min.X+44, y+17, plural(a.Badges, "badge", "badges"), mist)
 	y += riderHeader
 	history := c.historyQuery(a.ID, 0, protocol.AllResults)
 	if c.panel == "profile" {
-		bodyFont.draw(dst, info.Min.X+5, y, fmt.Sprintf("Collection: %d / %d", a.Caught, len(game.Dex)), paper)
+		bodyFont.draw(dst, info.Min.X+5, y, plural(a.Places, "place explored", "places explored"), paper)
+		bodyFont.draw(dst, info.Min.X+5, y+18, fmt.Sprintf("Collection: %d / %d", a.Caught, len(game.Dex)), paper)
+		smallFont.draw(dst, info.Min.X+5, y+33, fmt.Sprintf("%d species seen", a.Seen), mist)
 		lifetime := "No duels yet"
 		if a.Record.Duels() > 0 {
 			lifetime = fmt.Sprintf("%s · %s won", score(a.Record), percent(a.Record))
 		}
-		smallFont.draw(dst, info.Min.X+5, y+20, "Lifetime record", mist)
-		bodyFont.draw(dst, info.Min.X+5, y+32, bodyFont.fit(lifetime, info.Dx()-10), paper)
+		smallFont.draw(dst, info.Min.X+5, y+47, "Lifetime record", mist)
+		bodyFont.draw(dst, info.Min.X+5, y+59, bodyFont.fit(lifetime, info.Dx()-10), paper)
 		y = side.Min.Y
 		if rec := a.Rivalry; rec != nil {
 			card := box(side.Min.X, y, side.Dx(), 60)
@@ -84,7 +134,7 @@ func (c *client) riderMenu(dst *ebiten.Image, r image.Rectangle, y int, working 
 			smallFont.paragraph(dst, box(card.Min.X+6, card.Min.Y+36, card.Dx()-12, 2*smallFont.line()), rivalryLine(*rec, a.Name), paper, 1000)
 			y += 64
 			c.button(dst, box(side.Min.X, y, side.Dx(), 26), "Rivalry history", history, working, true)
-		} else {
+		} else if a.ID != c.p.ID {
 			bodyFont.paragraph(dst, box(side.Min.X+5, y, side.Dx()-10, 2*bodyFont.line()), "You haven't dueled "+a.Name+" yet.", mist, 1000)
 		}
 	} else {

@@ -38,6 +38,25 @@ func plural(n int, one, many string) string {
 	return fmt.Sprintf("%d %s", n, many)
 }
 
+func lastSeenText(ms int64, now time.Time) string {
+	if ms == 0 {
+		return "Last seen unknown"
+	}
+	ago := now.Sub(time.UnixMilli(ms))
+	switch {
+	case ago < time.Minute:
+		return "Last seen just now"
+	case ago < time.Hour:
+		return fmt.Sprintf("Last seen %d min ago", ago/time.Minute)
+	case ago < 24*time.Hour:
+		return "Last seen " + plural(int(ago/time.Hour), "hour", "hours") + " ago"
+	case ago < 7*24*time.Hour:
+		return "Last seen " + plural(int(ago/(24*time.Hour)), "day", "days") + " ago"
+	default:
+		return "Last seen " + time.UnixMilli(ms).In(now.Location()).Format("Jan 2, 2006")
+	}
+}
+
 // streakText names a run of wins or losses; a draw ends any streak.
 func streakText(streak int) string {
 	switch {

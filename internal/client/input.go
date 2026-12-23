@@ -388,7 +388,7 @@ func (c *client) activate(cmd command) {
 	if len(c.view.steps) != 0 || c.p == nil {
 		return
 	}
-	if cmd.op >= game.ActRecords {
+	if cmd.op == game.ActProfile || cmd.op >= game.ActRecords {
 		c.asking = c.panel
 		c.submit(cmd.op, cmd.arg, cmd.turn)
 		return
@@ -412,6 +412,8 @@ func (c *client) activate(cmd command) {
 		c.selected = cmd.arg
 	case "page":
 		c.page, c.selected = cmd.arg, -1
+	case "directory-online":
+		c.directory, c.page, c.notice = nil, 0, line{}
 	case "back":
 		if c.p.Battle != nil {
 			c.sub = "moves"
@@ -422,7 +424,7 @@ func (c *client) activate(cmd command) {
 		} else if c.panel == "duel" {
 			c.panel, c.selected = "history", -1
 		} else if c.panel == "profile" {
-			c.panel = "rider"
+			c.panel = c.profileFrom
 		} else if c.panel == "appearance" && len(c.p.Party) > 0 {
 			c.panel = "account"
 		} else if c.panel != "" {

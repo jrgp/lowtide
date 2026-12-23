@@ -59,6 +59,29 @@ func target(t *testing.T, name string, r image.Rectangle) {
 	assert.GreaterOrEqual(t, r.Dy(), 20, "%s is too short", name)
 }
 
+func TestDirectoryLayout(t *testing.T) {
+	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
+		r := l.menu.Inset(7)
+		// Two lines of notices leave the least room for the rows.
+		r.Max.Y -= 2 * f.body.line()
+		g := directoryGeometry(r, r.Min.Y+29, r.Max.Y, l.wide)
+		rects := map[string]image.Rectangle{
+			"Online": g.online, "All Players": g.all, "Refresh": g.refresh, "« Prev": g.prev, "Next »": g.next,
+		}
+		for label, r := range rects {
+			fits(t, f, r, label)
+		}
+		for i, row := range g.rows {
+			rects[fmt.Sprintf("Rider %d", i+1)] = row
+		}
+		rects["Page"] = g.page
+		separate(t, r, rects)
+		for name, control := range rects {
+			target(t, name, control)
+		}
+	})
+}
+
 func TestScreenLayoutSeparatesPanels(t *testing.T) {
 	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
 		below := image.Rect(0, 24, l.bounds.Max.X, l.bounds.Max.Y)

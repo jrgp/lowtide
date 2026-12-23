@@ -2,7 +2,10 @@ package server
 
 import (
 	"cmp"
+	"database/sql"
+	"errors"
 	"log"
+	"math/bits"
 	"slices"
 	"time"
 
@@ -22,15 +25,26 @@ func (c *peer) avatar() protocol.Avatar {
 		Pos: c.p.Pos, Dir: c.p.Dir, Battling: c.battling()}
 }
 
-func (c *peer) presence() protocol.Presence {
-	info := protocol.Presence{ID: c.p.ID, Name: c.p.Name, Appearance: c.p.Appearance,
-		Map: c.p.Pos.Map, Battling: c.battling()}
-	for _, has := range c.p.Badges {
+func playerPresence(p game.Player) protocol.Presence {
+	info := protocol.Presence{ID: p.ID, Name: p.Name, Appearance: p.Appearance, Map: p.Pos.Map}
+	for _, has := range p.Badges {
 		if has {
 			info.Badges++
 		}
 	}
 	return info
+}
+
+func (c *peer) presence() protocol.Presence {
+	info := playerPresence(c.p)
+	info.Online, info.Battling = c.online(), c.battling()
+	return info
+}
+
+func (s *Server) markSeen(c *peer, now time.Time) {
+	if err := s.db.MarkSeen(c.p.ID, now); err != nil {
+		log.Printf("record last seen for %d: %v", c.p.ID, err)
+	}
 }
 
 func (s *Server) roster(c *peer, now time.Time) {
@@ -54,37 +68,102 @@ func (s *Server) roster(c *peer, now time.Time) {
 	c.send(protocol.Message{Kind: protocol.OnlineList, Riders: riders})
 }
 
-func (s *Server) interact(c, other *peer, kind int, now time.Time) {
-	if now.Before(c.nextInteraction) {
-		c.reject("Wait a moment before trying again.")
+func (s *Server) directory(c *peer, q protocol.PageQuery, now time.Time) {
+	if now.Before(c.nextDirectory) {
+		c.reject("Wait a moment before requesting another directory page.")
 		return
 	}
+	c.nextDirectory = now.Add(250 * time.Millisecond)
+	rows, more, err := s.db.Directory(q.Page*q.Size, q.Size)
+	if err != nil {
+		log.Printf("player directory: %v", err)
+		c.reject("Couldn't load the player directory. Try again.")
+		return
+	}
+	page := &protocol.DirectoryPage{Query: q, More: more}
+	for _, row := range rows {
+		rider := protocol.Presence{ID: row.ID, Name: row.Name, Map: row.Map, Appearance: row.Appearance, Badges: row.Badges}
+		if live := s.peers[row.ID]; live != nil && live.online() {
+			rider = live.presence()
+		}
+		rider.LastSeen = row.LastSeen
+		page.Riders = append(page.Riders, rider)
+	}
+	c.send(protocol.Message{Kind: protocol.PlayerDirectory, Directory: page})
+}
+
+func (c *peer) allowInteraction(now time.Time) bool {
+	if now.Before(c.nextInteraction) {
+		c.reject("Wait a moment before trying again.")
+		return false
+	}
 	c.nextInteraction = now.Add(250 * time.Millisecond)
+	return true
+}
+
+func (s *Server) interact(c, other *peer, kind int, now time.Time) {
+	if !c.allowInteraction(now) {
+		return
+	}
 	if c.battling() || other == nil || !other.online() || len(other.p.Party) == 0 ||
 		other == c || !game.Nearby(c.p.Pos, other.p.Pos, 5) {
 		c.reject("That trainer isn't nearby.")
 		return
 	}
-	profile := &protocol.Profile{Presence: other.presence()}
 	if kind == protocol.TrainerProfile {
-		record, err := s.db.Record(other.p.ID, 0)
-		var rivalry game.DuelRecord
-		if err == nil {
-			rivalry, err = s.db.Record(c.p.ID, other.p.ID)
-		}
-		if err != nil {
-			log.Printf("profile records for %d: %v", other.p.ID, err)
-			c.reject("Couldn't load that trainer's record. Try again.")
+		s.profile(c, other.p, other.presence())
+		return
+	}
+	c.send(protocol.Message{Kind: kind, Profile: &protocol.Profile{Presence: other.presence()}})
+}
+
+func (s *Server) directoryProfile(c *peer, id int64, now time.Time) {
+	if !c.allowInteraction(now) {
+		return
+	}
+	lastSeen, err := s.db.LastSeen(id)
+	if errors.Is(err, sql.ErrNoRows) {
+		c.reject("That rider isn't in the player directory.")
+		return
+	}
+	if err == nil {
+		if live := s.peers[id]; live != nil && live.online() {
+			rider := live.presence()
+			rider.LastSeen = lastSeen
+			s.profile(c, live.p, rider)
 			return
 		}
-		profile.Caught = other.p.CollectionCount()
-		// Other riders see only public totals; head-to-head details are the viewer's own.
-		profile.Record = record.Totals(other.p.EarlierDuels).Public()
-		if rivalry.Duels() > 0 {
-			profile.Rivalry = &rivalry
+		var saved game.Player
+		if saved, err = s.db.Load(id); err == nil {
+			rider := playerPresence(saved)
+			rider.LastSeen = lastSeen
+			s.profile(c, saved, rider)
+			return
 		}
 	}
-	c.send(protocol.Message{Kind: kind, Profile: profile})
+	log.Printf("load directory profile for %d: %v", id, err)
+	c.reject("Couldn't load that trainer's profile. Try again.")
+}
+
+func (s *Server) profile(c *peer, player game.Player, rider protocol.Presence) {
+	record, err := s.db.Record(player.ID, 0)
+	var rivalry game.DuelRecord
+	if err == nil && player.ID != c.p.ID {
+		rivalry, err = s.db.Record(c.p.ID, player.ID)
+	}
+	if err != nil {
+		log.Printf("profile records for %d: %v", player.ID, err)
+		c.reject("Couldn't load that trainer's record. Try again.")
+		return
+	}
+	// Other riders see only public totals; head-to-head details are the viewer's own.
+	profile := &protocol.Profile{Presence: rider, Caught: player.CollectionCount(),
+		Seen: bits.OnesCount64(player.Seen) + bits.OnesCount64(player.SeenHigh), Places: bits.OnesCount64(player.Visits),
+		Record: record.Totals(player.EarlierDuels).Public()}
+	if rivalry.Duels() > 0 {
+		profile.Rivalry = &rivalry
+	}
+	c.send(protocol.Message{Kind: protocol.TrainerProfile, Profile: profile})
 }
 
 func (s *Server) talkRider(c *peer, now time.Time) bool {

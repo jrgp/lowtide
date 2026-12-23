@@ -321,7 +321,7 @@ func (c *client) transitionUI(dst *ebiten.Image, s step) {
 	c.speedButton(dst, box(r.Min.X, r.Min.Y+63, r.Dx(), 24))
 }
 
-// onlineStatus is the top bar's online count, which opens the online riders list like
+// onlineStatus is the top bar's online count, which opens the player directory like
 // Guide › Online. It looks like the status text until pressed or focused.
 func (c *client) onlineStatus(dst *ebiten.Image, r image.Rectangle, label string) {
 	b := button{r, action(game.ActOnline, 0)}
@@ -546,7 +546,7 @@ func (c *client) menu(dst *ebiten.Image, p *game.Player, working bool) {
 	r := c.layout.menu
 	panel(dst, r)
 	i := r.Inset(7)
-	title := map[string]string{"party": "Party", "storage": "Storage", "bag": "Bag", "shop": "Supply Shop", "guide": "Guide", "account": "Account", "catalog": "Collection", "lessons": "Learn moves", "online": "Online riders", "rider": "Nearby rider", "profile": "Trainer profile", "duel-result": "Duel results", "record": "Battle record", "history": "Battle history", "duel": "Duel details"}[c.panel]
+	title := map[string]string{"party": "Party", "storage": "Storage", "bag": "Bag", "shop": "Supply Shop", "guide": "Guide", "account": "Account", "catalog": "Collection", "lessons": "Learn moves", "online": "Player directory", "rider": "Nearby rider", "profile": "Trainer profile", "duel-result": "Duel results", "record": "Battle record", "history": "Battle history", "duel": "Duel details"}[c.panel]
 	if c.panel == "history" && c.history != nil && c.history.Rival != nil {
 		title = "Rivalry"
 	}
@@ -581,7 +581,7 @@ func (c *client) menu(dst *ebiten.Image, p *game.Player, working bool) {
 	case "lessons":
 		c.lessons(dst, p, i, y, working)
 	case "online":
-		c.onlineMenu(dst, i, y, working)
+		c.directoryMenu(dst, i, y, working)
 	case "rider", "profile":
 		c.riderMenu(dst, i, y, working)
 	case "duel-result":

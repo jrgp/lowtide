@@ -285,7 +285,7 @@ stays in the game definitions; tables store their IDs.
 
 | Table | Key | Holds | Why it is separate |
 |---|---|---|---|
-| `players` | `id` | Discord ID (unique) and name, in-game name, look, money, next monster ID, action turn, respawn point and facing, earlier duel totals, `unseen_duel_id`, and the battle in progress as `battle_*` columns (title, wild, trainer, badge, rematch marker, prize, active monster, current opponent, log) | One row per rider. `battle_title` is null outside battles. |
+| `players` | `id` | Discord ID (unique) and name, in-game name, look, `last_seen` (nullable Unix ms), money, next monster ID, action turn, respawn point and facing, earlier duel totals, `unseen_duel_id`, and the battle in progress as `battle_*` columns (title, wild, trainer, badge, rematch marker, prize, active monster, current opponent, log) | One row per rider. `battle_title` is null outside battles. |
 | `player_positions` | `player_id` (rowid) | Map, x, y, facing | Walking changes it constantly. Small rowid-keyed rows are batched and don't rewrite the wider `players` row. |
 | `player_monsters` | `(player_id, id)` | Species, level, XP, HP, battle stages and condition; `party_slot` or `storage_slot`; `battle_hit_order` | One-to-many. Exactly one slot is set; partial unique indexes keep slots unique. `battle_hit_order` marks party monsters that damaged the current opponent, in order, since they share its XP. |
 | `battle_foes` | `(player_id, slot)` | The battle's opponents in send-out order: species, level, HP, PP of move slots 0–3 (`pp_0`–`pp_3`), battle stages and condition | One-to-many, and changed every turn. Opponents' moves follow from species and level, so only their PP is stored; saving refuses an opponent whose moves differ. |
@@ -365,6 +365,7 @@ foreign_key_check` must pass before it commits. Released migrations are never ed
 | 4 | `duels` and `duel_sides`, index `duel_sides_rival(player_id, opponent_id, duel_id)`; drops `duel_results` |
 | 5 | Player tables (`migrate.go`): every JSON save, including any battle in progress, is decoded and written through the same code as a normal save, then the `state` column is gone |
 | 6 | Adds the persisted rematch marker for battles in progress and an initially empty `player_gym_records` table; no historical battles are fabricated |
+| 7 | Adds nullable `players.last_seen` and a partial index over linked riders ordered by last seen and player ID |
 
 Version 5 keeps every player ID, so sessions and duel records stay valid. It fills in what
 old saves lacked: the current district as visited and party and storage species as caught.
@@ -443,10 +444,12 @@ connection.
 | `Replaced` | The rider connected elsewhere | Nothing. The client pauses. |
 | `ProbeReply` | Diagnostics round trip | Probe ID |
 | `OnlineList` | **Guide → Online**, or tapping the top bar's online count | Name, look, badge count and map for each connected rider |
-| `Interaction`, `TrainerProfile` | Tapping or talking to a nearby rider | Public profile: name, look, badges, collection count, lifetime duel record, and the viewer's own record against them |
+| `Interaction` | Tapping or talking to a nearby rider | Name, look, map and badge count |
+| `TrainerProfile` | Viewing a nearby or directory rider's profile | Public progression, badges, collection counts, lifetime duel record, and the viewer's own record against them |
 | `BattleRecord` | `ActRecords` | The rider's own `DuelRecord`, pre-history totals and a page of rivals |
 | `DuelHistory` | `ActHistory` | A page of the rider's duels, all or against one rival, with the head-to-head record |
 | `DuelDetail` | `ActDuelDetail` | One of the rider's duels with both teams |
+| `PlayerDirectory` | `ActDirectory` | A bounded page of linked riders with appearance, map, online status and last-seen timestamp when known |
 
 Other riders are never sent another player's party, inventory, Discord ID or session.
 
@@ -510,6 +513,16 @@ roster (at most once per second). Tapping a rider, selecting one in Guide, or pr
 **Talk** next to one sends `ActInteract`. **Talk** only goes to a rider when no NPC or sign
 is in front of you. The server checks that the target is online, on the same map and
 within five tiles before replying, and rate-limits these requests (250 ms).
+
+The roster is the **Online** tab of the directory. **All Players** loads one page at a
+time, ordered by most recent recorded activity, then by player ID. Linked accounts with
+no recorded activity appear last. Pages reflect activity when requested; Refresh returns
+to the newest page. The directory uses lightweight saved summaries, with live map and
+presence from connected riders. Sign-in, accepted connections and disconnects (including
+orderly shutdown) advance the timestamp, not gameplay actions. A crash can leave the
+last connection time as the latest known activity. Directory profiles work independently
+of proximity, but don't grant access to nearby interaction, challenges or others'
+private duel histories.
 
 **Duels** (`internal/server/duel.go`, `internal/game/duel.go`):
 
@@ -882,7 +895,7 @@ python tools/browser_smoke.py      # gameplay, touch and keyboard, atlas, shop, 
 python tools/movement_smoke.py     # held movement at 0/50/100/200 ms simulated RTT and jitter, collision, reconnection
 python tools/appearance_smoke.py   # appearance picker and persistence
 python tools/content_smoke.py      # collection and move-lesson screens
-python tools/pvp_smoke.py          # repeated duels between two phones: XP, results, records, rivalry, duel details, profile
+python tools/pvp_smoke.py          # repeated duels between two phones, records, paged directory, offline profiles and rivalry
 python tools/layout_smoke.py       # live resizing through phone, tablet, desktop and ultrawide; taps at reported positions
 ```
 

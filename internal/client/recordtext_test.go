@@ -2,11 +2,22 @@ package client
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 
 	"lowtide/internal/game"
 )
+
+func TestLastSeenText(t *testing.T) {
+	now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
+	assert.Equal(t, "Last seen unknown", lastSeenText(0, now))
+	assert.Equal(t, "Last seen just now", lastSeenText(now.Add(time.Second).UnixMilli(), now))
+	assert.Equal(t, "Last seen 15 min ago", lastSeenText(now.Add(-15*time.Minute).UnixMilli(), now))
+	assert.Equal(t, "Last seen 1 hour ago", lastSeenText(now.Add(-time.Hour).UnixMilli(), now))
+	assert.Equal(t, "Last seen 2 days ago", lastSeenText(now.Add(-48*time.Hour).UnixMilli(), now))
+	assert.Equal(t, "Last seen Dec 16, 2026", lastSeenText(now.Add(-7*24*time.Hour).UnixMilli(), now))
+}
 
 func TestRecordText(t *testing.T) {
 	r := game.DuelRecord{Wins: 29, Losses: 18}

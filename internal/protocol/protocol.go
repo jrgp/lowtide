@@ -45,7 +45,7 @@ func Decode(raw []byte) (Intent, error) {
 		}
 		fields[i] = int(value)
 	}
-	if _, err := dec.PeekCode(); err != io.EOF || fields[0] < game.ActMove || fields[0] > game.ActDuelDetail {
+	if _, err := dec.PeekCode(); err != io.EOF || fields[0] < game.ActMove || fields[0] > game.ActDirectoryProfile {
 		return Intent{}, bad
 	}
 	i := Intent{Op: fields[0], Arg: fields[1], Turn: fields[2]}
@@ -80,6 +80,7 @@ const (
 	BattleRecord
 	DuelHistory
 	DuelDetail
+	PlayerDirectory
 )
 
 // PageQuery asks for one page of duel history. It travels in an intent's Turn as
@@ -149,11 +150,21 @@ type Presence struct {
 	Name                    string
 	Appearance, Map, Badges int
 	Battling                bool
+	Online                  bool  `msgpack:",omitempty"`
+	LastSeen                int64 `msgpack:",omitempty"` // Unix milliseconds; zero means unknown.
+}
+
+type DirectoryPage struct {
+	Riders []Presence `msgpack:",omitempty"`
+	Query  PageQuery
+	More   bool `msgpack:",omitempty"`
 }
 
 type Profile struct {
 	Presence
 	Caught int
+	Seen   int `msgpack:",omitempty"`
+	Places int `msgpack:",omitempty"`
 	// Record is the rider's public lifetime totals. Rivalry is the viewer's record against
 	// them, present once they have dueled.
 	Record  game.DuelRecord
@@ -192,4 +203,5 @@ type Message struct {
 	Records   *RecordPage      `msgpack:",omitempty"`
 	History   *HistoryPage     `msgpack:",omitempty"`
 	Detail    *game.DuelDetail `msgpack:",omitempty"`
+	Directory *DirectoryPage   `msgpack:",omitempty"`
 }

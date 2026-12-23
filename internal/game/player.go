@@ -43,6 +43,8 @@ const (
 	ActRecords
 	ActHistory
 	ActDuelDetail
+	ActDirectory
+	ActDirectoryProfile
 )
 
 type Monster struct {

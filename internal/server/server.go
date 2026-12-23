@@ -59,6 +59,7 @@ type peer struct {
 	inviteAfter     time.Time
 	nextInteraction time.Time
 	nextRoster      time.Time
+	nextDirectory   time.Time
 	nextRecords     time.Time
 	onlineCount     int
 	closing         bool
@@ -240,6 +241,9 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 				c.game.detach(c, time.Now())
 			}
 			s.flush(c)
+			if c.ws != nil {
+				s.markSeen(c, time.Now())
+			}
 			delete(s.peers, p.ID)
 		}
 	}()
@@ -257,6 +261,7 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c.ws = ws
+	s.markSeen(c, time.Now())
 	if resuming != nil {
 		s.resumeDuel(c, resuming, time.Now())
 	}
@@ -379,6 +384,12 @@ func (s *Server) process(c *peer, i protocol.Intent, now time.Time) {
 		return
 	case game.ActProfile:
 		s.interact(c, s.peers[int64(i.Arg)], protocol.TrainerProfile, now)
+		return
+	case game.ActDirectory:
+		s.directory(c, protocol.ParsePage(i.Turn), now)
+		return
+	case game.ActDirectoryProfile:
+		s.directoryProfile(c, int64(i.Arg), now)
 		return
 	case game.ActRecords, game.ActHistory, game.ActDuelDetail:
 		s.records(c, i, now)
@@ -554,6 +565,9 @@ func (s *Server) Run(ctx context.Context) {
 			s.closed = true
 			s.flush(slices.Collect(maps.Values(s.peers))...)
 			for _, c := range s.peers {
+				if c.ws != nil {
+					s.markSeen(c, time.Now())
+				}
 				c.cancel()
 			}
 			clear(s.peers)
