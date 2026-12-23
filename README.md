@@ -86,7 +86,7 @@ Appearance**. Everyone else sees the look you picked.
 
 Everyone on the same server shares the world. Riders in the same area see each other walk
 around in real time, with names over their heads and a marker when someone is in a battle.
-The top bar shows how many riders are online, and **Guide → Online** lists where they are.
+The top bar shows how many riders are online. Tap the count, or use **Guide → Online**, to list where they are.
 
 Tap a nearby rider, or press **Talk** next to them, to view their trainer profile (badges,
 collection progress and duel record) or challenge them to a **friendly duel**. They have

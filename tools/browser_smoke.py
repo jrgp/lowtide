@@ -311,6 +311,12 @@ def multiplayer(browser, url):
 
     a.page.bring_to_front()
     a.can_talk()
+    since = len(a.incoming)
+    a.tap(130, 12)  # The top bar's online count opens the same list.
+    a.message(lambda m: len(m.get("Riders", [])) == 2, "online list from the top bar", since=since)
+    a.tap(193, 46)  # Back to Guide
+    a.tap(193, 46)  # Back to the overworld
+    a.can_talk()
     a.tap(175, a.h-25)  # Guide
     a.tap(185, 113)  # Online riders
     a.message(lambda m: len(m.get("Riders", [])) == 2, "online rider list")

@@ -68,7 +68,8 @@ def sent(g, op, since, name, arg=None):
 
 def overworld(browser, url, db, layouts):
     """Step left and right with the D-pad at every size."""
-    g = rider(browser, url, db, save())
+    # Del Mar's walkway, not the route's brush, so a random encounter can't interrupt the steps.
+    g = rider(browser, url, db, save(Pos={"Map": 0, "X": 6, "Y": 12}))
     g.page.wait_for_timeout(1200)
     for n, (w, h) in enumerate(VIEWPORTS):
         resize(g, w, h)

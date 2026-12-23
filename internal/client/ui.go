@@ -150,7 +150,11 @@ func (c *client) interfaceAt(dst *ebiten.Image) {
 	if c.wire != nil {
 		connection = fmt.Sprintf("Online: %d", c.online)
 	}
-	smallFont.draw(dst, status+8, (24-smallFont.line())/2, connection, mist)
+	if c.wire != nil && working && p != nil && len(p.Party) > 0 && p.Battle == nil && !movingScene && c.invite == nil {
+		c.onlineStatus(dst, box(status-4, 2, smallFont.width(connection)+16, 20), connection)
+	} else {
+		smallFont.draw(dst, status+8, (24-smallFont.line())/2, connection, mist)
+	}
 	if c.wire != nil && l.wide {
 		area := "The Coastal League"
 		if p != nil && len(p.Party) > 0 {
@@ -315,6 +319,24 @@ func (c *client) transitionUI(dst *ebiten.Image, s step) {
 	smallFont.paragraph(dst, hint, skipHint, mist, 1000)
 	c.button(dst, box(r.Min.X, r.Min.Y+30, r.Dx(), 28), "Continue  »", named("skip"), !c.view.start.IsZero(), true)
 	c.speedButton(dst, box(r.Min.X, r.Min.Y+63, r.Dx(), 24))
+}
+
+// onlineStatus is the top bar's online count, which opens the online riders list like
+// Guide › Online. It looks like the status text until pressed or focused.
+func (c *client) onlineStatus(dst *ebiten.Image, r image.Rectangle, label string) {
+	b := button{r, action(game.ActOnline, 0)}
+	i := &c.input
+	if dst == nil {
+		i.buttons = append(i.buttons, b)
+		return
+	}
+	fg := mist
+	if i.pressed(b) || (i.focus >= 0 && i.focus < len(i.buttons) && i.buttons[i.focus] == b) {
+		rect(dst, r, tile)
+		fg = paper
+	}
+	rect(dst, box(r.Min.X+4, 10, 4, 4), leaf)
+	smallFont.draw(dst, r.Min.X+12, (24-smallFont.line())/2, label, fg)
 }
 
 func (c *client) speedButton(dst *ebiten.Image, r image.Rectangle) {

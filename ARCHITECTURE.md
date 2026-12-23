@@ -439,7 +439,7 @@ connection.
 | `Invite` | Duel challenge sent, received, canceled or expired | Challenger summary, invitation ID, time left |
 | `Replaced` | The rider connected elsewhere | Nothing. The client pauses. |
 | `ProbeReply` | Diagnostics round trip | Probe ID |
-| `OnlineList` | **Guide → Online** | Name, look, badge count and map for each connected rider |
+| `OnlineList` | **Guide → Online**, or tapping the top bar's online count | Name, look, badge count and map for each connected rider |
 | `Interaction`, `TrainerProfile` | Tapping or talking to a nearby rider | Public profile: name, look, badges, collection count, lifetime duel record, and the viewer's own record against them |
 | `BattleRecord` | `ActRecords` | The rider's own `DuelRecord`, pre-history totals and a page of rivals |
 | `DuelHistory` | `ActHistory` | A page of the rider's duels, all or against one rival, with the head-to-head record |
