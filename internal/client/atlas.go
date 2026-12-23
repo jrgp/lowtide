@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -299,6 +300,14 @@ func (c *client) drawChart(dst *ebiten.Image, chart image.Rectangle) {
 	draw(clip, layer, math.Round(x), math.Round(y), scale, scale)
 	if a.mode == regionView {
 		current := a.data.Parents[c.p.Pos.Map]
+		type placed struct {
+			box     image.Rectangle
+			name    string
+			caption color.Color
+			rank    int
+		}
+		var labels []placed
+		here := image.Pt(math.MinInt32, 0)
 		for _, d := range a.data.Districts {
 			sx, sy := a.camera.screen(view, w, h, float64(d.X), float64(d.Y))
 			x, y := int(sx), int(sy)
@@ -325,8 +334,6 @@ func (c *client) drawChart(dst *ebiten.Image, chart image.Rectangle) {
 				c.mapIcon(clip, icon, x+11, y-4)
 			}
 			if image.Pt(x, y).In(chart) {
-				label := regionLabel(chart, x, y, d.Name)
-				rect(clip, label, deep)
 				caption := paper
 				if !visited {
 					caption = mist
@@ -334,11 +341,31 @@ func (c *client) drawChart(dst *ebiten.Image, chart image.Rectangle) {
 				if d.ID == a.selection {
 					caption = gold
 				}
-				smallFont.draw(clip, label.Min.X+2, label.Min.Y, d.Name, caption)
+				rank := 2
+				if d.ID == a.selection || d.ID == current {
+					rank = 0
+				} else if isTown {
+					rank = 1
+				}
+				labels = append(labels, placed{regionLabel(chart, x, y, d.Name), d.Name, caption, rank})
 			}
 			if current == d.ID {
-				c.youAreHere(clip, x, y-9)
+				here = image.Pt(x, y-9)
 			}
+		}
+		// Route names give way to the selection, where you are and the towns when they would overlap.
+		slices.SortStableFunc(labels, func(a, b placed) int { return a.rank - b.rank })
+		var shown []image.Rectangle
+		for _, l := range labels {
+			if slices.ContainsFunc(shown, l.box.Overlaps) {
+				continue
+			}
+			shown = append(shown, l.box)
+			rect(clip, l.box, deep)
+			smallFont.draw(clip, l.box.Min.X+2, l.box.Min.Y, l.name, l.caption)
+		}
+		if here.X != math.MinInt32 {
+			c.youAreHere(clip, here.X, here.Y)
 		}
 	} else {
 		for j, l := range a.local.landmarks {

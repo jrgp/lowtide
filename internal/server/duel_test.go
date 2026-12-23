@@ -234,7 +234,7 @@ func TestWorldInterestTracksMapAndRidersDoNotBlock(t *testing.T) {
 	}
 	send(t, a, game.ActMove, 2, 0)
 	for m := next(t, a, protocol.World); ; m = next(t, a, protocol.World) {
-		if m.Pos.Map == 1 {
+		if m.Pos.Map == 14 {
 			assert.True(t, m.Reset)
 			assert.Empty(t, m.Nearby)
 			break

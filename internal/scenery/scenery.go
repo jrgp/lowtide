@@ -190,7 +190,7 @@ func Build(id int, m game.Map) Scene {
 		s.interior(id, m)
 		return s
 	}
-	th := themes[clamp(id, 0, len(themes)-1)]
+	th := themes[clamp(m.Theme, 0, len(themes)-1)]
 	urban := town(m)
 	terrain := make([]int, m.W*m.H)
 	at := func(x, y int) int { return terrain[clamp(y, 0, m.H-1)*m.W+clamp(x, 0, m.W-1)] }

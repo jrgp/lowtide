@@ -3,8 +3,8 @@ package game
 import "slices"
 
 const (
-	AtlasW = 208
-	AtlasH = 180
+	AtlasW = 224
+	AtlasH = 208
 )
 
 type District struct {

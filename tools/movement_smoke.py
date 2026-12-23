@@ -145,6 +145,32 @@ def interruption(browser, url, db):
     g.page.context.close()
 
 
+def transition(browser, url, db):
+    """Walk north out of Del Mar onto Orange Grove and back, checking the fade and the kept road offset."""
+    g = launch(browser, url, db, (0, 20, 3, 3), 100, 25)
+    g.launch(url, signed_in=True)
+    g.can_talk()
+    for hold, there, arrival in [("up", 15, {"Map": 15, "X": 15, "Y": 30}), ("down", 0, {"Map": 0, "X": 20, "Y": 1})]:
+        since = len(g.incoming)
+        g.down(*g.pad(hold))
+        # Sample from the start of the walk: with latency the fade can finish before the reply is read.
+        crossed, faded, deadline = None, False, time.monotonic() + 10
+        while not (crossed and faded) and time.monotonic() < deadline:
+            img = g.shot()
+            k = img.width // g.page.viewport_size["width"]
+            faded = faded or sum(max(img.getpixel(tuple(k*v for v in g.xy(x, y))))
+                                 for x, y in [(40, 80), (120, 140), (200, 200)]) < 210
+            crossed = crossed or next((m for m in g.incoming[since:] if m.get("Pos", {}).get("Map") == there), None)
+            g.page.wait_for_timeout(5)
+        assert crossed and faded, f"walking {hold} to map {there}: crossed={crossed} faded={faded}"
+        assert crossed["Pos"] == arrival and crossed["Reset"], crossed
+        g.up()
+        g.page.wait_for_timeout(400)
+        g.can_talk()
+    assert not g.errors, g.errors
+    g.page.context.close()
+
+
 def collision(browser, url, db):
     g = launch(browser, url, db, (0, 14, 11, 2), 100, 25)
     g.launch(url, signed_in=True)
@@ -205,9 +231,10 @@ def main():
                     run(browser, url, db, rtt, jitter, "--baseline" in sys.argv)
                 if "--baseline" not in sys.argv:
                     interruption(browser, url, db)
+                    transition(browser, url, db)
                     collision(browser, url, db)
                     diagnostics(browser, url, db)
-                    print("Passed: prediction before send, reconnect, walls, NPCs and diagnostics toggle.")
+                    print("Passed: prediction before send, reconnect, north/south map transitions, walls, NPCs and diagnostics toggle.")
             finally:
                 smoke.stop(child)
     finally:

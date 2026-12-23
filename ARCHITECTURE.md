@@ -617,11 +617,41 @@ client.
 
 ## World and content
 
-- **Maps** are built in code (`internal/game/world.go`) with a fixed random seed, so they're
-  the same on every start: seven outdoor areas (`Del Mar`, `Sunline`, `Key Largo`,
-  `Sawgrass`, `Palmetto`, `Red Grade`, `Mesa Vista`) and three gym interiors. Tiles define
-  collision and encounters. Exits, NPCs and trainers sit at tile coordinates. The client
-  fetches each map as JSON from `/maps/{id}` when needed.
+- **Maps** are data in `internal/game/maps.go`: 22 maps (13 outdoor towns and routes on a
+  two-dimensional region, three gym interiors) indexed by stable map ID. Saves, trainers,
+  discoveries and cooldowns refer to these IDs, so append new maps instead of renumbering.
+  Each map has an ASCII `layout`, one rune per tile in tile-constant order (the legend is
+  `tileRunes`), parsed at start-up into `W`, `H` and `Tiles`; maps need not be square. A map
+  also carries its name, NPCs, `Region` point on the Pocket Atlas, scenery `Theme` and
+  battle `Backdrop`. Tiles define collision and encounters. The client fetches each map as
+  JSON from `/maps/{id}` when needed.
+- **Connections:** `links` and `doorways` in `maps.go` are the single source of truth for
+  travel; `Map.Exits` is derived from them in both directions, so a connection can't be
+  one-way by accident. A link `{A, Side, B}` puts B beyond A's north, south, east or west
+  edge. The opening on each edge is its one run of passable border tiles; both runs must be
+  the same length, and the offset along the run is kept, so walking off a two-lane road
+  arrives in the same lane one tile inside the neighbour. A doorway joins two `Door` tiles
+  and arrives on the door's one open neighbour. A map can have any number of exits. Signs
+  read their directions from the links (`game.Directions`). To add a map, append it, draw
+  its layout with openings on the right edges and add its links.
+- **Validation:** `world_test.go` checks that every exit leads to an existing map and lands
+  on a walkable tile that isn't another exit, that edge exits lead back where they came
+  from, that no border tile is open without an exit, that every map is reachable from the
+  start, that NPCs, signs and nurse respawn spots are reachable, that encounter maps have
+  tall grass, that trainers fit the per-map cooldown slots (`Player.ReadyAt`, currently ten
+  maps) and that atlas points are distinct. `buildWorld` panics on malformed layouts or
+  mismatched openings, so mistakes fail every test run.
+- **Saved positions after layout changes:** storage loads every saved position and nurse
+  respawn point through `game.Relocate`. A position that is still valid is kept. One that
+  is now out of bounds, inside scenery, on an exit or walled off moves to the nearest tile
+  on the same map that a player can stand on and walk to from the map's entrances (a
+  breadth-first search). Only an unknown map ID falls back to `game.Start`. The database
+  isn't rewritten; the corrected position is saved with the next change. Discoveries are
+  kept as they are.
+- **Wild encounters:** `routes` in `roster.go` lists each encounter map with its level
+  range and base slots; species 10–49 join a route through the route column of
+  `roster.json`, which must name a map in that table. Habitats and the atlas's level
+  ranges are derived from it.
 - **Species and moves:** the first ten species and all 50 moves are in `content.go`.
   Species 10–49, with stats, lessons, habitats and rarity, are in `roster.json`. Run
   `go run ./tools/contentreport` for the full roster, learnsets, move descriptions and
@@ -643,7 +673,7 @@ client.
   missing or wrongly sized sprite, an unknown element or an unknown move. To add another
   generated document, such as `MOVES.md`, write a function like `monsters` that adds its
   files to the output set and call it from `main`.
-- **Trainers** are listed in `game.Trainers` by map and NPC.
+- **Trainers** are listed in `game.Trainers` by map and NPC index.
 - **Pocket Atlas:** `game.WorldAtlas()` derives the regional map points, facilities and
   level ranges from the world data, and the local view is drawn from the actual tiles, so
   there's no separate map drawing to keep in sync. Served from `/maps/atlas`.

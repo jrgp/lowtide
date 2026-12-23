@@ -26,6 +26,18 @@ PLACES = [
     ("water-gym", 7, 8, 12, 3),
     ("grass-gym", 8, 8, 12, 3),
     ("fire-gym", 9, 8, 12, 3),
+    ("carmel", 10, 14, 12, 3),
+    ("sierra-vista", 11, 14, 12, 3),
+    ("st-augustine", 12, 20, 14, 0),
+    ("tahoe", 13, 14, 12, 3),
+    ("overseas-road", 14, 8, 12, 0),
+    ("orange-grove", 15, 10, 16, 0),
+    ("mission-road", 16, 12, 14, 0),
+    ("ridge-trail", 17, 14, 2, 0),
+    ("cypress-trail", 18, 14, 2, 0),
+    ("old-spanish-trail", 19, 14, 12, 3),
+    ("alpine-pass", 20, 14, 2, 0),
+    ("lantern-cove", 21, 11, 2, 0),
 ]
 
 

@@ -275,7 +275,7 @@ func (p *Player) Act(op, a, turn int, now time.Time) (Result, error) {
 		if npc == nil {
 			m := World[p.Pos.Map]
 			if m.Tile(p.Pos.X+DX[p.Dir], p.Pos.Y+DY[p.Dir]) == SignTile {
-				return Result{Speaker: SignSpeaker, Text: m.Name + " — " + m.Subtitle + ". Follow the main road to the next district.", Sound: "select"}, nil
+				return Result{Speaker: SignSpeaker, Text: m.Name + " — " + m.Subtitle + ". " + Directions(p.Pos.Map), Sound: "select"}, nil
 			}
 			return reject("Move next to someone to talk.")
 		}

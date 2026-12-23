@@ -389,9 +389,9 @@ def multiplayer(browser, url):
     atlas(a, b)
     assert {u.split("?")[0].rsplit("/", 1)[-1] for u in map_requests} == {"atlas", "atlas.png", "atlas-icons.png"}
 
-    # Walk out of town and visually verify that the map swap has a black wipe.
+    # Walk west out of town and visually verify that the map swap has a black wipe.
     since = len(a.incoming)
-    a.down(*a.pad("right"))
+    a.down(*a.pad("left"))
     crossed = a.message(lambda m: m.get("Pos", {}).get("Map") == 1, "map exit", since=since)
     assert crossed["Visits"] & 3 == 3
     wait(a.page, lambda: max(a.pixel(117, 52)) < 95, "map fade")
@@ -401,9 +401,9 @@ def multiplayer(browser, url):
     a.shot("town-landscape")
     a.page.set_viewport_size({"width": 390, "height": 844})
     a.can_talk()
-    a.move_until("right", lambda p: p["X"] >= 6, "route brush entrance")
+    a.move_until("left", lambda p: p["X"] <= 26, "route brush entrance")
     since = len(a.incoming)
-    a.move_until("up", lambda p: p["Y"] <= 10, "inside route brush")
+    a.move_until("up", lambda p: p["Y"] <= 9, "inside route brush")
     for i in range(65):
         if any(m.get("Player", {}).get("Battle") for m in a.incoming[since:]):
             break
@@ -436,11 +436,11 @@ def atlas(a, b):
         return a.shot().crop((*a.xy(17, chart_bottom+9), *a.xy(180, chart_bottom+23))).tobytes()
 
     # Wait for the first regional draw, not just its buttons.
-    del_mar = chart_point(31, 143, 208, 180)
+    del_mar = chart_point(112, 184, 224, 208)
     a.color(*del_mar, GOLD, "visited Del Mar marker")
     a.shot("atlas-region-mobile")
     initial = title()
-    a.tap(*chart_point(149, 141, 208, 180))
+    a.tap(*chart_point(186, 132, 224, 208))  # Key Largo
     wait(a.page, lambda: title() != initial, "tap selects a regional district")
     a.shot("atlas-gym-mobile")
 

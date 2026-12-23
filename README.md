@@ -45,12 +45,16 @@ keyboard on a desktop.
 
 ## The coast
 
-The road runs from Del Mar through **Sunline**'s dunes to **Key Largo**, inland through the
-**Sawgrass** wetlands to **Palmetto**, then up **Red Grade** to **Mesa Vista**. Towns have a
-nurse who heals your party for free and a shop that sells snares and tonics. Key Largo,
-Palmetto and Mesa Vista each have a gym: Water, Grass and Fire. The routes between towns
-have tall grass where wild monsters live, plus a trainer who'll battle you again after a
-short rest. Monsters get stronger as you head farther from Del Mar.
+Roads fan out from Del Mar on the south coast: east along the **Overseas Road** to **Key
+Largo**, north through the **Orange Grove** to **Palmetto**, and west along **Sunline**'s dunes
+to **Carmel**. Mission Road and the **Sawgrass** wetlands join those three towns, and trails
+climb north from each of them, up **Red Grade** to **Mesa Vista**, through the hills to
+**Sierra Vista** and through the swamp to **St. Augustine**. **Alpine Pass** climbs on to
+**Tahoe**. Paths loop back on each other, and a few quiet corners are off the main road.
+Towns have a nurse who heals your party for free and a shop that sells snares and tonics.
+Key Largo, Palmetto and Mesa Vista each have a gym: Water, Grass and Fire. The routes between
+towns have tall grass where wild monsters live, and some have a trainer who'll battle you
+again after a short rest. Monsters get stronger as you head farther from Del Mar.
 
 The **Pocket Atlas** has two views. The regional map shows the places you've visited and the
 badges you've earned, with facilities and recommended levels for each stop. The local map

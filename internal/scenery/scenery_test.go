@@ -69,7 +69,7 @@ func TestTallArtworkKeepsRoadsAndExitsVisible(t *testing.T) {
 }
 
 func TestBuildingsCoverTheirFootprints(t *testing.T) {
-	for _, id := range []int{0, 2, 4, 6} {
+	for _, id := range []int{0, 2, 4, 6, 10, 11, 12, 13} {
 		s := Build(id, game.World[id])
 		n := 0
 		for _, sp := range s.Objects {

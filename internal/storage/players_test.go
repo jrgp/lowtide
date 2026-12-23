@@ -13,7 +13,7 @@ import (
 )
 
 // legacySave uses every field of the pre-relational JSON save.
-const legacySave = `{"Name":"Mara","Appearance":3,"Pos":{"Map":2,"X":5,"Y":6},"Dir":1,
+const legacySave = `{"Name":"Mara","Appearance":3,"Pos":{"Map":2,"X":4,"Y":6},"Dir":1,
 	"Party":[{"ID":1,"Species":0,"Level":5,"XP":12,"HP":20,"PP":[30,20,0,0]},
 		{"ID":3,"Species":2,"Level":9,"HP":0,"PP":[5,0,7,0],"Learned":[3,0,8,0],"Pending":16,"Combat":{"Attack":1,"Condition":2,"Actions":1}}],
 	"Storage":[{"ID":2,"Species":1,"Level":3,"HP":15,"PP":[25,0,0,0],"Learned":[1,0,0,0]}],
@@ -163,7 +163,7 @@ func TestSaveWritesOnlyChangedRows(t *testing.T) {
 	step("releasing a monster deletes its moves", 1+len(p.Storage[0].Moves()), func() { p.Storage = nil })
 
 	moved := p
-	moved.Pos, moved.Dir, moved.Money = game.Pos{Map: 3, X: 4, Y: 5}, 2, 0
+	moved.Pos, moved.Dir, moved.Money = game.Pos{Map: 3, X: 4, Y: 6}, 2, 0
 	before := changes(t, db)
 	require.NoError(t, db.SavePositions([]game.Player{moved}))
 	assert.Equal(t, 1, changes(t, db)-before)
@@ -171,6 +171,21 @@ func TestSaveWritesOnlyChangedRows(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, moved.Pos, saved.Pos)
 	assert.Equal(t, p.Money, saved.Money, "saving positions writes nothing else")
+
+	// A save from an older layout: lawn beside Red Grade's old road is now a rock outcrop, and the
+	// old road ran past today's east edge. Both load on the nearest open tile of the same map.
+	stale := saved
+	stale.Pos, stale.Respawn = game.Pos{Map: 5, X: 3, Y: 10}, &game.Pos{Map: 5, X: 30, Y: 12}
+	require.NoError(t, db.Update(saved, stale))
+	loaded, err := db.Load(p.ID)
+	require.NoError(t, err)
+	assert.Equal(t, game.Relocate(stale.Pos), loaded.Pos)
+	assert.NotEqual(t, stale.Pos, loaded.Pos)
+	assert.Equal(t, 5, loaded.Pos.Map)
+	require.NotNil(t, loaded.Respawn)
+	assert.Equal(t, game.Relocate(*stale.Respawn), *loaded.Respawn)
+	assert.Equal(t, 5, loaded.Respawn.Map)
+	assert.Equal(t, saved.Visits, loaded.Visits, "discoveries are kept")
 
 	gone := p
 	gone.ID, gone.Money = 99, 1

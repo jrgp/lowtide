@@ -245,14 +245,9 @@ func (s step) soundAt(k float64, old [2]game.Monster) string {
 }
 
 func battleScene(p *game.Player) string {
-	theme := 0
-	switch p.Pos.Map {
-	case 3, 8:
-		theme = 2
-	case 5, 9:
-		theme = 3
-	case 7:
-		theme = 1
+	backdrop := 0
+	if p.Pos.Map >= 0 && p.Pos.Map < len(game.World) {
+		backdrop = game.World[p.Pos.Map].Backdrop
 	}
-	return fmt.Sprintf("scene-%d.png", theme)
+	return fmt.Sprintf("scene-%d.png", backdrop)
 }

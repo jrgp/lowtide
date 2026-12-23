@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 )
 
@@ -11,6 +12,30 @@ import (
 var rosterData []byte
 
 type encounterSlot struct{ species, weight int }
+
+// Routes lists every map with wild encounters and the level range found there. Pools
+// come from the route column of roster.json plus the provisional slots given here.
+var routes = map[int]struct {
+	lo, hi int
+	slots  []encounterSlot
+}{
+	1:  {2, 4, []encounterSlot{{9, 19}, {5, 10}, {0, 7}, {1, 7}, {2, 7}}},
+	3:  {6, 8, []encounterSlot{{5, 9}, {6, 8}, {7, 9}, {8, 8}, {1, 7}, {2, 7}}},
+	5:  {10, 12, []encounterSlot{{3, 10}, {4, 10}, {7, 10}, {9, 10}, {0, 8}}},
+	14: {3, 5, []encounterSlot{{1, 12}, {5, 12}, {12, 10}, {13, 10}, {20, 8}, {16, 8}, {9, 6}}},
+	15: {4, 6, []encounterSlot{{2, 12}, {9, 12}, {23, 10}, {26, 8}, {28, 6}}},
+	21: {5, 7, []encounterSlot{{14, 12}, {24, 10}, {20, 10}, {13, 8}, {30, 5}}},
+	16: {12, 14, []encounterSlot{{18, 12}, {21, 10}, {22, 10}, {31, 8}, {47, 6}}},
+	17: {15, 18, []encounterSlot{{43, 12}, {34, 10}, {37, 10}, {32, 8}, {44, 6}}},
+	18: {24, 28, []encounterSlot{{6, 12}, {7, 12}, {27, 10}, {38, 8}, {39, 8}, {29, 6}}},
+	19: {28, 32, []encounterSlot{{46, 12}, {49, 10}, {48, 10}, {45, 8}, {42, 6}}},
+	20: {34, 38, []encounterSlot{{47, 12}, {43, 10}, {33, 10}, {35, 8}, {36, 6}}},
+}
+
+func wildLevels(id int) (lo, hi int, ok bool) {
+	r, ok := routes[id]
+	return r.lo, r.hi, ok && len(wild[id]) > 0
+}
 
 var Dex, wild = loadRoster()
 
@@ -47,10 +72,9 @@ func Rarity(weight int) string {
 
 func loadRoster() ([]Species, map[int][]encounterSlot) {
 	dex := append([]Species(nil), legacyDex[:]...)
-	wild := map[int][]encounterSlot{
-		1: {{9, 19}, {5, 10}, {0, 7}, {1, 7}, {2, 7}},
-		3: {{5, 9}, {6, 8}, {7, 9}, {8, 8}, {1, 7}, {2, 7}},
-		5: {{3, 10}, {4, 10}, {7, 10}, {9, 10}, {0, 8}},
+	wild := map[int][]encounterSlot{}
+	for id, r := range routes {
+		wild[id] = slices.Clone(r.slots)
 	}
 	var rows [][]json.RawMessage
 	if err := json.Unmarshal(rosterData, &rows); err != nil {
@@ -66,7 +90,7 @@ func loadRoster() ([]Species, map[int][]encounterSlot) {
 				panic(err)
 			}
 		}
-		if id != len(dex) || weight <= 0 || route != 1 && route != 3 && route != 5 {
+		if id != len(dex) || weight <= 0 || len(routes[route].slots) == 0 {
 			panic(fmt.Sprintf("invalid species record %d", id))
 		}
 		s.HP, s.ATK, s.DEF, s.Speed, s.Catch, s.Curve = stats[0], stats[1], stats[2], stats[3], stats[4], stats[5]
@@ -82,10 +106,10 @@ func loadRoster() ([]Species, map[int][]encounterSlot) {
 			s.Lessons = append(slices.Clone(s.Lessons), Lesson{22, late[id]})
 		}
 		s.Habitats = nil
-		for i, name := range [...]string{"Sunline", "Sawgrass", "Red Grade"} {
-			for _, slot := range wild[1+i*2] {
-				if slot.species == id {
-					s.Habitats = append(s.Habitats, name)
+		for _, route := range slices.Sorted(maps.Keys(wild)) {
+			for _, slot := range wild[route] {
+				if slot.species == id && !slices.Contains(s.Habitats, World[route].Name) {
+					s.Habitats = append(s.Habitats, World[route].Name)
 				}
 			}
 		}

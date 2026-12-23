@@ -84,7 +84,13 @@ func TestMapConnectivityAndCollision(t *testing.T) {
 	assert.False(t, ok, "deep water collision")
 	got, ok := Step(Pos{0, 30, 12}, 2)
 	assert.True(t, ok, "east exit is passable")
-	assert.Equal(t, Pos{1, 1, 12}, got)
+	assert.Equal(t, Pos{14, 1, 12}, got)
+	got, ok = Step(Pos{0, 20, 1}, North)
+	assert.True(t, ok, "north exit is passable")
+	assert.Equal(t, Pos{15, 15, 30}, got, "the offset along the road is kept")
+	got, ok = Step(Pos{15, 16, 30}, South)
+	assert.True(t, ok, "south exit is passable")
+	assert.Equal(t, Pos{0, 21, 1}, got)
 	queue := []Pos{Start}
 	seen := map[Pos]bool{Start: true}
 	for len(queue) > 0 {

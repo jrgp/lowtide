@@ -10,7 +10,7 @@ import (
 
 func TestAtlasUsesWorldConnectionsAndFacilities(t *testing.T) {
 	a := WorldAtlas()
-	require.Len(t, a.Districts, 7)
+	require.Len(t, a.Districts, 19)
 	for _, d := range a.Districts {
 		m := World[d.ID]
 		assert.Equal(t, m.Name, d.Name)
@@ -51,11 +51,11 @@ func TestLocalAtlasFollowsTileAndNPCChanges(t *testing.T) {
 	m.Tiles = append([]int(nil), m.Tiles...)
 	m.NPCs = append([]NPC(nil), m.NPCs...)
 	m.NPCs[0].X, m.NPCs[0].Y = 9, 13
-	m.rect(3, 3, 1, 1, Door)
+	m.Tiles[3*m.W+3] = Door
 	landmarks := a.Landmarks(m)
 	assert.Contains(t, landmarks, Landmark{9.5, 13.5, MarkHeal, "Nurse Jo", "Restores your party for free."})
 	assert.Contains(t, landmarks, Landmark{25.5, 9.5, MarkGym, "Water Gym", "Leads to Water Gym."})
-	assert.Contains(t, landmarks, Landmark{.5, 12, MarkExit, "Sunline", "Leads to Sunline."})
+	assert.Contains(t, landmarks, Landmark{.5, 12, MarkExit, "Sawgrass", "Leads to Sawgrass."})
 	assert.Contains(t, landmarks, Landmark{3.5, 3.5, MarkDoor, "Entrance", "Building entrance."})
 }
 
@@ -65,14 +65,14 @@ func TestVisitsOnlyRecordEnteredLocations(t *testing.T) {
 	now := time.Now()
 	_, err := p.Act(ActStarter, 0, 0, now)
 	require.NoError(t, err)
-	p.Pos = Pos{0, 30, 12}
-	_, err = p.Act(ActMove, 2, 0, now)
+	p.Pos = Pos{0, 1, 12}
+	_, err = p.Act(ActMove, West, 0, now)
 	require.NoError(t, err)
-	assert.Equal(t, Pos{1, 1, 12}, p.Pos)
+	assert.Equal(t, Pos{1, 30, 12}, p.Pos)
 	assert.EqualValues(t, 3, p.Visits)
-	_, err = p.Act(ActMove, 1, 0, now)
+	_, err = p.Act(ActMove, East, 0, now)
 	require.NoError(t, err)
-	assert.Equal(t, Pos{0, 30, 12}, p.Pos)
+	assert.Equal(t, Pos{0, 1, 12}, p.Pos)
 	assert.EqualValues(t, 3, p.Visits)
 	p.Enter(Pos{7, 8, 13})
 	assert.EqualValues(t, 7, p.Visits)

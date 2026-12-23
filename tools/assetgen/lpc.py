@@ -393,12 +393,16 @@ WIN_CURTAIN = (224, 288, 256, 334)
 WIN_SMALL = (96, 120, 128, 168)
 FIRE, LEAF, TIDE = (255, 176, 105, 255), (186, 240, 150, 255), (160, 226, 255, 255)
 CLINIC, SHOP = (255, 190, 205, 255), (255, 224, 140, 255)
-# Each town's clinic, shop and third building (a house in Del Mar, otherwise the gym).
+# Each town's clinic, shop and third building (a house, or the gym in gym towns).
 TOWNS = {
     0: [("hip", "red", "cream", "clinic"), ("gambrel", "blue", "yellow", "shop"), ("hip", "slate", "blue", "house")],
     2: [("flat", "teal", "cream", "clinic"), ("gambrel", "red", "yellow", "shop"), ("steep", "blue", "blue", "gym", TIDE)],
     4: [("hip", "brown", "green", "clinic"), ("flat", "green", "cream", "shop"), ("steep", "green", "green", "gym", LEAF)],
     6: [("flat", "maroon", "brick", "clinic"), ("hip", "brown", "brick", "shop"), ("steep", "red", "brick", "gym", FIRE)],
+    10: [("hip", "teal", "cream", "clinic"), ("gambrel", "charcoal", "blue", "shop"), ("steep", "gray", "cream", "house")],
+    11: [("flat", "brown", "yellow", "clinic"), ("hip", "red", "cream", "shop"), ("gambrel", "brown", "brick", "house")],
+    12: [("flat", "cream", "cream", "clinic"), ("hip", "maroon", "yellow", "shop"), ("flat", "slate", "brick", "house")],
+    13: [("steep", "charcoal", "brick", "clinic"), ("steep", "green", "yellow", "shop"), ("steep", "brown", "cream", "house")],
 }
 
 

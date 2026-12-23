@@ -379,12 +379,13 @@ func (r record) toPlayer() (game.Player, error) {
 	p := game.Player{ID: row.ID, Name: row.Name, Appearance: row.Appearance, Money: row.Money, NextID: row.NextMonsterID,
 		Turn: row.Turn, RespawnDir: row.RespawnDir, UnseenDuel: row.UnseenDuel.Int64,
 		EarlierDuels: game.DuelStats{Wins: row.EarlierWins, Losses: row.EarlierLosses, Completed: row.EarlierCompleted},
-		Pos:          game.Pos{Map: r.position.Map, X: r.position.X, Y: r.position.Y}, Dir: r.position.Dir}
+		Pos:          game.Relocate(game.Pos{Map: r.position.Map, X: r.position.X, Y: r.position.Y}), Dir: r.position.Dir}
 	if p.Name == "" {
 		p.Name = fmt.Sprintf("Rider %d", row.ID)
 	}
 	if row.RespawnMap.Valid {
-		p.Respawn = &game.Pos{Map: int(row.RespawnMap.Int64), X: int(row.RespawnX.Int64), Y: int(row.RespawnY.Int64)}
+		spot := game.Relocate(game.Pos{Map: int(row.RespawnMap.Int64), X: int(row.RespawnX.Int64), Y: int(row.RespawnY.Int64)})
+		p.Respawn = &spot
 	}
 	if row.BattleTitle.Valid {
 		b := &game.Battle{Title: row.BattleTitle.String, Wild: row.BattleWild, Trainer: -1, Badge: row.BattleBadge,
