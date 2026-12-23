@@ -140,6 +140,10 @@ func (c *client) updateInput() {
 	}
 	i.buttons = i.buttons[:0]
 	c.interfaceAt(nil)
+	if c.nicknameInput() {
+		i.reset()
+		return
+	}
 	i.pressedIDs = inpututil.AppendJustPressedTouchIDs(i.pressedIDs[:0])
 	i.pressedIDs = append(i.pressedIDs, i.restarted...)
 	i.restarted = i.restarted[:0]
@@ -336,9 +340,13 @@ func (c *client) activate(cmd command) {
 		return
 	}
 	switch cmd.name {
+	case "nickname":
+		js.Global().Get("lowtideNickname").Call("open")
+		return
 	case "appearance":
 		if c.p != nil && c.p.Battle == nil && len(c.view.steps) == 0 {
 			c.panel = "appearance"
+			c.nicknameStatus("")
 			c.page = 0
 			id := game.RiderLook(c.p.ID, c.p.Appearance).ID
 			for i, look := range game.Looks {
@@ -406,6 +414,10 @@ func (c *client) activate(cmd command) {
 	if cmd.op == game.ActProfile || cmd.op >= game.ActRecords && cmd.op <= game.ActDirectoryProfile {
 		c.asking = c.panel
 		c.submit(cmd.op, cmd.arg, cmd.turn)
+		return
+	}
+	if cmd.op == game.ActResetNickname {
+		c.submitNickname(protocol.Intent{Op: cmd.op})
 		return
 	}
 	if cmd.op != 0 {

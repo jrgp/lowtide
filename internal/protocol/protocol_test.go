@@ -2,6 +2,7 @@ package protocol
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -31,6 +32,28 @@ func TestIntent(t *testing.T) {
 	} {
 		_, err := Decode(bad)
 		assert.Error(t, err, "packet %x", bad)
+	}
+}
+
+func TestNicknamePacket(t *testing.T) {
+	for _, want := range []Intent{{Op: game.ActNickname, Nickname: "Zoë"},
+		{Op: game.ActNickname, Nickname: strings.Repeat("é", 16)}, {Op: game.ActResetNickname}} {
+		raw, err := Encode(want)
+		require.NoError(t, err)
+		assert.LessOrEqual(t, len(raw), MaxPacket)
+		got, err := Decode(raw)
+		require.NoError(t, err, "%x", raw)
+		assert.Equal(t, want, got)
+	}
+	op := byte(game.ActNickname)
+	for _, raw := range [][]byte{
+		{0x92, op, 1}, {0x92, op, 0xc0}, {0x92, op, 0xc4, 1, 'a'},
+		{0x92, op, 0xa2, 'a'}, {0x92, op, 0xa1, 0xff}, {0x92, op, 0xa1, 'a', 0},
+		{0x92, op, 0xdb, 0xff, 0xff, 0xff, 0xff}, {0x93, op, 0, 0},
+		{0x93, game.ActResetNickname, 1, 0}, {0x93, game.ActResetNickname, 0, 1},
+	} {
+		_, err := Decode(raw)
+		assert.Error(t, err, "packet %x", raw)
 	}
 }
 

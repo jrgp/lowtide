@@ -15,6 +15,22 @@
 </head>
 <body>
   <p id="boot-status" role="status">Loading Lowtide...</p>
+  <div id="nickname-status" class="visually-hidden" role="status"></div>
+  <template id="nickname-editor">
+    <dialog aria-labelledby="nickname-title">
+      <form method="dialog">
+        <label id="nickname-title" for="trainer-nickname">Trainer nickname</label>
+        <input id="trainer-nickname" type="text" inputmode="text" enterkeyhint="done"
+               autocomplete="off" autocapitalize="off" spellcheck="false"
+               aria-describedby="nickname-help" required>
+        <p id="nickname-help">Up to 16 supported characters. Use single spaces between words.</p>
+        <div class="nickname-actions">
+          <button type="button">Cancel</button>
+          <button type="submit">Save nickname</button>
+        </div>
+      </form>
+    </dialog>
+  </template>
   <noscript>Lowtide needs JavaScript to start the game.</noscript>
 </body>
 </html>

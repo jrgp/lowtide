@@ -6,9 +6,10 @@ import (
 
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/opentype"
+	"lowtide/internal/client/fonts"
 )
 
-//go:embed fonts/*.ttf
+//go:embed fonts/Galmuri11.ttf fonts/Galmuri9.ttf fonts/Silkscreen-Regular.ttf
 var fontFiles embed.FS
 
 // The game's pixel fonts, by file and native size.
@@ -27,9 +28,13 @@ type fontSpec struct {
 // face opens a new face for the font. Faces aren't safe for concurrent use, so the
 // renderer and the measurer each open their own.
 func (s fontSpec) face() font.Face {
-	raw, err := fontFiles.ReadFile("fonts/" + s.file)
-	if err != nil {
-		panic(err)
+	raw := fonts.Bold
+	if s != titleSpec {
+		var err error
+		raw, err = fontFiles.ReadFile("fonts/" + s.file)
+		if err != nil {
+			panic(err)
+		}
 	}
 	parsed, err := opentype.Parse(raw)
 	if err != nil {

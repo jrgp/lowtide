@@ -194,6 +194,37 @@ func TestMigrateAnonymousRidersAndLink(t *testing.T) {
 	assert.Equal(t, len(migrations), version)
 }
 
+func TestNicknameMigrationDoesNotGuessDiscordNames(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "v8.db")
+	oldDatabase(t, path, 8, `
+		INSERT INTO players(id, discord_id, discord_name, name, money)
+		VALUES (4, '900', 'Old display (@handle)', 'Existing name', 174);
+		INSERT INTO sessions(token_hash, player_id, expires) VALUES (x'01', 4, 4102444800);`)
+	db, err := Open(path)
+	require.NoError(t, err)
+	defer db.Close()
+	s, err := db.Session([]byte{1}, time.Now())
+	require.NoError(t, err)
+	assert.EqualValues(t, 4, s.PlayerID)
+	assert.Equal(t, "Old display (@handle)", s.DiscordName)
+	p, err := db.Load(s.PlayerID)
+	require.NoError(t, err)
+	assert.Equal(t, "Existing name", p.Name)
+	assert.Equal(t, 174, p.Money)
+	_, err = db.SetNickname(p.ID, "", true)
+	require.ErrorIs(t, err, ErrDiscordNameUnknown)
+
+	_, err = db.SetNickname(p.ID, "New nickname", false)
+	require.NoError(t, err)
+	assert.Equal(t, p.ID, login(t, db, Identity{ID: "900", Name: "Current (@new)", Username: "new", DisplayName: "Current"}))
+	current, err := db.Load(p.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "New nickname", current.Name)
+	name, err := db.SetNickname(p.ID, "", true)
+	require.NoError(t, err)
+	assert.Equal(t, "Current", name)
+}
+
 func TestOpenExplainsAnUnwritableDirectory(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root can write to any directory")

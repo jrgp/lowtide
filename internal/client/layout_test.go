@@ -52,6 +52,18 @@ func fits(t *testing.T, f fontSet, r image.Rectangle, label string) {
 	assert.LessOrEqual(t, f.body.width(label), labelRoom(r), "%q in %v", label, r)
 }
 
+func TestNicknameControlsFit(t *testing.T) {
+	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
+		g := customizationGeometry(l)
+		separate(t, l.menu, map[string]image.Rectangle{"edit": g.edit, "reset": g.reset, "feedback": g.feedback})
+		fits(t, f, g.edit, "Edit nickname")
+		fits(t, f, g.reset, "Use Discord")
+		if l.wide {
+			assert.False(t, g.look.Overlaps(g.name))
+		}
+	})
+}
+
 // target asserts that a control is large enough to tap.
 func target(t *testing.T, name string, r image.Rectangle) {
 	t.Helper()

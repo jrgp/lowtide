@@ -15,9 +15,14 @@ func (c *client) appearanceMenu(dst *ebiten.Image, p *game.Player, working bool)
 	panel(dst, r)
 	titleFont.draw(dst, r.Min.X+7, r.Min.Y+10, "Appearance", gold)
 	c.button(dst, box(r.Max.X-57, r.Min.Y+4, 51, 24), "Back", named("back"), true, false)
+	g := customizationGeometry(c.layout)
+	r = g.look
 	index := c.page % len(game.Looks)
 	look := game.Looks[index]
 	y := r.Min.Y + (r.Dy()-110)/2
+	if !c.layout.wide {
+		y = min(y, g.name.Min.Y-135)
+	}
 	x := (r.Min.X + r.Max.X) / 2
 	panel(dst, box(x-39, y-12, 78, 71))
 	if dst != nil {
@@ -35,4 +40,10 @@ func (c *client) appearanceMenu(dst *ebiten.Image, p *game.Player, working bool)
 		label = "Current look"
 	}
 	c.button(dst, box(x-55, min(y+106, r.Max.Y-34), 110, 28), label, action(game.ActAppearance, look.ID), working && !selected && c.images[look.Sheet] != nil, true)
+	titleFont.center(dst, box(g.name.Min.X, g.name.Min.Y, g.name.Dx(), 20), titleFont.fit(p.Name, g.name.Dx()), paper)
+	c.button(dst, g.edit, "Edit nickname", named("nickname"), working, false)
+	c.button(dst, g.reset, "Use Discord", action(game.ActResetNickname, 0), working, false)
+	if dst != nil {
+		smallFont.paragraph(dst, g.feedback, c.nicknameFeedback, mist, 1000)
+	}
 }

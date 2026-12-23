@@ -498,6 +498,6 @@ func TestDisplayName(t *testing.T) {
 		"averyveryverylongdisplayname": "averyveryverylon",
 		"🌊🌊":                           "",
 	} {
-		assert.Equal(t, want, displayName(in, maxNameRunes), "%q", in)
+		assert.Equal(t, want, displayName(in, game.MaxNicknameRunes), "%q", in)
 	}
 }

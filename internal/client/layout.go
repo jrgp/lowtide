@@ -49,6 +49,27 @@ func screenLayout(w, h int, f fontSet) layout {
 		box(8, 28, w-16, 204), true}
 }
 
+type customizationLayout struct {
+	look, name, edit, reset, feedback image.Rectangle
+}
+
+func customizationGeometry(l layout) customizationLayout {
+	r := l.menu.Inset(2)
+	look, name := r, box(r.Min.X+6, r.Max.Y-72, r.Dx()-12, 72)
+	if l.wide {
+		split := (r.Min.X + r.Max.X) / 2
+		look.Max.X = split
+		name = box(split+2, r.Min.Y+64, r.Max.X-split-4, 72)
+	}
+	w := (name.Dx() - 4) / 2
+	return customizationLayout{
+		look: look, name: name,
+		edit:     box(name.Min.X, name.Min.Y+21, w, 26),
+		reset:    box(name.Min.X+w+4, name.Min.Y+21, name.Dx()-w-4, 26),
+		feedback: box(name.Min.X, name.Min.Y+48, name.Dx(), 24),
+	}
+}
+
 func streakGeometry(l layout) (indicator, details, close, notice image.Rectangle) {
 	indicator = box(84, 2, 32, 20)
 	m := l.menu

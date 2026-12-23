@@ -26,3 +26,62 @@ canvas {
   text-align: center;
   color: #ffecd0;
 }
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.nickname-trigger {
+  position: fixed;
+  z-index: 1;
+  background: transparent;
+  color: transparent;
+  border: 0;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+.nickname-trigger:focus-visible {
+  outline: 2px solid #f5bc79;
+  outline-offset: -2px;
+}
+dialog[aria-labelledby="nickname-title"] {
+  margin-block-start: min(8vh, 3rem);
+  box-sizing: border-box;
+  width: min(24rem, calc(100vw - 2rem));
+  padding: 1rem;
+  border: 2px solid #578077;
+  background: #253a41;
+  color: #ffecd0;
+}
+dialog[aria-labelledby="nickname-title"]::backdrop {
+  background: #101d26c9;
+}
+#nickname-title {
+  display: block;
+  color: #f5bc79;
+  font-weight: bold;
+}
+#trainer-nickname {
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: .5rem;
+  padding: .5rem;
+  font: inherit;
+}
+#nickname-help {
+  margin: .5rem 0;
+  color: #aac9bc;
+  font-size: .875rem;
+}
+.nickname-actions {
+  display: flex;
+  gap: .5rem;
+  justify-content: flex-end;
+}
+.nickname-actions button {
+  min-height: 44px;
+  padding-inline: .75rem;
+  font: inherit;
+}

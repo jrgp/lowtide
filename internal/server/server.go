@@ -61,6 +61,7 @@ type peer struct {
 	nextRoster      time.Time
 	nextDirectory   time.Time
 	nextRecords     time.Time
+	nextNickname    time.Time
 	onlineCount     int
 	streakReset     int64
 	closing         bool
@@ -260,7 +261,7 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer ws.CloseNow()
-	ws.SetReadLimit(protocol.MaxIntent)
+	ws.SetReadLimit(protocol.MaxPacket)
 	s.mu.Lock()
 	if s.closed || c.closing || ctx.Err() != nil {
 		s.mu.Unlock()
@@ -339,6 +340,10 @@ func (c *peer) send(m protocol.Message) {
 		c.cancel()
 		return
 	}
+	c.enqueue(raw)
+}
+
+func (c *peer) enqueue(raw []byte) {
 	select {
 	case c.out <- raw:
 	default:
@@ -353,7 +358,8 @@ func (c *peer) state(result *game.Result) {
 		other := 1 - side
 		p.Party = m.duel.Parties[side]
 		p.Battle = &game.Battle{Duel: true, MatchID: m.id, Waiting: m.paused() || m.duel.Waiting(side), Title: "Duel · " + m.peers[other].p.Name,
-			Active: m.duel.Active[side], Foes: []game.Monster{m.duel.Parties[other][m.duel.Active[other]]}, Log: m.duel.Log}
+			OpponentID: m.peers[other].p.ID,
+			Active:     m.duel.Active[side], Foes: []game.Monster{m.duel.Parties[other][m.duel.Active[other]]}, Log: m.duel.Log}
 		p.Battle.OpponentAway = !m.away[other].IsZero()
 		if p.Battle.OpponentAway {
 			p.Battle.RemainingMS = max(0, time.Until(m.away[other].Add(m.grace[other])).Milliseconds())
@@ -365,6 +371,10 @@ func (c *peer) state(result *game.Result) {
 }
 
 func (s *Server) process(c *peer, i protocol.Intent, now time.Time) (travelled bool) {
+	if i.Op == game.ActNickname || i.Op == game.ActResetNickname {
+		s.nickname(c, i, now)
+		return
+	}
 	if i.Op == game.ActTravelMap || i.Op == game.ActTravelPlayer {
 		return s.travel(c, i)
 	}

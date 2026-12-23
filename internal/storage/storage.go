@@ -132,6 +132,8 @@ var migrations = []migration{
 		longest_streak INTEGER NOT NULL CHECK (longest_streak >= current_streak),
 		last_date TEXT NOT NULL CHECK (length(last_date) = 10)
 	);`),
+	script(`ALTER TABLE players ADD COLUMN discord_username TEXT;
+	ALTER TABLE players ADD COLUMN discord_display_name TEXT;`),
 }
 
 func setup(db *sqlx.DB) error {
@@ -182,7 +184,10 @@ func setup(db *sqlx.DB) error {
 }
 
 // Identity is a verified Discord account. ID is Discord's immutable user ID.
-type Identity struct{ ID, Name, DisplayName string }
+type Identity struct {
+	ID, Name              string // Name is the account label displayed in Account.
+	Username, DisplayName string // Verified username and optional global display name.
+}
 
 // Login finds or creates the player for a Discord account and starts a session for it.
 // A returning account keeps its rider name and progress; Discord name and activity are refreshed.
@@ -190,16 +195,19 @@ func (db *DB) Login(who Identity, tokenHash []byte, expires time.Time) (int64, e
 	var id int64
 	return id, db.transact(func(tx txn) error {
 		now := time.Now().UnixMilli()
-		err := tx.Get(&id, `INSERT INTO players(discord_id, discord_name, name, last_seen) VALUES (?,?,?,?)
-			ON CONFLICT(discord_id) DO NOTHING RETURNING id`, who.ID, who.Name, who.DisplayName, now)
+		name := game.DiscordTrainerName(who.DisplayName, who.Username)
+		err := tx.Get(&id, `INSERT INTO players(discord_id, discord_name, discord_username, discord_display_name, name, last_seen)
+			VALUES (?,?,NULLIF(?, ''),NULLIF(?, ''),?,?) ON CONFLICT(discord_id) DO NOTHING RETURNING id`,
+			who.ID, who.Name, who.Username, who.DisplayName, name, now)
 		switch {
 		case err == nil:
 			fresh := game.NewPlayer()
-			fresh.ID, fresh.Name = id, who.DisplayName
+			fresh.ID, fresh.Name = id, name
 			err = save(tx, fresh)
 		case errors.Is(err, sql.ErrNoRows):
-			err = tx.Get(&id, `UPDATE players SET discord_name=?, last_seen=MAX(COALESCE(last_seen, ?), ?)
-				WHERE discord_id=? RETURNING id`, who.Name, now, now, who.ID)
+			err = tx.Get(&id, `UPDATE players SET discord_name=?, discord_username=NULLIF(?, ''),
+				discord_display_name=NULLIF(?, ''), last_seen=MAX(COALESCE(last_seen, ?), ?)
+				WHERE discord_id=? RETURNING id`, who.Name, who.Username, who.DisplayName, now, now, who.ID)
 		}
 		if err != nil {
 			return err
@@ -207,6 +215,32 @@ func (db *DB) Login(who Identity, tokenHash []byte, expires time.Time) (int64, e
 		_, err = tx.Exec("INSERT INTO sessions(token_hash, player_id, expires) VALUES (?,?,?)", tokenHash, id, expires.Unix())
 		return err
 	})
+}
+
+var ErrDiscordNameUnknown = errors.New("sign in again with Discord before resetting your nickname")
+
+// SetNickname changes only the presentation name. Reset reads the most recent
+// verified Discord identity in the same transaction as the update.
+func (db *DB) SetNickname(id int64, name string, reset bool) (string, error) {
+	err := db.transact(func(tx txn) error {
+		if reset {
+			var display, username sql.NullString
+			err := tx.QueryRow(`SELECT discord_display_name, discord_username FROM players WHERE id=? AND discord_id IS NOT NULL`, id).
+				Scan(&display, &username)
+			if err != nil {
+				return err
+			}
+			if !display.Valid && !username.Valid {
+				return ErrDiscordNameUnknown
+			}
+			name = game.DiscordTrainerName(display.String, username.String)
+			if name == "" {
+				name = fmt.Sprintf("Rider %d", id)
+			}
+		}
+		return tx.Get(&name, `UPDATE players SET name=? WHERE id=? RETURNING name`, name, id)
+	})
+	return name, err
 }
 
 type Session struct {
@@ -287,7 +321,7 @@ func (db *DB) Link(playerID int64, discordID string) error {
 			return fmt.Errorf("Discord user %s already plays as player %d", discordID, other)
 		}
 		// Its sessions end too, so that browser signs in again and reaches the linked rider.
-		if _, err = tx.Exec("UPDATE players SET discord_id=NULL WHERE id=?", other); err != nil {
+		if _, err = tx.Exec("UPDATE players SET discord_id=NULL, discord_username=NULL, discord_display_name=NULL WHERE id=?", other); err != nil {
 			return err
 		}
 		if _, err = tx.Exec("DELETE FROM sessions WHERE player_id=?", other); err != nil {

@@ -78,6 +78,8 @@ type client struct {
 	notice                       line
 	connection, connectionDetail string
 	discord                      string
+	nicknameFeedback             string
+	nicknameVisible              bool
 	page, selected               int
 	noticePage                   int
 	muted, unlocked, fast        bool
@@ -411,6 +413,13 @@ func (c *client) submit(op, arg, turn int) {
 
 func (c *client) message(m protocol.Message) {
 	switch m.Kind {
+	case protocol.TrainerName:
+		if m.Error != "" {
+			c.awaiting = time.Time{}
+			c.nicknameStatus(m.Error)
+		} else if m.Name != nil {
+			c.applyNickname(*m.Name)
+		}
 	case protocol.GameplayStreak:
 		if v := m.Streak; v != nil {
 			c.streak = v

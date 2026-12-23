@@ -47,6 +47,8 @@ const (
 	ActDirectoryProfile
 	ActTravelMap
 	ActTravelPlayer
+	ActNickname
+	ActResetNickname
 )
 
 type Monster struct {
@@ -135,6 +137,7 @@ type Battle struct {
 	MatchID      int   `json:"-" msgpack:",omitempty"`
 	RemainingMS  int64 `json:"-" msgpack:",omitempty"`
 	OpponentAway bool  `json:"-" msgpack:",omitempty"`
+	OpponentID   int64 `json:"-" msgpack:",omitempty"`
 }
 
 type Player struct {

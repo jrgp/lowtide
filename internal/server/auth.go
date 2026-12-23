@@ -1,7 +1,6 @@
 package server
 
 import (
-	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -34,7 +33,6 @@ const (
 	attemptLifetime = 10 * time.Minute
 	maxAttempts     = 4096
 	attemptCookie   = "lowtide_oauth"
-	maxNameRunes    = 16
 )
 
 // Config holds the deployment's public origin and Discord application credentials.
@@ -283,7 +281,7 @@ func (s *Server) discordCallback(w http.ResponseWriter, r *http.Request) {
 	if user.GlobalName != "" && user.GlobalName != user.Username {
 		discordName = user.GlobalName + " (@" + user.Username + ")"
 	}
-	who := storage.Identity{ID: user.ID, Name: displayName(discordName, 48), DisplayName: displayName(cmp.Or(user.GlobalName, user.Username), maxNameRunes)}
+	who := storage.Identity{ID: user.ID, Name: displayName(discordName, 48), Username: user.Username, DisplayName: user.GlobalName}
 	id, err := s.db.Login(who, hash[:], time.Now().Add(sessionLifetime))
 	if err != nil {
 		log.Printf("sign in Discord user %s: %v", user.ID, err)

@@ -240,8 +240,14 @@ sequenceDiagram
   servers. The access token is used once to read `/users/@me`, then discarded.
 - A player belongs to the Discord user ID, which never changes. Renaming the Discord
   account, clearing cookies, switching devices or restarting the server keeps the same
-  rider. The first Discord display name (or user name) becomes the in-game name, limited
-  to 16 characters the game's fonts can draw.
+  rider. A new rider starts with their Discord global display name (or username if
+  absent or unusable), fitted to the game's font. In **Appearance**, riders can edit
+  their nickname or reset it to the Discord name seen on their most recent sign-in.
+  Nicknames need not be unique. Signing in refreshes the account data but never changes
+  the nickname automatically. If neither Discord name fits, the game uses `Rider <id>`.
+  Existing sessions work after migration, but to enable reset on a migrated rider
+  who has not signed in since the upgrade, log out and sign in again: the old combined
+  account label is not a verified Discord display name.
 - Signing in creates a 30-day session. The browser keeps a random `HttpOnly`,
   `SameSite=Lax` cookie, and the database stores only its SHA-256 hash. Expired sessions
   are removed hourly, and any connection using an expired session is closed. Starting a
@@ -288,7 +294,7 @@ stays in the game definitions; tables store their IDs.
 
 | Table | Key | Holds | Why it is separate |
 |---|---|---|---|
-| `players` | `id` | Discord ID (unique) and name, in-game name, look, `last_seen` (nullable Unix ms), money, next monster ID, action turn, respawn point and facing, earlier duel totals, `unseen_duel_id`, and the battle in progress as `battle_*` columns (title, wild, trainer, badge, rematch marker, prize, active monster, current opponent, log) | One row per rider. `battle_title` is null outside battles. |
+| `players` | `id` | Discord ID (unique), account label, verified username and optional global display name, in-game nickname, look, `last_seen` (nullable Unix ms), money, next monster ID, action turn, respawn point and facing, earlier duel totals, `unseen_duel_id`, and the battle in progress as `battle_*` columns (title, wild, trainer, badge, rematch marker, prize, active monster, current opponent, log) | One row per rider. `battle_title` is null outside battles. |
 | `player_positions` | `player_id` (rowid) | Map, x, y, facing | Walking changes it constantly. Small rowid-keyed rows are batched and don't rewrite the wider `players` row. |
 | `player_monsters` | `(player_id, id)` | Species, level, XP, HP, battle stages and condition; `party_slot` or `storage_slot`; `battle_hit_order` | One-to-many. Exactly one slot is set; partial unique indexes keep slots unique. `battle_hit_order` marks party monsters that damaged the current opponent, in order, since they share its XP. |
 | `battle_foes` | `(player_id, slot)` | The battle's opponents in send-out order: species, level, HP, PP of move slots 0–3 (`pp_0`–`pp_3`), battle stages and condition | One-to-many, and changed every turn. Opponents' moves follow from species and level, so only their PP is stored; saving refuses an opponent whose moves differ. |
@@ -392,6 +398,7 @@ foreign_key_check` must pass before it commits. Released migrations are never ed
 | 6 | Adds the persisted rematch marker for battles in progress and an initially empty `player_gym_records` table; no historical battles are fabricated |
 | 7 | Adds nullable `players.last_seen` and a partial index over linked riders ordered by last seen and player ID |
 | 8 | Adds initially empty `player_streaks(player_id, current_streak, longest_streak, last_date)`; no past play dates are inferred |
+| 9 | Adds nullable `players.discord_username` and `players.discord_display_name`, populated only by a verified sign-in; existing presentation names are unchanged |
 
 Version 5 keeps every player ID, so sessions and duel records stay valid. It fills in what
 old saves lacked: the current district as visited and party and storage species as caught.
@@ -535,6 +542,9 @@ Riders see everyone on the same map, including interiors, regardless of distance
   listed in `Left`.
 - The online count is the number of connected riders (one connection per Discord
   account), sent on reset and when it changes.
+- On a nickname change, one small name-and-ID delta reaches every connected rider.
+  It updates avatars and open social/duel views even on other maps, without resending
+  their pages or interrupting an animation. Stored duel teams and participants are not rewritten.
 - Riders don't block each other's movement. Collision only considers terrain and NPCs, so
   nobody can stand in a doorway and stop others.
 

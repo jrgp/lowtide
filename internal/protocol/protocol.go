@@ -4,20 +4,28 @@ import (
 	"bytes"
 	"errors"
 	"io"
+	"unicode/utf8"
 
 	"github.com/vmihailenco/msgpack/v5"
 	"lowtide/internal/game"
 )
 
 const MaxIntent = 32
+const MaxPacket = MaxIntent + 4 // A nickname string can contain 32 bytes plus array, opcode and str8 headers.
 
 const Probe = game.ActDecline + 1
 
 // Seq is a connection-local movement sequence (zero for legacy movement).
 // Probe echoes Arg.
-type Intent struct{ Op, Arg, Turn, Seq, Match int }
+type Intent struct {
+	Op, Arg, Turn, Seq, Match int
+	Nickname                  string
+}
 
 func Encode(i Intent) ([]byte, error) {
+	if i.Op == game.ActNickname {
+		return msgpack.Marshal([2]any{i.Op, i.Nickname})
+	}
 	if i.Seq != 0 {
 		return msgpack.Marshal([4]int{i.Op, i.Arg, i.Turn, i.Seq})
 	}
@@ -29,6 +37,21 @@ func Encode(i Intent) ([]byte, error) {
 
 func Decode(raw []byte) (Intent, error) {
 	bad := errors.New("invalid gameplay packet")
+	if len(raw) >= 3 && len(raw) <= MaxPacket && raw[0] == 0x92 && raw[1] == game.ActNickname {
+		var size, start int
+		switch {
+		case raw[2] >= 0xa0 && raw[2] <= 0xbf:
+			size, start = int(raw[2]&31), 3
+		case raw[2] == 0xd9 && len(raw) >= 4:
+			size, start = int(raw[3]), 4
+		default:
+			return Intent{}, bad
+		}
+		if size > game.MaxNicknameBytes || len(raw) != start+size || !utf8.Valid(raw[start:]) {
+			return Intent{}, bad
+		}
+		return Intent{Op: game.ActNickname, Nickname: string(raw[start:])}, nil
+	}
 	if len(raw) == 0 || len(raw) > MaxIntent || raw[0] != 0x93 && raw[0] != 0x94 {
 		return Intent{}, bad
 	}
@@ -45,7 +68,9 @@ func Decode(raw []byte) (Intent, error) {
 		}
 		fields[i] = int(value)
 	}
-	if _, err := dec.PeekCode(); err != io.EOF || fields[0] < game.ActMove || fields[0] > game.ActTravelPlayer {
+	if _, err := dec.PeekCode(); err != io.EOF || fields[0] < game.ActMove ||
+		fields[0] > game.ActResetNickname || fields[0] == game.ActNickname ||
+		fields[0] == game.ActResetNickname && (fields[1] != 0 || fields[2] != 0) {
 		return Intent{}, bad
 	}
 	i := Intent{Op: fields[0], Arg: fields[1], Turn: fields[2]}
@@ -82,7 +107,13 @@ const (
 	DuelDetail
 	PlayerDirectory
 	GameplayStreak
+	TrainerName
 )
+
+type NameChange struct {
+	ID   int64
+	Name string
+}
 
 // PageQuery asks for one page of duel history. It travels in an intent's Turn as
 // Page<<8 | Size<<2 | Option, where Option is a rival order or a result filter.
@@ -206,4 +237,5 @@ type Message struct {
 	Detail    *game.DuelDetail   `msgpack:",omitempty"`
 	Directory *DirectoryPage     `msgpack:",omitempty"`
 	Streak    *game.StreakStatus `msgpack:",omitempty"`
+	Name      *NameChange        `msgpack:",omitempty"`
 }
