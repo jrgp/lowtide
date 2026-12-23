@@ -17,7 +17,13 @@ Settings → Account → Artwork credits.
   `CREDITS-*.txt`. `upstream/SHA256SUMS` records their checksums.
 - `upstream/ulpc/`: the Universal LPC character layers Lowtide composites, their palettes and
   `credits.json` (per-layer authors, licenses and links from the generator's sheet definitions).
-- `characters.json`: each character's layers and colours. Index = NPC `Look`; riders use 0–5.
+- `characters.json`: each character's layers and colours, plus the idle sheet for each layer that
+  has one. Index = NPC `Look`; riders use 0–5. Each town's nurse, clerk and guide has their
+  own look but shares a role cue: nurses wear a white buttoned shirt with pink skirt or
+  trousers, clerks navy overalls and guides a maroon cardigan.
+- Character sheets are 640×256: the nine-frame walk cycle for each facing, then a breathing
+  frame. It is frame 1 of the generator's idle animation when that matches the standing pose,
+  otherwise the upper body lifted by one pixel.
 - `../internal/game/appearances.json`: stable rider look IDs and catalog recipes. New
   variants reuse the already attributed layers and palettes from `characters.json`.
 - `manifest.json`: the attribution manifest for tile and object packs.

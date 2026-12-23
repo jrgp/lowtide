@@ -128,7 +128,7 @@
     "url": "https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator",
     "credits": "ulpc/credits.json",
     "used_for": "person-*.png, look-*.png",
-    "modifications": "Recoloured layers with the generator's own palettes and composited the walk-cycle rows into one sheet per character (art/characters.json lists each character's layers)."
+    "modifications": "Recoloured layers with the generator's own palettes and composited the walk-cycle rows into one sheet per character, adding a breathing frame from the idle animation, or, where a layer has no matching idle frame, by lifting the upper body one pixel (art/characters.json lists each character's layers)."
   },
   "fonts": "The sign lettering on buildings uses Silkscreen (SIL Open Font License), which also ships with the game interface; see internal/client/fonts."
 }

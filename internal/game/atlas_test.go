@@ -55,7 +55,7 @@ func TestLocalAtlasFollowsTileAndNPCChanges(t *testing.T) {
 	m.NPCs[0].X, m.NPCs[0].Y = 9, 13
 	m.Tiles[3*m.W+3] = Door
 	landmarks := a.Landmarks(m)
-	assert.Contains(t, landmarks, Landmark{9.5, 13.5, MarkHeal, "Nurse Jo", "Restores your party for free."})
+	assert.Contains(t, landmarks, Landmark{9.5, 13.5, MarkHeal, "Nurse Coral", "Restores your party for free."})
 	assert.Contains(t, landmarks, Landmark{25.5, 9.5, MarkGym, "Water Gym", "Leads to Water Gym."})
 	assert.Contains(t, landmarks, Landmark{.5, 12, MarkExit, "Sawgrass", "Leads to Sawgrass."})
 	assert.Contains(t, landmarks, Landmark{3.5, 3.5, MarkDoor, "Entrance", "Building entrance."})

@@ -29,6 +29,11 @@ def data():
     return manifest, layers, people, by_file
 
 
+def files(character):
+    """Every upstream sheet a character uses: each layer's walk cycle, then its idle frames."""
+    return [l[k] for l in character["layers"] for k in ("file", "idle") if k in l]
+
+
 def attribution(p):
     return f'"{p["title"]}" by {p["authors"]}. Licensed under {p["selected"]}. {p["url"]}'
 
@@ -65,9 +70,9 @@ def markdown():
             "Every layer keeps its own authors and license; the selected license is the most permissive non-GPL option offered, and art also offered under GPL uses its Creative Commons option.", ""]
     for ch in people["characters"]:
         out += [f"### {ch['sheet']}: {ch['name']}", "", "| Layer | Authors | Selected license (offered) | Sources |", "|---|---|---|---|"]
-        for l in ch["layers"]:
-            row = by_file[l["file"]]
-            out.append(f"| `{l['file']}` | {', '.join(row['authors'])} | {row['selected']} ({', '.join(row['licenses'])}) | "
+        for f in files(ch):
+            row = by_file[f]
+            out.append(f"| `{f}` | {', '.join(row['authors'])} | {row['selected']} ({', '.join(row['licenses'])}) | "
                        + " ".join(f"<{u}>" for u in row["urls"]) + " |")
         out.append("")
     out += ["## Fonts", "", manifest["fonts"], ""]
@@ -95,10 +100,10 @@ def page():
     chars = []
     for ch in people["characters"]:
         rows = []
-        for l in ch["layers"]:
-            row = by_file[l["file"]]
+        for f in files(ch):
+            row = by_file[f]
             links = " ".join(f'<a href="{e(u)}"{NEW_TAB}>[{n + 1}]</a>' for n, u in enumerate(row["urls"]))
-            rows.append(f"<li><code>{e(l['file'])}</code>: {e(', '.join(row['authors']))}. {lic(row['selected'])} {links}</li>")
+            rows.append(f"<li><code>{e(f)}</code>: {e(', '.join(row['authors']))}. {lic(row['selected'])} {links}</li>")
         chars.append(f"<details><summary>{e(ch['name'])} ({e(ch['sheet'])})</summary><ul>{''.join(rows)}</ul></details>")
     c = manifest["characters"]
     return f"""<!doctype html>

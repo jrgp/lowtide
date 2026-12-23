@@ -72,9 +72,9 @@ var doorways = []doorway{
 var World = buildWorld([]Map{
 	0: {Name: "Del Mar", Subtitle: "The coast is clear", Region: &RegionPoint{112, 184}, Landing: &RegionPoint{6, 12},
 		NPCs: []NPC{
-			{7, 10, 6, "Nurse Jo", "heal", "Your party and moves are fully restored."},
-			{14, 10, 7, "Clerk Sol", "shop", "Grab supplies before you hit the road."},
-			{19, 10, 8, "Local", "guide", "Welcome! Sunline follows the coast west to Carmel, Overseas Road heads east to Key Largo and Orange Grove runs north to Palmetto. Step into tall grass to find wild monsters."},
+			{7, 10, 6, "Nurse Jo", "heal", "First stop on the coast? Your party and moves are fully restored."},
+			{14, 10, 7, "Clerk Sol", "shop", "Grab supplies before you hit the road. Snares on the left, tonics on the right."},
+			{19, 10, 8, "Old Gus", "guide", "Welcome to Del Mar, rider! Sunline follows the coast west to Carmel, Overseas Road heads east to Key Largo and Orange Grove runs north to Palmetto. Step into tall grass to find wild monsters."},
 		},
 		layout: `
 ####################==##########
@@ -134,9 +134,9 @@ var World = buildWorld([]Map{
 `},
 	2: {Name: "Key Largo", Subtitle: "Harbor of the Water Gym", Theme: 2, Region: &RegionPoint{186, 132}, Landing: &RegionPoint{16, 12},
 		NPCs: []NPC{
-			{7, 10, 6, "Nurse Jo", "heal", "Your party and moves are fully restored."},
-			{14, 10, 7, "Clerk Sol", "shop", "Grab supplies before you hit the road."},
-			{19, 10, 8, "Local", "guide", "The gym entrance is uphill, beneath the far-right roof."},
+			{7, 10, 22, "Nurse Coral", "heal", "Salt spray is rough on a team. Your party and moves are fully restored."},
+			{14, 10, 23, "Clerk Marlin", "shop", "Fresh off the boat! Stock up before the Water Gym."},
+			{19, 10, 24, "Skipper Wade", "guide", "Ahoy! The gym entrance is uphill, beneath the far-right roof."},
 		},
 		layout: `
 ####################==##########
@@ -196,9 +196,9 @@ var World = buildWorld([]Map{
 `},
 	4: {Name: "Palmetto", Subtitle: "Home of the Grass Gym", Theme: 4, Region: &RegionPoint{112, 132}, Landing: &RegionPoint{16, 12},
 		NPCs: []NPC{
-			{7, 10, 6, "Nurse Jo", "heal", "Your party and moves are fully restored."},
-			{14, 10, 7, "Clerk Sol", "shop", "Grab supplies before you hit the road."},
-			{19, 10, 8, "Local", "guide", "The gym entrance is uphill, beneath the far-right roof."},
+			{7, 10, 25, "Nurse Fern", "heal", "Grass stains and scrapes, all patched up. Your party and moves are fully restored."},
+			{14, 10, 26, "Clerk Basil", "shop", "Pick up a few snares; the grass around here is full of surprises."},
+			{19, 10, 27, "Grower Ivy", "guide", "Mind the orchard rows on your way. The gym entrance is uphill, beneath the far-right roof."},
 		},
 		layout: `
 ####################==##########
@@ -266,9 +266,9 @@ var World = buildWorld([]Map{
 `},
 	6: {Name: "Mesa Vista", Subtitle: "Home of the Fire Gym", Theme: 6, Region: &RegionPoint{38, 72}, Landing: &RegionPoint{16, 12},
 		NPCs: []NPC{
-			{7, 10, 6, "Nurse Jo", "heal", "Your party and moves are fully restored."},
-			{14, 10, 7, "Clerk Sol", "shop", "Grab supplies before you hit the road."},
-			{19, 10, 8, "Local", "guide", "The gym entrance is uphill, beneath the far-right roof."},
+			{7, 10, 28, "Nurse Rosa", "heal", "Drink some water; the mesa sun is no joke. Your party and moves are fully restored."},
+			{14, 10, 29, "Clerk Tomas", "shop", "Tonics keep cool in the shade back here. Take what you need."},
+			{19, 10, 30, "Prospector Jay", "guide", "Struck it lucky yet? The gym entrance is uphill, beneath the far-right roof."},
 		},
 		layout: `
 ################################
@@ -364,9 +364,9 @@ var World = buildWorld([]Map{
 `},
 	10: {Name: "Carmel", Subtitle: "Cypress, cottages and white sand", Theme: 7, Region: &RegionPoint{38, 132}, Landing: &RegionPoint{16, 12},
 		NPCs: []NPC{
-			{7, 10, 6, "Nurse Jo", "heal", "Your party and moves are fully restored."},
-			{14, 10, 7, "Clerk Sol", "shop", "Grab supplies before you hit the road."},
-			{19, 10, 8, "Local", "guide", "Sunline's beach is just south. Mission Road winds east to Palmetto and Red Grade climbs north to Mesa Vista."},
+			{7, 10, 31, "Nurse Pearl", "heal", "Rest a while and listen to the cypress. Your party and moves are fully restored."},
+			{14, 10, 32, "Clerk Otto", "shop", "Everything a rider needs, sorted the same way since I opened."},
+			{19, 10, 33, "Painter Lark", "guide", "The light here is perfect for painting. Sunline's beach is just south. Mission Road winds east to Palmetto and Red Grade climbs north to Mesa Vista."},
 			{17, 19, 15, "Mica", "trainer", "The cliffs make a great place to practice. Show me your best."},
 		},
 		layout: `
@@ -397,9 +397,9 @@ var World = buildWorld([]Map{
 `},
 	11: {Name: "Sierra Vista", Subtitle: "Foothill town beneath the Flying Gym", Theme: 5, Backdrop: 3, Region: &RegionPoint{112, 72}, Landing: &RegionPoint{16, 12},
 		NPCs: []NPC{
-			{7, 10, 6, "Nurse Jo", "heal", "Your party and moves are fully restored."},
-			{14, 10, 7, "Clerk Sol", "shop", "Grab supplies before you hit the road."},
-			{19, 10, 8, "Local", "guide", "Every road meets here: Alpine Pass climbs north to Tahoe, Ridge Trail drops south to Palmetto and the Old Spanish Trail heads east."},
+			{7, 10, 34, "Nurse Sage", "heal", "Foothill trails wear a team down. Your party and moves are fully restored."},
+			{14, 10, 35, "Clerk Reyes", "shop", "Heading up the pass? Pack extra tonics; the cold bites."},
+			{19, 10, 36, "Hiker Quinn", "guide", "Lace up those boots. Every road meets here: Alpine Pass climbs north to Tahoe, Ridge Trail drops south to Palmetto and the Old Spanish Trail heads east."},
 			{17, 18, 16, "Quarry Hand", "trainer", "The foothills are rough on boots. Let's see how your team handles them."},
 		},
 		layout: `
@@ -430,9 +430,9 @@ var World = buildWorld([]Map{
 `},
 	12: {Name: "St. Augustine", Subtitle: "Marshes and the old coastal stone fort", Theme: 3, Backdrop: 2, Region: &RegionPoint{186, 72}, Landing: &RegionPoint{16, 12},
 		NPCs: []NPC{
-			{7, 10, 6, "Nurse Jo", "heal", "Your party and moves are fully restored."},
-			{14, 10, 7, "Clerk Sol", "shop", "Grab supplies before you hit the road."},
-			{19, 10, 8, "Local", "guide", "The old stone fort is open to explore; its Poison Gym lies beyond the courtyard. Cypress Trail heads south through the swamp to Key Largo."},
+			{7, 10, 37, "Nurse Marisol", "heal", "Marsh air is heavy; sit and rest. Your party and moves are fully restored."},
+			{14, 10, 38, "Clerk Pedro", "shop", "Snares and tonics, as dependable as the fort's old walls."},
+			{19, 10, 39, "Historian Hale", "guide", "This town is older than any map you carry. The old stone fort is open to explore; its Poison Gym lies beyond the courtyard. Cypress Trail heads south through the swamp to Key Largo."},
 			{17, 18, 17, "Marsh Keeper", "trainer", "The fort's old stones keep the marsh air damp. Ready for a match?"},
 		},
 		layout: `
@@ -463,9 +463,9 @@ var World = buildWorld([]Map{
 `},
 	13: {Name: "Tahoe", Subtitle: "Alpine lake, snow country and the high pines", Theme: 8, Backdrop: 3, Region: &RegionPoint{112, 20}, Landing: &RegionPoint{16, 12},
 		NPCs: []NPC{
-			{7, 10, 6, "Nurse Jo", "heal", "Your party and moves are fully restored."},
-			{14, 10, 7, "Clerk Sol", "shop", "Grab supplies before you hit the road."},
-			{19, 10, 8, "Local", "guide", "That's the lake. Alpine Pass is the only road down the mountain."},
+			{7, 10, 40, "Nurse Linnea", "heal", "Warm up by the stove. Your party and moves are fully restored."},
+			{14, 10, 41, "Clerk Bjorn", "shop", "Last shop before the snow. Stock up, friend."},
+			{19, 10, 42, "Ranger Tess", "guide", "Stay on marked trails up here. That's the lake. Alpine Pass is the only road down the mountain."},
 			{17, 18, 14, "Lift Operator", "trainer", "Fresh tracks, cold air, and a friendly challenge?"},
 		},
 		layout: `
@@ -717,7 +717,7 @@ var World = buildWorld([]Map{
 `},
 	21: {Name: "Lantern Cove", Subtitle: "A hidden beach below the causeway", Theme: 1, Backdrop: 1, Region: &RegionPoint{206, 190}, Landing: &RegionPoint{12, 8},
 		NPCs: []NPC{
-			{16, 10, 8, "Beachcomber Wren", "guide", "Hardly anyone finds this cove. Wild monsters hide in the beach grass."},
+			{16, 10, 43, "Beachcomber Wren", "guide", "Hardly anyone finds this cove. Wild monsters hide in the beach grass."},
 		},
 		layout: `
 ###########==###########

@@ -52,6 +52,8 @@ climb north from each of them, up **Red Grade** to **Mesa Vista**, through the h
 **Sierra Vista** and through the swamp to **St. Augustine**. **Alpine Pass** climbs on to
 **Tahoe**. Paths loop back on each other, and a few quiet corners are off the main road.
 Towns have a nurse who heals your party for free and a shop that sells snares and tonics.
+Every town's nurse, clerk and local guide is someone different, from Nurse Coral by the
+Key Largo docks to Ranger Tess up at Tahoe.
 Key Largo, Palmetto and Mesa Vista keep their Water, Grass and Fire gyms. Carmel's electric
 gym sits among its cypress-lined beach cottages; Sierra Vista's Flying Gym is a highland
 aerie; St. Augustine's Poison Gym is inside the Castillo-inspired stone fort; and the

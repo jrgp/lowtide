@@ -1,6 +1,9 @@
 package game
 
 import (
+	"encoding/json"
+	"os"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -181,4 +184,51 @@ func TestRelocateMovesSavedPositionsOntoTheCurrentLayout(t *testing.T) {
 
 func abs(n int) int {
 	return max(n, -n)
+}
+
+func TestTownStaffHaveDistinctIdentitiesAndRoleCues(t *testing.T) {
+	raw, err := os.ReadFile("../../art/characters.json")
+	require.NoError(t, err)
+	var art struct {
+		Characters []struct {
+			Name   string
+			Layers []struct{ File, Color string }
+		}
+	}
+	require.NoError(t, json.Unmarshal(raw, &art))
+	worn := func(look int, file, color string) bool {
+		for _, l := range art.Characters[look].Layers {
+			if strings.Contains(l.File, file) && (color == "" || l.Color == color) {
+				return true
+			}
+		}
+		return false
+	}
+	cues := map[string]func(int) bool{
+		"heal": func(look int) bool {
+			return worn(look, "longsleeve2_buttoned", "white") && (worn(look, "skirt", "pink") || worn(look, "legs/pants", "pink"))
+		},
+		"shop":  func(look int) bool { return worn(look, "aprons/overalls", "") },
+		"guide": func(look int) bool { return worn(look, "shortsleeve_cardigan", "maroon") },
+	}
+	names, looks := map[string]bool{}, map[int]bool{}
+	towns := map[string]int{}
+	for id, m := range World {
+		for _, n := range m.NPCs {
+			if n.Role != "heal" && n.Role != "shop" && n.Role != "guide" {
+				continue
+			}
+			towns[n.Role]++
+			assert.False(t, names[n.Name], "%s repeats in %s", n.Name, m.Name)
+			assert.False(t, looks[n.Look], "%s reuses look %d", n.Name, n.Look)
+			names[n.Name], looks[n.Look] = true, true
+			require.Less(t, n.Look, len(art.Characters), n.Name)
+			assert.True(t, cues[n.Role](n.Look), "%s (map %d) wears the %s uniform", n.Name, id, n.Role)
+			if n.Role == "heal" {
+				assert.Contains(t, n.Text, "fully restored", n.Name)
+			}
+		}
+	}
+	assert.GreaterOrEqual(t, towns["heal"], 8)
+	assert.GreaterOrEqual(t, towns["shop"], 8)
 }

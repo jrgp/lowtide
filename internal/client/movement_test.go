@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"lowtide/internal/game"
 	"lowtide/internal/protocol"
+	"lowtide/internal/scenery"
 )
 
 func TestMovementPredictionReplaysWithoutRestartingWalk(t *testing.T) {
@@ -68,4 +69,43 @@ func TestMovementWaitsAtExitAndBoundsOutstandingSteps(t *testing.T) {
 func pointX(a actor, t time.Time) float64 {
 	x, _ := a.point(t)
 	return x
+}
+
+func TestIdleBreathingAndWalkFrames(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0)
+	var frames [2]map[int]bool
+	for i := range frames {
+		frames[i] = map[int]bool{}
+		for k := range 40 {
+			frames[i][standingFrame(now.Add(time.Duration(k)*breathCycle/40), breathPhase(uint64(i)))] = true
+		}
+	}
+	require.Equal(t, map[int]bool{0: true, scenery.PersonBreath: true}, frames[0], "standing alternates stand and breath only")
+	var apart int
+	for k := range 40 {
+		at := now.Add(time.Duration(k) * breathCycle / 40)
+		if standingFrame(at, breathPhase(7)) != standingFrame(at, breathPhase(8)) {
+			apart++
+		}
+	}
+	require.Positive(t, apart, "neighbouring characters breathe out of step")
+
+	a := actor{Avatar: protocol.Avatar{Pos: game.Pos{X: 4, Y: 4}, Dir: 1}}
+	a = a.retarget(game.Pos{X: 5, Y: 4}, 3, now, game.StepInterval)
+	require.Equal(t, 3, a.Dir, "walking keeps the step's facing")
+	for d := time.Duration(0); d < game.StepInterval; d += game.StepInterval / 8 {
+		f := a.frame(now.Add(d), 0)
+		require.True(t, f >= 1 && f <= 8, "a step shows walk frames, got %d", f)
+	}
+	stop := now.Add(game.StepInterval + time.Second/60)
+	require.Equal(t, 0, a.frame(stop, breathPhase(99)), "stopping returns straight to the standing frame")
+	require.Equal(t, 0, a.frame(stop.Add(breathCycle-breathHold-time.Millisecond), 0))
+	require.Equal(t, scenery.PersonBreath, a.frame(stop.Add(breathCycle-breathHold), 0))
+	turned := a.retarget(a.Pos, 0, stop.Add(time.Second), game.StepInterval)
+	require.Equal(t, 0, turned.Dir, "turning in place changes facing without walking")
+	require.Equal(t, a.frame(stop.Add(time.Second), 0), turned.frame(stop.Add(time.Second), 0))
+	stand, breath := scenery.PersonFrame("s", 0, 0, 2, 0), scenery.PersonFrame("s", 0, 0, 2, scenery.PersonBreath)
+	require.Equal(t, stand.Src.Min.Y, breath.Src.Min.Y, "breathing keeps the facing row")
+	require.Equal(t, stand.Src.Size(), breath.Src.Size())
+	require.Equal(t, stand.X, breath.X, "breathing never shifts the character's footing")
 }

@@ -203,7 +203,8 @@ func TestDefeatReturnsToLastNurse(t *testing.T) {
 	p.Dir = 3
 	result, err := p.Act(ActTalk, 0, 0, now)
 	require.NoError(t, err)
-	require.Equal(t, "Your party and moves are fully restored.", result.Text)
+	require.Equal(t, World[2].NPCs[0].Text, result.Text)
+	require.Contains(t, result.Text, "Your party and moves are fully restored.")
 
 	p.Enter(Pos{Map: 3, X: 1, Y: 12})
 	p.Dir = 2
@@ -217,7 +218,7 @@ func TestDefeatReturnsToLastNurse(t *testing.T) {
 	assert.Equal(t, OutcomeDefeat, result.Outcome)
 	assert.Equal(t, nurse, p.Pos)
 	assert.Equal(t, 3, p.Dir, "facing the nurse")
-	assert.Equal(t, "Nurse Jo healed your party and brought you back to "+World[2].Name+".", result.Text)
+	assert.Equal(t, "Nurse Coral healed your party and brought you back to "+World[2].Name+".", result.Text)
 	assert.Equal(t, p.Party[0].MaxHP(), p.Party[0].HP)
 	_, npc := p.neighbor("heal")
 	assert.NotNil(t, npc, "the nurse is right there")

@@ -89,9 +89,10 @@ difference in the final chance.
   first, or **Store** to transfer it to Storage. Use **Withdraw** in Storage to bring
   one back. **Menu → Collection** tracks seen and caught species and reveals
   habitats for the ones you've caught.
-- Talk to a **nurse** in town to restore HP and PP for free. A **Tonic** restores
-  30 HP, up to max HP, to an injured, conscious monster. Use it from **Party** or
-  on your active monster from the battle **Bag**. If the whole team faints, you
+- Talk to a **nurse** in town (look for the white shirt and pink uniform) to
+  restore HP and PP for free. A **Tonic** restores 30 HP, up to max HP, to an
+  injured, conscious monster. Use it from **Party** or on your active monster
+  from the battle **Bag**. If the whole team faints, you
   return to your last healing point, healed.
 - Knocking out foes earns XP. The active monster and conscious teammates that
   helped damage the foe can share it. Monsters level up to 50. When all four

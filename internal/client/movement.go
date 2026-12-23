@@ -5,6 +5,7 @@ import (
 
 	"lowtide/internal/game"
 	"lowtide/internal/protocol"
+	"lowtide/internal/scenery"
 )
 
 const moveWindow = 4
@@ -32,6 +33,45 @@ func (a actor) retarget(p game.Pos, dir int, at time.Time, duration time.Duratio
 	x, y := a.point(at)
 	a.Pos, a.Dir, a.fromX, a.fromY, a.start, a.duration = p, dir, x, y, at, duration
 	return a
+}
+
+// Characters standing still breathe: the standing frame holds, then the sheet's breathing
+// frame shows for breathHold of every breathCycle.
+const (
+	breathCycle = 2600 * time.Millisecond
+	breathHold  = 1000 * time.Millisecond
+)
+
+// breathPhase spreads characters' breathing across the cycle so a crowd never breathes in step.
+func breathPhase(key uint64) time.Duration {
+	return time.Duration(key * 2654435761 % uint64(breathCycle))
+}
+
+// idleFrame is the frame for a character that has stood still for elapsed.
+func idleFrame(elapsed time.Duration) int {
+	if elapsed%breathCycle >= breathCycle-breathHold {
+		return scenery.PersonBreath
+	}
+	return 0
+}
+
+// standingFrame is the frame at now for a character that has never moved.
+func standingFrame(now time.Time, phase time.Duration) int {
+	return idleFrame(time.Duration(now.UnixNano()) + phase)
+}
+
+// frame is a's sheet column at now: a step plays half of the eight-frame LPC walk cycle,
+// alternating feet. Standing still, a breathes, starting from the standing frame when a step
+// ends; phase offsets characters that have not moved.
+func (a actor) frame(now time.Time, phase time.Duration) int {
+	if a.duration == 0 {
+		return standingFrame(now, phase)
+	}
+	d := now.Sub(a.start)
+	if end := a.duration + time.Second/60; d >= end {
+		return idleFrame(d - end)
+	}
+	return 1 + 4*((a.Pos.X+a.Pos.Y)%2) + min(3, int(max(0, d)*4/a.duration))
 }
 
 type predictedStep struct {

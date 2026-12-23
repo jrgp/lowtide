@@ -7,7 +7,7 @@ This runs once during development, not during ordinary builds:
     python3 tools/assetgen/vendor_ulpc.py ulpc
 
 It resolves each character recipe through the generator's sheet definitions, checks out only
-the walk-cycle sheets it needs, copies them with their palettes and credits, and writes
+the walk-cycle and idle sheets it needs, copies them with their palettes and credits, and writes
 art/characters.json for tools/assetgen/generate.py.
 """
 import json
@@ -48,7 +48,7 @@ CHARACTERS = [
                                       ("torso/shirts/shortsleeve/torso_clothes_shortsleeve_polo.json", "sky"),
                                       ("torso/aprons/torso_aprons_overalls.json", "navy"), ("legs/pants/legs_pants.json", "charcoal"),
                                       ("feet/shoes/feet_shoes_basic.json", "black")]),
-    ("Local", "male", "taupe", [("head/heads/human/heads_human_male_elderly.json", "taupe", "gray"), ("hair/bald/hair_balding.json", "gray"),
+    ("Old Gus", "male", "taupe", [("head/heads/human/heads_human_male_elderly.json", "taupe", "gray"), ("hair/bald/hair_balding.json", "gray"),
                                  ("torso/shirts/shortsleeve/torso_clothes_shortsleeve_cardigan.json", "maroon"),
                                  ("legs/pants/legs_pants.json", "tan"), ("feet/shoes/feet_shoes_basic.json", "brown"),
                                  ("headwear/accessories/glasses/facial_glasses.json", "brown")]),
@@ -85,6 +85,124 @@ CHARACTERS = [
                                      ("torso/shirts/shortsleeve/torso_clothes_tshirt.json", "black"),
                                      ("torso/vest/torso_clothes_vest.json", "red"), ("legs/pants/legs_pants.json", "charcoal"),
                                      ("feet/shoes/feet_shoes_basic.json", "black")]),
+    ("Carmel Gym Leader", "female", "light", [("head/heads/human/heads_human_female.json", "light", "green"), ("hair/bob/hair_bob.json", "red"),
+                                               ("torso/shirts/shortsleeve/torso_clothes_tshirt.json", "yellow"),
+                                               ("legs/shorts/legs_shorts.json", "navy"), ("feet/shoes/feet_shoes_basic.json", "tan")]),
+    ("Sierra Vista Gym Leader", "male", "brown", [("head/heads/human/heads_human_male.json", "brown", "brown"),
+                                                  ("hair/short/hair_parted.json", "dark_brown"),
+                                                  ("torso/shirts/longsleeve/torso_clothes_longsleeve2_buttoned.json", "orange"),
+                                                  ("legs/pants/legs_pants.json", "tan"), ("feet/shoes/feet_shoes_basic.json", "brown"),
+                                                  ("headwear/coverings/bandana/hat_bandana.json", "red")]),
+    ("St. Augustine Gym Leader", "female", "olive", [("head/heads/human/heads_human_female.json", "olive", "brown"),
+                                                     ("hair/braids/hair_braid.json", "black"),
+                                                     ("torso/shirts/longsleeve/torso_clothes_longsleeve2.json", "green"),
+                                                     ("legs/pants/legs_pants.json", "purple"), ("feet/shoes/feet_shoes_basic.json", "black"),
+                                                     ("headwear/accessories/glasses/facial_glasses.json", "brown")]),
+    ("Tahoe Gym Leader", "male", "light", [("head/heads/human/heads_human_male.json", "light", "blue"), ("hair/short/hair_plain.json", "black"),
+                                           ("torso/shirts/longsleeve/torso_clothes_longsleeve2_buttoned.json", "white"),
+                                           ("legs/pants/legs_pants.json", "blue"), ("feet/shoes/feet_shoes_basic.json", "black")]),
+    # Town staff share role cues: nurses wear the clinic's white buttoned shirt with pink below,
+    # clerks a navy shop apron and guides a maroon cardigan.
+    ("Nurse Coral", "female", "brown", [("head/heads/human/heads_human_female.json", "brown", "brown"),
+                                        ("hair/afro/hair_dreadlocks_short.json", "black"),
+                                        ("torso/shirts/longsleeve/torso_clothes_longsleeve2_buttoned.json", "white"),
+                                        ("legs/skirts/legs_skirt_straight.json", "pink"), ("feet/shoes/feet_shoes_basic.json", "white")]),
+    ("Clerk Marlin", "male", "black", [("head/heads/human/heads_human_male.json", "black", "brown"),
+                                       ("hair/afro/hair_cornrows.json", "black"),
+                                       ("torso/shirts/shortsleeve/torso_clothes_tshirt.json", "teal"),
+                                       ("torso/aprons/torso_aprons_overalls.json", "navy"), ("legs/pants/legs_pants.json", "charcoal"),
+                                       ("feet/shoes/feet_shoes_basic.json", "black")]),
+    ("Skipper Wade", "male", "taupe", [("head/heads/human/heads_human_male.json", "taupe", "blue"), ("hair/bald/hair_buzzcut.json", "gray"),
+                                       ("hair/beards/beards_beard.json", "gray"),
+                                       ("torso/shirts/shortsleeve/torso_clothes_shortsleeve_cardigan.json", "maroon"),
+                                       ("legs/shorts/legs_shorts.json", "navy"), ("feet/feet_sandals.json", "brown")]),
+    ("Nurse Fern", "male", "olive", [("head/heads/human/heads_human_male.json", "olive", "green"),
+                                     ("hair/short/hair_parted.json", "dark_brown"),
+                                     ("torso/shirts/longsleeve/torso_clothes_longsleeve2_buttoned.json", "white"),
+                                     ("legs/pants/legs_pants.json", "pink"), ("feet/shoes/feet_shoes_basic.json", "white")]),
+    ("Clerk Basil", "male", "light", [("head/heads/human/heads_human_male.json", "light", "green"), ("hair/short/hair_mop.json", "ginger"),
+                                      ("torso/shirts/longsleeve/torso_clothes_longsleeve2_buttoned.json", "forest"),
+                                      ("torso/aprons/torso_aprons_overalls.json", "navy"), ("legs/pants/legs_pants.json", "tan"),
+                                      ("feet/shoes/feet_shoes_basic.json", "black")]),
+    ("Grower Ivy", "female", "olive", [("head/heads/human/heads_human_female.json", "olive", "green"),
+                                       ("hair/pigtails/hair_pigtails.json", "chestnut"),
+                                       ("torso/shirts/shortsleeve/torso_clothes_shortsleeve_cardigan.json", "maroon"),
+                                       ("legs/pants/legs_pants.json", "forest"), ("feet/shoes/feet_shoes_basic.json", "brown"),
+                                       ("headwear/coverings/bandana/hat_bandana.json", "yellow")]),
+    ("Nurse Rosa", "female", "amber", [("head/heads/human/heads_human_female.json", "amber", "brown"),
+                                       ("hair/braids/hair_braid.json", "black"),
+                                       ("torso/shirts/longsleeve/torso_clothes_longsleeve2_buttoned.json", "white"),
+                                       ("legs/skirts/legs_skirt_straight.json", "pink"), ("feet/shoes/feet_shoes_basic.json", "white")]),
+    ("Clerk Tomas", "male", "amber", [("head/heads/human/heads_human_male.json", "amber", "brown"), ("hair/short/hair_swoop.json", "black"),
+                                      ("hair/mustaches/beards_mustache.json", "black"),
+                                      ("torso/shirts/shortsleeve/torso_clothes_shortsleeve_polo.json", "red"),
+                                      ("torso/aprons/torso_aprons_overalls.json", "navy"), ("legs/pants/legs_pants.json", "brown"),
+                                      ("feet/shoes/feet_shoes_basic.json", "black")]),
+    ("Prospector Jay", "male", "bronze", [("head/heads/human/heads_human_male_elderly.json", "bronze", "gray"),
+                                          ("hair/bald/hair_balding.json", "white"), ("hair/mustaches/beards_walrus.json", "white"),
+                                          ("torso/shirts/shortsleeve/torso_clothes_shortsleeve_cardigan.json", "maroon"),
+                                          ("legs/pants/legs_pants.json", "brown"), ("feet/shoes/feet_shoes_basic.json", "brown"),
+                                          ("headwear/coverings/bandana/hat_bandana.json", "red")]),
+    ("Nurse Pearl", "female", "light", [("head/heads/human/heads_human_female.json", "light", "blue"),
+                                        ("hair/short/hair_pixie.json", "platinum"),
+                                        ("torso/shirts/longsleeve/torso_clothes_longsleeve2_buttoned.json", "white"),
+                                        ("legs/skirts/legs_skirt_straight.json", "pink"), ("feet/shoes/feet_shoes_basic.json", "white")]),
+    ("Clerk Otto", "male", "light", [("head/heads/human/heads_human_male.json", "light", "blue"), ("hair/bald/hair_balding.json", "white"),
+                                     ("torso/shirts/shortsleeve/torso_clothes_tshirt.json", "slate"),
+                                     ("torso/aprons/torso_aprons_overalls.json", "navy"), ("legs/pants/legs_pants.json", "gray"),
+                                     ("feet/shoes/feet_shoes_basic.json", "black"),
+                                     ("headwear/accessories/glasses/facial_glasses.json", "brown")]),
+    ("Painter Lark", "female", "light", [("head/heads/human/heads_human_female.json", "light", "blue"),
+                                         ("hair/curly/hair_curly_long.json", "redhead"),
+                                         ("torso/shirts/shortsleeve/torso_clothes_shortsleeve_cardigan.json", "maroon"),
+                                         ("legs/skirts/legs_skirts_plain.json", "lavender"),
+                                         ("feet/shoes/feet_shoes_basic.json", "black")]),
+    ("Nurse Sage", "male", "taupe", [("head/heads/human/heads_human_male.json", "taupe", "brown"),
+                                     ("hair/curly/hair_curly_short.json", "chestnut"), ("hair/beards/beards_trimmed.json", "chestnut"),
+                                     ("torso/shirts/longsleeve/torso_clothes_longsleeve2_buttoned.json", "white"),
+                                     ("legs/pants/legs_pants.json", "pink"), ("feet/shoes/feet_shoes_basic.json", "white")]),
+    ("Clerk Reyes", "female", "olive", [("head/heads/human/heads_human_female.json", "olive", "brown"),
+                                        ("hair/braids/hair_ponytail.json", "black"),
+                                        ("torso/shirts/shortsleeve/torso_clothes_tshirt.json", "yellow"),
+                                        ("torso/aprons/torso_aprons_overalls.json", "navy"), ("legs/pants/legs_pants.json", "charcoal"),
+                                        ("feet/shoes/feet_shoes_basic.json", "black")]),
+    ("Hiker Quinn", "male", "brown", [("head/heads/human/heads_human_male.json", "brown", "brown"),
+                                      ("hair/afro/hair_flat_top_fade.json", "black"),
+                                      ("torso/shirts/shortsleeve/torso_clothes_shortsleeve_cardigan.json", "maroon"),
+                                      ("legs/shorts/legs_shorts.json", "tan"), ("feet/shoes/feet_shoes_basic.json", "brown"),
+                                      ("headwear/coverings/bandana/hat_bandana.json", "orange")]),
+    ("Nurse Marisol", "female", "bronze", [("head/heads/human/heads_human_female.json", "bronze", "brown"),
+                                           ("hair/braids/hair_high_ponytail.json", "dark_brown"),
+                                           ("torso/shirts/longsleeve/torso_clothes_longsleeve2_buttoned.json", "white"),
+                                           ("legs/skirts/legs_skirt_straight.json", "pink"),
+                                           ("feet/shoes/feet_shoes_basic.json", "white")]),
+    ("Clerk Pedro", "male", "brown", [("head/heads/human/heads_human_male.json", "brown", "brown"),
+                                      ("hair/bald/hair_high_and_tight.json", "black"), ("hair/beards/beards_5oclock_shadow.json", "black"),
+                                      ("torso/shirts/shortsleeve/torso_clothes_shortsleeve_polo.json", "white"),
+                                      ("torso/aprons/torso_aprons_overalls.json", "navy"), ("legs/pants/legs_pants.json", "navy"),
+                                      ("feet/shoes/feet_shoes_basic.json", "black")]),
+    ("Historian Hale", "female", "black", [("head/heads/human/heads_human_female.json", "black", "brown"),
+                                           ("hair/braids/hair_topknot_short.json", "gray"),
+                                           ("torso/shirts/shortsleeve/torso_clothes_shortsleeve_cardigan.json", "maroon"),
+                                           ("legs/pants/legs_pants.json", "charcoal"), ("feet/shoes/feet_shoes_basic.json", "black"),
+                                           ("headwear/accessories/glasses/facial_glasses.json", "brown")]),
+    ("Nurse Linnea", "female", "light", [("head/heads/human/heads_human_female.json", "light", "green"),
+                                         ("hair/long/hair_loose.json", "blonde"),
+                                         ("torso/shirts/longsleeve/torso_clothes_longsleeve2_buttoned.json", "white"),
+                                         ("legs/skirts/legs_skirt_straight.json", "pink"), ("feet/shoes/feet_shoes_basic.json", "white")]),
+    ("Clerk Bjorn", "male", "light", [("head/heads/human/heads_human_male.json", "light", "blue"), ("hair/long/hair_long.json", "sandy"),
+                                      ("hair/beards/beards_beard.json", "sandy"),
+                                      ("torso/shirts/longsleeve/torso_clothes_longsleeve2_buttoned.json", "red"),
+                                      ("torso/aprons/torso_aprons_overalls.json", "navy"), ("legs/pants/legs_pants.json", "charcoal"),
+                                      ("feet/shoes/feet_shoes_basic.json", "black")]),
+    ("Ranger Tess", "female", "amber", [("head/heads/human/heads_human_female.json", "amber", "green"),
+                                        ("hair/long/hair_long_straight.json", "black"),
+                                        ("torso/shirts/shortsleeve/torso_clothes_shortsleeve_cardigan.json", "maroon"),
+                                        ("legs/pants/legs_pants.json", "forest"), ("feet/shoes/feet_shoes_basic.json", "brown")]),
+    ("Beachcomber Wren", "female", "taupe", [("head/heads/human/heads_human_female.json", "taupe", "blue"),
+                                             ("hair/long/hair_wavy.json", "sandy"),
+                                             ("torso/shirts/shortsleeve/torso_clothes_shortsleeve_cardigan.json", "maroon"),
+                                             ("legs/shorts/legs_shorts.json", "sky"), ("feet/shoes/feet_shoes_basic.json", "tan")]),
 ]
 MATERIAL_BASE = {"cloth": "white", "hair": "orange", "body": "light", "eye": "blue"}
 # Allowed licenses, most permissive first; GPL-only layers are rejected.
@@ -132,6 +250,10 @@ def main():
                 layer = {"file": file, "z": d[key]["zPos"]}
             if "spritesheets/" + file not in tree:
                 raise SystemExit(f"missing {file} for {defn}")
+            # The idle sheet's second frame is the character's breath; a few layers have none.
+            idle = file.replace("/walk.png", "/idle.png").replace("/walk/", "/idle/")
+            if "spritesheets/" + idle in tree:
+                layer["idle"] = idle
             out.append(layer)
         return out
 
@@ -144,6 +266,8 @@ def main():
         chars.append({"name": name, "layers": ls})
         for l in ls:
             used[l["file"]] = None
+            if "idle" in l:
+                used[l["idle"]] = None
     files = ["spritesheets/" + f for f in used]
     git(src, "checkout", "HEAD", "--", *files)
     if OUT.exists():

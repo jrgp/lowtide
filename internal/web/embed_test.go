@@ -3,6 +3,7 @@ package web
 import (
 	"crypto/sha256"
 	"fmt"
+	"image"
 	"image/png"
 	"net/http"
 	"net/http/httptest"
@@ -12,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"lowtide/internal/game"
+	"lowtide/internal/scenery"
 )
 
 func TestMonsterArtwork(t *testing.T) {
@@ -52,7 +54,7 @@ func TestAppearanceArtwork(t *testing.T) {
 		artwork[hash] = true
 		image, err := png.Decode(w.Body)
 		require.NoError(t, err)
-		require.Equal(t, 576, image.Bounds().Dx())
+		require.Equal(t, 640, image.Bounds().Dx())
 		require.Equal(t, 256, image.Bounds().Dy())
 	}
 }
@@ -72,7 +74,7 @@ func TestExpandedGymLeaderArtwork(t *testing.T) {
 		seen[hash] = true
 		image, err := png.Decode(w.Body)
 		require.NoError(t, err)
-		require.Equal(t, 576, image.Bounds().Dx())
+		require.Equal(t, 640, image.Bounds().Dx())
 		require.Equal(t, 256, image.Bounds().Dy())
 	}
 }
@@ -103,4 +105,43 @@ func TestEmbeddedCacheAndCompression(t *testing.T) {
 		assert.Equal(t, tt.want, wasm.Header().Get("Content-Encoding"), "Accept-Encoding %q", tt.header)
 		assert.Equal(t, "application/wasm", wasm.Header().Get("Content-Type"), "Accept-Encoding %q", tt.header)
 	}
+}
+
+func TestPersonSheetsBreatheInPlace(t *testing.T) {
+	h, err := Handler()
+	require.NoError(t, err)
+	for look := 0; ; look++ {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, fmt.Sprintf("/assets/person-%d.png", look), nil))
+		if w.Code == http.StatusNotFound {
+			require.Greater(t, look, 40)
+			return
+		}
+		sheet, err := png.Decode(w.Body)
+		require.NoError(t, err)
+		for row := range 4 {
+			stand, breath := frameAlpha(sheet, 0, row), frameAlpha(sheet, scenery.PersonBreath, row)
+			require.NotEqual(t, stand, breath, "person-%d row %d breathes", look, row)
+			bottom := 63
+			for stand[bottom] == "" {
+				bottom--
+			}
+			for y := bottom - 2; y <= 63; y++ {
+				require.Equal(t, stand[y], breath[y], "person-%d row %d keeps its feet planted", look, row)
+			}
+		}
+	}
+}
+
+// frameAlpha lists the opaque pixels of each line of a 64px character frame.
+func frameAlpha(sheet image.Image, col, row int) [64]string {
+	var lines [64]string
+	for y := range 64 {
+		for x := range 64 {
+			if r, g, b, a := sheet.At(col*64+x, row*64+y).RGBA(); a > 0 {
+				lines[y] += fmt.Sprintf("%d:%x%x%x%x,", x, r, g, b, a)
+			}
+		}
+	}
+	return lines
 }

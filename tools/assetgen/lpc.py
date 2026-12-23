@@ -48,6 +48,32 @@ def recolor(im, pairs):
     return out
 
 
+# Person sheets hold the nine-frame walk cycle in each of four rows (up, left, down, right) and,
+# in a tenth column, a breathing frame that alternates with the standing frame while idle.
+P = 64
+WALK_W = 9 * P
+WAIST = 44
+
+
+def breath(walk, idle, row):
+    """The idle sheet's second frame when its first matches the walk's standing frame.
+
+    LPC's idle stance can differ from the walk's (always when facing away, by more than a stray
+    pixel or two of an arm), and a few layers have no idle sheet; there the upper body is lifted one
+    pixel above the waist instead, so stopping never changes a character's stance.
+    """
+    stand = walk.crop((0, row * P, P, row * P + P))
+    if idle is not None:
+        rest, inhale = (idle.crop((x, row * P, x + P, row * P + P)) for x in (0, P))
+        changed = sum(1 for a, b in zip(pixels(stand), pixels(rest)) if a != b)
+        if changed <= 24:
+            return inhale
+    out = stand.copy()
+    out.paste((0, 0, 0, 0), (0, 0, P, WAIST - 1))
+    out.paste(stand.crop((0, 1, P, WAIST)), (0, 0))
+    return out
+
+
 def characters(save):
     from people import recipes
     data = recipes()
@@ -60,15 +86,21 @@ def characters(save):
 
     sheets = []
     for ch in data["characters"]:
-        out = Image.new("RGBA", (576, 256))
+        out = Image.new("RGBA", (WALK_W + P, 4 * P))
+        idle = Image.new("RGBA", (2 * P, 4 * P))
         for layer in ch["layers"]:
-            im = sheet("ulpc/spritesheets/" + layer["file"])
+            swap = []
             if "material" in layer:
                 swap = pairs(layer["material"], layer["color"])
                 if "eyes" in layer:
                     swap += pairs("eye", layer["eyes"])
-                im = recolor(im, swap)
-            out.alpha_composite(im.crop((0, 0, 576, 256)))
+            for name, dst, w in (("file", out, WALK_W), ("idle", idle, 2 * P)):
+                if name in layer:
+                    im = sheet("ulpc/spritesheets/" + layer[name])
+                    dst.alpha_composite(recolor(im, swap).crop((0, 0, w, 4 * P)))
+        complete = all("idle" in layer for layer in ch["layers"])
+        for row in range(4):
+            out.paste(breath(out, idle if complete else None, row), (WALK_W, row * P))
         save(out, ch["sheet"].removesuffix(".png"))
         sheets.append(out)
     return sheets

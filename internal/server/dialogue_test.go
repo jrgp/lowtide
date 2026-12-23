@@ -38,7 +38,7 @@ func TestDialogueCarriesTheSpeaker(t *testing.T) {
 	send(t, c, game.ActTalk, 0, 0)
 	healed := next(t, c, protocol.State).Result
 	require.NotNil(t, healed)
-	assert.Equal(t, "Nurse Jo", healed.Speaker)
+	assert.Equal(t, "Nurse Coral", healed.Speaker)
 
 	send(t, c, game.ActChallenge, int(p.ID), 0)
 	system := next(t, c, protocol.Error)

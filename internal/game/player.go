@@ -423,6 +423,16 @@ func find(list []Monster, id int) int {
 	return slices.IndexFunc(list, func(m Monster) bool { return m.ID == id })
 }
 
+// nurseName names the nurse who works on map id; respawn points are always beside one.
+func nurseName(id int) string {
+	for _, n := range World[id].NPCs {
+		if n.Role == "heal" {
+			return n.Name
+		}
+	}
+	return "A nurse"
+}
+
 func (p *Player) neighbor(role string) (int, *NPC) {
 	m := &World[p.Pos.Map]
 	best := -1
@@ -848,7 +858,7 @@ func (p *Player) battleAction(op, a int, now time.Time, xpMultiplier float64) (R
 				p.Enter(Start)
 			}
 			p.heal()
-			text := "Nurse Jo healed your party and brought you back to " + World[districtID(p.Pos.Map)].Name + "."
+			text := nurseName(p.Pos.Map) + " healed your party and brought you back to " + World[districtID(p.Pos.Map)].Name + "."
 			if summary != "" {
 				text += " " + summary
 			}

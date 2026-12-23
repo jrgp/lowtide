@@ -19,6 +19,13 @@ type scene struct {
 	scenery.Scene
 	ground *ebiten.Image
 	sheets []string
+	npcs   []npcSprite
+}
+
+// npcSprite is a standing NPC and the offset of its breathing.
+type npcSprite struct {
+	scenery.Sprite
+	phase time.Duration
 }
 
 func (c *client) sceneFor(id int) *scene {
@@ -31,9 +38,9 @@ func (c *client) sceneFor(id int) *scene {
 	}
 	s := &scene{Scene: scenery.Build(id, m)}
 	s.sheets = s.Sheets()
-	for _, n := range m.NPCs {
+	for i, n := range m.NPCs {
 		sp := scenery.Person(n.Look, n.X, n.Y, 0, 0)
-		s.Objects = append(s.Objects, sp)
+		s.npcs = append(s.npcs, npcSprite{sp, breathPhase(uint64(id)<<8 | uint64(i))})
 		if !slices.Contains(s.sheets, sp.Sheet) {
 			s.sheets = append(s.sheets, sp.Sheet)
 		}
@@ -161,14 +168,17 @@ func (c *client) drawOverworld(dst *ebiten.Image, p *game.Player, now time.Time)
 			objects = append(objects, sp)
 		}
 	}
+	for _, n := range s.npcs {
+		sp := n.Sprite
+		if visible.Overlaps(sp.Src.Sub(sp.Src.Min).Add(image.Pt(sp.X, sp.Y))) {
+			sp.Src = sp.Src.Add(image.Pt(standingFrame(now, n.phase)*sp.Src.Dx(), 0))
+			objects = append(objects, sp)
+		}
+	}
 	tags := c.tags[:0]
 	add := func(id int64, appearance int, name string, a actor) {
 		x, y := a.point(now)
-		frame := 0
-		if d := now.Sub(a.start); a.duration != 0 && d < a.duration+time.Second/60 {
-			// Each step plays half of the eight-frame LPC walk cycle, alternating feet.
-			frame = 1 + 4*((a.Pos.X+a.Pos.Y)%2) + min(3, int(max(0, d)*4/a.duration))
-		}
+		frame := a.frame(now, breathPhase(uint64(id)))
 		sp := scenery.PersonFrame(game.RiderLook(id, appearance).Sheet, int(math.Round(x*t)), int(math.Round(y*t)), a.Dir, frame)
 		if !visible.Overlaps(sp.Src.Sub(sp.Src.Min).Add(image.Pt(sp.X, sp.Y))) {
 			return

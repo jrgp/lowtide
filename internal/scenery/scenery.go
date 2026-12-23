@@ -529,8 +529,12 @@ func (s Scene) Sheets() []string {
 	return out
 }
 
-// Characters use Universal LPC walk sheets: nine 64px frames for each of four rows.
-const personSize = 64
+// Characters use Universal LPC walk sheets: nine 64px frames for each of four rows, then
+// PersonBreath, the frame that alternates with the standing frame 0 while a character is idle.
+const (
+	personSize   = 64
+	PersonBreath = 9
+)
 
 // personRow maps game directions (down, left, right, up) to sheet rows (up, left, down, right).
 var personRow = [4]int{2, 1, 3, 0}

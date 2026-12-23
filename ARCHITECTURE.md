@@ -520,6 +520,11 @@ sequenceDiagram
 - Map exits, encounters and anything else that changes state are never predicted. The
   client waits for the server.
 - The camera follows the interpolated position, so the rider and camera move together.
+- A rider standing still breathes: every 2.6 s the sheet's breathing frame (column 9) shows
+  for one second. A finished step always returns to the standing frame first, so stopping
+  and starting never pops. Town NPCs and riders who haven't moved use a phase hashed from
+  their map and index or player ID, so a crowd never breathes in step. This is purely
+  cosmetic and client-side.
 
 **Other riders** (`internal/client/remote.go`):
 
@@ -660,7 +665,8 @@ battles and duels use the same `strike`, turn-order and technique code.
   item. With a full party, catches go to storage (120 slots). The shop, overworld Bag,
   and battle Bag's **Item info** use descriptions from the same game item definitions.
 - Nurses restore HP and PP for free and become the respawn point. A wipe returns the
-  player, healed, to the last nurse who healed them, or to Del Mar. Ordinary trainers can
+  player, healed, to the last nurse who healed them, or to Del Mar; the message names that
+  town's nurse. Each town's nurse, clerk and guide has their own name, look and line. Ordinary trainers can
   be fought again after 45 seconds. Each gym leader awards a one-time badge; defeated
   leaders explain that rematches unlock after the campaign. With all seven badges, the gym
   interaction shows that gym's record and starts its fixed stronger six-monster rematch

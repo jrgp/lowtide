@@ -14,38 +14,44 @@
      "file": "body/bodies/male/walk.png",
      "z": 10,
      "material": "body",
-     "color": "light"
+     "color": "light",
+     "idle": "body/bodies/male/idle.png"
     },
     {
      "file": "feet/shoes/basic/male/walk.png",
      "z": 15,
      "material": "cloth",
-     "color": "black"
+     "color": "black",
+     "idle": "feet/shoes/basic/male/idle.png"
     },
     {
      "file": "legs/pants/male/walk.png",
      "z": 20,
      "material": "cloth",
-     "color": "navy"
+     "color": "navy",
+     "idle": "legs/pants/male/idle.png"
     },
     {
      "file": "torso/clothes/shortsleeve/tshirt/male/walk.png",
      "z": 35,
      "material": "cloth",
-     "color": "blue"
+     "color": "blue",
+     "idle": "torso/clothes/shortsleeve/tshirt/male/idle.png"
     },
     {
      "file": "head/heads/human/male/walk.png",
      "z": 100,
      "material": "body",
      "color": "light",
-     "eyes": "blue"
+     "eyes": "blue",
+     "idle": "head/heads/human/male/idle.png"
     },
     {
      "file": "hair/plain/adult/walk.png",
      "z": 120,
      "material": "hair",
-     "color": "chestnut"
+     "color": "chestnut",
+     "idle": "hair/plain/adult/idle.png"
     }
    ]
   },
@@ -56,44 +62,51 @@
      "file": "hair/ponytail/adult/bg/walk.png",
      "z": 9,
      "material": "hair",
-     "color": "black"
+     "color": "black",
+     "idle": "hair/ponytail/adult/bg/idle.png"
     },
     {
      "file": "body/bodies/female/walk.png",
      "z": 10,
      "material": "body",
-     "color": "olive"
+     "color": "olive",
+     "idle": "body/bodies/female/idle.png"
     },
     {
      "file": "feet/shoes/basic/thin/walk.png",
      "z": 15,
      "material": "cloth",
-     "color": "white"
+     "color": "white",
+     "idle": "feet/shoes/basic/thin/idle.png"
     },
     {
      "file": "legs/shorts/shorts/thin/walk.png",
      "z": 20,
      "material": "cloth",
-     "color": "blue"
+     "color": "blue",
+     "idle": "legs/shorts/shorts/thin/idle.png"
     },
     {
      "file": "torso/clothes/shortsleeve/tshirt_scoop/female/walk.png",
      "z": 35,
      "material": "cloth",
-     "color": "red"
+     "color": "red",
+     "idle": "torso/clothes/shortsleeve/tshirt_scoop/female/idle.png"
     },
     {
      "file": "head/heads/human/female/walk.png",
      "z": 100,
      "material": "body",
      "color": "olive",
-     "eyes": "brown"
+     "eyes": "brown",
+     "idle": "head/heads/human/female/idle.png"
     },
     {
      "file": "hair/ponytail/adult/fg/walk.png",
      "z": 120,
      "material": "hair",
-     "color": "black"
+     "color": "black",
+     "idle": "hair/ponytail/adult/fg/idle.png"
     }
    ]
   },
@@ -104,38 +117,44 @@
      "file": "body/bodies/male/walk.png",
      "z": 10,
      "material": "body",
-     "color": "brown"
+     "color": "brown",
+     "idle": "body/bodies/male/idle.png"
     },
     {
      "file": "feet/shoes/basic/male/walk.png",
      "z": 15,
      "material": "cloth",
-     "color": "brown"
+     "color": "brown",
+     "idle": "feet/shoes/basic/male/idle.png"
     },
     {
      "file": "legs/pants/male/walk.png",
      "z": 20,
      "material": "cloth",
-     "color": "tan"
+     "color": "tan",
+     "idle": "legs/pants/male/idle.png"
     },
     {
      "file": "torso/clothes/shortsleeve/shortsleeve_polo/male/walk.png",
      "z": 35,
      "material": "cloth",
-     "color": "green"
+     "color": "green",
+     "idle": "torso/clothes/shortsleeve/shortsleeve_polo/male/idle.png"
     },
     {
      "file": "head/heads/human/male/walk.png",
      "z": 100,
      "material": "body",
      "color": "brown",
-     "eyes": "brown"
+     "eyes": "brown",
+     "idle": "head/heads/human/male/idle.png"
     },
     {
      "file": "hair/afro/adult/walk.png",
      "z": 120,
      "material": "hair",
-     "color": "black"
+     "color": "black",
+     "idle": "hair/afro/adult/idle.png"
     }
    ]
   },
@@ -146,38 +165,44 @@
      "file": "body/bodies/female/walk.png",
      "z": 10,
      "material": "body",
-     "color": "light"
+     "color": "light",
+     "idle": "body/bodies/female/idle.png"
     },
     {
      "file": "feet/shoes/basic/thin/walk.png",
      "z": 15,
      "material": "cloth",
-     "color": "gray"
+     "color": "gray",
+     "idle": "feet/shoes/basic/thin/idle.png"
     },
     {
      "file": "legs/pants/thin/walk.png",
      "z": 20,
      "material": "cloth",
-     "color": "blue"
+     "color": "blue",
+     "idle": "legs/pants/thin/idle.png"
     },
     {
      "file": "torso/clothes/longsleeve/longsleeve2/female/walk.png",
      "z": 35,
      "material": "cloth",
-     "color": "teal"
+     "color": "teal",
+     "idle": "torso/clothes/longsleeve/longsleeve2/female/idle.png"
     },
     {
      "file": "head/heads/human/female/walk.png",
      "z": 100,
      "material": "body",
      "color": "light",
-     "eyes": "green"
+     "eyes": "green",
+     "idle": "head/heads/human/female/idle.png"
     },
     {
      "file": "hair/bob/adult/walk.png",
      "z": 120,
      "material": "hair",
-     "color": "blonde"
+     "color": "blonde",
+     "idle": "hair/bob/adult/idle.png"
     }
    ]
   },
@@ -188,38 +213,44 @@
      "file": "body/bodies/male/walk.png",
      "z": 10,
      "material": "body",
-     "color": "amber"
+     "color": "amber",
+     "idle": "body/bodies/male/idle.png"
     },
     {
      "file": "feet/sandals/male/walk.png",
      "z": 15,
      "material": "cloth",
-     "color": "brown"
+     "color": "brown",
+     "idle": "feet/sandals/male/idle.png"
     },
     {
      "file": "legs/shorts/shorts/male/walk.png",
      "z": 20,
      "material": "cloth",
-     "color": "gray"
+     "color": "gray",
+     "idle": "legs/shorts/shorts/male/idle.png"
     },
     {
      "file": "torso/clothes/shortsleeve/tshirt_vneck/male/walk.png",
      "z": 35,
      "material": "cloth",
-     "color": "orange"
+     "color": "orange",
+     "idle": "torso/clothes/shortsleeve/tshirt_vneck/male/idle.png"
     },
     {
      "file": "head/heads/human/male/walk.png",
      "z": 100,
      "material": "body",
      "color": "amber",
-     "eyes": "brown"
+     "eyes": "brown",
+     "idle": "head/heads/human/male/idle.png"
     },
     {
      "file": "hair/curly_short/adult/walk.png",
      "z": 120,
      "material": "hair",
-     "color": "dark_brown"
+     "color": "dark_brown",
+     "idle": "hair/curly_short/adult/idle.png"
     }
    ]
   },
@@ -230,38 +261,44 @@
      "file": "body/bodies/female/walk.png",
      "z": 10,
      "material": "body",
-     "color": "black"
+     "color": "black",
+     "idle": "body/bodies/female/idle.png"
     },
     {
      "file": "feet/shoes/basic/thin/walk.png",
      "z": 15,
      "material": "cloth",
-     "color": "black"
+     "color": "black",
+     "idle": "feet/shoes/basic/thin/idle.png"
     },
     {
      "file": "legs/skirts/plain/thin/walk.png",
      "z": 20,
      "material": "cloth",
-     "color": "purple"
+     "color": "purple",
+     "idle": "legs/skirts/plain/thin/idle.png"
     },
     {
      "file": "torso/clothes/shortsleeve/tshirt/female/walk.png",
      "z": 35,
      "material": "cloth",
-     "color": "yellow"
+     "color": "yellow",
+     "idle": "torso/clothes/shortsleeve/tshirt/female/idle.png"
     },
     {
      "file": "head/heads/human/female/walk.png",
      "z": 100,
      "material": "body",
      "color": "black",
-     "eyes": "brown"
+     "eyes": "brown",
+     "idle": "head/heads/human/female/idle.png"
     },
     {
      "file": "hair/natural/adult/walk.png",
      "z": 120,
      "material": "hair",
-     "color": "black"
+     "color": "black",
+     "idle": "hair/natural/adult/idle.png"
     }
    ]
   },
@@ -272,38 +309,44 @@
      "file": "body/bodies/female/walk.png",
      "z": 10,
      "material": "body",
-     "color": "light"
+     "color": "light",
+     "idle": "body/bodies/female/idle.png"
     },
     {
      "file": "feet/shoes/basic/thin/walk.png",
      "z": 15,
      "material": "cloth",
-     "color": "white"
+     "color": "white",
+     "idle": "feet/shoes/basic/thin/idle.png"
     },
     {
      "file": "legs/skirts/straight/thin/walk.png",
      "z": 20,
      "material": "cloth",
-     "color": "pink"
+     "color": "pink",
+     "idle": "legs/skirts/straight/thin/idle.png"
     },
     {
      "file": "torso/clothes/longsleeve/longsleeve2_buttoned/female/walk.png",
      "z": 35,
      "material": "cloth",
-     "color": "white"
+     "color": "white",
+     "idle": "torso/clothes/longsleeve/longsleeve2_buttoned/female/idle.png"
     },
     {
      "file": "head/heads/human/female/walk.png",
      "z": 100,
      "material": "body",
      "color": "light",
-     "eyes": "blue"
+     "eyes": "blue",
+     "idle": "head/heads/human/female/idle.png"
     },
     {
      "file": "hair/bangs_bun/adult/walk.png",
      "z": 120,
      "material": "hair",
-     "color": "rose"
+     "color": "rose",
+     "idle": "hair/bangs_bun/adult/idle.png"
     }
    ]
   },
@@ -314,88 +357,102 @@
      "file": "body/bodies/male/walk.png",
      "z": 10,
      "material": "body",
-     "color": "bronze"
+     "color": "bronze",
+     "idle": "body/bodies/male/idle.png"
     },
     {
      "file": "feet/shoes/basic/male/walk.png",
      "z": 15,
      "material": "cloth",
-     "color": "black"
+     "color": "black",
+     "idle": "feet/shoes/basic/male/idle.png"
     },
     {
      "file": "legs/pants/male/walk.png",
      "z": 20,
      "material": "cloth",
-     "color": "charcoal"
+     "color": "charcoal",
+     "idle": "legs/pants/male/idle.png"
     },
     {
      "file": "torso/clothes/shortsleeve/shortsleeve_polo/male/walk.png",
      "z": 35,
      "material": "cloth",
-     "color": "sky"
+     "color": "sky",
+     "idle": "torso/clothes/shortsleeve/shortsleeve_polo/male/idle.png"
     },
     {
      "file": "torso/aprons/overalls/male/walk/navy.png",
-     "z": 38
+     "z": 38,
+     "idle": "torso/aprons/overalls/male/idle/navy.png"
     },
     {
      "file": "head/heads/human/male/walk.png",
      "z": 100,
      "material": "body",
      "color": "bronze",
-     "eyes": "brown"
+     "eyes": "brown",
+     "idle": "head/heads/human/male/idle.png"
     },
     {
      "file": "hair/buzzcut/adult/walk.png",
      "z": 120,
      "material": "hair",
-     "color": "black"
+     "color": "black",
+     "idle": "hair/buzzcut/adult/idle.png"
     }
    ]
   },
   {
-   "name": "Local",
+   "name": "Old Gus",
    "layers": [
     {
      "file": "body/bodies/male/walk.png",
      "z": 10,
      "material": "body",
-     "color": "taupe"
+     "color": "taupe",
+     "idle": "body/bodies/male/idle.png"
     },
     {
      "file": "feet/shoes/basic/male/walk.png",
      "z": 15,
      "material": "cloth",
-     "color": "brown"
+     "color": "brown",
+     "idle": "feet/shoes/basic/male/idle.png"
     },
     {
      "file": "legs/pants/male/walk.png",
      "z": 20,
      "material": "cloth",
-     "color": "tan"
+     "color": "tan",
+     "idle": "legs/pants/male/idle.png"
     },
     {
      "file": "torso/clothes/shortsleeve/shortsleeve_cardigan/male/walk.png",
      "z": 35,
      "material": "cloth",
-     "color": "maroon"
+     "color": "maroon",
+     "idle": "torso/clothes/shortsleeve/shortsleeve_cardigan/male/idle.png"
     },
     {
      "file": "head/heads/human/male_elderly/walk.png",
      "z": 100,
      "material": "body",
      "color": "taupe",
-     "eyes": "gray"
+     "eyes": "gray",
+     "idle": "head/heads/human/male_elderly/idle.png"
     },
     {
      "file": "facial/glasses/glasses/adult/walk/brown.png",
-     "z": 115
+     "z": 115,
+     "idle": "facial/glasses/glasses/adult/idle/brown.png"
     },
     {
      "file": "hair/balding/adult/walk.png",
      "z": 120,
      "material": "hair",
-     "color": "gray"
+     "color": "gray",
+     "idle": "hair/balding/adult/idle.png"
     }
    ]
   },
@@ -406,38 +463,44 @@
      "file": "body/bodies/male/walk.png",
      "z": 10,
      "material": "body",
-     "color": "light"
+     "color": "light",
+     "idle": "body/bodies/male/idle.png"
     },
     {
      "file": "feet/sandals/male/walk.png",
      "z": 15,
      "material": "cloth",
-     "color": "tan"
+     "color": "tan",
+     "idle": "feet/sandals/male/idle.png"
     },
     {
      "file": "legs/shorts/shorts/male/walk.png",
      "z": 20,
      "material": "cloth",
-     "color": "orange"
+     "color": "orange",
+     "idle": "legs/shorts/shorts/male/idle.png"
     },
     {
      "file": "torso/clothes/sleeveless/sleeveless2_vneck/male/walk.png",
      "z": 35,
      "material": "cloth",
-     "color": "sky"
+     "color": "sky",
+     "idle": "torso/clothes/sleeveless/sleeveless2_vneck/male/idle.png"
     },
     {
      "file": "head/heads/human/male/walk.png",
      "z": 100,
      "material": "body",
      "color": "light",
-     "eyes": "blue"
+     "eyes": "blue",
+     "idle": "head/heads/human/male/idle.png"
     },
     {
      "file": "hair/messy1/adult/walk.png",
      "z": 120,
      "material": "hair",
-     "color": "blonde"
+     "color": "blonde",
+     "idle": "hair/messy1/adult/idle.png"
     }
    ]
   },
@@ -448,44 +511,51 @@
      "file": "body/bodies/male/walk.png",
      "z": 10,
      "material": "body",
-     "color": "olive"
+     "color": "olive",
+     "idle": "body/bodies/male/idle.png"
     },
     {
      "file": "feet/shoes/basic/male/walk.png",
      "z": 15,
      "material": "cloth",
-     "color": "black"
+     "color": "black",
+     "idle": "feet/shoes/basic/male/idle.png"
     },
     {
      "file": "legs/pants/male/walk.png",
      "z": 20,
      "material": "cloth",
-     "color": "brown"
+     "color": "brown",
+     "idle": "legs/pants/male/idle.png"
     },
     {
      "file": "torso/clothes/longsleeve/longsleeve2_buttoned/male/walk.png",
      "z": 35,
      "material": "cloth",
-     "color": "forest"
+     "color": "forest",
+     "idle": "torso/clothes/longsleeve/longsleeve2_buttoned/male/idle.png"
     },
     {
      "file": "head/heads/human/male/walk.png",
      "z": 100,
      "material": "body",
      "color": "olive",
-     "eyes": "green"
+     "eyes": "green",
+     "idle": "head/heads/human/male/idle.png"
     },
     {
      "file": "hair/parted/adult/walk.png",
      "z": 120,
      "material": "hair",
-     "color": "dark_brown"
+     "color": "dark_brown",
+     "idle": "hair/parted/adult/idle.png"
     },
     {
      "file": "hat/cloth/bandana/adult/walk.png",
      "z": 120,
      "material": "cloth",
-     "color": "green"
+     "color": "green",
+     "idle": "hat/cloth/bandana/adult/idle.png"
     }
    ]
   },
@@ -496,44 +566,51 @@
      "file": "hair/high_ponytail/adult/bg/walk.png",
      "z": 9,
      "material": "hair",
-     "color": "ginger"
+     "color": "ginger",
+     "idle": "hair/high_ponytail/adult/bg/idle.png"
     },
     {
      "file": "body/bodies/female/walk.png",
      "z": 10,
      "material": "body",
-     "color": "amber"
+     "color": "amber",
+     "idle": "body/bodies/female/idle.png"
     },
     {
      "file": "feet/shoes/basic/thin/walk.png",
      "z": 15,
      "material": "cloth",
-     "color": "brown"
+     "color": "brown",
+     "idle": "feet/shoes/basic/thin/idle.png"
     },
     {
      "file": "legs/shorts/shorts/thin/walk.png",
      "z": 20,
      "material": "cloth",
-     "color": "tan"
+     "color": "tan",
+     "idle": "legs/shorts/shorts/thin/idle.png"
     },
     {
      "file": "torso/clothes/shortsleeve/tshirt/female/walk.png",
      "z": 35,
      "material": "cloth",
-     "color": "maroon"
+     "color": "maroon",
+     "idle": "torso/clothes/shortsleeve/tshirt/female/idle.png"
     },
     {
      "file": "head/heads/human/female/walk.png",
      "z": 100,
      "material": "body",
      "color": "amber",
-     "eyes": "brown"
+     "eyes": "brown",
+     "idle": "head/heads/human/female/idle.png"
     },
     {
      "file": "hair/high_ponytail/adult/fg/walk.png",
      "z": 120,
      "material": "hair",
-     "color": "ginger"
+     "color": "ginger",
+     "idle": "hair/high_ponytail/adult/fg/idle.png"
     }
    ]
   },
@@ -544,38 +621,44 @@
      "file": "body/bodies/male/walk.png",
      "z": 10,
      "material": "body",
-     "color": "brown"
+     "color": "brown",
+     "idle": "body/bodies/male/idle.png"
     },
     {
      "file": "feet/sandals/male/walk.png",
      "z": 15,
      "material": "cloth",
-     "color": "blue"
+     "color": "blue",
+     "idle": "feet/sandals/male/idle.png"
     },
     {
      "file": "legs/shorts/shorts/male/walk.png",
      "z": 20,
      "material": "cloth",
-     "color": "sky"
+     "color": "sky",
+     "idle": "legs/shorts/shorts/male/idle.png"
     },
     {
      "file": "torso/clothes/shortsleeve/tshirt/male/walk.png",
      "z": 35,
      "material": "cloth",
-     "color": "navy"
+     "color": "navy",
+     "idle": "torso/clothes/shortsleeve/tshirt/male/idle.png"
     },
     {
      "file": "head/heads/human/male/walk.png",
      "z": 100,
      "material": "body",
      "color": "brown",
-     "eyes": "blue"
+     "eyes": "blue",
+     "idle": "head/heads/human/male/idle.png"
     },
     {
      "file": "hair/plain/adult/walk.png",
      "z": 120,
      "material": "hair",
-     "color": "black"
+     "color": "black",
+     "idle": "hair/plain/adult/idle.png"
     }
    ]
   },
@@ -586,44 +669,51 @@
      "file": "hair/ponytail/adult/bg/walk.png",
      "z": 9,
      "material": "hair",
-     "color": "chestnut"
+     "color": "chestnut",
+     "idle": "hair/ponytail/adult/bg/idle.png"
     },
     {
      "file": "body/bodies/female/walk.png",
      "z": 10,
      "material": "body",
-     "color": "taupe"
+     "color": "taupe",
+     "idle": "body/bodies/female/idle.png"
     },
     {
      "file": "feet/shoes/basic/thin/walk.png",
      "z": 15,
      "material": "cloth",
-     "color": "brown"
+     "color": "brown",
+     "idle": "feet/shoes/basic/thin/idle.png"
     },
     {
      "file": "legs/pants/thin/walk.png",
      "z": 20,
      "material": "cloth",
-     "color": "tan"
+     "color": "tan",
+     "idle": "legs/pants/thin/idle.png"
     },
     {
      "file": "torso/clothes/shortsleeve/shortsleeve_polo/female/walk.png",
      "z": 35,
      "material": "cloth",
-     "color": "forest"
+     "color": "forest",
+     "idle": "torso/clothes/shortsleeve/shortsleeve_polo/female/idle.png"
     },
     {
      "file": "head/heads/human/female/walk.png",
      "z": 100,
      "material": "body",
      "color": "taupe",
-     "eyes": "green"
+     "eyes": "green",
+     "idle": "head/heads/human/female/idle.png"
     },
     {
      "file": "hair/ponytail/adult/fg/walk.png",
      "z": 120,
      "material": "hair",
-     "color": "chestnut"
+     "color": "chestnut",
+     "idle": "hair/ponytail/adult/fg/idle.png"
     }
    ]
   },
@@ -634,38 +724,44 @@
      "file": "body/bodies/male/walk.png",
      "z": 10,
      "material": "body",
-     "color": "light"
+     "color": "light",
+     "idle": "body/bodies/male/idle.png"
     },
     {
      "file": "feet/shoes/basic/male/walk.png",
      "z": 15,
      "material": "cloth",
-     "color": "black"
+     "color": "black",
+     "idle": "feet/shoes/basic/male/idle.png"
     },
     {
      "file": "legs/pants/male/walk.png",
      "z": 20,
      "material": "cloth",
-     "color": "charcoal"
+     "color": "charcoal",
+     "idle": "legs/pants/male/idle.png"
     },
     {
      "file": "torso/clothes/shortsleeve/tshirt/male/walk.png",
      "z": 35,
      "material": "cloth",
-     "color": "red"
+     "color": "red",
+     "idle": "torso/clothes/shortsleeve/tshirt/male/idle.png"
     },
     {
      "file": "head/heads/human/male/walk.png",
      "z": 100,
      "material": "body",
      "color": "light",
-     "eyes": "brown"
+     "eyes": "brown",
+     "idle": "head/heads/human/male/idle.png"
     },
     {
      "file": "hair/bedhead/adult/walk.png",
      "z": 120,
      "material": "hair",
-     "color": "redhead"
+     "color": "redhead",
+     "idle": "hair/bedhead/adult/idle.png"
     }
    ]
   },
@@ -676,19 +772,22 @@
      "file": "body/bodies/male/walk.png",
      "z": 10,
      "material": "body",
-     "color": "bronze"
+     "color": "bronze",
+     "idle": "body/bodies/male/idle.png"
     },
     {
      "file": "feet/shoes/basic/male/walk.png",
      "z": 15,
      "material": "cloth",
-     "color": "navy"
+     "color": "navy",
+     "idle": "feet/shoes/basic/male/idle.png"
     },
     {
      "file": "legs/pants/male/walk.png",
      "z": 20,
      "material": "cloth",
-     "color": "white"
+     "color": "white",
+     "idle": "legs/pants/male/idle.png"
     },
     {
      "file": "torso/clothes/sleeveless/striped/male/walk/navy.png",
@@ -699,23 +798,27 @@
      "z": 100,
      "material": "body",
      "color": "bronze",
-     "eyes": "blue"
+     "eyes": "blue",
+     "idle": "head/heads/human/male/idle.png"
     },
     {
      "file": "beards/beard/trimmed/walk.png",
      "z": 110,
      "material": "hair",
-     "color": "black"
+     "color": "black",
+     "idle": "beards/beard/trimmed/idle.png"
     },
     {
      "file": "facial/glasses/sunglasses/adult/walk/sunglasses.png",
-     "z": 115
+     "z": 115,
+     "idle": "facial/glasses/sunglasses/adult/idle/sunglasses.png"
     },
     {
      "file": "hair/swoop/adult/walk.png",
      "z": 120,
      "material": "hair",
-     "color": "black"
+     "color": "black",
+     "idle": "hair/swoop/adult/idle.png"
     }
    ]
   },
@@ -726,54 +829,63 @@
      "file": "hair/braid/adult/bg/walk.png",
      "z": 9,
      "material": "hair",
-     "color": "dark_brown"
+     "color": "dark_brown",
+     "idle": "hair/braid/adult/bg/idle.png"
     },
     {
      "file": "body/bodies/female/walk.png",
      "z": 10,
      "material": "body",
-     "color": "olive"
+     "color": "olive",
+     "idle": "body/bodies/female/idle.png"
     },
     {
      "file": "feet/shoes/basic/thin/walk.png",
      "z": 15,
      "material": "cloth",
-     "color": "brown"
+     "color": "brown",
+     "idle": "feet/shoes/basic/thin/idle.png"
     },
     {
      "file": "legs/pants/thin/walk.png",
      "z": 20,
      "material": "cloth",
-     "color": "forest"
+     "color": "forest",
+     "idle": "legs/pants/thin/idle.png"
     },
     {
      "file": "torso/clothes/longsleeve/longsleeve2/female/walk.png",
      "z": 35,
      "material": "cloth",
-     "color": "yellow"
+     "color": "yellow",
+     "idle": "torso/clothes/longsleeve/longsleeve2/female/idle.png"
     },
     {
      "file": "torso/aprons/overalls/female/walk/green.png",
-     "z": 38
+     "z": 38,
+     "idle": "torso/aprons/overalls/female/idle/green.png"
     },
     {
      "file": "head/heads/human/female/walk.png",
      "z": 100,
      "material": "body",
      "color": "olive",
-     "eyes": "green"
+     "eyes": "green",
+     "idle": "head/heads/human/female/idle.png"
     },
     {
      "file": "hair/braid/adult/fg/walk.png",
      "z": 120,
      "material": "hair",
-     "color": "dark_brown"
+     "color": "dark_brown",
+     "idle": "hair/braid/adult/fg/idle.png"
     },
     {
      "file": "hat/cloth/bandana/adult/walk.png",
      "z": 120,
      "material": "cloth",
-     "color": "yellow"
+     "color": "yellow",
+     "idle": "hat/cloth/bandana/adult/idle.png"
     }
    ]
   },
@@ -784,95 +896,1467 @@
      "file": "body/bodies/male/walk.png",
      "z": 10,
      "material": "body",
-     "color": "amber"
+     "color": "amber",
+     "idle": "body/bodies/male/idle.png"
     },
     {
      "file": "feet/shoes/basic/male/walk.png",
      "z": 15,
      "material": "cloth",
-     "color": "black"
+     "color": "black",
+     "idle": "feet/shoes/basic/male/idle.png"
     },
     {
      "file": "legs/pants/male/walk.png",
      "z": 20,
      "material": "cloth",
-     "color": "charcoal"
+     "color": "charcoal",
+     "idle": "legs/pants/male/idle.png"
     },
     {
      "file": "torso/clothes/shortsleeve/tshirt/male/walk.png",
      "z": 35,
      "material": "cloth",
-     "color": "black"
+     "color": "black",
+     "idle": "torso/clothes/shortsleeve/tshirt/male/idle.png"
     },
     {
      "file": "torso/clothes/vest/male/walk/red.png",
-     "z": 45
+     "z": 45,
+     "idle": "torso/clothes/vest/male/idle/red.png"
     },
     {
      "file": "head/heads/human/male/walk.png",
      "z": 100,
      "material": "body",
      "color": "amber",
-     "eyes": "orange"
+     "eyes": "orange",
+     "idle": "head/heads/human/male/idle.png"
     },
     {
      "file": "beards/beard/5oclock_shadow/walk.png",
      "z": 111,
      "material": "hair",
-     "color": "dark_brown"
+     "color": "dark_brown",
+     "idle": "beards/beard/5oclock_shadow/idle.png"
     },
     {
      "file": "hair/shorthawk/adult/walk.png",
      "z": 120,
      "material": "hair",
-     "color": "red"
+     "color": "red",
+     "idle": "hair/shorthawk/adult/idle.png"
     }
    ]
   },
   {
    "name": "Carmel Gym Leader",
    "layers": [
-    {"file": "body/bodies/female/walk.png", "z": 10, "material": "body", "color": "light"},
-    {"file": "feet/shoes/basic/thin/walk.png", "z": 15, "material": "cloth", "color": "tan"},
-    {"file": "legs/shorts/shorts/thin/walk.png", "z": 20, "material": "cloth", "color": "navy"},
-    {"file": "torso/clothes/shortsleeve/tshirt/female/walk.png", "z": 35, "material": "cloth", "color": "yellow"},
-    {"file": "head/heads/human/female/walk.png", "z": 100, "material": "body", "color": "light", "eyes": "green"},
-    {"file": "hair/bob/adult/walk.png", "z": 120, "material": "hair", "color": "red"}
+    {
+     "file": "body/bodies/female/walk.png",
+     "z": 10,
+     "material": "body",
+     "color": "light",
+     "idle": "body/bodies/female/idle.png"
+    },
+    {
+     "file": "feet/shoes/basic/thin/walk.png",
+     "z": 15,
+     "material": "cloth",
+     "color": "tan",
+     "idle": "feet/shoes/basic/thin/idle.png"
+    },
+    {
+     "file": "legs/shorts/shorts/thin/walk.png",
+     "z": 20,
+     "material": "cloth",
+     "color": "navy",
+     "idle": "legs/shorts/shorts/thin/idle.png"
+    },
+    {
+     "file": "torso/clothes/shortsleeve/tshirt/female/walk.png",
+     "z": 35,
+     "material": "cloth",
+     "color": "yellow",
+     "idle": "torso/clothes/shortsleeve/tshirt/female/idle.png"
+    },
+    {
+     "file": "head/heads/human/female/walk.png",
+     "z": 100,
+     "material": "body",
+     "color": "light",
+     "eyes": "green",
+     "idle": "head/heads/human/female/idle.png"
+    },
+    {
+     "file": "hair/bob/adult/walk.png",
+     "z": 120,
+     "material": "hair",
+     "color": "red",
+     "idle": "hair/bob/adult/idle.png"
+    }
    ]
   },
   {
    "name": "Sierra Vista Gym Leader",
    "layers": [
-    {"file": "body/bodies/male/walk.png", "z": 10, "material": "body", "color": "brown"},
-    {"file": "feet/shoes/basic/male/walk.png", "z": 15, "material": "cloth", "color": "brown"},
-    {"file": "legs/pants/male/walk.png", "z": 20, "material": "cloth", "color": "tan"},
-    {"file": "torso/clothes/longsleeve/longsleeve2_buttoned/male/walk.png", "z": 35, "material": "cloth", "color": "orange"},
-    {"file": "head/heads/human/male/walk.png", "z": 100, "material": "body", "color": "brown", "eyes": "brown"},
-    {"file": "hair/parted/adult/walk.png", "z": 120, "material": "hair", "color": "dark_brown"},
-    {"file": "hat/cloth/bandana/adult/walk.png", "z": 121, "material": "cloth", "color": "red"}
+    {
+     "file": "body/bodies/male/walk.png",
+     "z": 10,
+     "material": "body",
+     "color": "brown",
+     "idle": "body/bodies/male/idle.png"
+    },
+    {
+     "file": "feet/shoes/basic/male/walk.png",
+     "z": 15,
+     "material": "cloth",
+     "color": "brown",
+     "idle": "feet/shoes/basic/male/idle.png"
+    },
+    {
+     "file": "legs/pants/male/walk.png",
+     "z": 20,
+     "material": "cloth",
+     "color": "tan",
+     "idle": "legs/pants/male/idle.png"
+    },
+    {
+     "file": "torso/clothes/longsleeve/longsleeve2_buttoned/male/walk.png",
+     "z": 35,
+     "material": "cloth",
+     "color": "orange",
+     "idle": "torso/clothes/longsleeve/longsleeve2_buttoned/male/idle.png"
+    },
+    {
+     "file": "head/heads/human/male/walk.png",
+     "z": 100,
+     "material": "body",
+     "color": "brown",
+     "eyes": "brown",
+     "idle": "head/heads/human/male/idle.png"
+    },
+    {
+     "file": "hair/parted/adult/walk.png",
+     "z": 120,
+     "material": "hair",
+     "color": "dark_brown",
+     "idle": "hair/parted/adult/idle.png"
+    },
+    {
+     "file": "hat/cloth/bandana/adult/walk.png",
+     "z": 120,
+     "material": "cloth",
+     "color": "red",
+     "idle": "hat/cloth/bandana/adult/idle.png"
+    }
    ]
   },
   {
    "name": "St. Augustine Gym Leader",
    "layers": [
-    {"file": "body/bodies/female/walk.png", "z": 10, "material": "body", "color": "olive"},
-    {"file": "feet/shoes/basic/thin/walk.png", "z": 15, "material": "cloth", "color": "black"},
-    {"file": "legs/pants/thin/walk.png", "z": 20, "material": "cloth", "color": "purple"},
-    {"file": "torso/clothes/longsleeve/longsleeve2/female/walk.png", "z": 35, "material": "cloth", "color": "green"},
-    {"file": "head/heads/human/female/walk.png", "z": 100, "material": "body", "color": "olive", "eyes": "brown"},
-    {"file": "facial/glasses/glasses/adult/walk/brown.png", "z": 115},
-    {"file": "hair/braid/adult/fg/walk.png", "z": 120, "material": "hair", "color": "black"}
+    {
+     "file": "hair/braid/adult/bg/walk.png",
+     "z": 9,
+     "material": "hair",
+     "color": "black",
+     "idle": "hair/braid/adult/bg/idle.png"
+    },
+    {
+     "file": "body/bodies/female/walk.png",
+     "z": 10,
+     "material": "body",
+     "color": "olive",
+     "idle": "body/bodies/female/idle.png"
+    },
+    {
+     "file": "feet/shoes/basic/thin/walk.png",
+     "z": 15,
+     "material": "cloth",
+     "color": "black",
+     "idle": "feet/shoes/basic/thin/idle.png"
+    },
+    {
+     "file": "legs/pants/thin/walk.png",
+     "z": 20,
+     "material": "cloth",
+     "color": "purple",
+     "idle": "legs/pants/thin/idle.png"
+    },
+    {
+     "file": "torso/clothes/longsleeve/longsleeve2/female/walk.png",
+     "z": 35,
+     "material": "cloth",
+     "color": "green",
+     "idle": "torso/clothes/longsleeve/longsleeve2/female/idle.png"
+    },
+    {
+     "file": "head/heads/human/female/walk.png",
+     "z": 100,
+     "material": "body",
+     "color": "olive",
+     "eyes": "brown",
+     "idle": "head/heads/human/female/idle.png"
+    },
+    {
+     "file": "facial/glasses/glasses/adult/walk/brown.png",
+     "z": 115,
+     "idle": "facial/glasses/glasses/adult/idle/brown.png"
+    },
+    {
+     "file": "hair/braid/adult/fg/walk.png",
+     "z": 120,
+     "material": "hair",
+     "color": "black",
+     "idle": "hair/braid/adult/fg/idle.png"
+    }
    ]
   },
   {
    "name": "Tahoe Gym Leader",
    "layers": [
-    {"file": "body/bodies/male/walk.png", "z": 10, "material": "body", "color": "light"},
-    {"file": "feet/shoes/basic/male/walk.png", "z": 15, "material": "cloth", "color": "black"},
-    {"file": "legs/pants/male/walk.png", "z": 20, "material": "cloth", "color": "blue"},
-    {"file": "torso/clothes/longsleeve/longsleeve2_buttoned/male/walk.png", "z": 35, "material": "cloth", "color": "white"},
-    {"file": "head/heads/human/male/walk.png", "z": 100, "material": "body", "color": "light", "eyes": "blue"},
-    {"file": "hair/plain/adult/walk.png", "z": 120, "material": "hair", "color": "black"}
+    {
+     "file": "body/bodies/male/walk.png",
+     "z": 10,
+     "material": "body",
+     "color": "light",
+     "idle": "body/bodies/male/idle.png"
+    },
+    {
+     "file": "feet/shoes/basic/male/walk.png",
+     "z": 15,
+     "material": "cloth",
+     "color": "black",
+     "idle": "feet/shoes/basic/male/idle.png"
+    },
+    {
+     "file": "legs/pants/male/walk.png",
+     "z": 20,
+     "material": "cloth",
+     "color": "blue",
+     "idle": "legs/pants/male/idle.png"
+    },
+    {
+     "file": "torso/clothes/longsleeve/longsleeve2_buttoned/male/walk.png",
+     "z": 35,
+     "material": "cloth",
+     "color": "white",
+     "idle": "torso/clothes/longsleeve/longsleeve2_buttoned/male/idle.png"
+    },
+    {
+     "file": "head/heads/human/male/walk.png",
+     "z": 100,
+     "material": "body",
+     "color": "light",
+     "eyes": "blue",
+     "idle": "head/heads/human/male/idle.png"
+    },
+    {
+     "file": "hair/plain/adult/walk.png",
+     "z": 120,
+     "material": "hair",
+     "color": "black",
+     "idle": "hair/plain/adult/idle.png"
+    }
+   ]
+  },
+  {
+   "name": "Nurse Coral",
+   "layers": [
+    {
+     "file": "body/bodies/female/walk.png",
+     "z": 10,
+     "material": "body",
+     "color": "brown",
+     "idle": "body/bodies/female/idle.png"
+    },
+    {
+     "file": "feet/shoes/basic/thin/walk.png",
+     "z": 15,
+     "material": "cloth",
+     "color": "white",
+     "idle": "feet/shoes/basic/thin/idle.png"
+    },
+    {
+     "file": "legs/skirts/straight/thin/walk.png",
+     "z": 20,
+     "material": "cloth",
+     "color": "pink",
+     "idle": "legs/skirts/straight/thin/idle.png"
+    },
+    {
+     "file": "torso/clothes/longsleeve/longsleeve2_buttoned/female/walk.png",
+     "z": 35,
+     "material": "cloth",
+     "color": "white",
+     "idle": "torso/clothes/longsleeve/longsleeve2_buttoned/female/idle.png"
+    },
+    {
+     "file": "head/heads/human/female/walk.png",
+     "z": 100,
+     "material": "body",
+     "color": "brown",
+     "eyes": "brown",
+     "idle": "head/heads/human/female/idle.png"
+    },
+    {
+     "file": "hair/dreadlocks_short/adult/walk.png",
+     "z": 120,
+     "material": "hair",
+     "color": "black",
+     "idle": "hair/dreadlocks_short/adult/idle.png"
+    }
+   ]
+  },
+  {
+   "name": "Clerk Marlin",
+   "layers": [
+    {
+     "file": "body/bodies/male/walk.png",
+     "z": 10,
+     "material": "body",
+     "color": "black",
+     "idle": "body/bodies/male/idle.png"
+    },
+    {
+     "file": "feet/shoes/basic/male/walk.png",
+     "z": 15,
+     "material": "cloth",
+     "color": "black",
+     "idle": "feet/shoes/basic/male/idle.png"
+    },
+    {
+     "file": "legs/pants/male/walk.png",
+     "z": 20,
+     "material": "cloth",
+     "color": "charcoal",
+     "idle": "legs/pants/male/idle.png"
+    },
+    {
+     "file": "torso/clothes/shortsleeve/tshirt/male/walk.png",
+     "z": 35,
+     "material": "cloth",
+     "color": "teal",
+     "idle": "torso/clothes/shortsleeve/tshirt/male/idle.png"
+    },
+    {
+     "file": "torso/aprons/overalls/male/walk/navy.png",
+     "z": 38,
+     "idle": "torso/aprons/overalls/male/idle/navy.png"
+    },
+    {
+     "file": "head/heads/human/male/walk.png",
+     "z": 100,
+     "material": "body",
+     "color": "black",
+     "eyes": "brown",
+     "idle": "head/heads/human/male/idle.png"
+    },
+    {
+     "file": "hair/cornrows/adult/walk.png",
+     "z": 120,
+     "material": "hair",
+     "color": "black",
+     "idle": "hair/cornrows/adult/idle.png"
+    }
+   ]
+  },
+  {
+   "name": "Skipper Wade",
+   "layers": [
+    {
+     "file": "body/bodies/male/walk.png",
+     "z": 10,
+     "material": "body",
+     "color": "taupe",
+     "idle": "body/bodies/male/idle.png"
+    },
+    {
+     "file": "feet/sandals/male/walk.png",
+     "z": 15,
+     "material": "cloth",
+     "color": "brown",
+     "idle": "feet/sandals/male/idle.png"
+    },
+    {
+     "file": "legs/shorts/shorts/male/walk.png",
+     "z": 20,
+     "material": "cloth",
+     "color": "navy",
+     "idle": "legs/shorts/shorts/male/idle.png"
+    },
+    {
+     "file": "torso/clothes/shortsleeve/shortsleeve_cardigan/male/walk.png",
+     "z": 35,
+     "material": "cloth",
+     "color": "maroon",
+     "idle": "torso/clothes/shortsleeve/shortsleeve_cardigan/male/idle.png"
+    },
+    {
+     "file": "head/heads/human/male/walk.png",
+     "z": 100,
+     "material": "body",
+     "color": "taupe",
+     "eyes": "blue",
+     "idle": "head/heads/human/male/idle.png"
+    },
+    {
+     "file": "beards/beard/basic/walk.png",
+     "z": 110,
+     "material": "hair",
+     "color": "gray",
+     "idle": "beards/beard/basic/idle.png"
+    },
+    {
+     "file": "hair/buzzcut/adult/walk.png",
+     "z": 120,
+     "material": "hair",
+     "color": "gray",
+     "idle": "hair/buzzcut/adult/idle.png"
+    }
+   ]
+  },
+  {
+   "name": "Nurse Fern",
+   "layers": [
+    {
+     "file": "body/bodies/male/walk.png",
+     "z": 10,
+     "material": "body",
+     "color": "olive",
+     "idle": "body/bodies/male/idle.png"
+    },
+    {
+     "file": "feet/shoes/basic/male/walk.png",
+     "z": 15,
+     "material": "cloth",
+     "color": "white",
+     "idle": "feet/shoes/basic/male/idle.png"
+    },
+    {
+     "file": "legs/pants/male/walk.png",
+     "z": 20,
+     "material": "cloth",
+     "color": "pink",
+     "idle": "legs/pants/male/idle.png"
+    },
+    {
+     "file": "torso/clothes/longsleeve/longsleeve2_buttoned/male/walk.png",
+     "z": 35,
+     "material": "cloth",
+     "color": "white",
+     "idle": "torso/clothes/longsleeve/longsleeve2_buttoned/male/idle.png"
+    },
+    {
+     "file": "head/heads/human/male/walk.png",
+     "z": 100,
+     "material": "body",
+     "color": "olive",
+     "eyes": "green",
+     "idle": "head/heads/human/male/idle.png"
+    },
+    {
+     "file": "hair/parted/adult/walk.png",
+     "z": 120,
+     "material": "hair",
+     "color": "dark_brown",
+     "idle": "hair/parted/adult/idle.png"
+    }
+   ]
+  },
+  {
+   "name": "Clerk Basil",
+   "layers": [
+    {
+     "file": "body/bodies/male/walk.png",
+     "z": 10,
+     "material": "body",
+     "color": "light",
+     "idle": "body/bodies/male/idle.png"
+    },
+    {
+     "file": "feet/shoes/basic/male/walk.png",
+     "z": 15,
+     "material": "cloth",
+     "color": "black",
+     "idle": "feet/shoes/basic/male/idle.png"
+    },
+    {
+     "file": "legs/pants/male/walk.png",
+     "z": 20,
+     "material": "cloth",
+     "color": "tan",
+     "idle": "legs/pants/male/idle.png"
+    },
+    {
+     "file": "torso/clothes/longsleeve/longsleeve2_buttoned/male/walk.png",
+     "z": 35,
+     "material": "cloth",
+     "color": "forest",
+     "idle": "torso/clothes/longsleeve/longsleeve2_buttoned/male/idle.png"
+    },
+    {
+     "file": "torso/aprons/overalls/male/walk/navy.png",
+     "z": 38,
+     "idle": "torso/aprons/overalls/male/idle/navy.png"
+    },
+    {
+     "file": "head/heads/human/male/walk.png",
+     "z": 100,
+     "material": "body",
+     "color": "light",
+     "eyes": "green",
+     "idle": "head/heads/human/male/idle.png"
+    },
+    {
+     "file": "hair/mop/adult/walk.png",
+     "z": 120,
+     "material": "hair",
+     "color": "ginger",
+     "idle": "hair/mop/adult/idle.png"
+    }
+   ]
+  },
+  {
+   "name": "Grower Ivy",
+   "layers": [
+    {
+     "file": "body/bodies/female/walk.png",
+     "z": 10,
+     "material": "body",
+     "color": "olive",
+     "idle": "body/bodies/female/idle.png"
+    },
+    {
+     "file": "feet/shoes/basic/thin/walk.png",
+     "z": 15,
+     "material": "cloth",
+     "color": "brown",
+     "idle": "feet/shoes/basic/thin/idle.png"
+    },
+    {
+     "file": "legs/pants/thin/walk.png",
+     "z": 20,
+     "material": "cloth",
+     "color": "forest",
+     "idle": "legs/pants/thin/idle.png"
+    },
+    {
+     "file": "torso/clothes/shortsleeve/shortsleeve_cardigan/female/walk.png",
+     "z": 35,
+     "material": "cloth",
+     "color": "maroon",
+     "idle": "torso/clothes/shortsleeve/shortsleeve_cardigan/female/idle.png"
+    },
+    {
+     "file": "head/heads/human/female/walk.png",
+     "z": 100,
+     "material": "body",
+     "color": "olive",
+     "eyes": "green",
+     "idle": "head/heads/human/female/idle.png"
+    },
+    {
+     "file": "hair/pigtails/adult/walk.png",
+     "z": 120,
+     "material": "hair",
+     "color": "chestnut",
+     "idle": "hair/pigtails/adult/idle.png"
+    },
+    {
+     "file": "hat/cloth/bandana/adult/walk.png",
+     "z": 120,
+     "material": "cloth",
+     "color": "yellow",
+     "idle": "hat/cloth/bandana/adult/idle.png"
+    }
+   ]
+  },
+  {
+   "name": "Nurse Rosa",
+   "layers": [
+    {
+     "file": "hair/braid/adult/bg/walk.png",
+     "z": 9,
+     "material": "hair",
+     "color": "black",
+     "idle": "hair/braid/adult/bg/idle.png"
+    },
+    {
+     "file": "body/bodies/female/walk.png",
+     "z": 10,
+     "material": "body",
+     "color": "amber",
+     "idle": "body/bodies/female/idle.png"
+    },
+    {
+     "file": "feet/shoes/basic/thin/walk.png",
+     "z": 15,
+     "material": "cloth",
+     "color": "white",
+     "idle": "feet/shoes/basic/thin/idle.png"
+    },
+    {
+     "file": "legs/skirts/straight/thin/walk.png",
+     "z": 20,
+     "material": "cloth",
+     "color": "pink",
+     "idle": "legs/skirts/straight/thin/idle.png"
+    },
+    {
+     "file": "torso/clothes/longsleeve/longsleeve2_buttoned/female/walk.png",
+     "z": 35,
+     "material": "cloth",
+     "color": "white",
+     "idle": "torso/clothes/longsleeve/longsleeve2_buttoned/female/idle.png"
+    },
+    {
+     "file": "head/heads/human/female/walk.png",
+     "z": 100,
+     "material": "body",
+     "color": "amber",
+     "eyes": "brown",
+     "idle": "head/heads/human/female/idle.png"
+    },
+    {
+     "file": "hair/braid/adult/fg/walk.png",
+     "z": 120,
+     "material": "hair",
+     "color": "black",
+     "idle": "hair/braid/adult/fg/idle.png"
+    }
+   ]
+  },
+  {
+   "name": "Clerk Tomas",
+   "layers": [
+    {
+     "file": "body/bodies/male/walk.png",
+     "z": 10,
+     "material": "body",
+     "color": "amber",
+     "idle": "body/bodies/male/idle.png"
+    },
+    {
+     "file": "feet/shoes/basic/male/walk.png",
+     "z": 15,
+     "material": "cloth",
+     "color": "black",
+     "idle": "feet/shoes/basic/male/idle.png"
+    },
+    {
+     "file": "legs/pants/male/walk.png",
+     "z": 20,
+     "material": "cloth",
+     "color": "brown",
+     "idle": "legs/pants/male/idle.png"
+    },
+    {
+     "file": "torso/clothes/shortsleeve/shortsleeve_polo/male/walk.png",
+     "z": 35,
+     "material": "cloth",
+     "color": "red",
+     "idle": "torso/clothes/shortsleeve/shortsleeve_polo/male/idle.png"
+    },
+    {
+     "file": "torso/aprons/overalls/male/walk/navy.png",
+     "z": 38,
+     "idle": "torso/aprons/overalls/male/idle/navy.png"
+    },
+    {
+     "file": "head/heads/human/male/walk.png",
+     "z": 100,
+     "material": "body",
+     "color": "amber",
+     "eyes": "brown",
+     "idle": "head/heads/human/male/idle.png"
+    },
+    {
+     "file": "beards/mustache/basic/walk.png",
+     "z": 111,
+     "material": "hair",
+     "color": "black",
+     "idle": "beards/mustache/basic/idle.png"
+    },
+    {
+     "file": "hair/swoop/adult/walk.png",
+     "z": 120,
+     "material": "hair",
+     "color": "black",
+     "idle": "hair/swoop/adult/idle.png"
+    }
+   ]
+  },
+  {
+   "name": "Prospector Jay",
+   "layers": [
+    {
+     "file": "body/bodies/male/walk.png",
+     "z": 10,
+     "material": "body",
+     "color": "bronze",
+     "idle": "body/bodies/male/idle.png"
+    },
+    {
+     "file": "feet/shoes/basic/male/walk.png",
+     "z": 15,
+     "material": "cloth",
+     "color": "brown",
+     "idle": "feet/shoes/basic/male/idle.png"
+    },
+    {
+     "file": "legs/pants/male/walk.png",
+     "z": 20,
+     "material": "cloth",
+     "color": "brown",
+     "idle": "legs/pants/male/idle.png"
+    },
+    {
+     "file": "torso/clothes/shortsleeve/shortsleeve_cardigan/male/walk.png",
+     "z": 35,
+     "material": "cloth",
+     "color": "maroon",
+     "idle": "torso/clothes/shortsleeve/shortsleeve_cardigan/male/idle.png"
+    },
+    {
+     "file": "head/heads/human/male_elderly/walk.png",
+     "z": 100,
+     "material": "body",
+     "color": "bronze",
+     "eyes": "gray",
+     "idle": "head/heads/human/male_elderly/idle.png"
+    },
+    {
+     "file": "beards/mustache/walrus/walk.png",
+     "z": 111,
+     "material": "hair",
+     "color": "white",
+     "idle": "beards/mustache/walrus/idle.png"
+    },
+    {
+     "file": "hair/balding/adult/walk.png",
+     "z": 120,
+     "material": "hair",
+     "color": "white",
+     "idle": "hair/balding/adult/idle.png"
+    },
+    {
+     "file": "hat/cloth/bandana/adult/walk.png",
+     "z": 120,
+     "material": "cloth",
+     "color": "red",
+     "idle": "hat/cloth/bandana/adult/idle.png"
+    }
+   ]
+  },
+  {
+   "name": "Nurse Pearl",
+   "layers": [
+    {
+     "file": "body/bodies/female/walk.png",
+     "z": 10,
+     "material": "body",
+     "color": "light",
+     "idle": "body/bodies/female/idle.png"
+    },
+    {
+     "file": "feet/shoes/basic/thin/walk.png",
+     "z": 15,
+     "material": "cloth",
+     "color": "white",
+     "idle": "feet/shoes/basic/thin/idle.png"
+    },
+    {
+     "file": "legs/skirts/straight/thin/walk.png",
+     "z": 20,
+     "material": "cloth",
+     "color": "pink",
+     "idle": "legs/skirts/straight/thin/idle.png"
+    },
+    {
+     "file": "torso/clothes/longsleeve/longsleeve2_buttoned/female/walk.png",
+     "z": 35,
+     "material": "cloth",
+     "color": "white",
+     "idle": "torso/clothes/longsleeve/longsleeve2_buttoned/female/idle.png"
+    },
+    {
+     "file": "head/heads/human/female/walk.png",
+     "z": 100,
+     "material": "body",
+     "color": "light",
+     "eyes": "blue",
+     "idle": "head/heads/human/female/idle.png"
+    },
+    {
+     "file": "hair/pixie/adult/walk.png",
+     "z": 120,
+     "material": "hair",
+     "color": "platinum",
+     "idle": "hair/pixie/adult/idle.png"
+    }
+   ]
+  },
+  {
+   "name": "Clerk Otto",
+   "layers": [
+    {
+     "file": "body/bodies/male/walk.png",
+     "z": 10,
+     "material": "body",
+     "color": "light",
+     "idle": "body/bodies/male/idle.png"
+    },
+    {
+     "file": "feet/shoes/basic/male/walk.png",
+     "z": 15,
+     "material": "cloth",
+     "color": "black",
+     "idle": "feet/shoes/basic/male/idle.png"
+    },
+    {
+     "file": "legs/pants/male/walk.png",
+     "z": 20,
+     "material": "cloth",
+     "color": "gray",
+     "idle": "legs/pants/male/idle.png"
+    },
+    {
+     "file": "torso/clothes/shortsleeve/tshirt/male/walk.png",
+     "z": 35,
+     "material": "cloth",
+     "color": "slate",
+     "idle": "torso/clothes/shortsleeve/tshirt/male/idle.png"
+    },
+    {
+     "file": "torso/aprons/overalls/male/walk/navy.png",
+     "z": 38,
+     "idle": "torso/aprons/overalls/male/idle/navy.png"
+    },
+    {
+     "file": "head/heads/human/male/walk.png",
+     "z": 100,
+     "material": "body",
+     "color": "light",
+     "eyes": "blue",
+     "idle": "head/heads/human/male/idle.png"
+    },
+    {
+     "file": "facial/glasses/glasses/adult/walk/brown.png",
+     "z": 115,
+     "idle": "facial/glasses/glasses/adult/idle/brown.png"
+    },
+    {
+     "file": "hair/balding/adult/walk.png",
+     "z": 120,
+     "material": "hair",
+     "color": "white",
+     "idle": "hair/balding/adult/idle.png"
+    }
+   ]
+  },
+  {
+   "name": "Painter Lark",
+   "layers": [
+    {
+     "file": "body/bodies/female/walk.png",
+     "z": 10,
+     "material": "body",
+     "color": "light",
+     "idle": "body/bodies/female/idle.png"
+    },
+    {
+     "file": "feet/shoes/basic/thin/walk.png",
+     "z": 15,
+     "material": "cloth",
+     "color": "black",
+     "idle": "feet/shoes/basic/thin/idle.png"
+    },
+    {
+     "file": "legs/skirts/plain/thin/walk.png",
+     "z": 20,
+     "material": "cloth",
+     "color": "lavender",
+     "idle": "legs/skirts/plain/thin/idle.png"
+    },
+    {
+     "file": "torso/clothes/shortsleeve/shortsleeve_cardigan/female/walk.png",
+     "z": 35,
+     "material": "cloth",
+     "color": "maroon",
+     "idle": "torso/clothes/shortsleeve/shortsleeve_cardigan/female/idle.png"
+    },
+    {
+     "file": "head/heads/human/female/walk.png",
+     "z": 100,
+     "material": "body",
+     "color": "light",
+     "eyes": "blue",
+     "idle": "head/heads/human/female/idle.png"
+    },
+    {
+     "file": "hair/curly_long/adult/walk.png",
+     "z": 120,
+     "material": "hair",
+     "color": "redhead",
+     "idle": "hair/curly_long/adult/idle.png"
+    }
+   ]
+  },
+  {
+   "name": "Nurse Sage",
+   "layers": [
+    {
+     "file": "body/bodies/male/walk.png",
+     "z": 10,
+     "material": "body",
+     "color": "taupe",
+     "idle": "body/bodies/male/idle.png"
+    },
+    {
+     "file": "feet/shoes/basic/male/walk.png",
+     "z": 15,
+     "material": "cloth",
+     "color": "white",
+     "idle": "feet/shoes/basic/male/idle.png"
+    },
+    {
+     "file": "legs/pants/male/walk.png",
+     "z": 20,
+     "material": "cloth",
+     "color": "pink",
+     "idle": "legs/pants/male/idle.png"
+    },
+    {
+     "file": "torso/clothes/longsleeve/longsleeve2_buttoned/male/walk.png",
+     "z": 35,
+     "material": "cloth",
+     "color": "white",
+     "idle": "torso/clothes/longsleeve/longsleeve2_buttoned/male/idle.png"
+    },
+    {
+     "file": "head/heads/human/male/walk.png",
+     "z": 100,
+     "material": "body",
+     "color": "taupe",
+     "eyes": "brown",
+     "idle": "head/heads/human/male/idle.png"
+    },
+    {
+     "file": "beards/beard/trimmed/walk.png",
+     "z": 110,
+     "material": "hair",
+     "color": "chestnut",
+     "idle": "beards/beard/trimmed/idle.png"
+    },
+    {
+     "file": "hair/curly_short/adult/walk.png",
+     "z": 120,
+     "material": "hair",
+     "color": "chestnut",
+     "idle": "hair/curly_short/adult/idle.png"
+    }
+   ]
+  },
+  {
+   "name": "Clerk Reyes",
+   "layers": [
+    {
+     "file": "hair/ponytail/adult/bg/walk.png",
+     "z": 9,
+     "material": "hair",
+     "color": "black",
+     "idle": "hair/ponytail/adult/bg/idle.png"
+    },
+    {
+     "file": "body/bodies/female/walk.png",
+     "z": 10,
+     "material": "body",
+     "color": "olive",
+     "idle": "body/bodies/female/idle.png"
+    },
+    {
+     "file": "feet/shoes/basic/thin/walk.png",
+     "z": 15,
+     "material": "cloth",
+     "color": "black",
+     "idle": "feet/shoes/basic/thin/idle.png"
+    },
+    {
+     "file": "legs/pants/thin/walk.png",
+     "z": 20,
+     "material": "cloth",
+     "color": "charcoal",
+     "idle": "legs/pants/thin/idle.png"
+    },
+    {
+     "file": "torso/clothes/shortsleeve/tshirt/female/walk.png",
+     "z": 35,
+     "material": "cloth",
+     "color": "yellow",
+     "idle": "torso/clothes/shortsleeve/tshirt/female/idle.png"
+    },
+    {
+     "file": "torso/aprons/overalls/female/walk/navy.png",
+     "z": 38,
+     "idle": "torso/aprons/overalls/female/idle/navy.png"
+    },
+    {
+     "file": "head/heads/human/female/walk.png",
+     "z": 100,
+     "material": "body",
+     "color": "olive",
+     "eyes": "brown",
+     "idle": "head/heads/human/female/idle.png"
+    },
+    {
+     "file": "hair/ponytail/adult/fg/walk.png",
+     "z": 120,
+     "material": "hair",
+     "color": "black",
+     "idle": "hair/ponytail/adult/fg/idle.png"
+    }
+   ]
+  },
+  {
+   "name": "Hiker Quinn",
+   "layers": [
+    {
+     "file": "body/bodies/male/walk.png",
+     "z": 10,
+     "material": "body",
+     "color": "brown",
+     "idle": "body/bodies/male/idle.png"
+    },
+    {
+     "file": "feet/shoes/basic/male/walk.png",
+     "z": 15,
+     "material": "cloth",
+     "color": "brown",
+     "idle": "feet/shoes/basic/male/idle.png"
+    },
+    {
+     "file": "legs/shorts/shorts/male/walk.png",
+     "z": 20,
+     "material": "cloth",
+     "color": "tan",
+     "idle": "legs/shorts/shorts/male/idle.png"
+    },
+    {
+     "file": "torso/clothes/shortsleeve/shortsleeve_cardigan/male/walk.png",
+     "z": 35,
+     "material": "cloth",
+     "color": "maroon",
+     "idle": "torso/clothes/shortsleeve/shortsleeve_cardigan/male/idle.png"
+    },
+    {
+     "file": "head/heads/human/male/walk.png",
+     "z": 100,
+     "material": "body",
+     "color": "brown",
+     "eyes": "brown",
+     "idle": "head/heads/human/male/idle.png"
+    },
+    {
+     "file": "hair/flat_top_fade/adult/walk.png",
+     "z": 120,
+     "material": "hair",
+     "color": "black",
+     "idle": "hair/flat_top_fade/adult/idle.png"
+    },
+    {
+     "file": "hat/cloth/bandana/adult/walk.png",
+     "z": 120,
+     "material": "cloth",
+     "color": "orange",
+     "idle": "hat/cloth/bandana/adult/idle.png"
+    }
+   ]
+  },
+  {
+   "name": "Nurse Marisol",
+   "layers": [
+    {
+     "file": "hair/high_ponytail/adult/bg/walk.png",
+     "z": 9,
+     "material": "hair",
+     "color": "dark_brown",
+     "idle": "hair/high_ponytail/adult/bg/idle.png"
+    },
+    {
+     "file": "body/bodies/female/walk.png",
+     "z": 10,
+     "material": "body",
+     "color": "bronze",
+     "idle": "body/bodies/female/idle.png"
+    },
+    {
+     "file": "feet/shoes/basic/thin/walk.png",
+     "z": 15,
+     "material": "cloth",
+     "color": "white",
+     "idle": "feet/shoes/basic/thin/idle.png"
+    },
+    {
+     "file": "legs/skirts/straight/thin/walk.png",
+     "z": 20,
+     "material": "cloth",
+     "color": "pink",
+     "idle": "legs/skirts/straight/thin/idle.png"
+    },
+    {
+     "file": "torso/clothes/longsleeve/longsleeve2_buttoned/female/walk.png",
+     "z": 35,
+     "material": "cloth",
+     "color": "white",
+     "idle": "torso/clothes/longsleeve/longsleeve2_buttoned/female/idle.png"
+    },
+    {
+     "file": "head/heads/human/female/walk.png",
+     "z": 100,
+     "material": "body",
+     "color": "bronze",
+     "eyes": "brown",
+     "idle": "head/heads/human/female/idle.png"
+    },
+    {
+     "file": "hair/high_ponytail/adult/fg/walk.png",
+     "z": 120,
+     "material": "hair",
+     "color": "dark_brown",
+     "idle": "hair/high_ponytail/adult/fg/idle.png"
+    }
+   ]
+  },
+  {
+   "name": "Clerk Pedro",
+   "layers": [
+    {
+     "file": "body/bodies/male/walk.png",
+     "z": 10,
+     "material": "body",
+     "color": "brown",
+     "idle": "body/bodies/male/idle.png"
+    },
+    {
+     "file": "feet/shoes/basic/male/walk.png",
+     "z": 15,
+     "material": "cloth",
+     "color": "black",
+     "idle": "feet/shoes/basic/male/idle.png"
+    },
+    {
+     "file": "legs/pants/male/walk.png",
+     "z": 20,
+     "material": "cloth",
+     "color": "navy",
+     "idle": "legs/pants/male/idle.png"
+    },
+    {
+     "file": "torso/clothes/shortsleeve/shortsleeve_polo/male/walk.png",
+     "z": 35,
+     "material": "cloth",
+     "color": "white",
+     "idle": "torso/clothes/shortsleeve/shortsleeve_polo/male/idle.png"
+    },
+    {
+     "file": "torso/aprons/overalls/male/walk/navy.png",
+     "z": 38,
+     "idle": "torso/aprons/overalls/male/idle/navy.png"
+    },
+    {
+     "file": "head/heads/human/male/walk.png",
+     "z": 100,
+     "material": "body",
+     "color": "brown",
+     "eyes": "brown",
+     "idle": "head/heads/human/male/idle.png"
+    },
+    {
+     "file": "beards/beard/5oclock_shadow/walk.png",
+     "z": 111,
+     "material": "hair",
+     "color": "black",
+     "idle": "beards/beard/5oclock_shadow/idle.png"
+    },
+    {
+     "file": "hair/high_and_tight/adult/walk.png",
+     "z": 120,
+     "material": "hair",
+     "color": "black",
+     "idle": "hair/high_and_tight/adult/idle.png"
+    }
+   ]
+  },
+  {
+   "name": "Historian Hale",
+   "layers": [
+    {
+     "file": "body/bodies/female/walk.png",
+     "z": 10,
+     "material": "body",
+     "color": "black",
+     "idle": "body/bodies/female/idle.png"
+    },
+    {
+     "file": "feet/shoes/basic/thin/walk.png",
+     "z": 15,
+     "material": "cloth",
+     "color": "black",
+     "idle": "feet/shoes/basic/thin/idle.png"
+    },
+    {
+     "file": "legs/pants/thin/walk.png",
+     "z": 20,
+     "material": "cloth",
+     "color": "charcoal",
+     "idle": "legs/pants/thin/idle.png"
+    },
+    {
+     "file": "torso/clothes/shortsleeve/shortsleeve_cardigan/female/walk.png",
+     "z": 35,
+     "material": "cloth",
+     "color": "maroon",
+     "idle": "torso/clothes/shortsleeve/shortsleeve_cardigan/female/idle.png"
+    },
+    {
+     "file": "head/heads/human/female/walk.png",
+     "z": 100,
+     "material": "body",
+     "color": "black",
+     "eyes": "brown",
+     "idle": "head/heads/human/female/idle.png"
+    },
+    {
+     "file": "facial/glasses/glasses/adult/walk/brown.png",
+     "z": 115,
+     "idle": "facial/glasses/glasses/adult/idle/brown.png"
+    },
+    {
+     "file": "hair/parted_side_bangs/adult/walk.png",
+     "z": 120,
+     "material": "hair",
+     "color": "gray",
+     "idle": "hair/parted_side_bangs/adult/idle.png"
+    },
+    {
+     "file": "hair/extensions/ponytails/topknot_short/adult/walk.png",
+     "z": 145,
+     "material": "hair",
+     "color": "gray",
+     "idle": "hair/extensions/ponytails/topknot_short/adult/idle.png"
+    }
+   ]
+  },
+  {
+   "name": "Nurse Linnea",
+   "layers": [
+    {
+     "file": "body/bodies/female/walk.png",
+     "z": 10,
+     "material": "body",
+     "color": "light",
+     "idle": "body/bodies/female/idle.png"
+    },
+    {
+     "file": "feet/shoes/basic/thin/walk.png",
+     "z": 15,
+     "material": "cloth",
+     "color": "white",
+     "idle": "feet/shoes/basic/thin/idle.png"
+    },
+    {
+     "file": "legs/skirts/straight/thin/walk.png",
+     "z": 20,
+     "material": "cloth",
+     "color": "pink",
+     "idle": "legs/skirts/straight/thin/idle.png"
+    },
+    {
+     "file": "torso/clothes/longsleeve/longsleeve2_buttoned/female/walk.png",
+     "z": 35,
+     "material": "cloth",
+     "color": "white",
+     "idle": "torso/clothes/longsleeve/longsleeve2_buttoned/female/idle.png"
+    },
+    {
+     "file": "head/heads/human/female/walk.png",
+     "z": 100,
+     "material": "body",
+     "color": "light",
+     "eyes": "green",
+     "idle": "head/heads/human/female/idle.png"
+    },
+    {
+     "file": "hair/loose/adult/walk.png",
+     "z": 120,
+     "material": "hair",
+     "color": "blonde",
+     "idle": "hair/loose/adult/idle.png"
+    }
+   ]
+  },
+  {
+   "name": "Clerk Bjorn",
+   "layers": [
+    {
+     "file": "body/bodies/male/walk.png",
+     "z": 10,
+     "material": "body",
+     "color": "light",
+     "idle": "body/bodies/male/idle.png"
+    },
+    {
+     "file": "feet/shoes/basic/male/walk.png",
+     "z": 15,
+     "material": "cloth",
+     "color": "black",
+     "idle": "feet/shoes/basic/male/idle.png"
+    },
+    {
+     "file": "legs/pants/male/walk.png",
+     "z": 20,
+     "material": "cloth",
+     "color": "charcoal",
+     "idle": "legs/pants/male/idle.png"
+    },
+    {
+     "file": "torso/clothes/longsleeve/longsleeve2_buttoned/male/walk.png",
+     "z": 35,
+     "material": "cloth",
+     "color": "red",
+     "idle": "torso/clothes/longsleeve/longsleeve2_buttoned/male/idle.png"
+    },
+    {
+     "file": "torso/aprons/overalls/male/walk/navy.png",
+     "z": 38,
+     "idle": "torso/aprons/overalls/male/idle/navy.png"
+    },
+    {
+     "file": "head/heads/human/male/walk.png",
+     "z": 100,
+     "material": "body",
+     "color": "light",
+     "eyes": "blue",
+     "idle": "head/heads/human/male/idle.png"
+    },
+    {
+     "file": "beards/beard/basic/walk.png",
+     "z": 110,
+     "material": "hair",
+     "color": "sandy",
+     "idle": "beards/beard/basic/idle.png"
+    },
+    {
+     "file": "hair/long/adult/walk.png",
+     "z": 120,
+     "material": "hair",
+     "color": "sandy",
+     "idle": "hair/long/adult/idle.png"
+    }
+   ]
+  },
+  {
+   "name": "Ranger Tess",
+   "layers": [
+    {
+     "file": "body/bodies/female/walk.png",
+     "z": 10,
+     "material": "body",
+     "color": "amber",
+     "idle": "body/bodies/female/idle.png"
+    },
+    {
+     "file": "feet/shoes/basic/thin/walk.png",
+     "z": 15,
+     "material": "cloth",
+     "color": "brown",
+     "idle": "feet/shoes/basic/thin/idle.png"
+    },
+    {
+     "file": "legs/pants/thin/walk.png",
+     "z": 20,
+     "material": "cloth",
+     "color": "forest",
+     "idle": "legs/pants/thin/idle.png"
+    },
+    {
+     "file": "torso/clothes/shortsleeve/shortsleeve_cardigan/female/walk.png",
+     "z": 35,
+     "material": "cloth",
+     "color": "maroon",
+     "idle": "torso/clothes/shortsleeve/shortsleeve_cardigan/female/idle.png"
+    },
+    {
+     "file": "head/heads/human/female/walk.png",
+     "z": 100,
+     "material": "body",
+     "color": "amber",
+     "eyes": "green",
+     "idle": "head/heads/human/female/idle.png"
+    },
+    {
+     "file": "hair/long_straight/adult/walk.png",
+     "z": 120,
+     "material": "hair",
+     "color": "black",
+     "idle": "hair/long_straight/adult/idle.png"
+    }
+   ]
+  },
+  {
+   "name": "Beachcomber Wren",
+   "layers": [
+    {
+     "file": "hair/wavy/adult/bg/walk.png",
+     "z": 9,
+     "material": "hair",
+     "color": "sandy",
+     "idle": "hair/wavy/adult/bg/idle.png"
+    },
+    {
+     "file": "body/bodies/female/walk.png",
+     "z": 10,
+     "material": "body",
+     "color": "taupe",
+     "idle": "body/bodies/female/idle.png"
+    },
+    {
+     "file": "feet/shoes/basic/thin/walk.png",
+     "z": 15,
+     "material": "cloth",
+     "color": "tan",
+     "idle": "feet/shoes/basic/thin/idle.png"
+    },
+    {
+     "file": "legs/shorts/shorts/thin/walk.png",
+     "z": 20,
+     "material": "cloth",
+     "color": "sky",
+     "idle": "legs/shorts/shorts/thin/idle.png"
+    },
+    {
+     "file": "torso/clothes/shortsleeve/shortsleeve_cardigan/female/walk.png",
+     "z": 35,
+     "material": "cloth",
+     "color": "maroon",
+     "idle": "torso/clothes/shortsleeve/shortsleeve_cardigan/female/idle.png"
+    },
+    {
+     "file": "head/heads/human/female/walk.png",
+     "z": 100,
+     "material": "body",
+     "color": "taupe",
+     "eyes": "blue",
+     "idle": "head/heads/human/female/idle.png"
+    },
+    {
+     "file": "hair/wavy/adult/fg/walk.png",
+     "z": 120,
+     "material": "hair",
+     "color": "sandy",
+     "idle": "hair/wavy/adult/fg/idle.png"
+    }
    ]
   }
  ]
