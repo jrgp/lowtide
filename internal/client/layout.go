@@ -376,7 +376,9 @@ const (
 // Menus have a title on the left and Back on the right of their first row.
 const backWidth = 49
 
-func backButton(r image.Rectangle) image.Rectangle { return box(r.Max.X-backWidth, r.Min.Y, backWidth, 23) }
+func backButton(r image.Rectangle) image.Rectangle {
+	return box(r.Max.X-backWidth, r.Min.Y, backWidth, 23)
+}
 
 // guideHelp is the guide's link to the How to play page, left of Back.
 func guideHelp(r image.Rectangle, f fontSet) image.Rectangle {
