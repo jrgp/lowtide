@@ -56,6 +56,10 @@ type client struct {
 	riders                       []protocol.Presence
 	profile                      *protocol.Profile
 	duelResult                   *game.DuelSummary
+	records                      *protocol.RecordPage
+	history                      *protocol.HistoryPage
+	detail                       *game.DuelDetail
+	asking, historyFrom          string
 	remoteTick                   int64
 	remoteAt                     time.Time
 	revision                     string
@@ -345,11 +349,17 @@ func (c *client) ready(p *game.Player) bool {
 }
 
 func (c *client) send(op, arg int) {
+	if c.p != nil {
+		c.submit(op, arg, c.p.Turn)
+	}
+}
+
+func (c *client) submit(op, arg, turn int) {
 	if c.wire == nil || c.p == nil || len(c.view.steps) != 0 || !c.awaiting.IsZero() || !c.ready(c.view.shown) {
 		return
 	}
 	now := c.now
-	intent := protocol.Intent{Op: op, Arg: arg, Turn: c.p.Turn}
+	intent := protocol.Intent{Op: op, Arg: arg, Turn: turn}
 	switch op {
 	case game.ActAccept, game.ActDecline, game.ActCancelInvite:
 		if c.invite == nil {
@@ -518,6 +528,24 @@ func (c *client) message(m protocol.Message) {
 		c.profile, c.panel = m.Profile, "rider"
 		if m.Kind == protocol.TrainerProfile {
 			c.panel = "profile"
+		}
+	case protocol.BattleRecord, protocol.DuelHistory, protocol.DuelDetail:
+		c.awaiting = time.Time{}
+		// A reply only opens its screen if the rider is still where they asked from.
+		if c.asking != c.panel {
+			return
+		}
+		c.notice = ""
+		switch {
+		case m.Records != nil:
+			c.records, c.panel = m.Records, "record"
+		case m.History != nil:
+			if c.panel != "history" {
+				c.historyFrom = c.panel
+			}
+			c.history, c.panel = m.History, "history"
+		case m.Detail != nil:
+			c.detail, c.panel, c.selected = m.Detail, "duel", -1
 		}
 	case protocol.ProbeReply:
 		c.diag.reply(m.ProbeID, c.now)

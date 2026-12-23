@@ -45,7 +45,7 @@ func Decode(raw []byte) (Intent, error) {
 		}
 		fields[i] = int(value)
 	}
-	if _, err := dec.PeekCode(); err != io.EOF || fields[0] < game.ActMove || fields[0] > game.ActCancelInvite {
+	if _, err := dec.PeekCode(); err != io.EOF || fields[0] < game.ActMove || fields[0] > game.ActDuelDetail {
 		return Intent{}, bad
 	}
 	i := Intent{Op: fields[0], Arg: fields[1], Turn: fields[2]}
@@ -77,7 +77,49 @@ const (
 	OnlineList
 	Interaction
 	TrainerProfile
+	BattleRecord
+	DuelHistory
+	DuelDetail
 )
+
+// PageQuery asks for one page of duel history. It travels in an intent's Turn as
+// Page<<8 | Size<<2 | Option, where Option is a rival order or a result filter.
+type PageQuery struct{ Page, Size, Option int }
+
+const MaxPageSize = 12
+
+func (q PageQuery) Turn() int { return q.Page<<8 | q.Size<<2 | q.Option }
+
+func ParsePage(turn int) PageQuery {
+	return PageQuery{Page: turn >> 8, Size: min(MaxPageSize, max(1, turn>>2&63)), Option: turn & 3}
+}
+
+// History result filters.
+const (
+	AllResults = iota
+	Wins
+	Losses
+	Draws
+)
+
+// RecordPage is a player's own battle record with one page of their rivals.
+type RecordPage struct {
+	Record game.DuelRecord
+	// Earlier are totals from before duels were recorded individually.
+	Earlier game.DuelStats `msgpack:",omitempty"`
+	Rivals  []game.Rival   `msgpack:",omitempty"`
+	Query   PageQuery
+	More    bool `msgpack:",omitempty"`
+}
+
+// HistoryPage is one page of a player's duels, either all of them or, with Rival, those
+// against one opponent along with the head-to-head record.
+type HistoryPage struct {
+	Rival *game.Rival      `msgpack:",omitempty"`
+	Duels []game.DuelEntry `msgpack:",omitempty"`
+	Query PageQuery
+	More  bool `msgpack:",omitempty"`
+}
 
 type MoveAck struct {
 	Seq      int
@@ -112,7 +154,10 @@ type Presence struct {
 type Profile struct {
 	Presence
 	Caught int
-	Duels  game.DuelStats
+	// Record is the rider's public lifetime totals. Rivalry is the viewer's record against
+	// them, present once they have dueled.
+	Record  game.DuelRecord
+	Rivalry *game.DuelRecord `msgpack:",omitempty"`
 }
 
 type Challenge struct {
@@ -142,4 +187,7 @@ type Message struct {
 	Profile   *Profile
 	Challenge *Challenge
 	Tick      int64
+	Records   *RecordPage      `msgpack:",omitempty"`
+	History   *HistoryPage     `msgpack:",omitempty"`
+	Detail    *game.DuelDetail `msgpack:",omitempty"`
 }

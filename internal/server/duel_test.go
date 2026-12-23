@@ -111,18 +111,23 @@ func TestAuthenticatedDuel(t *testing.T) {
 	assert.Equal(t, pa.Pos, finalA.Pos)
 	assert.Equal(t, pb.Pos, finalB.Pos)
 	assert.Equal(t, pa.Bag, finalA.Bag)
-	assert.Equal(t, game.DuelStats{Losses: 1, Completed: 1}, finalA.Duels)
-	assert.Equal(t, game.DuelStats{Wins: 1, Completed: 1}, finalB.Duels)
+	recordA, err := w.db.Record(pa.ID, 0)
+	require.NoError(t, err)
+	assert.Equal(t, [3]int{0, 1, 0}, [3]int{recordA.Wins, recordA.Losses, recordA.Draws})
+	recordB, err := w.db.Record(pb.ID, pa.ID)
+	require.NoError(t, err)
+	assert.Equal(t, [3]int{1, 0, 0}, [3]int{recordB.Wins, recordB.Losses, recordB.Draws})
 	sendDuel(t, newDevice, game.ActFlee, 0, resumed.Turn, id)
 	assert.NotEmpty(t, next(t, newDevice, protocol.Error).Error)
 	saved, err := w.db.Load(pa.ID)
 	require.NoError(t, err)
-	assert.Equal(t, finalA.Duels, saved.Duels)
 	assert.Equal(t, finalA.Party, saved.Party)
 	send(t, b, game.ActProfile, int(pa.ID), 0)
 	profile := next(t, b, protocol.TrainerProfile).Profile
 	require.NotNil(t, profile)
-	assert.Equal(t, finalA.Duels, profile.Duels)
+	assert.Equal(t, game.DuelRecord{Losses: 1}, profile.Record, "only public totals")
+	require.NotNil(t, profile.Rivalry)
+	assert.Equal(t, 1, profile.Rivalry.Wins, "Ben's own record against Ana")
 	assert.Equal(t, 1, profile.Caught)
 }
 
@@ -176,8 +181,10 @@ func TestInvitationAndDuelDeadlines(t *testing.T) {
 	w.s.mu.Lock()
 	w.s.duels[pa.ID].deadline = time.Now().Add(-time.Second)
 	w.s.mu.Unlock()
-	assert.Equal(t, game.DuelStats{Wins: 1, Completed: 1}, next(t, a, protocol.State).Player.Duels)
-	assert.Equal(t, game.DuelStats{Losses: 1, Completed: 1}, next(t, b, protocol.State).Player.Duels)
+	assert.Equal(t, game.DuelWon, next(t, a, protocol.State).Result.Duel.Result)
+	timedOut := next(t, b, protocol.State).Result.Duel
+	assert.Equal(t, game.DuelLost, timedOut.Result)
+	assert.Equal(t, game.EndTimeout, timedOut.Reason)
 	id = invite()
 	send(t, b, game.ActAccept, int(pa.ID), id)
 	next(t, a, protocol.State)
@@ -188,10 +195,15 @@ func TestInvitationAndDuelDeadlines(t *testing.T) {
 	m := w.s.duels[pa.ID]
 	m.grace[m.side(pb.ID)] = 0
 	w.s.mu.Unlock()
-	assert.Equal(t, game.DuelStats{Wins: 2, Completed: 2}, next(t, a, protocol.State).Player.Duels)
-	saved, err := w.db.Load(pb.ID)
+	won := next(t, a, protocol.State).Result.Duel
+	assert.Equal(t, game.EndDisconnect, won.Reason)
+	assert.Equal(t, game.DuelRecord{Wins: 2, Opponents: 1, Streak: 2, BestStreak: 2, First: won.Rivalry.First,
+		Last: won.Rivalry.Last, Recent: []int{1, 1}}, *won.Rivalry)
+	assert.Equal(t, 2, won.Lifetime.Wins)
+	history, _, err := w.db.History(pb.ID, 0, nil, 0, 10)
 	require.NoError(t, err)
-	assert.Equal(t, game.DuelStats{Losses: 2, Completed: 2}, saved.Duels)
+	require.Len(t, history, 2, "the absent rider's loss is recorded too")
+	assert.Equal(t, []string{game.EndDisconnect, game.EndTimeout}, []string{history[0].Reason, history[1].Reason})
 }
 
 func TestWorldInterestTracksMapAndRidersDoNotBlock(t *testing.T) {

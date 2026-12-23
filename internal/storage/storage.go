@@ -54,6 +54,30 @@ var migrations = []string{
 	`CREATE TABLE duel_results (
 		match_key TEXT PRIMARY KEY
 	) WITHOUT ROWID;`,
+	// Duel history. Each completed duel has one row in duels and one duel_sides row per
+	// participant, keyed by player for history and head-to-head queries. Earlier aggregate
+	// counters stay in the player state; no individual duels are invented for them. The
+	// match keys in duel_results belonged to duels that have all finished, so it is replaced.
+	`CREATE TABLE duels (
+		id INTEGER PRIMARY KEY,
+		match_key TEXT NOT NULL UNIQUE,
+		started INTEGER NOT NULL,
+		finished INTEGER NOT NULL,
+		turns INTEGER NOT NULL,
+		reason TEXT NOT NULL
+	);
+	CREATE TABLE duel_sides (
+		player_id INTEGER NOT NULL REFERENCES players(id),
+		duel_id INTEGER NOT NULL REFERENCES duels(id),
+		opponent_id INTEGER NOT NULL REFERENCES players(id),
+		result INTEGER NOT NULL CHECK (result BETWEEN -1 AND 1),
+		defeated INTEGER NOT NULL,
+		xp INTEGER NOT NULL,
+		team TEXT NOT NULL,
+		PRIMARY KEY (player_id, duel_id)
+	) WITHOUT ROWID;
+	CREATE INDEX duel_sides_rival ON duel_sides(player_id, opponent_id, duel_id);
+	DROP TABLE duel_results;`,
 }
 
 func setup(db *sql.DB) error {
@@ -187,37 +211,6 @@ func save(writer playerWriter, p game.Player) error {
 		return sql.ErrNoRows
 	}
 	return err
-}
-
-// ErrDuelRecorded reports a duel whose result was already saved. The saved players are
-// authoritative; reload them rather than applying the result again.
-var ErrDuelRecorded = errors.New("duel result already recorded")
-
-// SaveDuel updates both players atomically; the match key makes completion retryable.
-func (db *DB) SaveDuel(key string, a, b game.Player) error {
-	tx, err := db.sql.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	inserted, err := tx.Exec("INSERT INTO duel_results(match_key) VALUES (?) ON CONFLICT DO NOTHING", key)
-	if err != nil {
-		return err
-	}
-	n, err := inserted.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if n == 0 {
-		return ErrDuelRecorded
-	}
-	if err := save(tx, a); err != nil {
-		return err
-	}
-	if err := save(tx, b); err != nil {
-		return err
-	}
-	return tx.Commit()
 }
 
 // Summary describes a saved player for administrators.

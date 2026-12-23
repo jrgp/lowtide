@@ -17,6 +17,8 @@ import (
 type command struct {
 	name    string
 	op, arg int
+	// turn replaces the rider's turn number for history requests, which carry a page query.
+	turn int
 }
 
 type button struct {
@@ -386,6 +388,11 @@ func (c *client) activate(cmd command) {
 	if len(c.view.steps) != 0 || c.p == nil {
 		return
 	}
+	if cmd.op >= game.ActRecords {
+		c.asking = c.panel
+		c.submit(cmd.op, cmd.arg, cmd.turn)
+		return
+	}
 	if cmd.op != 0 {
 		c.send(cmd.op, cmd.arg)
 		return
@@ -396,6 +403,11 @@ func (c *client) activate(cmd command) {
 	case "party", "storage", "bag", "guide", "account", "catalog", "lessons":
 		c.panel = cmd.name
 		c.page, c.selected = 0, -1
+	case "records":
+		c.asking = c.panel
+		q := c.recordsQuery(0, 0)
+		c.submit(q.op, q.arg, q.turn)
+		return
 	case "select":
 		c.selected = cmd.arg
 	case "page":
@@ -403,8 +415,12 @@ func (c *client) activate(cmd command) {
 	case "back":
 		if c.p.Battle != nil {
 			c.sub = "moves"
-		} else if c.panel == "account" || c.panel == "catalog" || c.panel == "lessons" || c.panel == "online" {
+		} else if c.panel == "account" || c.panel == "catalog" || c.panel == "lessons" || c.panel == "online" || c.panel == "record" {
 			c.panel = "guide"
+		} else if c.panel == "history" {
+			c.panel = c.historyFrom
+		} else if c.panel == "duel" {
+			c.panel, c.selected = "history", -1
 		} else if c.panel == "profile" {
 			c.panel = "rider"
 		} else if c.panel == "appearance" && len(c.p.Party) > 0 {

@@ -39,6 +39,9 @@ const (
 	ActInteract
 	ActProfile
 	ActCancelInvite
+	ActRecords
+	ActHistory
+	ActDuelDetail
 )
 
 type Monster struct {
@@ -138,7 +141,8 @@ type Player struct {
 	Badges         [3]bool
 	Visits         uint64
 	Seen, Caught   uint64
-	Duels          DuelStats `json:",omitzero"`
+	// EarlierDuels are totals from before individual duels were recorded. They no longer change.
+	EarlierDuels DuelStats `json:"Duels,omitzero" msgpack:",omitempty"`
 	// Respawn is where the player last stood when a nurse healed them. Nil means Start.
 	Respawn    *Pos `json:",omitempty"`
 	RespawnDir int  `json:",omitempty"`

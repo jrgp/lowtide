@@ -66,7 +66,7 @@ feels immediate, and reconciles against the server's acknowledgments.
 | `internal/game/roster.json`, `appearances.json` | Data for species 10–49 and the 24 rider looks |
 | `internal/server` | HTTP routes, Discord OAuth2, sessions, WebSocket connections, simulation loop, replication, presence, duels |
 | `internal/protocol` | Wire format: intents and server messages |
-| `internal/storage` | SQLite schema, migrations, player load/save, sessions, duel results |
+| `internal/storage` | SQLite schema, migrations, player load/save, sessions, duel records and statistics |
 | `internal/client` | Ebitengine client: networking, prediction, rendering, UI, atlas, presentation, diagnostics, fonts |
 | `internal/scenery` | Turns gameplay tiles into LPC sprites and layers. Visual only. |
 | `internal/web` | Embeds `internal/web/dist` into the server and serves it with caching |
@@ -269,7 +269,8 @@ chosen a starter. The empty rider is unlinked, not deleted. Sign in again afterw
 |---|---|---|
 | `players` | `id`, `discord_id` (unique), `discord_name`, `state` | One row per rider. `state` is the JSON-encoded `game.Player`. |
 | `sessions` | `token_hash`, `player_id`, `expires` | Hashed session tokens |
-| `duel_results` | `match_key` | Ledger of completed duels, so results are recorded once |
+| `duels` | `id`, `match_key` (unique), `started`, `finished` (Unix ms), `turns`, `reason` | One immutable row per completed duel |
+| `duel_sides` | `player_id`, `duel_id`, `opponent_id`, `result` (1 win, 0 draw, −1 loss), `defeated`, `xp`, `team` | Each rider's view of a duel, keyed `(player_id, duel_id)` |
 
 `PRAGMA user_version` holds the schema version. `migrations[i]` in `storage.go` upgrades
 version `i` to `i+1` on open. Released migrations are never edited.
@@ -279,6 +280,7 @@ version `i` to `i+1` on open. Released migrations are never edited.
 | 1 | `players` keyed by an anonymous token |
 | 2 | Discord accounts: rebuild `players` with `discord_id`, add `sessions` |
 | 3 | `duel_results` |
+| 4 | `duels` and `duel_sides`, index `duel_sides_rival(player_id, opponent_id, duel_id)`; drops `duel_results` |
 
 Most features add fields to the player JSON rather than columns. New fields use zero values
 that keep old saves valid. For example, `Appearance` 0 means the original look derived
@@ -293,9 +295,26 @@ When saves happen:
 - Movement only marks the player dirty. Dirty players are saved every 5 seconds, on
   disconnect and on graceful shutdown. First visits to a location are saved when entering it.
 - A finished duel saves both players, including the XP their monsters earned, in one
-  transaction that also inserts the match key into `duel_results`. If a retry finds the
-  key already there, `SaveDuel` returns `ErrDuelRecorded` and the server reloads both
-  players instead of applying the result twice.
+  transaction that also inserts its `duels` row and both `duel_sides` rows. The insert uses
+  `ON CONFLICT(match_key) DO NOTHING`. If a retry finds the key already there, `SaveDuel`
+  returns `ErrDuelRecorded` and the server reloads both players instead of applying the
+  result twice.
+
+**Duel records** (`internal/storage/duels.go`):
+
+- `team` is a JSON snapshot (`[]game.TeamMember`) of each monster that entered the duel:
+  species, level, moves, XP earned, level reached, whether it fought and whether it was
+  knocked out. Old duels keep showing the teams as they were, whatever happens to the
+  monsters later. Records hold internal player IDs only. Names and looks are read from
+  the current `players` row, so renames and new looks apply to old duels too.
+- `duel_sides` is `WITHOUT ROWID` with primary key `(player_id, duel_id)`, which serves a
+  player's history newest first. `duel_sides_rival` serves rival lists and head-to-head
+  history. All statistics are computed from these rows with plain SQL: totals and
+  opponents by aggregation, streaks with a window query over consecutive results.
+- Version 3 kept only a ledger and per-player counters (`Player.Duels`). Version 4 drops
+  the ledger and leaves the counters in the save as `EarlierDuels`, frozen. Lifetime
+  wins, losses and duel counts add them; streaks, rivals, duel XP and history come from
+  recorded duels only, and the battle record says how many duels came before history.
 
 Back up the database with SQLite's backup tooling, or copy it after stopping the server
 cleanly.
@@ -333,7 +352,10 @@ Messages are MessagePack (`internal/protocol`).
 | `[ActAttack/ActSwitch/ActFlee, arg, turn, match]` | Duel actions bound to a duel ID |
 
 Opcodes are the `Act*` constants in `internal/game/player.go`, and their numbers are part of
-the wire format. Opcode 17 is the diagnostics `Probe`, which the reader answers directly.
+the wire format. `ActRecords`, `ActHistory` (arg: rival ID, or 0 for all) and
+`ActDuelDetail` (arg: duel ID) carry a `protocol.PageQuery` in place of the turn:
+`page<<8 | size<<2 | option`, with size clamped to 1–12 and option the rival order
+(recent, most duels, win rate) or result filter (all, wins, losses, draws). Opcode 17 is the diagnostics `Probe`, which the reader answers directly.
 Anything malformed is rejected with an error message. Frames over the read limit close the
 connection.
 
@@ -348,7 +370,10 @@ connection.
 | `Replaced` | The rider connected elsewhere | Nothing. The client pauses. |
 | `ProbeReply` | Diagnostics round trip | Probe ID |
 | `OnlineList` | **Guide → Online** | Name, look, badge count and map for each connected rider |
-| `Interaction`, `TrainerProfile` | Tapping or talking to a nearby rider | Public profile: name, look, badges, collection count, duel record |
+| `Interaction`, `TrainerProfile` | Tapping or talking to a nearby rider | Public profile: name, look, badges, collection count, lifetime duel record, and the viewer's own record against them |
+| `BattleRecord` | `ActRecords` | The rider's own `DuelRecord`, pre-history totals and a page of rivals |
+| `DuelHistory` | `ActHistory` | A page of the rider's duels, all or against one rival, with the head-to-head record |
+| `DuelDetail` | `ActDuelDetail` | One of the rider's duels with both teams |
 
 Other riders are never sent another player's party, inventory, Discord ID or session.
 
@@ -447,9 +472,21 @@ stateDiagram-v2
   level-up HP, and moves are kept; a move that needs a free slot waits in **Learn moves**.
   The settled riders are saved in the duel's transaction before the in-memory riders are
   replaced, so a failed save changes nothing and its retry can't double the XP.
-- The final state carries a `game.DuelSummary` (outcome, reason and each monster's XP,
-  levels and moves). The client plays the normal XP beats, then shows **Duel results**
-  with a **Rematch** button that sends an ordinary challenge.
+- The final state carries a `game.DuelSummary` (outcome, end reason, each monster's XP,
+  levels and moves, and the updated head-to-head and lifetime records). The client plays
+  the normal XP beats, then shows **Duel results** with a **Rematch** button that sends an
+  ordinary challenge, and a **Rivalry** button.
+- **What counts:** knockouts, forfeits, disconnect losses and timeouts are recorded, once
+  per duel. Declined, canceled or expired invitations and duels canceled by a restart are
+  not. Turns count resolved rounds, not forced replacements.
+- **Statistics:** win rate is wins ÷ all recorded duels, so a draw counts as a duel not
+  won. A streak is the run of identical results ending with the latest duel (wins
+  positive, losses negative); a draw ends it. The best streak is the longest run of wins.
+- **History** (`internal/server/records.go`): the battle record, history pages and duel
+  details are fetched on demand, never at login. Every query is scoped to the requesting
+  rider's own `duel_sides` rows, so only participants can see a duel's details; other
+  riders see only lifetime totals on profiles. Requests are rate-limited (200 ms), pages
+  hold at most 12 rows and use offset paging.
 - Each side submits a move or switch. Choices are held on the server and not revealed
   until both are in. Actions must carry the right duel ID and turn number. Items and
   captures aren't available.
@@ -615,6 +652,9 @@ keep the manifests complete.
 - Combat, capture, party ownership, item purchases, map connectivity and all three badges.
 - Roster, move references and obtainability.
 - SQLite WAL reopen, migrations and atomic duel results.
+- Duel records: exactly-once saving, statistics, streaks, draws, head-to-head from both
+  sides, snapshots after monsters change, renames, rival ordering, paging, filters,
+  participant-only details and migration of old counters.
 - Simultaneous authenticated clients and movement replication.
 - Malformed and oversized packets, and origin rejection.
 - Reconnects and device replacement.
@@ -622,6 +662,8 @@ keep the manifests complete.
 - Duel XP: the multiplier (including zero), sharing between monsters, XP for both sides,
   level-ups and move lessons, restored parties, forfeits, disconnects, reconnects,
   exactly-once settlement and persistence across restarts.
+- Duel history end to end: wins, forfeits, draws, declined and restart-canceled duels,
+  offline renamed rivals, history requests and their authorization.
 - A 12-socket movement load test.
 
 Discord sign-in tests use a fake Discord that checks client credentials, the redirect URI,
@@ -653,7 +695,7 @@ python tools/browser_smoke.py      # gameplay, touch and keyboard, atlas, shop, 
 python tools/movement_smoke.py     # held movement at 0/50/100/200 ms simulated RTT and jitter, collision, reconnection
 python tools/appearance_smoke.py   # appearance picker and persistence
 python tools/content_smoke.py      # collection and move-lesson screens
-python tools/pvp_smoke.py          # duels between two phones: XP, level-ups and results screens
+python tools/pvp_smoke.py          # repeated duels between two phones: XP, results, records, rivalry, duel details, profile
 ```
 
 `tools/browser_smoke.py` writes screenshots to `build/`. Set `LOWTIDE_SMOKE_HOST` to bind the
@@ -706,7 +748,8 @@ pass `Host`, `Origin`, `Upgrade` and `Connection` unchanged.
   move and switch legality, PP, money, inventory and party ownership. Turn numbers make
   replayed or stale actions harmless. A replaced connection's queued actions are discarded.
 - **Privacy:** other clients receive only name, look, position, facing, battling state,
-  badge count, collection count and duel record.
+  badge count, collection count and lifetime duel totals. Duel history and details are
+  only sent to the duel's participants.
 - **Secrets:** `.env` and databases are ignored by Git. Session tokens are stored hashed.
   Discord access tokens aren't stored.
 

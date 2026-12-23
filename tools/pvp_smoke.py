@@ -56,10 +56,20 @@ def challenge(a, b, b_id):
     b.tap(120, b.h - 78)
 
 
-def duel(a, b, b_id, shots=False):
+def rematch(a, b):
+    a.tap(17, a.h - 20)  # Rematch on the results screen
+    b.message(lambda m: m.get("Challenge"), "rematch invite", since=len(b.incoming) - 1)
+    b.color(20, b.h - 85, GOLD, "accept button")
+    b.tap(120, b.h - 78)
+
+
+def duel(a, b, b_id, shots=False, again=False):
     """Ana's weak lead falls to Ryan's Burr; her Knap then knocks Burr out."""
     since = [len(a.incoming), len(b.incoming)]
-    challenge(a, b, b_id)
+    if again:
+        rematch(a, b)
+    else:
+        challenge(a, b, b_id)
     attack(a)
     attack(b)
     a.color(125, a.h - 102, GOLD, "replacement list")
@@ -74,6 +84,58 @@ def duel(a, b, b_id, shots=False):
         a.shot("pvp-result-winner")
         b.shot("pvp-result-loser")
     return won, lost
+
+
+def records(a, b, b_id):
+    """Walk the record, rivalry and duel screens, and Ryan's view of Ana's profile."""
+    a.tap(193, a.h - 28)  # Done
+    a.can_talk()
+    a.tap(175, a.h - 25)  # Guide
+    a.tap(120, a.h - 44)  # Records
+    page = a.message(lambda m: m.get("Records"), "battle record")["Records"]
+    assert page["Record"]["Wins"] == 2 and page["Record"]["Streak"] == 2, page
+    assert [r["Name"] for r in page["Rivals"]] == ["Ryan"], page
+    a.page.wait_for_timeout(300)
+    a.shot("pvp-record")
+    tap_until(a, lambda: a.tap(*RIVAL_ROW), lambda m: m.get("History"), "rivalry")
+    history = a.message(lambda m: m.get("History"), "rivalry")["History"]
+    assert history["Rival"]["Name"] == "Ryan" and len(history["Duels"]) == 2, history
+    a.page.wait_for_timeout(300)
+    a.shot("pvp-rivalry")
+    tap_until(a, lambda: a.tap(*DUEL_ROW), lambda m: m.get("Detail"), "duel detail")
+    detail = a.message(lambda m: m.get("Detail"), "duel detail")["Detail"]
+    assert detail["Turns"] == 2 and detail["Sides"][1]["Team"][0]["Species"] == 2, detail
+    a.page.wait_for_timeout(300)
+    a.tap(*TEAM_CARD)
+    a.page.wait_for_timeout(300)
+    a.shot("pvp-duel-detail")
+    a.page.set_viewport_size({"width": 844, "height": 390})
+    a.page.wait_for_timeout(400)
+    a.shot("pvp-duel-detail-landscape")
+    a.page.set_viewport_size({"width": 390, "height": 844})
+
+    b.tap(193, b.h - 28)  # Done
+    b.can_talk()
+    b.tap(175, b.h - 25)  # Guide
+    b.tap(100, 140)  # The nearby rider
+    b.message(lambda m: m.get("Profile", {}).get("Name") == "Ana", "rider interaction")
+    b.tap(100, 116)  # View trainer profile
+    profile = b.message(lambda m: (m.get("Profile") or {}).get("Rivalry"), "profile with rivalry")["Profile"]
+    assert profile["Rivalry"]["Losses"] == 2 and profile["Record"]["Wins"] == 2, profile
+    b.page.wait_for_timeout(300)
+    b.shot("pvp-profile")
+
+
+def tap_until(g, tap, pred, name):
+    since = len(g.incoming)
+    tap()
+    g.message(pred, name, since=since)
+
+
+# Portrait positions in the record and rivalry screens.
+RIVAL_ROW = (120, 218)
+DUEL_ROW = (120, 206)
+TEAM_CARD = (30, 145)
 
 
 def main():
@@ -98,6 +160,14 @@ def main():
             ryan = b.player(lambda p: p["Battle"] is None and p["Party"][0]["Level"] == 50)
             assert ana["Party"][0]["HP"] == 1 and ana["Party"][1]["HP"] == 163, "pre-duel HP is restored, plus level-up HP"
             assert ryan["Party"][0]["HP"] == 5, "a level-up adds HP to the pre-duel value"
+            assert won["Rivalry"]["Wins"] == 1 and lost["Rivalry"]["Losses"] == 1, (won, lost)
+
+            # The winner asks for a rematch from the results screen; both must accept again.
+            won, lost = duel(a, b, b_id, again=True)
+            assert won["Rivalry"]["Wins"] == 2 and won["Rivalry"]["Streak"] == 2, won
+            assert lost["Lifetime"]["Losses"] == 2, lost
+            a.shot("pvp-result-rematch")
+            records(a, b, b_id)
             assert not a.errors and not b.errors, (a.errors, b.errors)
         finally:
             stop(child)

@@ -55,6 +55,7 @@ type peer struct {
 	inviteAfter     time.Time
 	nextInteraction time.Time
 	nextRoster      time.Time
+	nextRecords     time.Time
 	onlineCount     int
 	closing         bool
 }
@@ -367,6 +368,9 @@ func (s *Server) process(c *peer, i protocol.Intent, now time.Time) {
 		return
 	case game.ActProfile:
 		s.interact(c, s.peers[int64(i.Arg)], protocol.TrainerProfile, now)
+		return
+	case game.ActRecords, game.ActHistory, game.ActDuelDetail:
+		s.records(c, i, now)
 		return
 	case game.ActTalk:
 		if len(c.p.Party) != 0 && !c.battling() && s.talkRider(c, now) {

@@ -2,6 +2,7 @@ package server
 
 import (
 	"cmp"
+	"log"
 	"slices"
 	"time"
 
@@ -66,7 +67,22 @@ func (s *Server) interact(c, other *peer, kind int, now time.Time) {
 	}
 	profile := &protocol.Profile{Presence: other.presence()}
 	if kind == protocol.TrainerProfile {
-		profile.Caught, profile.Duels = other.p.CollectionCount(), other.p.Duels
+		record, err := s.db.Record(other.p.ID, 0)
+		var rivalry game.DuelRecord
+		if err == nil {
+			rivalry, err = s.db.Record(c.p.ID, other.p.ID)
+		}
+		if err != nil {
+			log.Printf("profile records for %d: %v", other.p.ID, err)
+			c.reject("Couldn't load that trainer's record. Try again.")
+			return
+		}
+		profile.Caught = other.p.CollectionCount()
+		// Other riders see only public totals; head-to-head details are the viewer's own.
+		profile.Record = record.Totals(other.p.EarlierDuels).Public()
+		if rivalry.Duels() > 0 {
+			profile.Rivalry = &rivalry
+		}
 	}
 	c.send(protocol.Message{Kind: kind, Profile: profile})
 }

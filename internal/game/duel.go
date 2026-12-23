@@ -21,7 +21,10 @@ type Duel struct {
 	Earned [2]map[int]int
 	// Defeated counts the opposing monsters each side knocked out.
 	Defeated [2]int
-	xpRate   float64
+	// Turns counts resolved rounds; Fought lists the IDs of each side's monsters sent out.
+	Turns  int
+	Fought [2][]int
+	xpRate float64
 	// hitters[side] maps an opposing monster's ID to the IDs of side's monsters that damaged it.
 	hitters [2]map[int][]int
 	beats   []BattleBeat
@@ -40,6 +43,7 @@ func NewDuel(a, b []Monster, xpRate float64) *Duel {
 		}
 		if first := slices.IndexFunc(d.Parties[i], func(m Monster) bool { return m.HP > 0 }); first >= 0 {
 			d.Active[i] = first
+			d.Fought[i] = []int{d.Parties[i][first].ID}
 		}
 	}
 	return d
@@ -85,6 +89,7 @@ func (d *Duel) Choose(side, op, arg int) (winner int, updated bool, err error) {
 		}
 		if my.HP == 0 {
 			d.Active[side] = i
+			d.fight(side)
 			d.Log = []string{"Go, " + Dex[d.Parties[side][i].Species].Name + "!"}
 			d.beats = append(d.beats, BattleBeat{Kind: BeatSend, Side: side, Monster: d.Parties[side][i], Text: d.Log[0]})
 			return -1, true, nil
@@ -104,9 +109,11 @@ func (d *Duel) Choose(side, op, arg int) (winner int, updated bool, err error) {
 		return -1, false, nil
 	}
 	d.Log = nil
+	d.Turns++
 	for i, choice := range d.choices {
 		if choice.op == ActSwitch {
 			d.Active[i] = find(d.Parties[i], choice.arg)
+			d.fight(i)
 			d.Log = append(d.Log, "Go, "+Dex[d.Parties[i][d.Active[i]].Species].Name+"!")
 			d.beats = append(d.beats, BattleBeat{Kind: BeatSend, Side: i, Monster: d.Parties[i][d.Active[i]], Text: d.Log[len(d.Log)-1]})
 		}
@@ -149,6 +156,28 @@ func (d *Duel) Beats(side int) []BattleBeat {
 	return out
 }
 
+func (d *Duel) fight(side int) {
+	if id := d.Parties[side][d.Active[side]].ID; !slices.Contains(d.Fought[side], id) {
+		d.Fought[side] = append(d.Fought[side], id)
+	}
+}
+
+// Team snapshots side's party as it entered the duel; settled is the same party after
+// Settle, which supplies the levels reached.
+func (d *Duel) Team(side int, settled []Monster) []TeamMember {
+	team := make([]TeamMember, len(d.Parties[side]))
+	for i, m := range d.Parties[side] {
+		t := TeamMember{Species: m.Species, Level: m.Level, Moves: m.Moves(), XP: d.Earned[side][m.ID],
+			Fought: slices.Contains(d.Fought[side], m.ID)}
+		t.Fainted = t.Fought && m.HP == 0
+		if settled[i].Level != m.Level {
+			t.Reached = settled[i].Level
+		}
+		team[i] = t
+	}
+	return team
+}
+
 // defeat records that side knocked out foe. Like shareXP, the XP is split evenly, rounding
 // up, between the active monster and the side's other conscious monsters that damaged foe.
 func (d *Duel) defeat(side int, foe Monster) {
@@ -182,8 +211,12 @@ type DuelSummary struct {
 	Opponent   string
 	OpponentID int64
 	Result     int
-	Reason     string       `msgpack:",omitempty"`
+	Reason     string
 	Rewards    []DuelReward `msgpack:",omitempty"`
+	// Rivalry is the head-to-head record including this duel; Lifetime is the player's
+	// overall record. Both are missing if they couldn't be read after saving.
+	Rivalry  *DuelRecord `msgpack:",omitempty"`
+	Lifetime *DuelRecord `msgpack:",omitempty"`
 }
 
 // DuelReward is one monster's progression from a duel.

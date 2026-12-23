@@ -92,6 +92,13 @@ or lose, so an evening of duels with friends trains your team too. Levels and ne
 stick; everything else is put back as it was, so nobody loses HP, PP or items. If someone
 drops out, the duel waits briefly for them to reconnect.
 
+Every finished duel is kept for good. The results screen shows your head-to-head score
+and streak against that rider, and a **Rematch** button. **Guide → Records** opens your
+**battle record**: wins, losses, win rate, streaks, duel XP and every rival you've
+faced. Pick a rival to see your **rivalry**: the score between you, the last ten results
+and every duel you've fought, each with both teams exactly as they were that day. A
+rider's profile shows their lifetime record and, if you've met, your record against them.
+
 ## Saving and devices
 
 There is no save button. Catches, purchases, badges and other progress are saved as they

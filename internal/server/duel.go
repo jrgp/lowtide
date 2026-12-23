@@ -42,9 +42,17 @@ type match struct {
 	grace     [2]time.Duration
 	remaining time.Duration
 	winner    int
-	reason    string
+	reason    string // game.EndKnockout and friends
+	started   time.Time
+	ended     time.Time
 	finishing bool
 	retry     time.Time
+}
+
+var endings = map[string]string{
+	game.EndForfeit:    "Duel forfeited.",
+	game.EndDisconnect: "Reconnect time expired.",
+	game.EndTimeout:    "Turn time expired.",
 }
 
 func (m *match) side(id int64) int {
@@ -90,26 +98,30 @@ func (s *Server) resumeDuel(c *peer, m *match, now time.Time) {
 
 func (m *match) complete(s *Server, now time.Time, winner int, reason string) {
 	if !m.finishing {
-		m.finishing, m.winner, m.reason = true, winner, reason
+		m.finishing, m.winner, m.reason, m.ended = true, winner, reason, now
 	}
 	if now.Before(m.retry) {
 		return
 	}
 	// Settle on copies: a failed save must leave the riders unchanged for the retry.
 	players := [2]game.Player{m.peers[0].p.Clone(), m.peers[1].p.Clone()}
+	results := [2]int{game.DuelDrawn, game.DuelDrawn}
+	if m.winner >= 0 {
+		results[m.winner], results[1-m.winner] = game.DuelWon, game.DuelLost
+	}
+	record := storage.Duel{Key: m.key, Started: m.started, Finished: m.ended, Turns: m.duel.Turns, Reason: m.reason}
 	var rewards [2][]game.DuelReward
 	for i := range players {
 		p := &players[i]
 		rewards[i] = m.duel.Settle(i, p)
 		p.Turn++
-		p.Duels.Completed++
-		if m.winner == i {
-			p.Duels.Wins++
-		} else if m.winner >= 0 {
-			p.Duels.Losses++
+		side := game.DuelSide{Player: p.ID, Result: results[i], Defeated: m.duel.Defeated[i], Team: m.duel.Team(i, p.Party)}
+		for _, member := range side.Team {
+			side.XP += member.XP
 		}
+		record.Sides[i] = side
 	}
-	err := s.db.SaveDuel(m.key, players[0], players[1])
+	err := s.db.SaveDuel(record, players[0], players[1])
 	if errors.Is(err, storage.ErrDuelRecorded) {
 		// An earlier attempt committed but reported failure; the saved riders are authoritative.
 		for i := range players {
@@ -133,27 +145,31 @@ func (m *match) complete(s *Server, now time.Time, winner int, reason string) {
 	for i, c := range m.peers {
 		delete(s.duels, c.p.ID)
 		c.p, c.dirty, c.game = players[i], false, nil
-		if m.away[i].IsZero() {
-			summary := &game.DuelSummary{Opponent: players[1-i].Name, OpponentID: players[1-i].ID, Result: game.DuelDrawn,
-				Reason: m.reason, Rewards: rewards[i]}
-			msg := m.reason
-			switch m.winner {
-			case i:
-				msg += " You won the friendly duel."
-				summary.Result = game.DuelWon
-			case 1 - i:
-				msg += " Your opponent won the friendly duel."
-				summary.Result = game.DuelLost
-			default:
-				msg += " The duel ended in a draw."
-			}
-			var beats []game.BattleBeat
-			if m.reason == "" {
-				beats = m.duel.Beats(i)
-			}
-			beats = append(beats, m.duel.RewardBeats(i)...)
-			c.state(&game.Result{Text: strings.TrimSpace(msg), Sound: "victory", Beats: beats, Duel: summary})
+		if !m.away[i].IsZero() {
+			continue
 		}
+		summary := &game.DuelSummary{Opponent: players[1-i].Name, OpponentID: players[1-i].ID, Result: results[i],
+			Reason: m.reason, Rewards: rewards[i]}
+		// The result is saved; a failed read only leaves the records off the results screen.
+		if rivalry, err := s.db.Record(players[i].ID, players[1-i].ID); err == nil {
+			summary.Rivalry = &rivalry
+		} else {
+			log.Printf("head-to-head record for %d: %v", players[i].ID, err)
+		}
+		if lifetime, err := s.db.Record(players[i].ID, 0); err == nil {
+			lifetime = lifetime.Totals(players[i].EarlierDuels)
+			summary.Lifetime = &lifetime
+		} else {
+			log.Printf("duel record for %d: %v", players[i].ID, err)
+		}
+		msg := endings[m.reason] + " " + map[int]string{game.DuelWon: "You won the friendly duel.",
+			game.DuelLost: "Your opponent won the friendly duel.", game.DuelDrawn: "The duel ended in a draw."}[results[i]]
+		var beats []game.BattleBeat
+		if m.reason == game.EndKnockout {
+			beats = m.duel.Beats(i)
+		}
+		beats = append(beats, m.duel.RewardBeats(i)...)
+		c.state(&game.Result{Text: strings.TrimSpace(msg), Sound: "victory", Beats: beats, Duel: summary})
 	}
 }
 
@@ -169,12 +185,12 @@ func (m *match) expire(s *Server, now time.Time) bool {
 			if away[winner] {
 				winner = -1
 			}
-			m.complete(s, now, winner, "Reconnect time expired.")
+			m.complete(s, now, winner, game.EndDisconnect)
 			return true
 		}
 	}
 	if !m.paused() && !now.Before(m.deadline) {
-		m.complete(s, now, m.duel.TimedOut(), "Turn time expired.")
+		m.complete(s, now, m.duel.TimedOut(), game.EndTimeout)
 		return true
 	}
 	return false
@@ -198,9 +214,9 @@ func (m *match) act(s *Server, c *peer, i protocol.Intent, now time.Time) {
 		return
 	}
 	if winner >= 0 {
-		reason := ""
+		reason := game.EndKnockout
 		if i.Op == game.ActFlee {
-			reason = "Duel forfeited."
+			reason = game.EndForfeit
 		}
 		m.complete(s, now, winner, reason)
 		return
@@ -270,7 +286,7 @@ func (s *Server) challenge(c *peer, i protocol.Intent, now time.Time) {
 		}
 		invite.clear("")
 		m := &match{peers: [2]*peer{c, other}, duel: game.NewDuel(c.p.Party, other.p.Party, s.pvpXP), id: invite.id,
-			key: rand.Text(), deadline: now.Add(duelTurn), grace: [2]time.Duration{duelGrace, duelGrace}}
+			key: rand.Text(), started: now, deadline: now.Add(duelTurn), grace: [2]time.Duration{duelGrace, duelGrace}}
 		for _, p := range m.peers {
 			s.duels[p.p.ID] = m
 			p.game = m
