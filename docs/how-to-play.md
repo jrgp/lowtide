@@ -1,0 +1,159 @@
+# How to play Lowtide
+
+Sign in with Discord, choose your rider's look, and pick a starter monster. You begin
+in **Del Mar**. Your progress saves automatically; use the same Discord account to
+continue on another device.
+
+<a id="how-to-play"></a>
+
+## Get moving
+
+| Action | Touch | Keyboard |
+|---|---|---|
+| Walk | Hold the on-screen D-pad | Arrow keys or WASD |
+| Talk or read a sign | **Talk** | `E` |
+| Open Party or Bag | **Party** or **Bag** | `P` or `B` |
+| Open the map | **Guide → Map** | `M` |
+| Use menus | Tap a button | `Tab` to move, `Enter` to choose, `Esc` to go back |
+
+Stand next to a person or sign and face it before using **Talk**. Nurses heal your
+team, shopkeepers sell supplies, and trainers challenge you to battles. Try
+talking to someone in Del Mar before heading out.
+
+[![The Del Mar waterfront and the on-screen D-pad and Talk controls](screenshots/guide-del-mar.png)](screenshots/guide-del-mar.png)
+
+<a id="monsters-and-battles"></a>
+
+## Fight wild monsters
+
+Walk through **tall grass** on a route like Sunline to find wild monsters. Battles
+are turn-based: pick a move, swap to another party monster, or open your Bag.
+Faster monsters usually go first, but some moves have priority. Each move has
+limited uses (**PP**). Open **Guide** outside battle to toggle 2× battle speed.
+
+[![A wild encounter showing the move choices and Bag and Swap buttons](screenshots/guide-wild-battle.png)](screenshots/guide-wild-battle.png)
+
+## Catch with Snares
+
+1. Lower a wild monster's HP without knocking it out.
+2. In battle, choose **Bag → Snare**. Lower HP makes the catch more likely.
+3. If it escapes the Snare and the battle continues, try again. A catch joins
+   your party if there's room; otherwise it goes to Storage.
+
+Buy more Snares at a town shop or earn them from your [daily streak](#build-a-daily-streak).
+Snares only work on wild monsters, not trainers' teams.
+
+[![The battle Bag with a Snare ready to use on a weakened wild monster](screenshots/guide-snare.png)](screenshots/guide-snare.png)
+
+## Train and heal your party
+
+- **Party** holds up to six monsters. Select one and choose **Lead** to send it out
+  first, or **Store** to transfer it to Storage. Use **Withdraw** in Storage to bring
+  one back. **Guide → Collection** tracks seen and caught species and reveals
+  habitats for the ones you've caught.
+- Talk to a **nurse** in town to restore HP and PP for free. A **Tonic** restores
+  some HP to an injured, conscious monster. If the whole team faints, you return
+  to your last healing point, healed.
+- Knocking out foes earns XP. The active monster and conscious teammates that
+  helped damage the foe can share it. Monsters level up to 50. When all four
+  move slots are full, use **Guide → Learn moves** to replace a move or skip the lesson.
+
+[![The Party screen with the lead monster's HP, XP and Storage button](screenshots/guide-party.png)](screenshots/guide-party.png)
+
+## Match elements
+
+Species and moves have one of eight elements: **Fire, Water, Grass, Normal,
+Electric, Flying, Ice, and Poison**. Match the move's element against the
+defender's: Water hits Fire for double damage, Fire hits Grass for double, and
+Grass hits Water for double. Flying is strong against Grass and Poison, but
+Electric and Ice hit Flying hard.
+
+See the [type chart](../MONSTERS.md#type-effectiveness) for every matchup and the
+[monster catalog](../MONSTERS.md) for stats, habitats, and learnsets.
+
+<a id="the-coast"></a>
+
+## Read the maps
+
+Open the **Pocket Atlas** with `M` or **Guide → Map**. The **regional map** shows
+the whole coast, which places you've visited, and the badges you've earned.
+Select a pin to check facilities and suggested levels. Switch to **Local** to see
+your position and nearby exits, nurses, shops, and gyms. Pinch or use `+`/`-`
+to zoom.
+
+[![The Pocket Atlas regional view with unvisited Sierra Vista selected and its Fast Travel button available](screenshots/guide-atlas.png)](screenshots/guide-atlas.png)
+
+[![The Pocket Atlas local view showing paths and facilities in Del Mar](screenshots/guide-local-map.png)](screenshots/guide-local-map.png)
+
+## Earn badges and rematch gyms
+
+Talk to a gym leader and win to earn their **badge**. Try the Water Gym in
+**Key Largo** first: head east from Del Mar along Overseas Road. The levels below
+are recommendations, not requirements; you can travel the roads from the start.
+
+| Town | Gym | Suggested team levels |
+|---|---|---:|
+| Key Largo | Water | 8–12 |
+| Palmetto | Grass | 13–17 |
+| Mesa Vista | Fire | 18–22 |
+| Carmel | Electric | 24–28 |
+| Sierra Vista | Flying | 30–34 |
+| St. Augustine | Poison | 36–40 |
+| Tahoe | Ice | 42–46 |
+
+Once you have **all seven badges**, talk to any leader for repeatable rematches
+against a stronger, fixed six-monster team. Rematches pay XP and currency but
+not another badge. Talk to the leader to see your separate record for that gym.
+
+[![Inside the Flying Gym at Sierra Vista](screenshots/guide-flying-gym.png)](screenshots/guide-flying-gym.png)
+
+<a id="other-riders"></a>
+
+## Find other riders
+
+Tap the **online count** in the top bar or use **Guide → Online**. **Online** shows
+connected riders and where they are. Switch to **All Players** to browse the
+directory, including offline trainers. Select a rider to open their profile and
+see badges, collection progress, and their duel record. In the overworld, you
+can also tap a nearby rider or use **Talk** next to them.
+
+[![Player directory with the All Players tab open and an offline rider listed](screenshots/guide-directory.png)](screenshots/guide-directory.png)
+
+## Duel and view battle history
+
+Challenge a nearby rider to a **friendly duel** and wait for them to accept.
+Each turn, both players pick a move or swap in secret within 30 seconds. Knockouts
+earn XP even if you lose (half the usual battle XP by default). You keep XP,
+levels, and new moves; your party's battle damage and spent PP don't carry over.
+
+The results show your head-to-head score and let you **Rematch**. Go to
+**Guide → Records** for lifetime wins, losses, streaks and duel XP. Pick a rival
+and then a past battle to see both teams and the result.
+
+[![Duel results showing earned XP and the Rematch button](screenshots/guide-duel.png)](screenshots/guide-duel.png)
+
+## Build a daily streak
+
+Play on consecutive **UTC dates**. Move to a new tile, make a battle choice, or
+take an action that changes your progress. Signing in or reading menus does not
+count. Missing a UTC day resets the next play day to day 1.
+
+By default, **days 2 and 3** give one free **Snare** each; **day 4 onward** gives
+one Snare and **double monster XP** for each day you play. The bonus also stacks
+with friendly-duel XP. Tap the **flame** in the top bar to see your current and
+best streak, rewards, and the UTC reset countdown.
+
+[![Daily Streak screen showing a Snare reward, active double XP and the UTC reset](screenshots/guide-streak.png)](screenshots/guide-streak.png)
+
+## Fast travel with a Flying monster
+
+Keep a **Flying** monster in your active party. A fainted one still counts, but
+one in Storage does not. Look for **Sails** in Sunline's tall grass if you need one.
+Travel is free. Finish battles, pending duel invites, and open dialogue first.
+
+- **To a place:** open the [regional map](#read-the-maps), select an outdoor town or route, and
+  choose **Fast Travel**. This works even if you've **never visited** the place.
+- **To a rider:** open **Online** or a connected rider's profile and choose
+  **Fast Travel to Player**. You land near them; they stay where they are.
+
+[![The Online tab with a Fast Travel to Player button beside an active rider](screenshots/guide-player-travel.png)](screenshots/guide-player-travel.png)

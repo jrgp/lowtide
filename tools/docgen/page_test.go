@@ -1,28 +1,58 @@
 package main
 
 import (
-	"strings"
+	"bytes"
+	"image"
+	"image/png"
 	"testing"
+	"testing/fstest"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 func TestPageIsThePlayerGuideAndCatalog(t *testing.T) {
-	readme := "# Lowtide\n\nIntro.\n\n## The coast\n\nSee [the catalog](MONSTERS.md).\n\n" +
-		"## How to play\n\n| | Keys |\n|---|---|\n| Walk | WASD |\n\nThe public server is here. See [Self-hosting](#self-hosting).\n\n" +
-		"## Self-hosting\n\nRun a container.\n"
-	catalog := notice + "# Lowtide monsters\n\nEvery monster.\nBack to the [README](README.md). Play.\n\n## Species\n\n" +
-		`<img src="assets/monsters/beast-0.png" alt="Smog">` + "\n"
-	out, err := page(readme, catalog)
+	const figure = `[![A rider in town](screenshots/guide-town.png)](screenshots/guide-town.png)`
+	guide := "## Get moving\n\n| | Keys |\n|---|---|\n| Walk | WASD |\n\n" + figure +
+		"\n\nSee the [catalog](../MONSTERS.md) and [type chart](../MONSTERS.md#type-effectiveness).\n"
+	catalog := notice + "# Lowtide monsters\n\nBack to the README.\n\n## Type effectiveness\n\n## Species\n\n" +
+		`<img src="assets/monsters/beast-0.png" alt="Smog">` + "\n\n## Learnsets\n"
+	var pic bytes.Buffer
+	require.NoError(t, png.Encode(&pic, image.NewRGBA(image.Rect(0, 0, 30, 40))))
+	source := fstest.MapFS{
+		"docs/screenshots/guide-town.png":   {Data: pic.Bytes()},
+		"docs/screenshots/guide-unused.png": {Data: pic.Bytes()},
+	}
+	out, images, err := page([]byte(guide), catalog, source)
 	require.NoError(t, err)
+	assert.Equal(t, files{"guide-images/guide-town.png": pic.Bytes()}, images)
 	html := string(out)
-	assert.Less(t, strings.Index(html, `id="how-to-play"`), strings.Index(html, `id="the-coast"`), "the controls come first")
-	assert.Contains(t, html, "<td>WASD</td>")
-	assert.Contains(t, html, `href="#monsters"`)
-	assert.Contains(t, html, `<h3 id="species">`)
-	assert.Contains(t, html, `<img loading="lazy" src="/assets/beast-0.png" alt="Smog">`)
-	for _, gone := range []string{"Intro.", "Self-hosting", "The public server", "Run a container", "README.md", "DO NOT EDIT"} {
+	for _, s := range []string{
+		`href="#get-moving">Get moving`, `id="get-moving"`, `<td>WASD</td>`,
+		`href="#monsters">catalog`, `href="#type-effectiveness">type chart`, `id="type-effectiveness"`,
+		`href="#learnsets">Learnsets`, `<h3 id="learnsets">`,
+		`href="/guide-images/guide-town.png" class="guide-image"`,
+		`src="/guide-images/guide-town.png" alt="A rider in town" loading="lazy" decoding="async" width="30" height="40"`,
+		`<img loading="lazy" decoding="async" src="/assets/beast-0.png" alt="Smog">`,
+	} {
+		assert.Contains(t, html, s)
+	}
+	for _, gone := range []string{"Back to the README", "DO NOT EDIT", "guide-unused.png", "../MONSTERS.md"} {
 		assert.NotContains(t, html, gone)
+	}
+}
+
+func TestPageRejectsBrokenGuideScreenshots(t *testing.T) {
+	source := fstest.MapFS{"docs/screenshots/guide-broken.png": {Data: []byte("not a PNG")}}
+	for _, tt := range []struct{ figure, errorText string }{
+		{`![Town](screenshots/guide-town.png)`, "must have alt text and link to itself"},
+		{`[![](screenshots/guide-town.png)](screenshots/guide-town.png)`, "must have alt text and link to itself"},
+		{`[![Town](screenshots/guide-town.png)](screenshots/guide-town.png)`, "file does not exist"},
+		{`[![Town](screenshots/guide-broken.png)](screenshots/guide-broken.png)`, "guide-broken.png"},
+	} {
+		t.Run(tt.figure, func(t *testing.T) {
+			_, _, err := page([]byte(tt.figure), "", source)
+			require.ErrorContains(t, err, tt.errorText)
+		})
 	}
 }

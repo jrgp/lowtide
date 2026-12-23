@@ -81,7 +81,7 @@ func monsters(out files) error {
 	b.WriteString(notice)
 	b.WriteString("# Lowtide monsters\n\n")
 	fmt.Fprintf(&b, "Every monster in Lowtide, in species order. There are **%d species**, %d moves and %d elements.\n", len(game.Dex), len(game.Moves), len(game.Elements))
-	b.WriteString("Back to the [README](README.md). Catch them yourself at [lowtide.jrgp.org](https://lowtide.jrgp.org/).\n\n")
+	b.WriteString("Back to the [README](README.md) or the illustrated [How to Play guide](docs/how-to-play.md).\n\n")
 
 	b.WriteString("## Type effectiveness\n\n")
 	b.WriteString("Damage percentages: 200 is super effective, 50 is resisted, 0 has no effect, and 100 is neutral. Rows attack; columns defend.\n\n")

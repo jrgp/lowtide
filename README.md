@@ -22,24 +22,24 @@ keyboard on a desktop.
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/atlas.png" width="240" alt="The expanded regional Pocket Atlas showing the interconnected coast and seven gyms"></td>
+    <td><a href="docs/screenshots/guide-atlas.png"><img src="docs/screenshots/guide-atlas.png" width="240" alt="The Pocket Atlas with Fast Travel available to unvisited Sierra Vista"></a></td>
     <td><img src="docs/screenshots/carmel.png" width="240" alt="Carmel's coastal cottages, cypress trees and sandy shore"></td>
     <td><img src="docs/screenshots/st-augustine.png" width="240" alt="St. Augustine's coastal street and stone fortress"></td>
   </tr>
   <tr>
-    <td align="center">The expanded regional map</td>
+    <td align="center">The regional map and Fast Travel</td>
     <td align="center">Carmel on the coast</td>
     <td align="center">St. Augustine's fortress exterior</td>
   </tr>
   <tr>
     <td><img src="docs/screenshots/fort-interior.png" width="240" alt="The explorable stone courtyard inside the St. Augustine fort"></td>
     <td><img src="docs/screenshots/tahoe.png" width="240" alt="Tahoe's alpine town, snow-covered forest and lakeshore"></td>
-    <td><img src="docs/screenshots/electric-battle.png" width="240" alt="A turn-based battle showing the Electric element and new species"></td>
+    <td><a href="docs/screenshots/guide-flying-gym.png"><img src="docs/screenshots/guide-flying-gym.png" width="240" alt="Inside the Flying Gym at Sierra Vista"></a></td>
   </tr>
   <tr>
     <td align="center">Inside the Castillo-inspired fort</td>
     <td align="center">Tahoe in the high country</td>
-    <td align="center">An Electric-element battle</td>
+    <td align="center">The Flying Gym's highland aerie</td>
   </tr>
 </table>
 
@@ -176,6 +176,9 @@ Opening the game on a new device takes over from the old one.
 
 ## How to play
 
+Start with the **[illustrated beginner guide](docs/how-to-play.md)**, or open
+**Guide → How to play** in-game for the [guide and monster catalog](https://lowtide.jrgp.org/docs).
+
 | | Phone | Keyboard |
 |---|---|---|
 | Walk | Hold the on-screen D-pad | Arrow keys or WASD |
@@ -239,7 +242,7 @@ proxies are covered in [ARCHITECTURE.md](ARCHITECTURE.md#containers).
 
 ## More
 
-- [How to play](https://lowtide.jrgp.org/docs): this guide and the monster catalog as one
+- [How to play](https://lowtide.jrgp.org/docs): the illustrated beginner guide and monster catalog as one
   page, also under **Guide → How to play** in the game.
 - [MONSTERS.md](MONSTERS.md): every species with its sprite, stats, habitats and learnset.
 - [ARCHITECTURE.md](ARCHITECTURE.md): how Lowtide works, plus building, development and hosting details.

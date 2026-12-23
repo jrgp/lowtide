@@ -1,17 +1,18 @@
-"""Capture the README screenshots from the compiled game.
+"""Capture README screenshots from the compiled game, or curate guide smoke captures.
 
 Runs the real server on a temporary database with the test-only fake Discord, seeds a
 mid-game save, and drives the real WASM client in Chromium at a phone-shaped viewport.
 The 480x1040 viewport maps the portrait canvas 1:1, so no pixel is resampled.
 
-Usage: python3 tools/readme_screenshots.py [OUTPUT_DIR]   (default docs/screenshots)
+Usage: python3 tools/readme_screenshots.py [--guide] [OUTPUT_DIR]
+       (default docs/screenshots; --guide requires fresh browser, travel, PvP and layout smokes)
 """
+import argparse
 import hashlib
 import io
 import json
 import re
 import sqlite3
-import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -22,6 +23,18 @@ import browser_smoke as smoke
 
 VIEWPORT = {"width": 480, "height": 1040}
 ROOT = Path(__file__).resolve().parent.parent
+GUIDE_SHOTS = {
+    "del-mar": "town-mobile",
+    "wild-battle": "wild-mobile",
+    "snare": "snare-mobile",
+    "atlas": "travel-atlas-portrait",
+    "local-map": "atlas-local-mobile",
+    "flying-gym": "flying-gym-portrait",
+    "directory": "directory-portrait",
+    "duel": "pvp-result-winner-landscape",
+    "streak": "layout-streak-390x844",
+    "player-travel": "travel-online-landscape",
+}
 MOVE_PP = [int(pp) for pp in re.findall(r'^\s*\{"[^"]+", \w+, \d+, \d+, (\d+),', (ROOT / "internal/game/content.go").read_text(), re.M)]
 BASE_HP = {0: 28, 1: 30, 2: 31} | {s[0]: s[4][0] for s in json.loads((ROOT / "internal/game/roster.json").read_text())}
 
@@ -75,7 +88,8 @@ def rider(browser, url, db, state, records=()):
 def keep(g, out, name):
     raw = g.page.screenshot()
     img = Image.open(io.BytesIO(raw)).convert("RGB")
-    assert img.size == (VIEWPORT["width"], VIEWPORT["height"]), img.size
+    size = g.page.viewport_size
+    assert img.size == (size["width"], size["height"]), img.size
     if img.getcolors(256):
         img = img.quantize(colors=256, method=Image.Quantize.MAXCOVERAGE, dither=Image.Dither.NONE)
         assert img.convert("RGB").tobytes() == Image.open(io.BytesIO(raw)).convert("RGB").tobytes()
@@ -94,30 +108,46 @@ def logo(out):
     word.resize((word.width * 2, word.height * 2), Image.Resampling.NEAREST).save(out / "logo.png", optimize=True)
 
 
+def guide(browser, url, db, out):
+    for name, capture in GUIDE_SHOTS.items():
+        with Image.open(ROOT / "build" / f"{capture}.png") as img:
+            # Optimize without resampling or losing any of the original canvas pixels.
+            img.convert("RGB").save(out / f"guide-{name}.png", optimize=True)
+
+    g = rider(browser, url, db, save("Marisol", 32, (0, 10, 11, 2)))
+    g.can_talk()
+    g.tap(141, g.h - 54)  # Party
+    g.color(9, 32, (37, 58, 65), "Party panel")
+    g.tap(100, 100)  # Select the lead monster to show its XP.
+    g.page.set_viewport_size({"width": 844, "height": 390})
+    g.color(20, 92, smoke.GOLD, "selected lead in landscape")
+    keep(g, out, "guide-party")
+    g.page.context.close()
+    print(f"Wrote {len(GUIDE_SHOTS) + 1} guide screenshots to {out}")
+
+
 def main():
-    out = Path(sys.argv[1] if len(sys.argv) > 1 else ROOT / "docs/screenshots")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--guide", action="store_true", help="optimize guide captures previously produced by the smokes")
+    parser.add_argument("output", nargs="?", type=Path, default=ROOT / "docs/screenshots")
+    args = parser.parse_args()
+    out = args.output
     out.mkdir(parents=True, exist_ok=True)
     smoke.DISCORD = smoke.FakeDiscord()
-    with TemporaryDirectory() as tmp, sync_playwright() as pw:
+    with TemporaryDirectory(dir=ROOT / "build") as tmp, sync_playwright() as pw:
         db = Path(tmp) / "game.db"
         child, url = smoke.start(db, smoke.free_addr())
         try:
             browser = pw.chromium.launch()
+            if args.guide:
+                guide(browser, url, db, out)
+                return
 
             g = rider(browser, url, db, save("Marisol", 32, (2, 20, 12, 3)))
             g.can_talk()
             g.page.wait_for_timeout(500)
             keep(g, out, "key-largo")
             logo(out)
-            g.page.context.close()
-
-            g = rider(browser, url, db, save("Marisol", 32, (4, 14, 12, 0)))
-            g.can_talk()
-            g.tap(175, g.h - 25)  # Guide
-            g.tap(210, g.h - 22)  # Map
-            g.color(15, 37, smoke.GOLD, "regional map")
-            g.page.wait_for_timeout(900)
-            keep(g, out, "atlas")
             g.page.context.close()
 
             g = rider(browser, url, db, save("Marisol", 32, (0, 10, 11, 2)))

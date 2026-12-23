@@ -251,6 +251,8 @@ func TestSignedOutVisitorsOnlyReachTheSignInPage(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.do(http.MethodGet, "/fonts/Galmuri11.ttf").StatusCode, "sign-in page fonts are public")
 	assert.Equal(t, "game file /credits.html", body(t, w.do(http.MethodGet, "/credits")), "artwork credits are public")
 	assert.Equal(t, "game file /docs.html", body(t, w.do(http.MethodGet, "/docs")), "the player guide is public")
+	assert.Equal(t, "game file /guide-images/guide-atlas.png", body(t, w.do(http.MethodGet, "/guide-images/guide-atlas.png")), "guide screenshots are public")
+	assert.Equal(t, http.StatusUnauthorized, w.do(http.MethodGet, "/guide-images/logo.png").StatusCode)
 	assert.Equal(t, "game file /assets/beast-12.png", body(t, w.do(http.MethodGet, "/assets/beast-12.png")), "the guide's monster sprites are public")
 	assert.Contains(t, html, `href="/credits"`)
 	assert.Contains(t, html, `href="/docs"`)

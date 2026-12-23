@@ -8,6 +8,9 @@ CLIENT := $(shell find cmd/client internal/client internal/game internal/protoco
 SERVER := $(shell find cmd/server internal -name '*.go' -o -name '*.html' 2>/dev/null)
 # Fonts for the sign-in page, which is shown before the game client loads.
 LOGIN_FONTS := $(addprefix $(DIST)/fonts/,Galmuri11.ttf Galmuri11-Bold.ttf Silkscreen-Regular.ttf)
+GUIDE := docs/how-to-play.md
+GUIDE_IMAGES := $(sort $(shell grep -oE 'screenshots/guide-[a-z-]+\.png' $(GUIDE)))
+GUIDE_OUTPUT := $(DIST)/docs.html $(addprefix $(DIST)/guide-images/,$(notdir $(GUIDE_IMAGES)))
 
 .PHONY: all run test assets monster-sprites docs docs-check clean
 all: build/lowtide
@@ -35,17 +38,17 @@ $(DIST)/fonts/%.ttf: internal/client/fonts/%.ttf
 	mkdir -p $(DIST)/fonts
 	cp $< $@
 
-# The player guide at /docs, from README.md and the monster catalog.
-$(DIST)/docs.html: README.md $(CONTENT) $(wildcard internal/game/*.go) $(wildcard tools/docgen/*.go) $(MONSTER_SPRITES) go.mod go.sum
+# The player guide at /docs, illustrated with only the screenshots it references.
+$(GUIDE_OUTPUT) &: $(GUIDE) $(addprefix docs/,$(GUIDE_IMAGES)) $(CONTENT) $(wildcard internal/game/*.go) $(wildcard tools/docgen/*.go) $(MONSTER_SPRITES) go.mod go.sum
 	mkdir -p $(DIST)
 	# docgen runs here, so build it for this machine even when cross-compiling the server.
-	GOOS= GOARCH= $(GO) run ./tools/docgen -page $@
+	GOOS= GOARCH= $(GO) run ./tools/docgen -page $(DIST)/docs.html
 
 $(DIST)/%: web/%
 	mkdir -p $(DIST)
 	cp $< $@
 
-build/lowtide: $(DIST)/assets/.ready $(DIST)/docs.html $(DIST)/wasm_exec.js $(DIST)/game.wasm.gz $(DIST)/index.html $(DIST)/style.css $(DIST)/boot.js $(LOGIN_FONTS) $(SERVER) $(CONTENT) go.mod go.sum
+build/lowtide: $(DIST)/assets/.ready $(GUIDE_OUTPUT) $(DIST)/wasm_exec.js $(DIST)/game.wasm.gz $(DIST)/index.html $(DIST)/style.css $(DIST)/boot.js $(LOGIN_FONTS) $(SERVER) $(CONTENT) go.mod go.sum
 	mkdir -p build
 	$(GO) build -trimpath -o $@ ./cmd/server
 

@@ -80,7 +80,7 @@ feels immediate, and reconciles against the server's acknowledgments.
 | `tools/docgen` | Go generator for `MONSTERS.md` and the `/docs` player guide |
 | `MONSTERS.md` | Generated monster catalog. Don't edit by hand. |
 | `assets/monsters` | Lowtide's original monster sprites, shipped by the game and shown in `MONSTERS.md` |
-| `docs/screenshots` | README gallery and representative gameplay screenshots |
+| `docs/` | Player guide source, plus screenshots shared with the README gallery |
 | `Containerfile`, `.dockerignore` | Production container image ([Containers](#containers)) |
 | `compose.example.yaml` | Example deployment of the published image |
 | `.github/workflows/container.yml` | Tests, builds and publishes the image to GHCR for version tags |
@@ -247,7 +247,7 @@ sequenceDiagram
   are removed hourly, and any connection using an expired session is closed. Starting a
   sign-in is rate-limited per client address (one every 3 seconds, burst of 10).
 - Without a session, `/` serves the sign-in page. Only `/credits`, the `/docs` player
-  guide with its monster sprites (`/assets/beast-N.png`), the sign-in fonts and the site
+  guide with its monster sprites (`/assets/beast-N.png`) and screenshots (`/guide-images/`), the sign-in fonts and the site
   icons (`/favicon.ico`, `/icon-192.png`, `/apple-touch-icon.png`) are public. The WASM client, art, maps, `/auth/session` and `/play` return 401.
 - **Guide → Account → Log out** posts to `/auth/logout` (Origin-checked). That revokes the
   session, saves and closes that browser's connection, and clears the cookie. The rider is
@@ -743,12 +743,16 @@ client.
   the catalog shows the same files the game ships without copying them. After changing species,
   moves or encounters, run `make docs` and commit the result. `make docs-check` compares in
   memory and lists stale files; it needs no server, database, browser or network.
-- **Player guide (`/docs`):** `go run ./tools/docgen -page` renders README's player
-  sections (The coast through How to play, controls first, without the self-hosting
-  pointer) and the monster catalog into `internal/web/dist/docs.html` with goldmark, in the
-  credits page's style. It is build output, rebuilt by `make` whenever README.md, the game
-  content or the sprites change, so it can't drift from the README. The game links to it
-  from **Guide → How to play**, and the sign-in page links to it too.
+- **Player guide (`/docs`):** `make` uses `tools/docgen` and Goldmark to render
+  `docs/how-to-play.md` and the generated monster catalog into `internal/web/dist/docs.html`,
+  retaining the credits page's style. The contents menu follows the guide's section
+  headings. Write illustrations as linked PNGs with descriptive alt text
+  (`[![Description](screenshots/guide-example.png)](screenshots/guide-example.png)`).
+  Docgen validates the local files, adds dimensions and native lazy loading, and copies
+  just the referenced screenshots to `dist/guide-images`. The server embeds and serves them
+  separately from the WASM and gameplay asset set; `.dockerignore` allows the guide source
+  and `guide-*.png` inputs, not the rest of the gallery. The sign-in page and
+  **Guide → How to play** both link to it.
   Output has no timestamps, so unchanged content gives no diff. The generator fails on a
   missing or wrongly sized sprite, an unknown element or an unknown move. To add another
   generated document, such as `MOVES.md`, write a function like `monsters` that adds its
@@ -940,6 +944,9 @@ python tools/content_smoke.py      # collection and move-lesson screens
 python tools/pvp_smoke.py          # repeated duels between two phones, records, paged directory, offline profiles and rivalry
 python tools/layout_smoke.py       # live resizing through phone, tablet, desktop and ultrawide; taps at reported positions
 python tools/travel_smoke.py       # atlas and online rider travel in portrait/landscape, gym artwork, replication and reconnect
+python tools/guide_smoke.py        # public guide links, images and layout at desktop and iPhone sizes
+# Optional: install Playwright's WebKit browser and its host dependencies, then run:
+python tools/guide_smoke.py --engine webkit  # iPhone emulation, not real iOS Safari
 ```
 
 The smoke tests write screenshots to `build/`, including landscape versions of the
@@ -949,6 +956,10 @@ Other tools:
 
 - `python tools/screenshots.py DIR` captures every map ID: the 19 regional areas, seven gyms and two landmark interiors.
 - `python tools/readme_screenshots.py` captures README map, collection, badge and rematch screens from the compiled game using a temporary database and fake Discord; it also cuts the logo from the in-game top bar.
+- After running the browser, travel, PvP and layout smokes above, run
+  `python tools/readme_screenshots.py --guide` to optimize their selected gameplay
+  captures into `docs/screenshots/guide-*.png`. Review the images before committing;
+  the guide and README share the same source files.
 - `go run ./tools/scenepreview -out build/scenes` renders whole maps.
 - `python tools/assetgen/generate.py internal/web/dist/assets build/contact.png` writes an
   art contact sheet after `make`.

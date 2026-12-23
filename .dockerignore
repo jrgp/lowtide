@@ -12,7 +12,12 @@
 !assets/
 !tools/assetgen/
 !tools/docgen/
-!README.md
+!docs/
+docs/*
+!docs/how-to-play.md
+!docs/screenshots/
+docs/screenshots/*
+!docs/screenshots/guide-*.png
 internal/web/dist/
 **/__pycache__/
 **/*.db

@@ -385,6 +385,8 @@ def multiplayer(browser, url):
         if a.points:
             a.up()
     a.shot("town-mobile")
+    assert not a.page.evaluate("""performance.getEntriesByType('resource')
+        .some(entry => new URL(entry.name).pathname.startsWith('/guide-images/'))"""), "guide images loaded in the game"
 
     assert not map_requests, "atlas data or artwork was loaded before opening it"
     atlas(a, b)
@@ -579,6 +581,7 @@ def battles(browser, url, db):
             a.can_attack()
             a.tap(89, a.h-16)  # Bag
             a.color(15, a.h-102, GOLD, "snare button")
+            a.shot("snare-mobile")
             a.tap(56, a.h-89)
             res = a.message(lambda m: any(b["Kind"] == 5 for b in m.get("Result", {}).get("Beats", [])),
                             "resolved capture")
@@ -683,11 +686,12 @@ def docs(page):
     text = page.locator("main").inner_text()
     assert "How to play Lowtide" in text and "Arrow keys or WASD" in text and "Learnsets" in text, text[:200]
     assert "Self-hosting" not in text and "The public server is" not in text, "the guide is for players"
-    sprites = page.locator("main img")
+    sprites = page.locator('main img[src^="/assets/beast-"]')
     assert sprites.count() == 80, sprites.count()
     for i in range(sprites.count()):
         sprites.nth(i).scroll_into_view_if_needed()
-    wait(page, lambda: page.evaluate("[...document.images].every(i => i.complete && i.naturalWidth > 0)"), "monster sprites")
+    wait(page, lambda: page.evaluate("""[...document.querySelectorAll('img[src^="/assets/beast-"]')]
+         .every(i => i.complete && i.naturalWidth > 0)"""), "monster sprites")
 
 
 def main():
