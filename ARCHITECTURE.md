@@ -433,9 +433,9 @@ connection.
 
 | Kind | Sent when | Contents |
 |---|---|---|
-| `State` | After actions, battle turns, resyncs | The player's own full state, and optional `Result` (text, sound, battle beats) |
+| `State` | After actions, battle turns, resyncs | The player's own full state, and optional `Result` (text, speaker, sound, battle beats) |
 | `World` | Replication, at most once per tick per client | Own position and facing, movement ack, other riders, online count |
-| `Error` | Rejected action | Message text |
+| `Error` | Rejected action | Message text, and the speaker when an NPC refuses |
 | `Invite` | Duel challenge sent, received, canceled or expired | Challenger summary, invitation ID, time left |
 | `Replaced` | The rider connected elsewhere | Nothing. The client pauses. |
 | `ProbeReply` | Diagnostics round trip | Probe ID |
@@ -691,6 +691,14 @@ client.
   Galmuri9 (10 px) for secondary text, and Silkscreen for the LOWTIDE wordmark. Text is
   measured, wrapped and truncated by pixel width. See
   [internal/client/fonts/README.md](internal/client/fonts/README.md).
+- The dialogue box's heading names whoever is speaking. NPC lines, including refusals such
+  as a gym leader's "You've already earned my badge.", carry the NPC's name from
+  `game.World` in `Result.Speaker` or `Message.Speaker`. A refusal is a `game.Speech`
+  error, which the server forwards with its speaker. Signs are headed "Sign", messages
+  nobody says (purchases, catches, server errors) "Notice", and an idle box shows the
+  map's name. A trainer's challenge is headed by the trainer during its intro animation.
+  Each line remembers the map it was said on (`internal/client/dialogue.go`), so a speaker
+  never follows the rider to another map.
 - If the connection drops, the client reconnects with backoff. It returns to the sign-in
   page only when `/auth/session` reports the session has ended.
 

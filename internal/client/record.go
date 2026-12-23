@@ -179,7 +179,7 @@ func (c *client) recordMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle
 	c.button(dst, box(nav.Min.X, nav.Min.Y, 52, nav.Dy()), "« Prev", c.recordsQuery(q.Page-1, q.Option), working && q.Page > 0, false)
 	c.button(dst, box(nav.Min.X+56, nav.Min.Y, nav.Dx()-112, nav.Dy()), "All duels", c.historyQuery(0, 0, protocol.AllResults), working && rec.Duels() > 0, false)
 	c.button(dst, box(nav.Max.X-52, nav.Min.Y, 52, nav.Dy()), "Next »", c.recordsQuery(q.Page+1, q.Option), working && page.More, false)
-	if c.notice != "" {
+	if c.said().text != "" {
 		c.menuNotice(dst, box(r.Min.X, r.Min.Y, r.Dx(), nav.Min.Y-r.Min.Y-2))
 	}
 }
@@ -236,7 +236,7 @@ func (c *client) historyMenu(dst *ebiten.Image, p *game.Player, r image.Rectangl
 	if rivalID != 0 {
 		c.button(dst, box(nav.Min.X+64, nav.Min.Y, nav.Dx()-128, nav.Dy()), "Rematch", action(game.ActChallenge, int(rivalID)), working, true)
 	}
-	if c.notice != "" {
+	if c.said().text != "" {
 		c.menuNotice(dst, box(r.Min.X, r.Min.Y, r.Dx(), nav.Min.Y-r.Min.Y-2))
 	}
 }
@@ -422,7 +422,7 @@ func (c *client) duelResultMenu(dst *ebiten.Image, p *game.Player, r image.Recta
 	c.button(dst, box(r.Min.X, r.Max.Y-26, w, 26), "Rematch", action(game.ActChallenge, int(s.OpponentID)), working, true)
 	c.button(dst, box(r.Min.X+w+4, r.Max.Y-26, w, 26), "Rivalry", c.historyQuery(s.OpponentID, 0, protocol.AllResults), working, false)
 	c.button(dst, box(r.Max.X-w, r.Max.Y-26, w, 26), "Done", named("back"), true, false)
-	if c.notice != "" {
+	if c.said().text != "" {
 		c.menuNotice(dst, box(r.Min.X, r.Min.Y, r.Dx(), bottom-r.Min.Y))
 	}
 }

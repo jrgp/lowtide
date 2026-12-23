@@ -121,10 +121,11 @@ func TestTrainerIntroAndCaptureAnticipation(t *testing.T) {
 	assert.Equal(t, "Wild Pogo appeared!", v.steps[1].text)
 	assert.InDelta(t, time.Second.Milliseconds(), (v.steps[0].duration + v.steps[1].duration).Milliseconds(), 150)
 	old.Battle.Wild, old.Battle.Title = false, "Dale"
-	require.True(t, v.plan(&town, old, &game.Result{Text: "Dale: Up for a practice match?"}))
+	require.True(t, v.plan(&town, old, &game.Result{Speaker: "Dale", Text: "Up for a practice match?"}))
 	require.Len(t, v.steps, 3)
 	assert.Equal(t, dialogue, v.steps[0].kind)
-	assert.Equal(t, "Dale: Up for a practice match?", v.steps[0].text)
+	assert.Equal(t, "Up for a practice match?", v.steps[0].text)
+	assert.Equal(t, "Dale", v.steps[0].speaker, "the challenge is headed by the trainer who issues it")
 	assert.Equal(t, encounter, v.steps[1].kind)
 	assert.True(t, v.steps[2].enter)
 	for _, outcome := range []int{1, -1} {

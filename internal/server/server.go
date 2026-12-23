@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"maps"
@@ -393,7 +394,9 @@ func (s *Server) process(c *peer, i protocol.Intent, now time.Time) {
 	}
 	result, err := c.p.Act(i.Op, i.Arg, i.Turn, now)
 	if err != nil {
-		c.send(protocol.Message{Kind: protocol.Error, Error: err.Error()})
+		var speech game.Speech
+		errors.As(err, &speech)
+		c.send(protocol.Message{Kind: protocol.Error, Error: err.Error(), Speaker: speech.Speaker})
 		return
 	}
 	if i.Op == game.ActMove {

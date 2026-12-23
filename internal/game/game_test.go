@@ -1,6 +1,8 @@
 package game
 
 import (
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -358,4 +360,71 @@ func TestDuelRequiresReplacementBeforeNextTurn(t *testing.T) {
 	assert.Equal(t, 1, d.Active[1])
 	assert.False(t, d.Waiting(0))
 	assert.Equal(t, -1, d.TimedOut())
+}
+
+// Every NPC's line, or refusal, names that NPC; signs and system messages have no NPC.
+func TestTalkingNamesTheSpeaker(t *testing.T) {
+	now := time.Now()
+	facing := func(p *Player, x, y int) { p.Pos.X, p.Pos.Y, p.Dir = x, y+1, 3 }
+	talked := map[string]bool{}
+	for id, m := range World {
+		for _, npc := range m.NPCs {
+			p := NewPlayer()
+			p.Party = []Monster{createMonster(1, 9, MaxLevel)}
+			p.Pos.Map = id
+			facing(&p, npc.X, npc.Y)
+			result, err := p.Act(ActTalk, 0, 0, now)
+			require.NoError(t, err, "%s in %s", npc.Name, m.Name)
+			assert.Equal(t, npc.Name, result.Speaker, "%s in %s", npc.Name, m.Name)
+			assert.Equal(t, npc.Text, result.Text, "the line is the NPC's own, without a name prefix")
+			talked[npc.Role] = true
+		}
+	}
+	assert.Equal(t, map[string]bool{"heal": true, "shop": true, "guide": true, "trainer": true}, talked)
+
+	// A gym leader whose badge the rider has, and a trainer resting after a battle, say so.
+	p := NewPlayer()
+	p.Party = []Monster{createMonster(1, 9, MaxLevel)}
+	leader := World[8].NPCs[1]
+	p.Pos.Map = 8
+	facing(&p, leader.X, leader.Y)
+	p.Badges[1] = true
+	_, err := p.Act(ActTalk, 0, 0, now)
+	var speech Speech
+	require.ErrorAs(t, err, &speech)
+	assert.Equal(t, Speech{"Gardener Lee", "You've already earned my badge."}, speech)
+
+	route := slices.IndexFunc(World, func(m Map) bool { return len(m.NPCs) == 1 && m.NPCs[0].Role == "trainer" })
+	trainer := World[route].NPCs[0]
+	p.Pos.Map = route
+	facing(&p, trainer.X, trainer.Y)
+	p.ReadyAt[route][0] = now.Add(time.Minute).Unix()
+	_, err = p.Act(ActTalk, 0, 0, now)
+	require.ErrorAs(t, err, &speech)
+	assert.Equal(t, trainer.Name, speech.Speaker)
+
+	// Reading a sign is headed "Sign"; a purchase is a system message with no speaker.
+	signs := 0
+	for id, m := range World {
+		for i, tile := range m.Tiles {
+			if tile == SignTile {
+				p.Pos.Map = id
+				facing(&p, i%m.W, i/m.W)
+				result, err := p.Act(ActTalk, 0, 0, now)
+				require.NoError(t, err)
+				assert.Equal(t, SignSpeaker, result.Speaker)
+				assert.True(t, strings.HasPrefix(result.Text, m.Name+" — "), result.Text)
+				signs++
+			}
+		}
+	}
+	assert.Positive(t, signs)
+	clerk := World[2].NPCs[1]
+	require.Equal(t, "shop", clerk.Role)
+	p.Pos.Map, p.Money = 2, 100
+	facing(&p, clerk.X, clerk.Y)
+	result, err := p.Act(ActBuy, 0, 0, now)
+	require.NoError(t, err)
+	assert.Empty(t, result.Speaker)
+	assert.Equal(t, "Bought Snare.", result.Text)
 }

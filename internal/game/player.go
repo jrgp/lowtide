@@ -192,12 +192,24 @@ func (p Player) Clone() Player {
 
 type Result struct {
 	Text, Panel, Sound string
-	Outcome            int          `msgpack:",omitempty"`
-	Beats              []BattleBeat `msgpack:",omitempty"`
-	Duel               *DuelSummary `msgpack:",omitempty"`
+	// Speaker is who says Text: an NPC's name from World, or "Sign" for a signpost. It is
+	// empty when Text is a system message, such as a purchase or a catch.
+	Speaker string       `msgpack:",omitempty"`
+	Outcome int          `msgpack:",omitempty"`
+	Beats   []BattleBeat `msgpack:",omitempty"`
+	Duel    *DuelSummary `msgpack:",omitempty"`
 }
 
 func reject(msg string) (Result, error) { return Result{}, errors.New(msg) }
+
+// Speech is an NPC's reply that turns an action down, such as a gym leader whose badge the
+// rider already has. Like any refusal it changes nothing, but it has a speaker.
+type Speech struct{ Speaker, Text string }
+
+func (s Speech) Error() string { return s.Text }
+
+// SignSpeaker is the heading for text read from a signpost.
+const SignSpeaker = "Sign"
 
 func (p *Player) Act(op, a, turn int, now time.Time) (Result, error) {
 	if op == ActAppearance && p.Battle == nil {
@@ -263,7 +275,7 @@ func (p *Player) Act(op, a, turn int, now time.Time) (Result, error) {
 		if npc == nil {
 			m := World[p.Pos.Map]
 			if m.Tile(p.Pos.X+DX[p.Dir], p.Pos.Y+DY[p.Dir]) == SignTile {
-				return Result{Text: m.Name + " — " + m.Subtitle + ". Follow the main road to the next district.", Sound: "select"}, nil
+				return Result{Speaker: SignSpeaker, Text: m.Name + " — " + m.Subtitle + ". Follow the main road to the next district.", Sound: "select"}, nil
 			}
 			return reject("Move next to someone to talk.")
 		}
@@ -272,21 +284,21 @@ func (p *Player) Act(op, a, turn int, now time.Time) (Result, error) {
 			p.heal()
 			spot := p.Pos
 			p.Respawn, p.RespawnDir = &spot, p.Dir
-			return Result{Text: npc.Text, Sound: "select"}, nil
+			return Result{Speaker: npc.Name, Text: npc.Text, Sound: "select"}, nil
 		case "shop":
-			return Result{Text: npc.Text, Panel: "shop", Sound: "select"}, nil
+			return Result{Speaker: npc.Name, Text: npc.Text, Panel: "shop", Sound: "select"}, nil
 		case "trainer":
 			t := Trainers[p.Pos.Map][n]
 			if t.Badge > 0 && p.Badges[t.Badge-1] {
-				return reject("You've already earned my badge.")
+				return Result{}, Speech{npc.Name, "You've already earned my badge."}
 			}
 			if now.Unix() < p.ReadyAt[p.Pos.Map][n] {
-				return reject("I'm taking a breather. Try again shortly.")
+				return Result{}, Speech{npc.Name, "I'm taking a breather. Try again shortly."}
 			}
 			p.startBattle(npc.Name, false, n, t)
-			return Result{Text: npc.Name + ": " + npc.Text, Sound: "encounter"}, nil
+			return Result{Speaker: npc.Name, Text: npc.Text, Sound: "encounter"}, nil
 		default:
-			return Result{Text: npc.Text, Sound: "select"}, nil
+			return Result{Speaker: npc.Name, Text: npc.Text, Sound: "select"}, nil
 		}
 	case ActBuy:
 		if _, npc := p.neighbor("shop"); npc == nil || a < 0 || a >= len(Items) {

@@ -22,9 +22,11 @@ type step struct {
 	kind      phase
 	duration  time.Duration
 	text, cue string
-	beat      game.BattleBeat
-	show      *game.Player
-	enter     bool
+	// speaker heads a dialogue step said by an NPC, such as a trainer's challenge.
+	speaker string
+	beat    game.BattleBeat
+	show    *game.Player
+	enter   bool
 }
 
 type presentation struct {
@@ -113,6 +115,7 @@ func (v *presentation) plan(old, next *game.Player, res *game.Result) bool {
 		b := next.Battle
 		if !b.Wild && res.Text != "" {
 			add(dialogue, 520, res.Text, "")
+			v.steps[len(v.steps)-1].speaker = res.Speaker
 		}
 		add(encounter, 250, "", "encounter")
 		foe := game.Dex[b.Foes[b.Enemy].Species].Name

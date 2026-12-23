@@ -68,7 +68,8 @@ type client struct {
 	resume                       chan struct{}
 	out                          chan protocol.Intent
 	awaiting, noticeAt           time.Time
-	notice, panel, sub, sound    string
+	panel, sub, sound            string
+	notice                       line
 	connection, connectionDetail string
 	discord                      string
 	page, selected               int
@@ -394,7 +395,7 @@ func (c *client) submit(op, arg, turn int) {
 			c.awaiting = now.Add(5 * time.Second)
 		}
 	default:
-		c.say("Connection busy. Try again.")
+		c.say("", "Connection busy. Try again.")
 	}
 }
 
@@ -437,13 +438,13 @@ func (c *client) message(m protocol.Message) {
 		animate := c.view.plan(old, c.p, m.Result)
 		if animate {
 			c.input.reset()
-			c.notice = ""
+			c.notice = line{}
 		} else if r := m.Result; r != nil {
 			if r.Panel != "" {
 				c.panel = r.Panel
 			}
 			if r.Text != "" {
-				c.say(r.Text)
+				c.say(r.Speaker, r.Text)
 			}
 			c.cue(r.Sound)
 		}
@@ -468,7 +469,7 @@ func (c *client) message(m protocol.Message) {
 			c.p = &next
 			if len(c.view.steps) == 0 && c.view.plan(old, c.p, nil) {
 				c.input.reset()
-				c.notice = ""
+				c.notice = line{}
 				if c.panel == "atlas" {
 					c.panel = ""
 				}
@@ -506,7 +507,7 @@ func (c *client) message(m protocol.Message) {
 		}
 	case protocol.Error:
 		c.awaiting = time.Time{}
-		c.say(m.Error)
+		c.say(m.Speaker, m.Error)
 	case protocol.Invite:
 		c.awaiting = time.Time{}
 		c.invite = m.Challenge
@@ -515,16 +516,16 @@ func (c *client) message(m protocol.Message) {
 			c.panel = ""
 		}
 		if m.Error != "" {
-			c.say(m.Error)
+			c.say("", m.Error)
 		}
 		c.closeAtlas()
 	case protocol.OnlineList:
 		c.awaiting = time.Time{}
-		c.notice = ""
+		c.notice = line{}
 		c.riders, c.panel, c.page = m.Riders, "online", 0
 	case protocol.Interaction, protocol.TrainerProfile:
 		c.awaiting = time.Time{}
-		c.notice = ""
+		c.notice = line{}
 		c.profile, c.panel = m.Profile, "rider"
 		if m.Kind == protocol.TrainerProfile {
 			c.panel = "profile"
@@ -535,7 +536,7 @@ func (c *client) message(m protocol.Message) {
 		if c.asking != c.panel {
 			return
 		}
-		c.notice = ""
+		c.notice = line{}
 		switch {
 		case m.Records != nil:
 			c.records, c.panel = m.Records, "record"
@@ -572,7 +573,7 @@ func (c *client) Update() error {
 			c.view.reset(nil)
 			c.panel = ""
 			c.sound = ""
-			c.notice = ""
+			c.notice = line{}
 		} else {
 			c.message(e.message)
 		}
@@ -609,15 +610,28 @@ func (c *client) Update() error {
 	}
 	if !c.awaiting.IsZero() && c.now.After(c.awaiting) {
 		c.awaiting = time.Time{}
-		c.say("No reply. Try again.")
+		c.say("", "No reply. Try again.")
 	}
 	c.updateInput()
 	c.updateDiagnostics()
 	return nil
 }
 
-func (c *client) say(text string) {
-	c.notice, c.noticeAt, c.noticePage = text, c.now, 0
+// say shows text in the dialogue box, said by speaker (empty for system messages), until
+// another line replaces it or the rider leaves the map.
+func (c *client) say(speaker, text string) {
+	c.notice, c.noticeAt, c.noticePage = line{speaker: speaker, text: text, place: -1}, c.now, 0
+	if c.p != nil {
+		c.notice.place = c.p.Pos.Map
+	}
+}
+
+// said is the dialogue line to show now.
+func (c *client) said() line {
+	if c.p == nil {
+		return c.notice
+	}
+	return c.notice.on(c.p.Pos.Map)
 }
 
 func (c *client) cue(name string) {

@@ -30,7 +30,7 @@ func (c *client) onlineMenu(dst *ebiten.Image, r image.Rectangle, y int, working
 	c.button(dst, box(r.Min.X, y, 65, 22), "Refresh", action(game.ActOnline, 0), working, false)
 	y += 28
 	bottom := r.Max.Y
-	if c.notice != "" {
+	if c.said().text != "" {
 		bottom -= c.menuNotice(dst, r)
 	}
 	rows := max(1, (bottom-y-22)/39)

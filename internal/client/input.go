@@ -434,7 +434,7 @@ func (c *client) activate(cmd command) {
 			}
 			c.send(op, int(c.invite.Rider.ID))
 		} else {
-			c.notice = ""
+			c.notice = line{}
 		}
 	default:
 		return

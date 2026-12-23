@@ -168,18 +168,20 @@ type Challenge struct {
 }
 
 type Message struct {
-	_msgpack  struct{} `msgpack:",omitempty"`
-	Kind      int
-	Player    *game.Player
-	Pos       *game.Pos
-	Dir       int
-	Nearby    []Avatar
-	Steps     []AvatarStep
-	Left      []int64
-	Reset     bool
-	Visits    uint64
-	Result    *game.Result
-	Error     string
+	_msgpack struct{} `msgpack:",omitempty"`
+	Kind     int
+	Player   *game.Player
+	Pos      *game.Pos
+	Dir      int
+	Nearby   []Avatar
+	Steps    []AvatarStep
+	Left     []int64
+	Reset    bool
+	Visits   uint64
+	Result   *game.Result
+	Error    string
+	// Speaker is who says Error when an NPC turns an action down (game.Speech).
+	Speaker   string `msgpack:",omitempty"`
 	Move      *MoveAck
 	ProbeID   int
 	Online    int

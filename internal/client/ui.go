@@ -216,19 +216,19 @@ func (c *client) interfaceAt(dst *ebiten.Image) {
 		}
 		return
 	}
-	message := "Tall grass hides wild monsters."
+	message, place := "Tall grass hides wild monsters.", "Lowtide"
 	if m, ok := c.maps[p.Pos.Map]; ok {
-		message = m.Subtitle + "."
+		message, place = m.Subtitle+".", m.Name
 	}
-	if c.notice != "" {
+	if said := c.said(); said.text != "" {
 		chunk, more := c.noticeChunk()
-		c.dialog(dst, p.Name, chunk, c.letters(c.now.Sub(c.noticeAt)))
+		c.dialog(dst, said.heading(place), chunk, c.letters(c.now.Sub(c.noticeAt)))
 		if more {
 			r := l.dialogue
 			c.button(dst, box(r.Max.X-31, r.Min.Y+4, 26, 18), "»", named("read"), true, false)
 		}
 	} else {
-		c.dialog(dst, p.Name, message, 1000)
+		c.dialog(dst, place, message, 1000)
 	}
 	if dst == nil && working && c.panel == "" {
 		for _, t := range c.tags {
@@ -267,7 +267,7 @@ func (c *client) dialogueText() image.Rectangle {
 
 func (c *client) noticeChunk() (string, bool) {
 	r := c.dialogueText()
-	lines := bodyFont.wrap(c.notice, r.Dx())
+	lines := bodyFont.wrap(c.said().text, r.Dx())
 	pageSize := bodyFont.lines(r.Dy())
 	page := min(c.noticePage, max(0, (len(lines)-1)/pageSize))
 	from := page * pageSize
@@ -294,6 +294,9 @@ func (c *client) transitionUI(dst *ebiten.Image, s step) {
 	title := "Coastal League"
 	if p := c.view.shown; p.Battle != nil {
 		title = p.Battle.Title
+	}
+	if s.speaker != "" {
+		title = s.speaker
 	}
 	msg := s.message(k)
 	if msg == "" {
@@ -413,14 +416,17 @@ func (c *client) battleMenu(dst *ebiten.Image, p *game.Player, working bool) {
 		message = "Opponent disconnected. Waiting to reconnect."
 	} else if b.Waiting {
 		message = "Waiting for the other trainer..."
-	} else if c.notice != "" {
-		message = c.notice
+	} else if said := c.said(); said.text != "" {
+		message = said.text
 	} else if active.HP == 0 {
 		message = "Choose a conscious monster."
 	} else if len(b.Log) != 0 {
 		message = b.Log[len(b.Log)-1]
 	}
 	title := b.Title
+	if said := c.said(); said.text != "" && said.speaker != "" && !b.Waiting && !b.OpponentAway {
+		title = said.speaker
+	}
 	if b.Duel {
 		timer := fmt.Sprintf("%ds · ", secondsLeft(c.now, c.duelUntil))
 		title = timer + title
@@ -565,7 +571,7 @@ func (c *client) menuNotice(dst *ebiten.Image, r image.Rectangle) int {
 		lines = 1
 	}
 	h := lines * bodyFont.line()
-	bodyFont.paragraph(dst, box(r.Min.X, r.Max.Y-h, r.Dx(), h+2), c.notice, gold, 1000)
+	bodyFont.paragraph(dst, box(r.Min.X, r.Max.Y-h, r.Dx(), h+2), c.said().text, gold, 1000)
 	return h
 }
 
