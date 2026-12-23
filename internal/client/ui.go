@@ -318,7 +318,7 @@ func (c *client) transitionUI(dst *ebiten.Image, s step) {
 }
 
 // header draws the top bar and adds its buttons. The online count opens the player
-// directory like Guide › Online and looks like the status text until pressed or focused.
+// directory and looks like the status text until pressed or focused.
 func (c *client) header(dst *ebiten.Image, p *game.Player, working, movingScene bool) {
 	l := c.layout
 	g := headerGeometry(l, &logoFont.fontMetrics, &smallFont.fontMetrics)
@@ -354,7 +354,7 @@ func (c *client) header(dst *ebiten.Image, p *game.Player, working, movingScene 
 	if c.muted {
 		sound, soundTip = mutedIcon, "Unmute sound"
 	}
-	c.iconButton(dst, g.settings, gearIcon, "Account settings", named("settings"), menus && !c.streakOpen)
+	c.iconButton(dst, g.settings, gearIcon, "Settings", named("settings"), menus && !c.streakOpen)
 	c.iconButton(dst, g.sound, sound, soundTip, named("mute"), true)
 }
 
@@ -570,7 +570,7 @@ func (c *client) overworldControls(dst *ebiten.Image, working bool) {
 	c.button(dst, l.talk, "Talk", action(game.ActTalk, 0), working, true)
 	c.button(dst, l.party, "Party", named("party"), true, false)
 	c.button(dst, l.bag, "Bag", named("bag"), true, false)
-	c.button(dst, l.guide, "Guide", named("guide"), true, false)
+	c.button(dst, l.menu, menuLabel, named("main"), true, false)
 }
 
 func (c *client) battleMenu(dst *ebiten.Image, p *game.Player, working bool) {
@@ -691,7 +691,7 @@ func (c *client) menu(dst *ebiten.Image, p *game.Player, working bool) {
 	r := c.layout.menu
 	panel(dst, r)
 	i := r.Inset(7)
-	title := map[string]string{"party": "Party", "storage": "Storage", "guide": "Guide", "account": "Account", "catalog": "Collection", "lessons": "Learn moves", "online": "Player directory", "rider": "Nearby rider", "profile": "Trainer profile", "duel-result": "Duel results", "record": "Battle record", "history": "Battle history", "duel": "Duel details"}[c.panel]
+	title := map[string]string{"party": "Party", "storage": "Storage", "main": "Menu", "settings": "Settings", "guide": "Guide", "account": "Account", "catalog": "Collection", "lessons": "Learn moves", "online": "Player directory", "rider": "Nearby rider", "profile": "Trainer profile", "duel-result": "Duel results", "record": "Battle record", "history": "Battle history", "duel": "Duel details"}[c.panel]
 	if c.panel == "history" && c.history != nil && c.history.Rival != nil {
 		title = "Rivalry"
 	}
@@ -701,8 +701,12 @@ func (c *client) menu(dst *ebiten.Image, p *game.Player, working bool) {
 	switch c.panel {
 	case "party", "storage":
 		c.partyMenu(dst, p, i, y, c.menuNotice(dst, i), working)
+	case "main":
+		c.mainMenu(dst, p, i, y, working)
+	case "settings":
+		c.settingsMenu(dst, i, y)
 	case "guide":
-		c.guideMenu(dst, p, i, y, working)
+		c.guideMenu(dst, p, i, y)
 	case "account":
 		c.accountMenu(dst, p, i, y)
 	case "catalog":
@@ -828,36 +832,24 @@ func (c *client) partyMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle,
 	}
 }
 
-func (c *client) guideMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle, y int, working bool) {
-	c.button(dst, guideHelp(r, uiFonts), helpLabel, named("docs"), true, false)
-	bodyFont.paragraph(dst, box(r.Min.X, y, r.Dx(), 2*bodyFont.line()), "Arrows/WASD move. E talks. Tab selects. Enter confirms or skips.", mist, 1000)
-	y += 2*bodyFont.line() + 4
-	titleFont.draw(dst, r.Min.X, y, "Badges", gold)
-	w := (r.Dx() - 48) / 4
-	badgeElements := [...]game.Element{game.Water, game.Grass, game.Fire, game.Electric, game.Flying, game.Poison, game.Ice}
-	for j, name := range game.BadgeNames {
-		x, row := r.Min.X+48+(j%4)*w, j/4
-		baseline := y + row*smallFont.line()
-		tint := mist
-		mark := box(x, baseline+1, 7, 7)
-		rect(dst, mark, ink)
-		if p.Badges[j] {
-			tint = leaf
-			if badgeElements[j] == game.Flying {
-				tint := elemental(game.Flying)
-				rect(dst, box(x+1, baseline+2, 2, 1), tint)
-				rect(dst, box(x+2, baseline+3, 3, 2), tint)
-				rect(dst, box(x+2, baseline+5, 2, 1), tint)
-			} else {
-				rect(dst, mark.Inset(1), elemental(badgeElements[j]))
-			}
+// mainMenu leads to the rider's collection, records, lessons, maps, the guide and
+// settings, and lists the riders nearby.
+func (c *client) mainMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle, y int, working bool) {
+	buttons, area := mainMenuLayout(r, y, c.layout.wide)
+	_, _, lesson := p.NextLesson()
+	for j, label := range mainMenuLabels {
+		cmd, enabled, primary := named(map[string]string{"Collection": "catalog", "Records": "records", "Learn moves": "lessons", "Map": "atlas", "Guide": "guide", "Settings": "settings"}[label]), true, false
+		switch label {
+		case "Records":
+			enabled = working
+		case "Learn moves":
+			enabled, primary = lesson, lesson
+		case "Map":
+			primary = true
 		}
-		smallFont.draw(dst, x+9, baseline, name, tint)
+		c.button(dst, buttons[j], label, cmd, enabled, primary)
 	}
-	y += titleFont.line() + 6
-	titleFont.draw(dst, r.Min.X, y, "Nearby riders", gold)
-	c.button(dst, box(r.Max.X-88, y-3, 88, 21), fmt.Sprintf("Online (%d)", c.online), action(game.ActOnline, 0), working, false)
-	y += titleFont.line() + 3
+	titleFont.draw(dst, area.Min.X, area.Min.Y, "Nearby riders", gold)
 	var neighbors []protocol.Avatar
 	for id, a := range c.actors {
 		if id != p.ID && game.Nearby(a.Pos, p.Pos, 5) {
@@ -865,28 +857,74 @@ func (c *client) guideMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle,
 		}
 	}
 	slices.SortFunc(neighbors, func(a, b protocol.Avatar) int { return strings.Compare(a.Name, b.Name) })
-	rows := max(1, (r.Max.Y-y-79)/23)
-	page := min(c.page, max(0, (len(neighbors)-1)/rows))
-	first := page * rows
-	for j := first; j < min(first+rows, len(neighbors)); j++ {
+	rows, prev, next := ridersList(area, uiFonts)
+	page := min(c.page, max(0, (len(neighbors)-1)/len(rows)))
+	first := page * len(rows)
+	for j := first; j < min(first+len(rows), len(neighbors)); j++ {
 		a := neighbors[j]
-		c.button(dst, box(r.Min.X, y+(j-first)*23, r.Dx(), 22), a.Name, action(game.ActInteract, int(a.ID)), working, false)
+		c.button(dst, rows[j-first], a.Name, action(game.ActInteract, int(a.ID)), working, false)
 	}
 	if len(neighbors) == 0 {
-		bodyFont.draw(dst, r.Min.X, y, "No riders within five steps.", mist)
+		bodyFont.paragraph(dst, rows[0], "No riders within five steps.", mist, 1000)
 	}
-	if page > 0 || first+rows < len(neighbors) {
-		c.button(dst, box(r.Min.X, r.Max.Y-72, 59, 21), "« Prev", choice("page", page-1), page > 0, false)
-		c.button(dst, box(r.Max.X-59, r.Max.Y-72, 59, 21), "Next »", choice("page", page+1), first+rows < len(neighbors), false)
+	if page > 0 || first+len(rows) < len(neighbors) {
+		c.button(dst, prev, "« Prev", choice("page", page-1), page > 0, false)
+		c.button(dst, next, "Next »", choice("page", page+1), first+len(rows) < len(neighbors), false)
 	}
-	links, actions := guideButtons(r, uiFonts)
-	c.button(dst, links[0], "Collection", named("catalog"), true, false)
-	c.button(dst, links[1], "Records", named("records"), working, false)
-	c.button(dst, links[2], "Account", named("account"), true, false)
-	c.speedButton(dst, actions[0])
-	_, _, lesson := p.NextLesson()
-	c.button(dst, actions[1], "Learn moves", named("lessons"), lesson, lesson)
-	c.button(dst, actions[2], "Map", named("atlas"), true, true)
+}
+
+// settingsMenu holds the browser's preferences and leads to the rider's appearance and account.
+func (c *client) settingsMenu(dst *ebiten.Image, r image.Rectangle, y int) {
+	rows := settingsLayout(r, y, c.layout.wide)
+	sound, speed, pad := "On", "1x", "Shown"
+	if c.muted {
+		sound = "Off"
+	}
+	if c.fast {
+		speed = "2x"
+	}
+	if c.padHidden {
+		pad = "Hidden"
+	}
+	details := []string{sound, speed, pad, "Look, nickname", "Discord, credits"}
+	commands := []string{"mute", "speed", "controls", "appearance", "account"}
+	for j, label := range settingsLabels {
+		c.cell(dst, rows[j], label, details[j], named(commands[j]), true, false)
+	}
+}
+
+// guideMenu is the controls reference and badge summary, with a link to the illustrated guide.
+func (c *client) guideMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle, y int) {
+	c.button(dst, guideHelp(r, uiFonts), helpLabel, named("docs"), true, false)
+	keyboard, touch, badgesTitle, badges := guideLayout(r, y, uiFonts)
+	bodyFont.paragraph(dst, keyboard, keyboardHelp, paper, 1000)
+	bodyFont.paragraph(dst, touch, touchHelp, mist, 1000)
+	earned := 0
+	for _, won := range p.Badges {
+		if won {
+			earned++
+		}
+	}
+	titleFont.draw(dst, r.Min.X, badgesTitle, fmt.Sprintf("Badges %d/%d", earned, len(game.BadgeNames)), gold)
+	badgeElements := [...]game.Element{game.Water, game.Grass, game.Fire, game.Electric, game.Flying, game.Poison, game.Ice}
+	for j, name := range game.BadgeNames {
+		x, top := badges[j].Min.X, badges[j].Min.Y
+		tint := mist
+		mark := box(x, top+1, 7, 7)
+		rect(dst, mark, ink)
+		if p.Badges[j] {
+			tint = leaf
+			if badgeElements[j] == game.Flying {
+				tint := elemental(game.Flying)
+				rect(dst, box(x+1, top+2, 2, 1), tint)
+				rect(dst, box(x+2, top+3, 3, 2), tint)
+				rect(dst, box(x+2, top+5, 2, 1), tint)
+			} else {
+				rect(dst, mark.Inset(1), elemental(badgeElements[j]))
+			}
+		}
+		smallFont.draw(dst, x+9, top, name, tint)
+	}
 }
 
 func (c *client) accountMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle, y int) {
@@ -905,7 +943,6 @@ func (c *client) accountMenu(dst *ebiten.Image, p *game.Player, r image.Rectangl
 		diagnostics = "Diagnostics: on"
 	}
 	c.button(dst, l.diagnostics, diagnostics, named("diagnostics"), true, false)
-	c.button(dst, l.appearance, "Appearance", named("appearance"), true, false)
 	bodyFont.paragraph(dst, l.text, accountText, mist, 1000)
 	c.button(dst, l.credits, "Artwork credits", named("credits"), true, false)
 	label := "Log out"

@@ -14,20 +14,31 @@ continue on another device.
 | Show or hide the D-pad | **D-pad** or **Hide** | |
 | Talk or read a sign | **Talk** | `E` |
 | Open Party or Bag | **Party** or **Bag** | `P` or `B` |
-| Open the map | **Guide → Map** | `M` |
+| Open the map | **Menu → Map** | `M` |
 | Use menus | Tap a button | `Tab` to move, `Enter` to choose, `Esc` to go back |
 
 Stand next to a person or sign and face it before using **Talk**. Nurses heal your
 team, shopkeepers sell supplies, and trainers challenge you to battles. Try
 talking to someone in Del Mar before heading out.
 
-In the top bar, the **speaker** turns sound on or off and the **gear** opens your
-**Account** (also under **Guide → Account**). With a mouse, hover over either for its name.
+The toolbar's **Menu** leads to **Collection**, **Records**, **Learn moves**, **Map**,
+**Guide** and **Settings**, and lists the riders nearby. **Guide** keeps this help: a
+**How to play** link, the controls and your badges.
+
+In the top bar, the **speaker** turns sound on or off and the **gear** opens
+**Settings**: sound, 2× battle speed, the on-screen D-pad, **Appearance** (your look
+and nickname) and **Account** (sign-in, diagnostics, artwork credits and Log out).
+Your browser remembers these choices. With a mouse, hover over the speaker or gear for
+its name. Links in the game, such as **How to play** and **Artwork credits**, open in a
+new tab so your game stays connected.
+
+[![The Menu with Collection, Records, Learn moves, Map, Guide and Settings above the nearby riders](screenshots/guide-menu.png)](screenshots/guide-menu.png)
+[![Settings with Sound, Battle speed, On-screen D-pad, Appearance and Account](screenshots/guide-settings.png)](screenshots/guide-settings.png)
 
 [![The Del Mar waterfront and the on-screen D-pad and Talk controls](screenshots/guide-del-mar.png)](screenshots/guide-del-mar.png)
 
 On a computer with a mouse or trackpad, the D-pad starts hidden so you can see more of
-the map. **Talk**, **Party**, **Bag** and **Guide** stay in a small toolbar, and the
+the map. **Talk**, **Party**, **Bag** and **Menu** stay in a small toolbar, and the
 keyboard works as usual. Press **D-pad** to show the on-screen pad and **Hide** to put it
 away. Phones and tablets start with the D-pad shown. Your browser remembers your choice.
 
@@ -50,7 +61,7 @@ the shop; in battle, use **Bag → Item info** for details without taking a turn
 Walk through **tall grass** on a route like Sunline to find wild monsters. Battles
 are turn-based: pick a move, swap to another party monster, or open your Bag.
 Faster monsters usually go first, but some moves have priority. Each move has
-limited uses (**PP**). Open **Guide** outside battle to toggle 2× battle speed.
+limited uses (**PP**). Use **Settings → Battle speed** outside battle to toggle 2× battle speed.
 
 [![A wild encounter showing the move choices and Bag and Swap buttons](screenshots/guide-wild-battle.png)](screenshots/guide-wild-battle.png)
 
@@ -76,7 +87,7 @@ difference in the final chance.
 
 - **Party** holds up to six monsters. Select one and choose **Lead** to send it out
   first, or **Store** to transfer it to Storage. Use **Withdraw** in Storage to bring
-  one back. **Guide → Collection** tracks seen and caught species and reveals
+  one back. **Menu → Collection** tracks seen and caught species and reveals
   habitats for the ones you've caught.
 - Talk to a **nurse** in town to restore HP and PP for free. A **Tonic** restores
   30 HP, up to max HP, to an injured, conscious monster. Use it from **Party** or
@@ -84,7 +95,7 @@ difference in the final chance.
   return to your last healing point, healed.
 - Knocking out foes earns XP. The active monster and conscious teammates that
   helped damage the foe can share it. Monsters level up to 50. When all four
-  move slots are full, use **Guide → Learn moves** to replace a move or skip the lesson.
+  move slots are full, use **Menu → Learn moves** to replace a move or skip the lesson.
 
 [![The Party screen with the lead monster's HP, XP and Storage button](screenshots/guide-party.png)](screenshots/guide-party.png)
 
@@ -103,7 +114,7 @@ See the [type chart](../MONSTERS.md#type-effectiveness) for every matchup and th
 
 ## Read the maps
 
-Open the **Pocket Atlas** with `M` or **Guide → Map**. The **regional map** shows
+Open the **Pocket Atlas** with `M` or **Menu → Map**. The **regional map** shows
 the whole coast, which places you've visited, and the badges you've earned.
 Select a pin to check facilities and suggested levels. Switch to **Local** to see
 your position and nearby exits, nurses, shops, and gyms. Pinch or use `+`/`-`
@@ -137,7 +148,7 @@ not another badge. Talk to the leader to see your separate record for that gym.
 
 ## Change your trainer nickname
 
-Open **Guide → Account → Appearance** and choose **Edit nickname**. Enter a
+Open **Settings → Appearance** (the gear in the top bar) and choose **Edit nickname**. Enter a
 name and select **Save nickname** (or press Enter). Other riders see your new nickname
 right away; it doesn't change your Discord account. **Use Discord** resets
 your name to the Discord display name from your latest sign-in.
@@ -148,7 +159,7 @@ your name to the Discord display name from your latest sign-in.
 
 ## Find other riders
 
-Tap the **online count** in the top bar or use **Guide → Online**. **Online** shows
+Tap the **online count** in the top bar. **Online** shows
 connected riders and where they are. Switch to **All Players** to browse the
 directory, including offline trainers. Select a rider to open their profile and
 see badges, collection progress, and their duel record. In the overworld, you
@@ -164,7 +175,7 @@ earn XP even if you lose (half the usual battle XP by default). You keep XP,
 levels, and new moves; your party's battle damage and spent PP don't carry over.
 
 The results show your head-to-head score and let you **Rematch**. Go to
-**Guide → Records** for lifetime wins, losses, streaks and duel XP. Pick a rival
+**Menu → Records** for lifetime wins, losses, streaks and duel XP. Pick a rival
 and then a past battle to see both teams and the result.
 
 [![Duel results showing earned XP and the Rematch button](screenshots/guide-duel.png)](screenshots/guide-duel.png)
@@ -190,7 +201,7 @@ Travel is free. Finish battles, pending duel invites, and open dialogue first.
 
 - **To a place:** open the [regional map](#read-the-maps), select an outdoor town or route, and
   choose **Fast Travel**. This works even if you've **never visited** the place.
-- **To a rider:** open **Online** or a connected rider's profile and choose
+- **To a rider:** open **Online** (the top bar's online count) or a connected rider's profile and choose
   **Fast Travel to Player**. You land near them; they stay where they are.
 
 [![The Online tab with a Fast Travel to Player button beside an active rider](screenshots/guide-player-travel.png)](screenshots/guide-player-travel.png)

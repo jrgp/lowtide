@@ -47,8 +47,9 @@ def results(g):
 
 def challenge(a, b, b_id):
     a.can_talk()
-    a.tap(175, a.h - 25)  # Guide
-    a.tap(100, 140)  # The nearby rider
+    a.open_menu()
+    a.color(60, 78, smoke.BUTTON, "main menu")
+    a.tap(120, 192)  # The nearby rider
     a.message(lambda m: m["Kind"] == 8 and m["Profile"]["ID"] == b_id, "rider interaction")
     a.tap(100, 147)  # Challenge to duel
     b.message(lambda m: m.get("Challenge"), "challenge")
@@ -91,8 +92,7 @@ def records(a, b, b_id):
     """Walk the record, rivalry and duel screens, and Ryan's view of Ana's profile."""
     a.tap(193, a.h - 28)  # Done
     a.can_talk()
-    a.tap(175, a.h - 25)  # Guide
-    a.tap(120, a.h - 44)  # Records
+    a.open_menu("Records")
     page = a.message(lambda m: m.get("Records"), "battle record")["Records"]
     assert page["Record"]["Wins"] == 2 and page["Record"]["Streak"] == 2, page
     assert [r["Name"] for r in page["Rivals"]] == ["Ryan"], page
@@ -116,8 +116,9 @@ def records(a, b, b_id):
 
     b.tap(193, b.h - 28)  # Done
     b.can_talk()
-    b.tap(175, b.h - 25)  # Guide
-    b.tap(100, 140)  # The nearby rider
+    b.open_menu()
+    b.color(60, 78, smoke.BUTTON, "main menu")
+    b.tap(120, 192)  # The nearby rider
     b.message(lambda m: m.get("Profile", {}).get("Name") == "Ana", "rider interaction")
     b.tap(100, 116)  # View trainer profile
     profile = b.message(lambda m: (m.get("Profile") or {}).get("Rivalry"), "profile with rivalry")["Profile"]

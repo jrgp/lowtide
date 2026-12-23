@@ -46,6 +46,18 @@ canvas {
   outline: 2px solid #f5bc79;
   outline-offset: -2px;
 }
+.game-link {
+  position: fixed;
+  z-index: 1;
+  overflow: hidden;
+  color: transparent;
+  font-size: 1px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.game-link:active {
+  background: #87cd9759;
+}
 dialog[aria-labelledby="nickname-title"] {
   margin-block-start: min(8vh, 3rem);
   box-sizing: border-box;

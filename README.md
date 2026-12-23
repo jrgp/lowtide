@@ -110,7 +110,7 @@ Every monster that damaged a foe shares the experience when it's knocked out. Mo
 level up to 50. When one learns a fifth move, you choose which move to replace, or skip
 the new one.
 
-You can carry six monsters; the rest go into storage (up to 120). **Guide → Collection**
+You can carry six monsters; the rest go into storage (up to 120). **Menu → Collection**
 tracks which species you've seen and caught, and reveals where each one lives once caught.
 
 After earning all seven badges, you can challenge any gym leader again as often as you like.
@@ -124,7 +124,7 @@ If your whole party faints, you wake up at the last nurse who healed you.
 ## Your rider
 
 Choose from 24 looks when you start, and change your look or trainer nickname under
-**Guide → Account → Appearance**. Other riders see your chosen look and nickname.
+**Settings → Appearance** (the gear in the top bar). Other riders see your chosen look and nickname.
 **Use Discord** goes back to the Discord display name from your latest sign-in.
 
 ### Daily gameplay streaks
@@ -145,7 +145,7 @@ of the day, and stacks with the usual friendly-duel XP fraction.
 
 Everyone on the same server shares the world. Riders in the same area see each other walk
 around in real time, with names over their heads and a marker when someone is in a battle.
-Tap the top bar's online count, or use **Guide → Online**, to open the player directory.
+Tap the top bar's online count to open the player directory.
 The **Online** tab lists connected riders and where they are. Switch to **All Players**
 to find riders by when they were last seen and open their trainer profiles, even when
 they're offline. Older accounts may show **Last seen unknown** until they return.
@@ -161,7 +161,7 @@ drops out, the duel waits briefly for them to reconnect. If they don't make it b
 time, they still get the XP they earned and see the results the next time they play.
 
 Every finished duel is kept for good. The results screen shows your head-to-head score
-and streak against that rider, and a **Rematch** button. **Guide → Records** opens your
+and streak against that rider, and a **Rematch** button. **Menu → Records** opens your
 **battle record**: wins, losses, win rate, streaks, duel XP and every rival you've
 faced. Pick a rival to see your **rivalry**: the score between you, the last ten results
 and every duel you've fought, each with both teams exactly as they were that day. A
@@ -178,7 +178,7 @@ Opening the game on a new device takes over from the old one.
 ## How to play
 
 Start with the **[illustrated beginner guide](docs/how-to-play.md)**, or open
-**Guide → How to play** in-game for the [guide and monster catalog](https://lowtide.jrgp.org/docs).
+**Menu → Guide → How to play** in-game (it opens in a new tab) for the [guide and monster catalog](https://lowtide.jrgp.org/docs).
 
 | | Phone | Keyboard |
 |---|---|---|
@@ -186,12 +186,15 @@ Start with the **[illustrated beginner guide](docs/how-to-play.md)**, or open
 | Show/hide the D-pad | **D-pad**, **Hide** | |
 | Talk, check a sign | **Talk** | `E` |
 | Party, Bag | **Party**, **Bag** | `P`, `B` |
-| Map | **Guide → Map** | `M` |
+| Map | **Menu → Map** | `M` |
 | Menus | Tap | `Tab` to move, `Enter` to choose, `Esc` to go back |
 
-**Guide** also holds your collection, move lessons, online riders, account and a 2× battle
-speed toggle. Desktops start with the D-pad hidden for a wider map; **D-pad** shows it and the
-choice is remembered. The top bar's speaker mutes sound and its gear opens your account. Pinch or use `+`/`-` to zoom the map.
+The toolbar's **Menu** opens your **Collection**, **Records**, **Learn moves**, the **Map**,
+the **Guide** (controls, badges and How to play) and **Settings**, and lists nearby riders.
+The top bar's speaker mutes sound and its gear opens **Settings**: sound, 2× battle speed,
+the on-screen D-pad, **Appearance** and **Account**. The browser remembers these choices.
+Desktops start with the D-pad hidden for a wider map. Links in the game open in a new tab, so
+the game stays connected. Pinch or use `+`/`-` to zoom the map.
 
 The public server is [lowtide.jrgp.org](https://lowtide.jrgp.org/): open it on a phone or
 desktop browser and sign in with Discord. You can also run your own server, which is a
@@ -246,11 +249,11 @@ proxies are covered in [ARCHITECTURE.md](ARCHITECTURE.md#containers).
 ## More
 
 - [How to play](https://lowtide.jrgp.org/docs): the illustrated beginner guide and monster catalog as one
-  page, also under **Guide → How to play** in the game.
+  page, also under **Menu → Guide → How to play** in the game.
 - [MONSTERS.md](MONSTERS.md): every species with its sprite, stats, habitats and learnset.
 - [ARCHITECTURE.md](ARCHITECTURE.md): how Lowtide works, plus building, development and hosting details.
 - [Artwork credits](art/CREDITS.md): every artist and source for the overworld and character art.
-  The running game shows the same credits at `/credits` and under **Guide → Account → Artwork credits**.
+  The running game shows the same credits at `/credits` and under **Settings → Account → Artwork credits**.
 
 ## License
 

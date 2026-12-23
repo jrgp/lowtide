@@ -255,7 +255,7 @@ sequenceDiagram
 - Without a session, `/` serves the sign-in page. Only `/credits`, the `/docs` player
   guide with its monster sprites (`/assets/beast-N.png`) and screenshots (`/guide-images/`), the sign-in fonts and the site
   icons (`/favicon.ico`, `/icon-192.png`, `/apple-touch-icon.png`) are public. The WASM client, art, maps, `/auth/session` and `/play` return 401.
-- **Guide → Account → Log out** posts to `/auth/logout` (Origin-checked). That revokes the
+- **Settings → Account → Log out** posts to `/auth/logout` (Origin-checked). That revokes the
   session, saves and closes that browser's connection, and clears the cookie. The rider is
   never deleted.
 - Each rider has one active connection. A new connection for the same player sends the old
@@ -479,7 +479,7 @@ connection.
 | `Invite` | Duel challenge sent, received, canceled or expired | Challenger summary, invitation ID, time left |
 | `Replaced` | The rider connected elsewhere | Nothing. The client pauses. |
 | `ProbeReply` | Diagnostics round trip | Probe ID |
-| `OnlineList` | **Guide → Online**, or tapping the top bar's online count | Name, look, badge count and map for each connected rider |
+| `OnlineList` | Tapping the top bar's online count | Name, look, badge count and map for each connected rider |
 | `Interaction` | Tapping or talking to a nearby rider | Name, look, map and badge count |
 | `TrainerProfile` | Viewing a nearby or directory rider's profile | Public progression, badges, collection counts, lifetime duel record, and the viewer's own record against them |
 | `BattleRecord` | `ActRecords` | The rider's own `DuelRecord`, pre-history totals and a page of rivals |
@@ -548,8 +548,8 @@ Riders see everyone on the same map, including interiors, regardless of distance
 - Riders don't block each other's movement. Collision only considers terrain and NPCs, so
   nobody can stand in a doorway and stop others.
 
-**Presence and interaction** (`internal/server/presence.go`): **Guide → Online** requests the
-roster (at most once per second). Tapping a rider, selecting one in Guide, or pressing
+**Presence and interaction** (`internal/server/presence.go`): the top bar's online count requests the
+roster (at most once per second). Tapping a rider, selecting one under **Menu**, or pressing
 **Talk** next to one sends `ActInteract`. **Talk** only goes to a rider when no NPC or sign
 is in front of you. The server checks that the target is online, on the same map and
 within five tiles before replying, and rate-limits these requests (250 ms).
@@ -652,7 +652,7 @@ battles and duels use the same `strike`, turn-order and technique code.
 - A knockout gives `14 + 8 × foe level` XP. It's shared evenly (rounded up) between the
   active monster and every other conscious party monster that damaged that foe. The next
   level needs `species curve × (2 × level + 4)` XP, and levels cap at 50. A move learned
-  with four moves already known becomes a pending lesson (**Guide → Learn moves**). Each
+  with four moves already known becomes a pending lesson (**Menu → Learn moves**). Each
   monster stores its learned moves and PP.
 - Capture chance is
   `clamp(5, 95, floor(catch score × (3 × max HP − 2 × current HP) × item modifier / (300 × max HP)))`
@@ -763,7 +763,7 @@ client.
   just the referenced screenshots to `dist/guide-images`. The server embeds and serves them
   separately from the WASM and gameplay asset set; `.dockerignore` allows the guide source
   and `guide-*.png` inputs, not the rest of the gallery. The sign-in page and
-  **Guide → How to play** both link to it.
+  **Menu → Guide → How to play** both link to it.
   Output has no timestamps, so unchanged content gives no diff. The generator fails on a
   missing or wrongly sized sprite, an unknown element or an unknown move. To add another
   generated document, such as `MOVES.md`, write a function like `monsters` that adds its
@@ -790,8 +790,25 @@ client.
 ## Client: rendering, input and presentation
 
 - `index.html` and `boot.js` load `wasm_exec.js` and stream `game.wasm`. Everything after
-  that, including sign-in status, menus, the atlas and credits link, is drawn in one
-  Ebitengine canvas.
+  that, including sign-in status, menus and the atlas, is drawn in one Ebitengine canvas.
+- **Navigation:** the toolbar's **Menu** is the gameplay hub: Collection, Records, Learn
+  moves, Map, Guide and Settings, with nearby riders below. **Guide** holds only the How to
+  play link, keyboard and touch help and a badge summary. The top bar's gear opens
+  **Settings** (sound, battle speed, on-screen D-pad, Appearance, Account); its online count
+  opens the directory. Back (`Esc`) goes to the parent (`parentPanel` in `input.go`):
+  Guide, Collection, Learn moves and Records return to Menu; Account and Appearance to
+  Settings; the directory, rider and profile panels to wherever they were opened from.
+- **Preferences** are client-only `localStorage` keys read at startup: `lowtide-controls`
+  (D-pad), `lowtide-sound` (`on`/`off`) and `lowtide-speed` (`1x`/`2x`).
+- **External links:** Ebitengine reads input in its update loop, outside the browser's
+  user-gesture handling, so `window.open` from Go is blocked (notably by Safari). Each frame,
+  `links.go` sends the on-screen link buttons (How to play, Artwork credits) to
+  `lowtideLinks.sync` in `boot.js`, which keeps a transparent `<a target="_blank"
+  rel="noopener">` over each one. Taps and clicks hit the real link, so the page opens in a
+  new tab and the game keeps its WebSocket. With the keyboard, `Enter`, `Space` or `E` on a
+  focused link button opens it from the same DOM `keydown` event. On the sign-in, credits
+  and guide pages, links to other sites open in a new tab; links between Lowtide's own
+  pages stay in the same tab.
 - The interface is laid out at 240 logical pixels wide in portrait (or 240 tall in
   landscape) and drawn at 2× so the 32 px LPC tiles keep full detail. Filtering is always
   nearest-neighbor.
@@ -806,9 +823,9 @@ client.
     never cut. Button rows in menus use the same `labelRow` rule.
   - The battle party is two columns of three in portrait and three columns of two in
     landscape, each monster's name above or beside its HP. The landscape D-pad is centered
-    vertically with Talk, Party, Bag, Guide and Hide in a column beside it.
+    vertically with Talk, Party, Bag, Menu and Hide in a column beside it.
   - The overworld has a compact mode (`screenLayout(..., compact)`) with the D-pad hidden:
-    a short toolbar (Talk, Party, Bag, Guide, D-pad) and a smaller location panel whose
+    a short toolbar (Talk, Party, Bag, Menu, D-pad) and a smaller location panel whose
     title wraps instead of shortening. The scene keeps its origin and 2× scale and grows
     into the freed space, so more tiles show; the camera centers or clamps as before.
     Battles and duel invites always use the full layout. The D-pad starts hidden when the
@@ -816,8 +833,8 @@ client.
     the primary pointer), and shown otherwise. The **D-pad**/**Hide** button saves the
     choice to `localStorage` (`lowtide-controls`); without a saved choice, the first touch
     on a compact overworld shows the D-pad. Keyboard input works in both modes.
-  - Landscape menus that are too short to stack (Party, Account, a rider's profile) use two
-    columns.
+  - Landscape menus that are too short to stack (Party, Menu, Settings, Account, a rider's
+    profile) use two columns.
   - `layout_test.go` checks 13 viewports from 320×568 to ultrawide: controls stay inside
     their panels and don't overlap, the longest moves, monsters, HP, items and labels fit,
     tap targets are at least 20 px, and portrait geometry is unchanged.
@@ -880,7 +897,7 @@ into `internal/web/dist/assets`:
 
 The server executable bundles all three, but each keeps its own license. The `/credits` page
 is built into the executable. It's public and linked from the sign-in page and from
-**Guide → Account → Artwork credits**. It carries the artwork credits, Lowtide's MIT license
+**Settings → Account → Artwork credits** (in a new tab). It carries the artwork credits, Lowtide's MIT license
 and the font licenses, so they're available wherever the game is distributed.
 
 ### LPC artwork
@@ -986,7 +1003,7 @@ Other tools:
 - `python tools/assetgen/generate.py internal/web/dist/assets build/contact.png` writes an
   art contact sheet after `make`.
 
-**Diagnostics overlay:** turn it on under **Guide → Account → Diagnostics**, then return to
+**Diagnostics overlay:** turn it on under **Settings → Account → Diagnostics**, then return to
 the overworld. It's off by default and shows:
 
 - FPS/TPS, frame and draw time, allocations, GC cycles and texture creation.

@@ -163,7 +163,7 @@ const (
 // breaking a word.
 func compactWidth(f fontSet) int {
 	label := 0
-	for _, l := range []string{"Party", "Bag", "Guide", showPadLabel} {
+	for _, l := range []string{"Party", "Bag", menuLabel, showPadLabel} {
 		label = max(label, f.body.width(l)+2*buttonPad+2)
 	}
 	word := 0
@@ -451,9 +451,9 @@ func cellText(r image.Rectangle, name, detail string, f fontSet) (nameAt, detail
 // pad's center, the action buttons and the button that shows or hides the D-pad. A compact
 // layout has no arrows or center.
 type padLayout struct {
-	arrows                          [4]image.Rectangle
-	hub                             image.Rectangle
-	talk, party, bag, guide, toggle image.Rectangle
+	arrows                         [4]image.Rectangle
+	hub                            image.Rectangle
+	talk, party, bag, menu, toggle image.Rectangle
 }
 
 func overworldControls(l layout, f fontSet) padLayout {
@@ -462,13 +462,13 @@ func overworldControls(l layout, f fontSet) padLayout {
 	if l.compact {
 		inside := r.Inset(5)
 		if !l.wide {
-			row := labelRow(inside, []string{"Talk", "Party", "Bag", "Guide", showPadLabel}, toolbarGap, f)
-			p.talk, p.party, p.bag, p.guide, p.toggle = row[0], row[1], row[2], row[3], row[4]
+			row := labelRow(inside, []string{"Talk", "Party", "Bag", menuLabel, showPadLabel}, toolbarGap, f)
+			p.talk, p.party, p.bag, p.menu, p.toggle = row[0], row[1], row[2], row[3], row[4]
 			return p
 		}
 		h, half := (inside.Dy()-2*toolbarGap)/3, (inside.Dx()-toolbarGap)/2
 		p.talk = box(inside.Min.X, inside.Min.Y, inside.Dx(), h)
-		for i, b := range []*image.Rectangle{&p.party, &p.bag, &p.guide, &p.toggle} {
+		for i, b := range []*image.Rectangle{&p.party, &p.bag, &p.menu, &p.toggle} {
 			x := inside.Min.X + i%2*(inside.Dx()-half)
 			*b = box(x, inside.Min.Y+(1+i/2)*(h+toolbarGap), half, h)
 		}
@@ -491,7 +491,7 @@ func overworldControls(l layout, f fontSet) padLayout {
 		h := min(24, (inside.Dy()-4*toolbarGap)/5)
 		talk := inside.Dy() - 4*toolbarGap - 4*h
 		p.talk = box(right, inside.Min.Y, w, talk)
-		for i, b := range []*image.Rectangle{&p.party, &p.bag, &p.guide, &p.toggle} {
+		for i, b := range []*image.Rectangle{&p.party, &p.bag, &p.menu, &p.toggle} {
 			*b = box(right, inside.Min.Y+talk+toolbarGap+i*(h+toolbarGap), w, h)
 		}
 		return p
@@ -502,7 +502,7 @@ func overworldControls(l layout, f fontSet) padLayout {
 	p.party = box(right, y+46, (w-4)/2, 24)
 	p.bag = box(right+(w+4)/2, y+46, (w-4)/2, 24)
 	p.toggle = box(right, y+74, (w-4)/2, 22)
-	p.guide = box(right+(w+4)/2, y+74, (w-4)/2, 22)
+	p.menu = box(right+(w+4)/2, y+74, (w-4)/2, 22)
 	return p
 }
 
@@ -576,7 +576,7 @@ func partyDetail(m game.Monster) string {
 // accountRects are the account menu's controls. fields is where the rider and Discord
 // names go and text is the paragraph about saving.
 type accountRects struct {
-	fields, diagnostics, appearance, text, credits, logout image.Rectangle
+	fields, diagnostics, text, credits, logout image.Rectangle
 }
 
 // accountFieldsHeight is the height of the two labelled account fields.
@@ -593,44 +593,107 @@ func accountLayout(r image.Rectangle, y, notice int, wide bool, f fontSet) accou
 		return accountRects{
 			fields:      box(r.Min.X, y, w, fields),
 			text:        box(r.Min.X, y+fields, w, max(0, bottom+32-y-fields)),
-			diagnostics: box(x, bottom-82, w, 24),
-			appearance:  box(x, bottom-54, w, 24),
+			diagnostics: box(x, bottom-54, w, 24),
 			credits:     box(x, bottom-26, w, 24),
 			logout:      box(x, bottom+4, w, 28),
 		}
 	}
-	a := accountRects{
+	return accountRects{
 		fields:      box(r.Min.X, y, r.Dx(), fields),
 		diagnostics: box(r.Min.X, y+fields, r.Dx(), 24),
-		appearance:  box(r.Min.X, y+fields+28, r.Dx(), 24),
-		text:        box(r.Min.X, y+fields+56, r.Dx(), max(0, bottom-30-y-fields-56)),
+		text:        box(r.Min.X, y+fields+28, r.Dx(), max(0, bottom-30-y-fields-28)),
 		credits:     box(r.Min.X, bottom-26, r.Dx(), 24),
 		logout:      box(r.Min.X, bottom+4, r.Dx(), 28),
 	}
-	// Short screens put the two settings side by side to leave room for the whole text.
-	if len(f.body.wrap(accountText, r.Dx()))*f.body.line() > a.text.Dy() {
-		need := f.body.width("Diagnostics: off") + 2*buttonPad
-		w := need + (r.Dx()-4-need-f.body.width("Appearance")-2*buttonPad)/2
-		a.diagnostics = box(r.Min.X, y+fields, w, 24)
-		a.appearance = box(r.Min.X+w+4, y+fields, r.Dx()-w-4, 24)
-		a.text = box(r.Min.X, y+fields+28, r.Dx(), max(0, bottom-30-y-fields-28))
-	}
-	return a
 }
 
 const accountText = "Your rider, monsters and badges are saved to this Discord account. Sign in with it on any device to continue."
 
-var (
-	guideLinks   = []string{"Collection", "Records", "Account"}
-	guideActions = []string{"Speed: 2x", "Learn moves", "Map"}
-	rivalOrders  = []string{"Recent", "Most", "Win %"}
+// The overworld's Menu button opens the main menu, whose destinations are these.
+const menuLabel = "Menu"
+
+var mainMenuLabels = []string{"Collection", "Records", "Learn moves", "Map", "Guide", "Settings"}
+
+var rivalOrders = []string{"Recent", "Most", "Win %"}
+
+// mainMenuLayout places the main menu's destinations in a grid of two columns, with the
+// nearby riders below. Landscape puts the riders in a column to the right instead.
+func mainMenuLayout(r image.Rectangle, y int, wide bool) (buttons []image.Rectangle, riders image.Rectangle) {
+	const gap = 4
+	area, h := box(r.Min.X, y, r.Dx(), 3*28+2*gap), 28
+	riders = box(r.Min.X, area.Max.Y+8, r.Dx(), r.Max.Y-area.Max.Y-8)
+	if wide {
+		half := (r.Dx() - 10) / 2
+		h = min(36, (r.Max.Y-y-2*gap)/3)
+		area = box(r.Min.X, y, half, 3*h+2*gap)
+		riders = box(r.Max.X-half, y, half, r.Max.Y-y)
+	}
+	w := (area.Dx() - gap) / 2
+	for i := range mainMenuLabels {
+		buttons = append(buttons, box(area.Min.X+i%2*(area.Dx()-w), area.Min.Y+i/2*(h+gap), w, h))
+	}
+	return buttons, riders
+}
+
+// ridersList places the main menu's nearby riders: a title, rows and a pager at the bottom.
+func ridersList(r image.Rectangle, f fontSet) (rows []image.Rectangle, prev, next image.Rectangle) {
+	top := r.Min.Y + f.title.line() + 3
+	n := max(1, (r.Max.Y-top-25)/23)
+	for i := range n {
+		rows = append(rows, box(r.Min.X, top+i*23, r.Dx(), 22))
+	}
+	return rows, box(r.Min.X, r.Max.Y-21, 59, 21), box(r.Max.X-59, r.Max.Y-21, 59, 21)
+}
+
+// settingsLabels name the settings menu's rows; each also shows its current value.
+var settingsLabels = []string{"Sound", "Battle speed", "On-screen D-pad", "Appearance", "Account"}
+
+// settingsLayout stacks the settings rows in portrait, and puts the preferences and the
+// rider's own pages in two columns in landscape.
+func settingsLayout(r image.Rectangle, y int, wide bool) []image.Rectangle {
+	const h, gap = 32, 5
+	var out []image.Rectangle
+	if wide {
+		half := (r.Dx() - 10) / 2
+		for i := range settingsLabels {
+			x, row := r.Min.X, i
+			if i >= 3 {
+				x, row = r.Max.X-half, i-3
+			}
+			out = append(out, box(x, y+row*(h+gap), half, h))
+		}
+		return out
+	}
+	for i := range settingsLabels {
+		out = append(out, box(r.Min.X, y+i*(h+gap), r.Dx(), h))
+	}
+	return out
+}
+
+// Guide reference text: the keyboard, then touch controls and where things are.
+const (
+	keyboardHelp = "Keyboard: arrows or WASD move, E talks, Enter confirms or skips, Tab picks a button, Esc goes back. M opens the map, P the party and B the bag."
+	touchHelp    = "Touch: the D-pad moves and Talk speaks to whoever you face. Menu holds Collection, Records, Learn moves and the map. The gear opens Settings for sound, battle speed and the D-pad."
 )
 
-// guideButtons are the guide's two bottom rows: other menus, then speed, lessons and the
-// map, sized to their labels.
-func guideButtons(r image.Rectangle, f fontSet) (links, actions []image.Rectangle) {
-	return labelRow(box(r.Min.X, r.Max.Y-49, r.Dx(), 22), guideLinks, 2, f),
-		labelRow(box(r.Min.X, r.Max.Y-25, r.Dx(), 23), guideActions, 4, f)
+// guideLayout places the guide's controls reference and, below it, the badge grid: a
+// colored mark and name for each badge, in as many columns as fit.
+func guideLayout(r image.Rectangle, y int, f fontSet) (keyboard, touch image.Rectangle, badgesTitle int, badges []image.Rectangle) {
+	height := func(s string) int { return len(f.body.wrap(s, r.Dx())) * f.body.line() }
+	keyboard = box(r.Min.X, y, r.Dx(), height(keyboardHelp))
+	touch = box(r.Min.X, keyboard.Max.Y+4, r.Dx(), height(touchHelp))
+	badgesTitle = touch.Max.Y + 6
+	w := 0
+	for _, name := range game.BadgeNames {
+		w = max(w, 9+f.small.width(name)+6)
+	}
+	columns := max(1, min(4, r.Dx()/w))
+	w = r.Dx() / columns
+	top := badgesTitle + f.title.line() + 2
+	for j := range game.BadgeNames {
+		badges = append(badges, box(r.Min.X+j%columns*w, top+j/columns*f.small.line(), w, f.small.line()))
+	}
+	return
 }
 
 // rivalTabs are the rival list's sort buttons, right of its title: 56 pixels each where

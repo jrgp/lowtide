@@ -96,13 +96,18 @@ def overworld(browser, url, db, layouts):
             g.color(close["Min"]["X"] + 4, close["Min"]["Y"] + 4, smoke.GOLD, f"streak details at {w}x{h}")
             g.page.screenshot(path=f"build/layout-streak-{w}x{h}.png")
             g.tap(*center(close))
-            # The gear opens Account from the overworld; Escape returns through Guide.
+            # The gear opens Settings, whose Account goes back to Settings, then the overworld.
             g.tap(*center(l["settings"]))
             menu = l["menu"]
-            g.color(menu["Min"]["X"] + 4, menu["Max"]["Y"] - 4, smoke.PLATE, f"gear opens Account at {w}x{h}")
+            g.color(menu["Min"]["X"] + 4, menu["Max"]["Y"] - 4, smoke.PLATE, f"gear opens Settings at {w}x{h}")
+            for row in l["settingsRows"].values():
+                button_color(g, row, smoke.BUTTON, f"Settings row at {w}x{h}")
+            g.tap(*center(l["settingsRows"]["Account"]))
+            button_color(g, l["accountCredits"], smoke.BUTTON, f"Account at {w}x{h}")
             g.page.keyboard.press("Escape")
+            button_color(g, l["settingsRows"]["Account"], smoke.BUTTON, f"Account goes back to Settings at {w}x{h}")
             g.page.keyboard.press("Escape")
-            button_color(g, l["talk"], smoke.GOLD, f"overworld after Account at {w}x{h}")
+            button_color(g, l["talk"], smoke.GOLD, f"overworld after Settings at {w}x{h}")
         # The speaker icon shows a red cross while muted.
         sound = l["sound"]
         g.tap(*center(sound))
@@ -150,8 +155,8 @@ def compact_controls(browser, url, db, layouts):
     l = layouts["1280x800"]
     bar = l["compact"]
     resize(g, 1280, 800)
-    # Guide and Party open from the toolbar; Escape returns to it.
-    for name in ("guide", "party"):
+    # Menu and Party open from the toolbar; Escape returns to it.
+    for name in ("menuButton", "party"):
         g.tap(*center(bar[name]))
         menu = l["menu"]
         g.color(menu["Min"]["X"] + 4, menu["Max"]["Y"] - 4, smoke.PLATE, f"toolbar {name} opens its menu")

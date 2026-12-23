@@ -26,6 +26,8 @@ ROOT = Path(__file__).resolve().parent.parent
 GUIDE_SHOTS = {
     "del-mar": "town-mobile",
     "controls": "layout-compact-1280x800",
+    "menu": "menu-mobile",
+    "settings": "settings-mobile",
     "shop": "shop-mobile",
     "wild-battle": "wild-mobile",
     "snare": "snare-mobile",
@@ -157,15 +159,14 @@ def main():
 
             g = rider(browser, url, db, save("Marisol", 32, (0, 10, 11, 2)))
             g.can_talk()
-            g.tap(175, g.h - 25)  # Guide
+            g.open_menu("Guide")
             g.page.wait_for_timeout(400)
             keep(g, out, "badge-guide")
             g.page.context.close()
 
             g = rider(browser, url, db, save("Marisol", 32, (0, 10, 11, 2)))
             g.can_talk()
-            g.tap(175, g.h - 25)  # Guide
-            g.tap(60, g.h - 44)  # Collection
+            g.open_menu("Collection")
             g.tap(202, 77)
             g.tap(202, 77)  # Page to the entry for Buzz, an Electric species
             g.tap(75, 126)  # Select Buzz

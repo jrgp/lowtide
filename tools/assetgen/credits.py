@@ -74,17 +74,21 @@ def markdown():
     return "\n".join(out)
 
 
+# Links to other sites open in a new tab, so a player who came from the game keeps it.
+NEW_TAB = ' target="_blank" rel="noopener"'
+
+
 def page():
     manifest, layers, people, by_file = data()
     e = html.escape
 
     def lic(name):
         url = LICENSE_URLS.get(name)
-        return f'<a href="{url}">{e(name)}</a>' if url else e(name)
+        return f'<a href="{url}"{NEW_TAB}>{e(name)}</a>' if url else e(name)
 
     packs = []
     for p in manifest["packs"]:
-        packs.append(f"""<article><h3><a href="{e(p['url'])}">{e(p['title'])}</a></h3>
+        packs.append(f"""<article><h3><a href="{e(p['url'])}"{NEW_TAB}>{e(p['title'])}</a></h3>
 <p>{e(p['authors'])}</p>
 <p class="meta">License: {lic(p['selected'])} (offered: {e(', '.join(p['licenses']))}) · Used in {e(p['used_for'])}</p>
 <p class="meta">Changes: {e(p['modifications'])}</p></article>""")
@@ -93,7 +97,7 @@ def page():
         rows = []
         for l in ch["layers"]:
             row = by_file[l["file"]]
-            links = " ".join(f'<a href="{e(u)}">[{n + 1}]</a>' for n, u in enumerate(row["urls"]))
+            links = " ".join(f'<a href="{e(u)}"{NEW_TAB}>[{n + 1}]</a>' for n, u in enumerate(row["urls"]))
             rows.append(f"<li><code>{e(l['file'])}</code>: {e(', '.join(row['authors']))}. {lic(row['selected'])} {links}</li>")
         chars.append(f"<details><summary>{e(ch['name'])} ({e(ch['sheet'])})</summary><ul>{''.join(rows)}</ul></details>")
     c = manifest["characters"]
@@ -112,13 +116,13 @@ pre{{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;color:#d6c7a6}}
 </style></head><body><main>
 <h1>Artwork credits</h1>
 <p>Lowtide's overworld, characters and battle backdrops use artwork from the
-<a href="https://lpc.opengameart.org/">Liberated Pixel Cup</a> community. Thank you to every artist below.</p>
+<a href="https://lpc.opengameart.org/"{NEW_TAB}>Liberated Pixel Cup</a> community. Thank you to every artist below.</p>
 <p class="meta">{e(manifest['about'])} Lowtide's prepared sheets are shared under {lic(manifest['derived_license'])}.
 The monsters, icons, sounds and interface are Lowtide's own.</p>
 <h2>Tiles, buildings and scenery</h2>
 {''.join(packs)}
 <h2>Characters</h2>
-<p>Built from layers of the <a href="{e(c['url'])}">{e(c['title'])}</a> (commit <code>{e(layers['commit'][:12])}</code>). {e(c['modifications'])}</p>
+<p>Built from layers of the <a href="{e(c['url'])}"{NEW_TAB}>{e(c['title'])}</a> (commit <code>{e(layers['commit'][:12])}</code>). {e(c['modifications'])}</p>
 {''.join(chars)}
 <h2>Fonts</h2><p>{e(manifest['fonts'])}</p>
 <h2>Licenses</h2>

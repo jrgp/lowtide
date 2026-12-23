@@ -48,63 +48,64 @@ type networkEvent struct {
 }
 
 type client struct {
-	p                            *game.Player
-	view                         presentation
-	invite                       *protocol.Challenge
-	inviteUntil, duelUntil       time.Time
-	online                       int
-	riders                       []protocol.Presence
-	directory                    *protocol.DirectoryPage
-	profile                      *protocol.Profile
-	profileFrom                  string
-	duelResult                   *game.DuelSummary
-	records                      *protocol.RecordPage
-	history                      *protocol.HistoryPage
-	detail                       *game.DuelDetail
-	streak                       *game.StreakStatus
-	streakOpen                   bool
-	streakReset, streakNoticeAt  time.Time
-	streakNotice                 string
-	asking, historyFrom          string
-	remoteTick                   int64
-	remoteAt                     time.Time
-	revision                     string
-	wire                         *websocket.Conn
-	network                      chan networkEvent
-	resume                       chan struct{}
-	out                          chan protocol.Intent
-	awaiting, noticeAt           time.Time
-	panel, sub, sound            string
-	notice                       line
-	tooltip                      tooltip
-	connection, connectionDetail string
-	discord                      string
-	nicknameFeedback             string
-	nicknameVisible              bool
-	page, selected               int
-	noticePage                   int
-	muted, unlocked, fast        bool
-	soundPrefetched              bool
-	signingOut                   atomic.Bool
-	maps                         map[int]game.Map
-	atlas                        atlasView
-	images                       map[string]*ebiten.Image
-	pending                      map[string]time.Time
-	sounds                       map[string][]byte
-	results                      chan asset
-	audio                        *audio.Context
-	playing                      *audio.Player
-	frame, world, ui             *ebiten.Image
-	scenes                       map[int]*scene
-	actors                       map[int64]remoteActor
-	move                         movement
-	diag                         diagnostics
-	sprites                      map[spriteSource]*ebiten.Image
-	objects                      []scenery.Sprite
-	tags                         []tag
-	layout                       layout
-	input                        controls
-	now                          time.Time
+	p                             *game.Player
+	view                          presentation
+	invite                        *protocol.Challenge
+	inviteUntil, duelUntil        time.Time
+	online                        int
+	riders                        []protocol.Presence
+	directory                     *protocol.DirectoryPage
+	profile                       *protocol.Profile
+	profileFrom                   string
+	duelResult                    *game.DuelSummary
+	records                       *protocol.RecordPage
+	history                       *protocol.HistoryPage
+	detail                        *game.DuelDetail
+	streak                        *game.StreakStatus
+	streakOpen                    bool
+	streakReset, streakNoticeAt   time.Time
+	streakNotice                  string
+	asking, historyFrom           string
+	onlineFrom, riderFrom         string
+	remoteTick                    int64
+	remoteAt                      time.Time
+	revision                      string
+	wire                          *websocket.Conn
+	network                       chan networkEvent
+	resume                        chan struct{}
+	out                           chan protocol.Intent
+	awaiting, noticeAt            time.Time
+	panel, sub, sound             string
+	notice                        line
+	tooltip                       tooltip
+	connection, connectionDetail  string
+	discord                       string
+	nicknameFeedback              string
+	nicknameVisible, linksVisible bool
+	page, selected                int
+	noticePage                    int
+	muted, unlocked, fast         bool
+	soundPrefetched               bool
+	signingOut                    atomic.Bool
+	maps                          map[int]game.Map
+	atlas                         atlasView
+	images                        map[string]*ebiten.Image
+	pending                       map[string]time.Time
+	sounds                        map[string][]byte
+	results                       chan asset
+	audio                         *audio.Context
+	playing                       *audio.Player
+	frame, world, ui              *ebiten.Image
+	scenes                        map[int]*scene
+	actors                        map[int64]remoteActor
+	move                          movement
+	diag                          diagnostics
+	sprites                       map[spriteSource]*ebiten.Image
+	objects                       []scenery.Sprite
+	tags                          []tag
+	layout                        layout
+	input                         controls
+	now                           time.Time
 	// padHidden is whether the overworld shows the compact toolbar instead of the D-pad;
 	// padChosen is whether that is the player's saved choice rather than the device default.
 	padHidden, padChosen bool
@@ -126,7 +127,7 @@ func Run() error {
 	}
 	c.revision = doc.Call("querySelector", `meta[name="assets-version"]`).Get("content").String()
 	c.bindBrowser(doc, canvas)
-	c.loadControls()
+	c.loadPreferences()
 	doc.Call("getElementById", "boot-status").Set("hidden", true)
 	canvas.Call("focus")
 	go c.connect()
@@ -569,6 +570,9 @@ func (c *client) message(m protocol.Message) {
 		c.notice = line{}
 		c.directory = nil
 		c.streak, c.streakOpen, c.streakNoticeAt = nil, false, time.Time{}
+		if c.panel != "online" {
+			c.onlineFrom = mainOr(c.panel)
+		}
 		c.riders, c.panel, c.page = m.Riders, "online", 0
 	case protocol.PlayerDirectory:
 		c.awaiting = time.Time{}
@@ -578,6 +582,7 @@ func (c *client) message(m protocol.Message) {
 	case protocol.Interaction:
 		c.awaiting = time.Time{}
 		c.notice = line{}
+		c.riderFrom = mainOr(c.panel)
 		c.profile, c.panel = m.Profile, "rider"
 	case protocol.TrainerProfile:
 		c.awaiting = time.Time{}
@@ -606,6 +611,15 @@ func (c *client) message(m protocol.Message) {
 	case protocol.ProbeReply:
 		c.diag.reply(m.ProbeID, c.now)
 	}
+}
+
+// mainOr is where Back leads from the directory or a nearby rider (onlineFrom and
+// riderFrom) opened from panel: the main menu if they were opened from it.
+func mainOr(panel string) string {
+	if panel == "main" {
+		return "main"
+	}
+	return ""
 }
 
 func (c *client) Update() error {

@@ -25,6 +25,7 @@ LEAF = (135, 205, 151)
 DISABLED = (23, 41, 50)
 INK = (16, 29, 38)
 PLATE = (37, 58, 65)
+BUTTON = (52, 79, 83)
 
 
 CLIENT_ID = "1234567890"
@@ -167,12 +168,14 @@ class Game:
         self.mobile = mobile
         self.cdp = self.page.context.new_cdp_session(self.page)
         self.incoming, self.outgoing, self.errors = [], [], []
+        self.socket = None
         self.points = {}
         self.tap_id = 10
         self.page.on("pageerror", lambda exc: self.errors.append(str(exc)))
         self.page.on("websocket", self.watch)
 
     def watch(self, ws):
+        self.socket = ws
         ws.on("framereceived", lambda raw: self.incoming.append(msgpack.unpackb(raw, raw=False)))
         ws.on("framesent", lambda raw: self.outgoing.append(msgpack.unpackb(raw, raw=False)))
 
@@ -285,6 +288,26 @@ class Game:
     def talk(self):
         self.tap(175, self.h-83)
 
+    # Portrait (240-wide) Menu destinations and Settings rows; see tools/layoutreport.
+    MENU = {"Collection": (65, 78), "Records": (174, 78), "Learn moves": (65, 110),
+            "Map": (174, 110), "Guide": (65, 142), "Settings": (174, 142)}
+    SETTINGS = {"Sound": (120, 80), "Battle speed": (120, 117), "On-screen D-pad": (120, 154),
+                "Appearance": (120, 191), "Account": (120, 228)}
+
+    def open_menu(self, label=None):
+        """Open the toolbar's Menu, then optionally one of its destinations (portrait only)."""
+        self.tap(198, self.h-21)
+        if label:
+            self.color(60, 78, BUTTON, "main menu")
+            self.tap(*self.MENU[label])
+
+    def open_settings(self, row=None):
+        """Open Settings with the top bar's gear, then optionally one of its rows (portrait only)."""
+        self.tap(202, 11)
+        if row:
+            self.color(60, 80, BUTTON, "settings panel")
+            self.tap(*self.SETTINGS[row])
+
     def move_until(self, dir_, pred, where, *, or_battle=False):
         since = len(self.incoming)
         pid = self.next_touch()
@@ -333,16 +356,13 @@ def multiplayer(browser, url):
     since = len(a.incoming)
     a.tap(130, 12)  # The top bar's online count opens the same list.
     a.message(lambda m: len(m.get("Riders", [])) == 2, "online list from the top bar", since=since)
-    a.tap(193, 46)  # Back to Guide
-    a.tap(193, 46)  # Back to the overworld
-    a.can_talk()
-    a.tap(175, a.h-25)  # Guide
-    a.tap(185, 113)  # Online riders
-    a.message(lambda m: len(m.get("Riders", [])) == 2, "online rider list")
     a.shot("online-mobile")
     a.landscape_shot("online-landscape")
-    a.tap(193, 46)  # Back to Guide
-    a.tap(100, 140)  # Nearby rider entry
+    a.tap(193, 46)  # Back from a directory opened in the overworld returns there.
+    a.can_talk()
+    a.open_menu()
+    a.color(60, 78, BUTTON, "main menu")
+    a.tap(120, 192)  # The main menu's first nearby rider
     a.message(lambda m: m["Kind"] == 8 and m["Profile"]["ID"] == two["ID"], "rider interaction")
     a.tap(100, 116)  # View trainer profile
     a.message(lambda m: m["Kind"] == 9 and m["Profile"]["Caught"] == 1, "trainer profile")
@@ -443,8 +463,7 @@ def multiplayer(browser, url):
 
 
 def atlas(a, b):
-    a.tap(175, a.h-25)  # Guide
-    a.tap(210, a.h-22)  # Map
+    a.open_menu("Map")
     a.color(15, 37, GOLD, "portrait atlas controls")
 
     chart_bottom = a.h - 121
@@ -645,7 +664,7 @@ def battles(browser, url, db):
 
 
 def header_tooltip(g):
-    """Hovering the top bar's gear with a mouse shows its tooltip; clicking it opens Account."""
+    """Hovering the top bar's gear with a mouse shows its tooltip; clicking it opens Settings."""
     w, h = g.page.viewport_size.values()
     l = layout_report([(w, h)])[f"{w}x{h}"]
     x, y = center(l["settings"])
@@ -654,12 +673,103 @@ def header_tooltip(g):
     g.color(x - 7, y + 14, INK, "gear tooltip on mouse hover")
     g.page.mouse.click(*g.xy(x, y))
     menu = l["menu"]
-    g.color(menu["Min"]["X"] + 4, menu["Max"]["Y"] - 4, PLATE, "gear opens the Account panel")
+    g.color(menu["Min"]["X"] + 4, menu["Max"]["Y"] - 4, PLATE, "gear opens the Settings panel")
+    for row in l["settingsRows"].values():
+        button_color(g, row, BUTTON, "Settings row")
     g.page.mouse.move(*g.xy(x, h // 2))
-    g.page.keyboard.press("Escape")  # Back to Guide
     g.page.keyboard.press("Escape")  # Back to the overworld
     talk = l["talk"] if g.mobile else l["compact"]["talk"]  # Desktops hide the D-pad.
-    button_color(g, talk, GOLD, "overworld controls after Account")
+    button_color(g, talk, GOLD, "overworld controls after Settings")
+
+
+def crop(g, x0, y0, x1, y1):
+    return g.shot().crop((*g.xy(x0, y0), *g.xy(x1, y1))).tobytes()
+
+
+def same(g, x0, y0, x1, y1, ref, name):
+    wait(g.page, lambda: crop(g, x0, y0, x1, y1) == ref, name)
+
+
+def open_link(g, x, y, path, name):
+    """Tap an in-game link; it must open a new tab and leave the game page connected."""
+    marker = g.page.evaluate("window.smokeMarker = Math.random()")
+    socket = g.socket
+    with g.page.context.expect_page(timeout=10_000) as info:
+        g.tap(x, y)
+    tab = info.value
+    tab.wait_for_load_state()
+    assert tab.url == g.page.url.split("#")[0].rstrip("/") + path, (name, tab.url)
+    assert g.page.evaluate("window.smokeMarker") == marker, f"{name}: the game page navigated or reloaded"
+    assert g.socket is socket and not socket.is_closed(), f"{name}: the game's WebSocket closed"
+    return tab
+
+
+def still_online(g, name):
+    """A server round trip from the original game page after another tab opened."""
+    g.page.bring_to_front()
+    since = len(g.incoming)
+    g.tap(130, 12)  # The top bar's online count
+    g.message(lambda m: m.get("Riders"), f"{name}: the game still talks to the server", since=since)
+    g.tap(202, 46)
+
+
+def settings(c):
+    """Settings holds the preferences and Account; sound and battle speed survive a reload."""
+    c.can_talk()
+    c.open_settings()
+    c.color(60, 80, BUTTON, "settings rows")
+    sound, speed = (13, 64, 227, 96), (13, 101, 227, 133)
+    speaker = (215, 1, 236, 22)
+    on, normal, loud = crop(c, *sound), crop(c, *speed), crop(c, *speaker)
+    c.tap(*c.SETTINGS["Sound"])
+    wait(c.page, lambda: crop(c, *sound) != on, "sound row shows Off")
+    wait(c.page, lambda: crop(c, *speaker) != loud, "speaker shows muted")
+    off, muted = crop(c, *sound), crop(c, *speaker)
+    c.tap(*c.SETTINGS["Battle speed"])
+    wait(c.page, lambda: crop(c, *speed) != normal, "battle speed shows 2x")
+    fast = crop(c, *speed)
+    prefs = c.page.evaluate("[localStorage.getItem('lowtide-sound'), localStorage.getItem('lowtide-speed')]")
+    assert prefs == ["off", "2x"], prefs
+    c.page.reload()
+    c.page.locator("canvas").wait_for(timeout=20_000)
+    c.can_talk()
+    same(c, *speaker, muted, "mute survives a reload")
+    c.open_settings()
+    same(c, *sound, off, "Sound stays Off after a reload")
+    same(c, *speed, fast, "2x battle speed survives a reload")
+    c.tap(*c.SETTINGS["Sound"])
+    c.tap(*c.SETTINGS["Battle speed"])
+    same(c, *sound, on, "sound back on")
+    same(c, *speed, normal, "battle speed back to 1x")
+    rows = crop(c, 13, 64, 227, 244)
+
+    # Back returns to the parent menu, not straight to the overworld.
+    c.tap(*c.SETTINGS["Account"])
+    c.color(30, c.h-58, GOLD, "Log out button")
+    c.tap(202, 46)
+    same(c, 13, 64, 227, 244, rows, "Account goes back to Settings")
+    c.tap(*c.SETTINGS["Appearance"])
+    wait(c.page, lambda: crop(c, 13, 64, 227, 244) != rows, "Appearance opened")
+    c.page.keyboard.press("Escape")
+    same(c, 13, 64, 227, 244, rows, "Appearance goes back to Settings")
+    c.page.keyboard.press("Escape")
+    c.can_talk()
+
+    c.open_menu()
+    c.color(60, 78, BUTTON, "main menu")
+    c.page.wait_for_timeout(300)
+    c.shot("menu-mobile")
+    grid = crop(c, 13, 64, 227, 156)
+    for label in ("Collection", "Records", "Guide"):
+        since = len(c.incoming)
+        c.tap(*c.MENU[label])
+        if label == "Records":
+            c.message(lambda m: m.get("Records"), "battle record from the main menu", since=since)
+        wait(c.page, lambda: crop(c, 13, 64, 227, 156) != grid, f"{label} opened from the main menu")
+        c.tap(202, 46)
+        same(c, 13, 64, 227, 156, grid, f"{label} goes back to the main menu")
+    c.tap(202, 46)
+    c.can_talk()
 
 
 def accounts(browser, url):
@@ -668,11 +778,15 @@ def accounts(browser, url):
     c.launch(url)
     c.starter(1)
     first = c.player(lambda p: len(p["Party"] or []) == 1)
-    c.can_talk()
-    c.tap(175, c.h-25)  # Guide
+    settings(c)
+    c.open_menu("Guide")
     c.page.wait_for_timeout(400)
     c.shot("guide-mobile")
-    c.tap(200, c.h-50)  # Account
+    c.tap(202, 46)
+    c.open_menu("Settings")
+    c.page.wait_for_timeout(300)
+    c.shot("settings-mobile")
+    c.tap(*c.SETTINGS["Account"])
     c.color(30, c.h-58, GOLD, "Log out button")
     c.shot("account-mobile")
     c.tap(120, c.h-58)
@@ -688,29 +802,30 @@ def accounts(browser, url):
     p = c.player(lambda p: True)
     assert p["ID"] == first["ID"] and p["Party"] == first["Party"] and p["Pos"] == first["Pos"], p
     c.can_talk()
-    c.tap(175, c.h-25)  # Guide
-    c.tap(200, c.h-50)  # Account
+    c.open_settings("Account")
     c.color(30, c.h-58, GOLD, "Log out button")
-    # The credits button sits just above Log out, whose height depends on the menu notice.
-    img, top = c.shot(), c.h - 58
-    k = img.width // c.page.viewport_size["width"]
-    while img.getpixel(tuple(v * k for v in c.xy(30, top - 1))) == GOLD:
-        top -= 1
-    c.tap(120, top - 16)  # Artwork credits
-    c.page.wait_for_url(url + "/credits", timeout=10_000)
-    text = c.page.locator("main").inner_text()
+    # In-game links open new tabs, so the game keeps its session and connection.
+    credits = open_link(c, 120, c.h-91, "/credits", "Artwork credits")
+    text = credits.locator("main").inner_text()
     assert "Artwork credits" in text and "bluecarrot16" in text and "CC-BY-SA" in text, text[:200]
-    c.page.get_by_role("link", name="Back to Lowtide").click()
-    c.page.locator("canvas").wait_for(timeout=20_000)
-    c.message(lambda m: m.get("Player") is not None, "rider after the credits")
+    external = credits.locator('a[href^="http"]')
+    assert external.count() > 10 and credits.locator('a[href^="http"]:not([target="_blank"])').count() == 0
+    assert credits.locator('a[href^="http"][target="_blank"]:not([rel~="noopener"])').count() == 0
+    credits.close()
+    c.color(30, c.h-58, GOLD, "Account stays open after the credits tab")
+    c.tap(202, 46)  # Back to Settings
+    c.tap(202, 46)  # Back to the overworld
     c.can_talk()
-    c.tap(175, c.h-25)  # Guide
-    c.tap(168, 46)  # How to play
-    c.page.wait_for_url(url + "/docs", timeout=10_000)
-    docs(c.page)
-    c.page.screenshot(path="build/docs-mobile.png")
-    c.page.get_by_role("link", name="Back to Lowtide").click()
-    c.page.locator("canvas").wait_for(timeout=20_000)
+    still_online(c, "after the credits tab")
+    c.open_menu("Guide")
+    guide = open_link(c, 130, 46, "/docs", "How to play")
+    docs(guide)
+    guide.screenshot(path="build/docs-mobile.png")
+    guide.close()
+    c.tap(202, 46)  # Back to the main menu
+    c.tap(202, 46)  # Back to the overworld
+    c.can_talk()
+    still_online(c, "after the guide tab")
     assert not c.errors, c.errors
     c.page.context.close()
     # The credits and guide pages are public, and the sign-in page links to them.
@@ -721,6 +836,8 @@ def accounts(browser, url):
     docs(guest)
     guest.goto(url)
     guest.get_by_role("link", name="Artwork credits").wait_for()
+    github = guest.get_by_role("link", name="GitHub")
+    assert github.get_attribute("target") == "_blank" and "noopener" in github.get_attribute("rel")
     guest.get_by_role("link", name="How to play").click()
     guest.wait_for_url(url + "/docs")
     guest.context.close()
@@ -765,7 +882,8 @@ def main():
             stop(child)
     print("Passed: real WASM canvas, keyboard, held touch, multitouch, release/cancel/blur, map fade, pocket atlas, "
           "shop, wild/trainer intros, capture, fainting, victory, defeat recovery, restart, Discord sign-in, "
-          "logout and switching accounts.")
+          "Settings, persisted sound and battle speed, Back to parent menus, Menu destinations, in-game links "
+          "in new tabs with the game still connected, logout and switching accounts.")
 
 
 if __name__ == "__main__":

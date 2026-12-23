@@ -9,7 +9,7 @@ own and are drawn by `tools/assetgen`.
 OGA-BY and CC-BY-SA; no GPL-only art). Lowtide's prepared sheets are adaptations distributed
 under CC-BY-SA 4.0. See [CREDITS.md](CREDITS.md) for every source, author, license and change,
 and `licenses/` for the license texts. Players can read the credits at `/credits` or from
-Guide → Account → Artwork credits.
+Settings → Account → Artwork credits.
 
 ## Layout
 

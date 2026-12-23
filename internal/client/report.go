@@ -40,14 +40,28 @@ func LayoutReport(cssW, cssH int) map[string]any {
 	for i, row := range shop.rows {
 		buys[i] = row.buy
 	}
+	mainButtons, riders := mainMenuLayout(menu, menuY, l.wide)
+	mainMenu, settings := map[string]image.Rectangle{}, map[string]image.Rectangle{}
+	for i, r := range mainButtons {
+		mainMenu[mainMenuLabels[i]] = r
+	}
+	nearby, _, _ := ridersList(riders, f)
+	for i, r := range settingsLayout(menu, menuY, l.wide) {
+		settings[settingsLabels[i]] = r
+	}
+	notice := 2 * body.line()
+	if l.wide {
+		notice = body.line()
+	}
+	account := accountLayout(menu, menuY, notice, l.wide, f)
 	return map[string]any{
 		"size": image.Pt(w, h), "wide": l.wide, "controls": l.controls, "menu": l.menu,
-		"arrows": pad.arrows, "talk": pad.talk, "party": pad.party, "bag": pad.bag, "guide": pad.guide, "toggle": pad.toggle,
+		"arrows": pad.arrows, "talk": pad.talk, "party": pad.party, "bag": pad.bag, "menuButton": pad.menu, "toggle": pad.toggle,
 		"scene": l.scene,
 		// The overworld with the D-pad hidden, as desktops start.
 		"compact": map[string]any{
 			"scene": compact.scene, "dialogue": compact.dialogue, "controls": compact.controls,
-			"talk": bar.talk, "party": bar.party, "bag": bar.bag, "guide": bar.guide, "toggle": bar.toggle,
+			"talk": bar.talk, "party": bar.party, "bag": bar.bag, "menuButton": bar.menu, "toggle": bar.toggle,
 		},
 		"moves":  battleControls(l.controls, 2, 2, labels, f).cells,
 		"switch": battleControls(l.controls, columns, rows, labels, f).cells[:game.PartyMax],
@@ -57,5 +71,8 @@ func LayoutReport(cssW, cssH int) map[string]any {
 		"atlasView": chart.Inset(7), "atlasTravel": atlasTravel, "profileTravel": profileTravel(profileSide),
 		"onlineRows": onlineRows, "riderTravel": riderTravel, "onlineTop": header.online.Min.Add(header.online.Size().Div(2)), "settings": header.settings, "sound": header.sound,
 		"directions": []string{"down", "left", "right", "up"},
+		// The main menu, settings and guide, with the Back button they share.
+		"mainMenu": mainMenu, "nearbyRows": nearby, "settingsRows": settings, "guideHelp": guideHelp(menu, f), "back": backButton(menu),
+		"accountCredits": account.credits, "accountDiagnostics": account.diagnostics,
 	}
 }

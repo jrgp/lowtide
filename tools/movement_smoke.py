@@ -201,11 +201,10 @@ def diagnostics(browser, url, db):
     g.launch(url, signed_in=True)
     g.can_talk()
     assert not g.outgoing, "diagnostics must be off by default"
-    g.tap(175, g.h - 25)  # Guide
-    g.tap(200, g.h - 50)  # Account
+    g.open_settings("Account")
     g.color(30, 144, (52, 79, 83), "diagnostics toggle rendered")
     g.tap(120, 144)
-    g.tap(195, 47)  # Back to Guide
+    g.tap(195, 47)  # Back to Settings
     g.tap(195, 47)  # Back to overworld
     g.can_talk()
     g.message(lambda m: m.get("ProbeID"), "diagnostic RTT reply")

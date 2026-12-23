@@ -66,6 +66,9 @@ func page(guide []byte, catalog string, source fs.FS) ([]byte, files, error) {
 				}
 				n.Destination = []byte(suffix)
 			}
+			newTab(n, n.Destination)
+		case *ast.AutoLink:
+			newTab(n, n.URL(guide))
 		case *ast.Image:
 			name := string(n.Destination)
 			link, linked := n.Parent().(*ast.Link)
@@ -114,6 +117,15 @@ func page(guide []byte, catalog string, source fs.FS) ([]byte, files, error) {
 		sections, template.HTML(guideHTML.String()), template.HTML(catalogHTML.String()),
 	})
 	return b.Bytes(), images, err
+}
+
+// newTab makes a link to another site open in a new tab, so a player who opened the guide
+// from the game keeps the game open.
+func newTab(n ast.Node, destination []byte) {
+	if bytes.HasPrefix(destination, []byte("https://")) || bytes.HasPrefix(destination, []byte("http://")) {
+		n.SetAttributeString("target", "_blank")
+		n.SetAttributeString("rel", "noopener")
+	}
 }
 
 // pageTemplate follows the artwork credits page's look (tools/assetgen/credits.py).

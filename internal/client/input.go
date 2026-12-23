@@ -102,14 +102,22 @@ func (c *client) bindBrowser(doc, canvas js.Value) {
 	}
 }
 
-// controlsKey is the localStorage key of the saved D-pad choice: "compact" or "dpad".
-const controlsKey = "lowtide-controls"
+// The localStorage keys of the browser's preferences: the D-pad ("compact" or "dpad"),
+// sound ("on" or "off") and battle speed ("1x" or "2x").
+const (
+	controlsKey = "lowtide-controls"
+	soundKey    = "lowtide-sound"
+	speedKey    = "lowtide-speed"
+)
 
-// loadControls picks whether the overworld starts with the D-pad hidden: the player's saved
-// choice, or else hidden when the primary pointer is a precise one that can hover, which
-// is a mouse or trackpad on a desktop or laptop with a keyboard. Phones and tablets, whose
-// primary pointer is a coarse finger that can't hover, start with the D-pad.
-func (c *client) loadControls() {
+// loadPreferences restores the saved sound and battle speed, and picks whether the
+// overworld starts with the D-pad hidden: the player's saved choice, or else hidden when
+// the primary pointer is a precise one that can hover, which is a mouse or trackpad on a
+// desktop or laptop with a keyboard. Phones and tablets, whose primary pointer is a coarse
+// finger that can't hover, start with the D-pad.
+func (c *client) loadPreferences() {
+	c.muted = storage("getItem", soundKey) == "off"
+	c.fast = storage("getItem", speedKey) == "2x"
 	switch saved := storage("getItem", controlsKey); saved {
 	case "compact", "dpad":
 		c.padHidden, c.padChosen = saved == "compact", true
@@ -177,6 +185,7 @@ func (c *client) updateInput() {
 	}
 	i.buttons = i.buttons[:0]
 	c.interfaceAt(nil)
+	c.syncLinks()
 	if c.nicknameInput() {
 		i.reset()
 		return
@@ -363,7 +372,7 @@ func (c *client) activate(cmd command) {
 	if c.streakOpen && cmd.name != "mute" {
 		return
 	}
-	if c.npcDialogueActive() && (cmd.name == "guide" || cmd.op == game.ActOnline || cmd.op == game.ActInteract) {
+	if c.npcDialogueActive() && (cmd.name == "main" || cmd.op == game.ActOnline || cmd.op == game.ActInteract) {
 		return
 	}
 	if cmd.name == "atlas" {
@@ -421,8 +430,7 @@ func (c *client) activate(cmd command) {
 		c.revealNotice()
 		return
 	case "credits", "docs":
-		// Navigating (rather than opening a window) works outside Safari's tap handlers.
-		js.Global().Get("location").Call("assign", "/"+cmd.name)
+		// The links laid over these buttons open them in a new tab; see syncLinks.
 		return
 	case "diagnostics":
 		c.toggleDiagnostics()
@@ -443,6 +451,7 @@ func (c *client) activate(cmd command) {
 		return
 	case "mute":
 		c.muted = !c.muted
+		storage("setItem", soundKey, map[bool]string{false: "on", true: "off"}[c.muted])
 		if c.muted {
 			c.sound = ""
 			if c.playing != nil {
@@ -454,6 +463,7 @@ func (c *client) activate(cmd command) {
 		return
 	case "speed":
 		c.fast = !c.fast
+		storage("setItem", speedKey, map[bool]string{false: "1x", true: "2x"}[c.fast])
 		c.cue("select")
 		return
 	case "skip":
@@ -479,11 +489,9 @@ func (c *client) activate(cmd command) {
 	switch cmd.name {
 	case "moves", "items", "item-info", "switch":
 		c.sub = cmd.name
-	case "party", "storage", "bag", "guide", "account", "catalog", "lessons":
+	case "party", "storage", "bag", "main", "settings", "guide", "account", "catalog", "lessons":
 		c.panel = cmd.name
 		c.page, c.selected = 0, -1
-	case "settings":
-		c.panel, c.page, c.selected = "account", 0, -1
 	case "records":
 		c.asking = c.panel
 		q := c.recordsQuery(0, 0)
@@ -502,18 +510,11 @@ func (c *client) activate(cmd command) {
 			} else {
 				c.sub = "moves"
 			}
-		} else if c.panel == "account" || c.panel == "catalog" || c.panel == "lessons" || c.panel == "online" || c.panel == "record" {
-			c.panel = "guide"
-		} else if c.panel == "history" {
-			c.panel = c.historyFrom
-		} else if c.panel == "duel" {
-			c.panel, c.selected = "history", -1
-		} else if c.panel == "profile" {
-			c.panel = c.profileFrom
-		} else if c.panel == "appearance" && len(c.p.Party) > 0 {
-			c.panel = "account"
-		} else if c.panel != "" {
-			c.panel = ""
+		} else if parent, ok := c.parentPanel(); ok {
+			c.panel, c.selected = parent, -1
+			if parent == "main" || parent == "settings" {
+				c.page = 0
+			}
 		} else if c.invite != nil {
 			op := game.ActDecline
 			if c.invite.Outgoing {
@@ -528,6 +529,33 @@ func (c *client) activate(cmd command) {
 	}
 	c.input.reset()
 	c.cue("select")
+}
+
+// parentPanel is where Back leads from the open panel outside battles, and whether one is open.
+func (c *client) parentPanel() (string, bool) {
+	switch c.panel {
+	case "":
+		return "", false
+	case "guide", "catalog", "lessons", "record":
+		return "main", true
+	case "account":
+		return "settings", true
+	case "appearance":
+		if len(c.p.Party) > 0 {
+			return "settings", true
+		}
+	case "online":
+		return c.onlineFrom, true
+	case "rider":
+		return c.riderFrom, true
+	case "history":
+		return c.historyFrom, true
+	case "duel":
+		return "history", true
+	case "profile":
+		return c.profileFrom, true
+	}
+	return "", true
 }
 
 // The screen has twice the interface's resolution so the overworld can use full-size

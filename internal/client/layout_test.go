@@ -242,7 +242,7 @@ func TestOverworldControlsDoNotOverlap(t *testing.T) {
 		if l.compact {
 			toggle = showPadLabel
 		}
-		rects := map[string]image.Rectangle{"Talk": p.talk, "Party": p.party, "Bag": p.bag, "Guide": p.guide, toggle: p.toggle}
+		rects := map[string]image.Rectangle{"Talk": p.talk, "Party": p.party, "Bag": p.bag, menuLabel: p.menu, toggle: p.toggle}
 		if l.compact {
 			assert.Equal(t, [4]image.Rectangle{}, p.arrows, "the compact toolbar has no D-pad")
 			assert.True(t, p.hub.Empty())
@@ -254,7 +254,7 @@ func TestOverworldControlsDoNotOverlap(t *testing.T) {
 			}
 		}
 		separate(t, l.controls.Inset(2), rects)
-		for _, label := range []string{"Talk", "Party", "Bag", "Guide", toggle} {
+		for _, label := range []string{"Talk", "Party", "Bag", menuLabel, toggle} {
 			target(t, label, rects[label])
 			fits(t, f, rects[label], label)
 		}
@@ -403,8 +403,8 @@ func TestPortraitLayoutIsUnchanged(t *testing.T) {
 		p := overworldControls(l, f)
 		assert.Equal(t, box(12+30, h-106, 29, 29), p.arrows[3])
 		assert.Equal(t, box(12+97, h-106+6, 228-6-97-6, 36), p.talk)
-		// Guide keeps the right of its row, beside the button that hides the D-pad.
-		assert.Equal(t, box(12+158, h-106+74, 57, 22), p.guide)
+		// Menu keeps the right of its row, beside the button that hides the D-pad.
+		assert.Equal(t, box(12+158, h-106+74, 57, 22), p.menu)
 		assert.Equal(t, box(12+97, h-106+74, 57, 22), p.toggle)
 		// Battle cells are two columns and tabs are quarter-width slots from the left.
 		b := battleControls(box(6, h-111, 228, 103), 2, 3, battleTabLabels(true, false), f)
@@ -448,10 +448,9 @@ func TestAccountMenuDoesNotOverlap(t *testing.T) {
 		}
 		a := accountLayout(r, r.Min.Y+29, notice, l.wide, f)
 		separate(t, image.Rect(r.Min.X, r.Min.Y+29, r.Max.X, r.Max.Y-notice), map[string]image.Rectangle{
-			"fields": a.fields, "diagnostics": a.diagnostics, "appearance": a.appearance, "text": a.text, "credits": a.credits, "logout": a.logout,
+			"fields": a.fields, "diagnostics": a.diagnostics, "text": a.text, "credits": a.credits, "logout": a.logout,
 		})
 		fits(t, f, a.diagnostics, "Diagnostics: off")
-		fits(t, f, a.appearance, "Appearance")
 		fits(t, f, a.credits, "Artwork credits")
 		fits(t, f, a.logout, "Logging out…")
 		assert.LessOrEqual(t, len(f.body.wrap(accountText, a.text.Dx()))*f.body.line(), a.text.Dy(), "the account text is cut")
@@ -466,21 +465,12 @@ func TestMenuButtonRowsFitTheirLabels(t *testing.T) {
 		target(t, helpLabel, help)
 		separate(t, r, map[string]image.Rectangle{"title": box(r.Min.X, r.Min.Y, f.title.width("Guide"), 23), helpLabel: help, "Back": backButton(r)})
 
-		links, actions := guideButtons(r, f)
-		rects := map[string]image.Rectangle{}
-		for i, link := range links {
-			fits(t, f, link, guideLinks[i])
-			fits(t, f, actions[i], guideActions[i])
-			rects[guideLinks[i]], rects[guideActions[i]] = link, actions[i]
-		}
-		separate(t, r, rects)
-
 		list := r
 		if l.wide {
 			half := (r.Dx() - 10) / 2
 			list = box(r.Max.X-half, r.Min.Y+27, half, r.Max.Y-r.Min.Y-27)
 		}
-		rects = map[string]image.Rectangle{"Rivals": box(list.Min.X, list.Min.Y, f.title.width("Rivals"), 20)}
+		rects := map[string]image.Rectangle{"Rivals": box(list.Min.X, list.Min.Y, f.title.width("Rivals"), 20)}
 		for i, tab := range rivalTabs(list, f) {
 			fits(t, f, tab, rivalOrders[i])
 			rects[rivalOrders[i]] = tab
@@ -489,6 +479,49 @@ func TestMenuButtonRowsFitTheirLabels(t *testing.T) {
 		for _, item := range game.Items {
 			fits(t, f, box(r.Max.X-68, 0, 68, 23), fmt.Sprintf("Buy $%d", item.Price))
 		}
+	})
+}
+
+func TestMainMenuAndSettingsFit(t *testing.T) {
+	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
+		r := l.menu.Inset(7)
+		y := r.Min.Y + 29
+		buttons, riders := mainMenuLayout(r, y, l.wide)
+		rects := map[string]image.Rectangle{"riders": riders}
+		for i, b := range buttons {
+			fits(t, f, b, mainMenuLabels[i])
+			target(t, mainMenuLabels[i], b)
+			assert.GreaterOrEqual(t, b.Dy(), 28, "%s is a main destination", mainMenuLabels[i])
+			rects[mainMenuLabels[i]] = b
+		}
+		separate(t, image.Rect(r.Min.X, y, r.Max.X, r.Max.Y), rects)
+		rows, prev, next := ridersList(riders, f)
+		rects = map[string]image.Rectangle{"title": box(riders.Min.X, riders.Min.Y, f.title.width("Nearby riders"), f.title.line()), "prev": prev, "next": next}
+		for i, row := range rows {
+			rects[fmt.Sprintf("row %d", i)] = row
+		}
+		separate(t, riders, rects)
+		assert.GreaterOrEqual(t, len(rows), 2, "more than one nearby rider fits a page")
+
+		rects = map[string]image.Rectangle{}
+		for i, row := range settingsLayout(r, y, l.wide) {
+			target(t, settingsLabels[i], row)
+			// The longest values each row can show beside or below its name.
+			detail := []string{"Off", "2x", "Hidden", "Look, nickname", "Discord, credits"}[i]
+			_, _, ok := cellText(row, settingsLabels[i], detail, f)
+			assert.True(t, ok, "%s: %s fits %v", settingsLabels[i], detail, row)
+			rects[settingsLabels[i]] = row
+		}
+		separate(t, image.Rect(r.Min.X, y, r.Max.X, r.Max.Y), rects)
+
+		keyboard, touch, badgesTitle, badges := guideLayout(r, y, f)
+		rects = map[string]image.Rectangle{"keyboard": keyboard, "touch": touch,
+			"badges": box(r.Min.X, badgesTitle, f.title.width("Badges 7/7"), f.title.line())}
+		for i, b := range badges {
+			assert.LessOrEqual(t, 9+f.small.width(game.BadgeNames[i]), b.Dx(), "%s badge name is cut", game.BadgeNames[i])
+			rects[game.BadgeNames[i]] = b
+		}
+		separate(t, image.Rect(r.Min.X, y, r.Max.X, r.Max.Y), rects)
 	})
 }
 

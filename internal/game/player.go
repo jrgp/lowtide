@@ -824,7 +824,7 @@ func (p *Player) battleAction(op, a int, now time.Time, xpMultiplier float64) (R
 				text += " " + summary
 			}
 			if _, _, pending := p.NextLesson(); pending {
-				text += " A move is ready to learn in Guide."
+				text += " A move is ready to learn in Menu."
 			}
 			p.Battle = nil
 			if cue != "level" {
