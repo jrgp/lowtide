@@ -260,6 +260,7 @@ func (t table[R]) sync(tx txn, old, new []R) error {
 type record struct {
 	player      playerRow
 	position    positionRow
+	streak      game.Streak
 	monsters    []monsterRow
 	foes        []foeRow
 	moves       []moveRow
@@ -278,6 +279,7 @@ func toRecord(p game.Player) (record, error) {
 			RespawnDir: p.RespawnDir, EarlierWins: p.EarlierDuels.Wins, EarlierLosses: p.EarlierDuels.Losses,
 			EarlierCompleted: p.EarlierDuels.Completed, UnseenDuel: sql.NullInt64{Int64: p.UnseenDuel, Valid: p.UnseenDuel != 0}},
 		position: positionRow{PlayerID: id, Map: p.Pos.Map, X: p.Pos.X, Y: p.Pos.Y, Dir: p.Dir},
+		streak:   p.Streak,
 	}
 	if p.Respawn != nil {
 		r.player.RespawnMap = sql.NullInt64{Int64: int64(p.Respawn.Map), Valid: true}
@@ -421,7 +423,8 @@ func ids128(low, high uint64) []int {
 func (r record) toPlayer() (game.Player, error) {
 	row := r.player
 	p := game.Player{ID: row.ID, Name: row.Name, Appearance: row.Appearance, Money: row.Money, NextID: row.NextMonsterID,
-		Turn: row.Turn, RespawnDir: row.RespawnDir, UnseenDuel: row.UnseenDuel.Int64,
+		Streak: r.streak,
+		Turn:   row.Turn, RespawnDir: row.RespawnDir, UnseenDuel: row.UnseenDuel.Int64,
 		EarlierDuels: game.DuelStats{Wins: row.EarlierWins, Losses: row.EarlierLosses, Completed: row.EarlierCompleted},
 		Pos:          game.Relocate(game.Pos{Map: r.position.Map, X: r.position.X, Y: r.position.Y}), Dir: r.position.Dir}
 	if p.Name == "" {
@@ -598,6 +601,13 @@ func load(tx txn, id int64) (record, error) {
 	}
 	if !tx.legacyPlayerSchema {
 		reads = append(reads, func() (err error) { r.gymRecords, err = gymRecords.read(tx, id); return })
+		reads = append(reads, func() error {
+			err := tx.get(&r.streak, loadStreak, id)
+			if errors.Is(err, sql.ErrNoRows) {
+				return nil
+			}
+			return err
+		})
 	}
 	for _, read := range reads {
 		if err := read(); err != nil {
@@ -628,12 +638,18 @@ const (
 		battle_trainer=:battle_trainer, battle_badge=:battle_badge, battle_prize=:battle_prize, battle_active=:battle_active,
 		battle_enemy=:battle_enemy, battle_log=:battle_log, unseen_duel_id=:unseen_duel_id WHERE id=:id`
 	loadPosition   = `SELECT player_id, map, x, y, dir FROM player_positions WHERE player_id=?`
+	loadStreak     = `SELECT current_streak, longest_streak, last_date FROM player_streaks WHERE player_id=?`
 	upsertPosition = `INSERT INTO player_positions(player_id, map, x, y, dir) VALUES (:player_id, :map, :x, :y, :dir)
 		ON CONFLICT(player_id) DO UPDATE SET map=excluded.map, x=excluded.x, y=excluded.y, dir=excluded.dir`
 )
 
 // write changes the saved rows from old to new.
 func write(tx txn, old, new record) error {
+	if old.streak != new.streak {
+		if err := writeStreak(tx, new.player.ID, old.streak, new.streak); err != nil {
+			return err
+		}
+	}
 	if old.player != new.player {
 		result, err := tx.exec(updatePlayer, new.player)
 		if err != nil {
@@ -665,6 +681,28 @@ func write(tx txn, old, new record) error {
 		if err := sync(); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// ErrStreakChanged means another writer already updated this player's streak.
+var ErrStreakChanged = errors.New("saved gameplay streak changed")
+
+func writeStreak(tx txn, id int64, old, next game.Streak) error {
+	var result sql.Result
+	var err error
+	if old.LastDate == "" {
+		result, err = tx.Exec(`INSERT INTO player_streaks(player_id, current_streak, longest_streak, last_date)
+			VALUES (?,?,?,?) ON CONFLICT(player_id) DO NOTHING`, id, next.Current, next.Longest, next.LastDate)
+	} else {
+		result, err = tx.Exec(`UPDATE player_streaks SET current_streak=?, longest_streak=?, last_date=?
+			WHERE player_id=? AND last_date=?`, next.Current, next.Longest, next.LastDate, id, old.LastDate)
+	}
+	if err != nil {
+		return err
+	}
+	if n, err := result.RowsAffected(); err != nil || n != 1 {
+		return errors.Join(err, ErrStreakChanged)
 	}
 	return nil
 }
@@ -723,6 +761,10 @@ func save(tx txn, p game.Player) error {
 	new, err := toRecord(p)
 	if err != nil {
 		return err
+	}
+	// Legacy JSON imports have no streak data.
+	if new.streak.LastDate == "" {
+		new.streak = old.streak
 	}
 	return write(tx, old, new)
 }

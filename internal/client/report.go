@@ -20,12 +20,14 @@ func LayoutReport(cssW, cssH int) map[string]any {
 	for i, r := range battleControls(l.controls, 2, 2, labels, f).tabs {
 		tabs[labels[i]] = r
 	}
+	streak, _, streakClose, _ := streakGeometry(l)
 	return map[string]any{
 		"size": image.Pt(w, h), "wide": l.wide, "controls": l.controls, "menu": l.menu,
 		"arrows": pad.arrows, "talk": pad.talk, "party": pad.party, "bag": pad.bag, "guide": pad.guide,
-		"moves":      battleControls(l.controls, 2, 2, labels, f).cells,
-		"switch":     battleControls(l.controls, columns, rows, labels, f).cells[:game.PartyMax],
-		"tabs":       tabs,
+		"moves":  battleControls(l.controls, 2, 2, labels, f).cells,
+		"switch": battleControls(l.controls, columns, rows, labels, f).cells[:game.PartyMax],
+		"tabs":   tabs,
+		"streak": streak, "streakClose": streakClose,
 		"directions": []string{"down", "left", "right", "up"},
 	}
 }

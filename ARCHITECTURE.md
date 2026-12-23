@@ -146,6 +146,9 @@ Real environment variables win over the file. Copy `.env.example` to `.env`, whi
 | `DISCORD_CLIENT_SECRET` | yes | OAuth2 client secret |
 | `TRUSTED_PROXY` | no | IP address of a reverse proxy whose `X-Forwarded-For` should be trusted |
 | `PVP_XP_MULTIPLIER` | no | Duel XP as a fraction of the same knockout in a wild or trainer battle, from `0` (off) to `1`. Default `0.5`. |
+| `STREAK_SNARE_DAY` | no | First streak day with a recurring daily Snare, integer `2` or higher. Default `2`. |
+| `STREAK_XP_DAY` | no | First streak day with a recurring daily XP bonus, integer at least `STREAK_SNARE_DAY`. Default `4`. |
+| `STREAK_XP_MULTIPLIER` | no | Recurring streak multiplier for monster XP, from `1` (off) to `10`. Default `2`. |
 | `DISCORD_URL` | tests only | Replaces `https://discord.com` so tests can use a fake Discord |
 
 The server refuses to start, explaining what is missing, if any required value is absent or
@@ -344,12 +347,34 @@ When saves happen:
   rolled back and the player sees an error.
 - Movement only marks the rider dirty. Every 5 seconds, on disconnect and on graceful
   shutdown, the dirty riders' positions are saved together in one transaction. A first
-  visit to a district, or a step that starts an encounter, saves the whole rider at once.
+  visit to a district, a step that starts an encounter, or the first qualifying step on
+  a UTC date saves the whole rider at once.
 - A finished duel saves both players, including the XP their monsters earned, in one
   transaction that also inserts its `duels` row and both `duel_sides` rows. The insert uses
   `ON CONFLICT(match_key) DO NOTHING`. If a retry finds the key already there, `SaveDuel`
   returns `ErrDuelRecorded` and the server reloads both players instead of applying the
   result twice.
+
+### Daily gameplay streaks
+
+The simulation evaluates the UTC date of each accepted action using the server clock.
+Sign-in, resync, blocked steps, read-only interactions and duel offers or forfeits don't
+qualify. The stored count is the run as of the last qualifying date; gaps are reflected
+in the displayed count without a database write, and the next qualifying action after
+a gap starts a new run at day 1. The longest run never resets. The legacy JSON
+import/export format doesn't carry streaks; SQLite backups do.
+
+The daily date, counters and Snare are committed atomically with the action. The prior
+date is checked on write so a stale daily transition cannot commit twice. Earned Snares
+may exceed 99; the purchase limit remains unchanged. First daily movement commits before
+its acknowledgement, and subsequent ordinary steps use the existing position batch.
+
+For knockouts, the streak multiplier is applied to each monster's usual rounded XP
+share (and after the configured PvP fraction). In duels only a valid submitted move or
+switch qualifies its author. Each pending choice keeps its own multiplier across midnight;
+the other player's action and eventual settlement don't re-evaluate it. Duel XP, including
+the recorded streak bonus, is still booked only once at settlement. Streak configuration
+belongs to the server instance.
 
 ### Migrations
 
@@ -366,6 +391,7 @@ foreign_key_check` must pass before it commits. Released migrations are never ed
 | 5 | Player tables (`migrate.go`): every JSON save, including any battle in progress, is decoded and written through the same code as a normal save, then the `state` column is gone |
 | 6 | Adds the persisted rematch marker for battles in progress and an initially empty `player_gym_records` table; no historical battles are fabricated |
 | 7 | Adds nullable `players.last_seen` and a partial index over linked riders ordered by last seen and player ID |
+| 8 | Adds initially empty `player_streaks(player_id, current_streak, longest_streak, last_date)`; no past play dates are inferred |
 
 Version 5 keeps every player ID, so sessions and duel records stay valid. It fills in what
 old saves lacked: the current district as visited and party and storage species as caught.
@@ -450,6 +476,7 @@ connection.
 | `DuelHistory` | `ActHistory` | A page of the rider's duels, all or against one rival, with the head-to-head record |
 | `DuelDetail` | `ActDuelDetail` | One of the rider's duels with both teams |
 | `PlayerDirectory` | `ActDirectory` | A bounded page of linked riders with appearance, map, online status and last-seen timestamp when known |
+| `GameplayStreak` | Connect, first accepted daily gameplay, or UTC midnight | Private streak counts, today's qualification and reward notices, milestone settings, and server time and reset in epoch milliseconds |
 
 Other riders are never sent another player's party, inventory, Discord ID or session.
 

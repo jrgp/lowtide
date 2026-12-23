@@ -74,6 +74,7 @@ type TeamMember struct {
 	Species, Level int
 	Moves          []int `msgpack:",omitempty"`
 	XP             int   `msgpack:",omitempty"`
+	StreakXP       int   `json:",omitempty" msgpack:",omitempty"`
 	// Reached is the level after settling XP, or zero if the level didn't change.
 	Reached int  `msgpack:",omitempty"`
 	Fought  bool `msgpack:",omitempty"`
@@ -94,7 +95,7 @@ func Rewards(team []TeamMember) []DuelReward {
 		if reached == 0 {
 			reached = t.Level
 		}
-		rewards = append(rewards, DuelReward{Species: t.Species, XP: t.XP, Level: t.Level, Reached: reached,
+		rewards = append(rewards, DuelReward{Species: t.Species, XP: t.XP, StreakXP: t.StreakXP, Level: t.Level, Reached: reached,
 			Learned: t.Learned, Pending: t.Pending})
 	}
 	return rewards

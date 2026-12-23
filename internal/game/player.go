@@ -146,6 +146,7 @@ type Player struct {
 	Bag            [3]int
 	Badges         [7]bool
 	GymRecords     [7]GymRecord
+	Streak         Streak `json:"-" msgpack:"-"`
 	Visits         uint64
 	Seen, Caught   uint64
 	SeenHigh       uint64 `json:"SeenHigh,omitempty" msgpack:"SeenHigh,omitempty"`
@@ -261,6 +262,10 @@ func (s Speech) Error() string { return s.Text }
 const SignSpeaker = "Sign"
 
 func (p *Player) Act(op, a, turn int, now time.Time) (Result, error) {
+	return p.ActWithXP(op, a, turn, now, 1)
+}
+
+func (p *Player) ActWithXP(op, a, turn int, now time.Time, xpMultiplier float64) (Result, error) {
 	if op == ActAppearance && p.Battle == nil {
 		if _, ok := FindLook(a); !ok {
 			return reject("That appearance is unavailable.")
@@ -281,7 +286,7 @@ func (p *Player) Act(op, a, turn int, now time.Time) (Result, error) {
 		if op < ActAttack || op > ActFlee || turn != p.Turn {
 			return reject("That action is not available on this turn.")
 		}
-		res, err := p.battleAction(op, a, now)
+		res, err := p.battleAction(op, a, now, xpMultiplier)
 		if err == nil {
 			if p.Battle == nil {
 				for i := range p.Party {
@@ -668,7 +673,7 @@ func DefeatXP(m Monster) int { return 14 + m.Level*8 }
 
 // shareXP splits a defeated foe's XP evenly, rounding up, between the conscious party
 // monsters that damaged it, starting with the active one.
-func (p *Player) shareXP(xp int, cue *string) []BattleBeat {
+func (p *Player) shareXP(xp int, multiplier float64, cue *string) ([]BattleBeat, int) {
 	b := p.Battle
 	earners := []int{b.Active}
 	for _, id := range b.Hitters {
@@ -676,7 +681,7 @@ func (p *Player) shareXP(xp int, cue *string) []BattleBeat {
 			earners = append(earners, i)
 		}
 	}
-	share := (xp + len(earners) - 1) / len(earners)
+	share, bonus := streakXP((xp+len(earners)-1)/len(earners), multiplier)
 	enemy := Dex[b.Foes[b.Enemy].Species].Name
 	if len(earners) == 1 {
 		b.Log = append(b.Log, fmt.Sprintf("%s fainted. You earned %d XP.", enemy, share))
@@ -687,6 +692,9 @@ func (p *Player) shareXP(xp int, cue *string) []BattleBeat {
 	for _, i := range earners {
 		m := &p.Party[i]
 		reward := BattleBeat{Kind: BeatXP, Text: fmt.Sprintf("%s earned %d XP!", Dex[m.Species].Name, share), Value: share}
+		if bonus != 0 {
+			reward.Text += fmt.Sprintf(" (+%d streak bonus)", bonus)
+		}
 		if m.Earn(share) {
 			b.Log = append(b.Log, fmt.Sprintf("%s reached level %d!", Dex[m.Species].Name, m.Level))
 			*cue = "level"
@@ -695,10 +703,10 @@ func (p *Player) shareXP(xp int, cue *string) []BattleBeat {
 		reward.Monster = *m
 		beats = append(beats, reward)
 	}
-	return beats
+	return beats, bonus * len(earners)
 }
 
-func (p *Player) battleAction(op, a int, now time.Time) (Result, error) {
+func (p *Player) battleAction(op, a int, now time.Time, xpMultiplier float64) (Result, error) {
 	b := p.Battle
 	m, enemy := &p.Party[b.Active], &b.Foes[b.Enemy]
 	if m.HP == 0 && op != ActSwitch {
@@ -785,7 +793,8 @@ func (p *Player) battleAction(op, a int, now time.Time) (Result, error) {
 	}
 	if enemy.HP == 0 {
 		beats = append(beats, faintBeat(*enemy, 1))
-		beats = append(beats, p.shareXP(DefeatXP(*enemy), &cue)...)
+		rewards, bonus := p.shareXP(DefeatXP(*enemy), xpMultiplier, &cue)
+		beats = append(beats, rewards...)
 		b.Hitters = nil
 		b.Enemy++
 		if b.Enemy == len(b.Foes) {
@@ -797,6 +806,9 @@ func (p *Player) battleAction(op, a int, now time.Time) (Result, error) {
 			}
 			p.Money += prize
 			text := fmt.Sprintf("Victory! +$%d. %s", prize, b.Log[len(b.Log)-1])
+			if bonus != 0 {
+				text += fmt.Sprintf(" Streak bonus: +%d XP.", bonus)
+			}
 			if b.Badge > 0 && !p.Badges[b.Badge-1] {
 				p.Badges[b.Badge-1] = true
 				text += " You earned the " + BadgeNames[b.Badge-1] + " badge!"

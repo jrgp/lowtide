@@ -245,11 +245,25 @@ func (m *match) act(s *Server, c *peer, i protocol.Intent, now time.Time) {
 		c.reject("Waiting for your opponent to reconnect.")
 		return
 	}
-	winner, advance, err := m.duel.Choose(m.side(c.p.ID), i.Op, i.Arg)
-	if err != nil {
+	side := m.side(c.p.ID)
+	if err := m.duel.ValidateChoice(side, i.Op, i.Arg); err != nil {
 		c.reject(err.Error())
 		return
 	}
+	// A choice qualifies its author, not the other player. Persist the daily
+	// reward before making the choice pending or resolving a round.
+	if next := c.p.Streak.Qualify(now); i.Op != game.ActFlee && next != c.p.Streak {
+		before := c.p
+		view := s.stageStreak(&c.p, next, now)
+		if err := s.save(c); err != nil {
+			c.p = before
+			log.Printf("save player %d: %v", c.p.ID, err)
+			c.reject("Could not save your action. Try again.")
+			return
+		}
+		c.sendStreak(view)
+	}
+	winner, advance := m.duel.ApplyChoice(side, i.Op, i.Arg, s.streak.Multiplier(c.p.Streak, now))
 	if winner >= 0 {
 		reason := game.EndKnockout
 		if i.Op == game.ActFlee {

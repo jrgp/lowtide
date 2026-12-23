@@ -25,6 +25,7 @@ import (
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/endpoints"
 	"golang.org/x/time/rate"
+	"lowtide/internal/game"
 	"lowtide/internal/storage"
 )
 
@@ -47,6 +48,7 @@ type Config struct {
 	// PvPXPMultiplier scales the XP for defeating a monster in a casual duel relative to
 	// a wild or trainer battle. Zero disables duel XP.
 	PvPXPMultiplier float64
+	Streak          game.StreakRules
 	// Endpoint and UserURL default to Discord's; tests point them at a fake Discord.
 	Endpoint oauth2.Endpoint
 	UserURL  string
@@ -56,7 +58,7 @@ type Config struct {
 const DefaultPvPXPMultiplier = 0.5
 
 // ConfigFromEnv reads PUBLIC_URL, DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET, and
-// optionally TRUSTED_PROXY and PVP_XP_MULTIPLIER.
+// optionally TRUSTED_PROXY, PVP_XP_MULTIPLIER and the gameplay streak settings.
 // DISCORD_URL optionally replaces https://discord.com for end-to-end tests with a fake Discord.
 func ConfigFromEnv(getenv func(string) string) (Config, error) {
 	c := Config{
@@ -65,6 +67,7 @@ func ConfigFromEnv(getenv func(string) string) (Config, error) {
 		ClientSecret:    strings.TrimSpace(getenv("DISCORD_CLIENT_SECRET")),
 		TrustedProxy:    strings.TrimSpace(getenv("TRUSTED_PROXY")),
 		PvPXPMultiplier: DefaultPvPXPMultiplier,
+		Streak:          defaultStreakRules(),
 	}
 	var problems []error
 	if raw := strings.TrimSpace(getenv("PVP_XP_MULTIPLIER")); raw != "" {
@@ -73,6 +76,34 @@ func ConfigFromEnv(getenv func(string) string) (Config, error) {
 			problems = append(problems, fmt.Errorf("PVP_XP_MULTIPLIER %q must be a number from 0 (no duel XP) to 1 (same as other battles)", raw))
 		}
 		c.PvPXPMultiplier = n
+	}
+	for _, field := range []struct {
+		key string
+		dst *int
+		min int
+	}{
+		{"STREAK_SNARE_DAY", &c.Streak.SnareDay, 2},
+		{"STREAK_XP_DAY", &c.Streak.XPDay, 2},
+	} {
+		if raw := strings.TrimSpace(getenv(field.key)); raw != "" {
+			n, err := strconv.Atoi(raw)
+			if err != nil || n < field.min {
+				problems = append(problems, fmt.Errorf("%s %q must be an integer of at least %d", field.key, raw, field.min))
+			} else {
+				*field.dst = n
+			}
+		}
+	}
+	if c.Streak.XPDay < c.Streak.SnareDay {
+		problems = append(problems, errors.New("STREAK_XP_DAY must be at least STREAK_SNARE_DAY"))
+	}
+	if raw := strings.TrimSpace(getenv("STREAK_XP_MULTIPLIER")); raw != "" {
+		n, err := strconv.ParseFloat(raw, 64)
+		if err != nil || !(n >= 1 && n <= 10) {
+			problems = append(problems, fmt.Errorf("STREAK_XP_MULTIPLIER %q must be a number from 1 to 10", raw))
+		} else {
+			c.Streak.XPMultiplier = n
+		}
 	}
 	if c.TrustedProxy != "" && net.ParseIP(c.TrustedProxy) == nil {
 		problems = append(problems, fmt.Errorf("TRUSTED_PROXY %q must be the reverse proxy's IP address", c.TrustedProxy))

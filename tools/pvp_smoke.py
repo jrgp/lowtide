@@ -4,6 +4,7 @@ Run from the repository root after `make`; screenshots are written to build/.
 """
 import hashlib
 import sqlite3
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -229,23 +230,30 @@ def main():
             a, b = Game(browser), Game(browser)
             seed(a, url, db, "Ana", {"Map": 0, "X": 6, "Y": 12}, [monster(1, 9, 2, 1), monster(2, 8, 30, 159, 654)])
             b_id = seed(b, url, db, "Ryan", {"Map": 0, "X": 7, "Y": 12}, [monster(1, 2, 49, 1, 917)])
+            yesterday = (datetime.now(timezone.utc).date() - timedelta(days=1)).isoformat()
+            with sqlite3.connect(db) as conn:
+                conn.execute("INSERT INTO player_streaks VALUES (?, 3, 3, ?)", (b_id, yesterday))
             a.launch(url, signed_in=True)
             b.launch(url, signed_in=True)
 
             won, lost = duel(a, b, b_id, shots=True)
             assert won["Result"] == 1 and lost["Result"] == -1, (won, lost)
             assert won["Rewards"] == [{"Species": 8, "XP": 203, "Level": 30, "Reached": 31}], won
-            assert lost["Rewards"] == [{"Species": 2, "XP": 15, "Level": 49, "Reached": 50}], lost
+            assert lost["Rewards"] == [{"Species": 2, "XP": 30, "StreakXP": 15, "Level": 49, "Reached": 50}], lost
             ana = a.player(lambda p: p["Battle"] is None and p["Party"][1]["XP"] != 654)
             ryan = b.player(lambda p: p["Battle"] is None and p["Party"][0]["Level"] == 50)
             assert ana["Party"][0]["HP"] == 1 and ana["Party"][1]["HP"] == 163, "pre-duel HP is restored, plus level-up HP"
             assert ryan["Party"][0]["HP"] == 5, "a level-up adds HP to the pre-duel value"
+            assert ana["Bag"][0] == 5 and ryan["Bag"][0] == 6, "the daily reward is independent of the rival's streak"
             assert won["Rivalry"]["Wins"] == 1 and lost["Rivalry"]["Losses"] == 1, (won, lost)
 
             # The winner asks for a rematch from the results screen; both must accept again.
+            since = len(b.incoming)
             won, lost = duel(a, b, b_id, again=True)
             assert won["Rivalry"]["Wins"] == 2 and won["Rivalry"]["Streak"] == 2, won
             assert lost["Lifetime"]["Losses"] == 2, lost
+            assert lost["Lifetime"]["XP"] == 60, lost
+            assert b.player(lambda p: p["Battle"] is None, since=since)["Bag"][0] == 6, "rematch doesn't re-award a Snare"
             a.shot("pvp-result-rematch")
             records(a, b, b_id)
             offline_directory(a, b, b_id, browser, url)
@@ -253,7 +261,7 @@ def main():
             assert not a.errors and not b.errors, (a.errors, b.errors)
         finally:
             stop(child)
-    print("Passed: duel XP, level-ups, party restoration, records, returning rider results, paged directory, and offline profiles and rivalry history.")
+    print("Passed: duel and streak XP, level-ups, party restoration, records, returning rider results, paged directory, and offline profiles and rivalry history.")
 
 
 if __name__ == "__main__":

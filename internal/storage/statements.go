@@ -18,7 +18,7 @@ type statements struct {
 
 func prepare(db *sqlx.DB) (statements, error) {
 	s := statements{reads: map[string]*sqlx.Stmt{}, writes: map[string]*sqlx.NamedStmt{}}
-	reads, writes := []string{loadPlayer, loadPosition}, []string{updatePlayer, upsertPosition}
+	reads, writes := []string{loadPlayer, loadPosition, loadStreak}, []string{updatePlayer, upsertPosition}
 	for _, queries := range [][2][]string{
 		pair(monsters.queries()), pair(foes.queries()), pair(moves.queries()), pair(inventory.queries()),
 		pair(badges.queries()), pair(collection.queries()), pair(discoveries.queries()), pair(rematches.queries()), pair(gymRecords.queries()),

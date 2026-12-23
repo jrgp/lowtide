@@ -61,6 +61,10 @@ type client struct {
 	records                      *protocol.RecordPage
 	history                      *protocol.HistoryPage
 	detail                       *game.DuelDetail
+	streak                       *game.StreakStatus
+	streakOpen                   bool
+	streakReset, streakNoticeAt  time.Time
+	streakNotice                 string
 	asking, historyFrom          string
 	remoteTick                   int64
 	remoteAt                     time.Time
@@ -403,6 +407,21 @@ func (c *client) submit(op, arg, turn int) {
 
 func (c *client) message(m protocol.Message) {
 	switch m.Kind {
+	case protocol.GameplayStreak:
+		if v := m.Streak; v != nil {
+			c.streak = v
+			c.streakReset = c.now.Add(time.Duration(v.ResetMS-v.ServerMS) * time.Millisecond)
+			if v.SnareAwarded || v.XPActivated {
+				c.streakNotice = "+1 daily Snare"
+				if v.XPActivated {
+					c.streakNotice = fmt.Sprintf("%gx XP active", v.XPMultiplier)
+					if v.SnareAwarded {
+						c.streakNotice = "+1 Snare · " + c.streakNotice
+					}
+				}
+				c.streakNoticeAt = c.now.Add(4 * time.Second)
+			}
+		}
 	case protocol.State:
 		if m.Player == nil {
 			return
@@ -525,6 +544,7 @@ func (c *client) message(m protocol.Message) {
 		c.awaiting = time.Time{}
 		c.notice = line{}
 		c.directory = nil
+		c.streak, c.streakOpen, c.streakNoticeAt = nil, false, time.Time{}
 		c.riders, c.panel, c.page = m.Riders, "online", 0
 	case protocol.PlayerDirectory:
 		c.awaiting = time.Time{}

@@ -91,6 +91,24 @@ func TestScreenLayoutSeparatesPanels(t *testing.T) {
 	})
 }
 
+func TestStreakLayout(t *testing.T) {
+	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
+		badge, details, close, notice := streakGeometry(l)
+		w := l.bounds.Dx()
+		logo := logoSpec.metrics()
+		separate(t, box(0, 0, w, 24), map[string]image.Rectangle{
+			"logo":   box(8, 0, logo.width("LOWTIDE"), 24),
+			"streak": badge, "online": box(onlineStatusX(l)-4, 2, f.small.width("Online: 128")+16, 20),
+			"sound": box(w-52, 2, 48, 20),
+		})
+		target(t, "streak", badge)
+		target(t, "close", close)
+		assert.True(t, details.In(l.menu))
+		assert.True(t, close.In(details))
+		assert.True(t, notice.In(l.scene))
+	})
+}
+
 func TestOverworldControlsDoNotOverlap(t *testing.T) {
 	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
 		p := overworldControls(l.controls, l.wide)

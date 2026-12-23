@@ -14,7 +14,7 @@ type request struct {
 
 // Keep one head request across ticks so an early movement packet waits for
 // its slot rather than being dropped. Later actions must not overtake it.
-func (s *Server) processQueue(c *peer, tick int64, now time.Time) {
+func (s *Server) processQueue(c *peer, tick int64, clock func() time.Time) {
 	n := len(c.in)
 	if c.head.Op != 0 {
 		n++
@@ -37,7 +37,7 @@ func (s *Server) processQueue(c *peer, tick int64, now time.Time) {
 			before := c.p.Pos
 			if allowed {
 				c.nextStep = tick + int64(game.StepInterval/tickInterval)
-				s.process(c, r.Intent, now)
+				s.process(c, r.Intent, clock())
 			}
 			if c.p.Pos == before {
 				c.move.Rejected++
@@ -47,6 +47,6 @@ func (s *Server) processQueue(c *peer, tick int64, now time.Time) {
 			continue
 		}
 		c.head = request{}
-		s.process(c, r.Intent, now)
+		s.process(c, r.Intent, clock())
 	}
 }

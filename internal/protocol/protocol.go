@@ -81,6 +81,7 @@ const (
 	DuelHistory
 	DuelDetail
 	PlayerDirectory
+	GameplayStreak
 )
 
 // PageQuery asks for one page of duel history. It travels in an intent's Turn as
@@ -200,8 +201,9 @@ type Message struct {
 	Profile   *Profile
 	Challenge *Challenge
 	Tick      int64
-	Records   *RecordPage      `msgpack:",omitempty"`
-	History   *HistoryPage     `msgpack:",omitempty"`
-	Detail    *game.DuelDetail `msgpack:",omitempty"`
-	Directory *DirectoryPage   `msgpack:",omitempty"`
+	Records   *RecordPage        `msgpack:",omitempty"`
+	History   *HistoryPage       `msgpack:",omitempty"`
+	Detail    *game.DuelDetail   `msgpack:",omitempty"`
+	Directory *DirectoryPage     `msgpack:",omitempty"`
+	Streak    *game.StreakStatus `msgpack:",omitempty"`
 }

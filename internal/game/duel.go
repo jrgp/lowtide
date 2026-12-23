@@ -6,7 +6,10 @@ import (
 	"slices"
 )
 
-type duelChoice struct{ op, arg int }
+type duelChoice struct {
+	op, arg      int
+	xpMultiplier float64
+}
 
 type DuelStats struct {
 	Wins, Losses, Completed int
@@ -19,6 +22,7 @@ type Duel struct {
 	// Earned is the XP each side's monsters have earned, by monster ID. It is applied to
 	// the real parties only when the duel ends, so levels never change mid-duel.
 	Earned [2]map[int]int
+	bonus  [2]map[int]int
 	// Defeated counts the opposing monsters each side knocked out.
 	Defeated [2]int
 	// Turns counts resolved rounds; Fought lists the IDs of each side's monsters sent out.
@@ -37,7 +41,7 @@ func NewDuel(a, b []Monster, xpRate float64) *Duel {
 	d := &Duel{Parties: [2][]Monster{slices.Clone(a), slices.Clone(b)}, xpRate: xpRate,
 		Log: []string{"Friendly duel. Monsters earn some XP; parties are restored afterwards."}}
 	for i := range d.Parties {
-		d.Earned[i], d.hitters[i] = map[int]int{}, map[int][]int{}
+		d.Earned[i], d.bonus[i], d.hitters[i] = map[int]int{}, map[int]int{}, map[int][]int{}
 		for j := range d.Parties[i] {
 			d.Parties[i][j].Combat = combatStats{}
 		}
@@ -69,44 +73,61 @@ func (d *Duel) Waiting(side int) bool {
 	return d.choices[side].op != 0
 }
 
-// Choose returns -1 while the duel is active; otherwise it returns the winning side.
-func (d *Duel) Choose(side, op, arg int) (winner int, updated bool, err error) {
-	their := 1 - side
+func (d *Duel) ValidateChoice(side, op, arg int) error {
 	my := &d.Parties[side][d.Active[side]]
-	foe := &d.Parties[their][d.Active[their]]
-	d.beats = d.beats[:0]
 	if op == ActFlee {
-		return their, true, nil
+		return nil
 	}
 	if d.Waiting(side) {
-		return -1, false, fmt.Errorf("Waiting for the other trainer.")
+		return fmt.Errorf("Waiting for the other trainer.")
 	}
 	switch op {
 	case ActSwitch:
 		i := find(d.Parties[side], arg)
 		if i < 0 || i == d.Active[side] || d.Parties[side][i].HP == 0 {
-			return -1, false, fmt.Errorf("Choose a different conscious party monster.")
-		}
-		if my.HP == 0 {
-			d.Active[side] = i
-			d.fight(side)
-			d.Log = []string{"Go, " + Dex[d.Parties[side][i].Species].Name + "!"}
-			d.beats = append(d.beats, BattleBeat{Kind: BeatSend, Side: side, Monster: d.Parties[side][i], Text: d.Log[0]})
-			return -1, true, nil
+			return fmt.Errorf("Choose a different conscious party monster.")
 		}
 	case ActAttack:
 		if my.HP == 0 {
-			return -1, false, fmt.Errorf("Choose a replacement first.")
+			return fmt.Errorf("Choose a replacement first.")
 		}
 		if _, ok := moveFor(my, arg); !ok {
-			return -1, false, fmt.Errorf("That move is unavailable.")
+			return fmt.Errorf("That move is unavailable.")
 		}
 	default:
-		return -1, false, fmt.Errorf("Only moves and switches are allowed in a friendly duel.")
+		return fmt.Errorf("Only moves and switches are allowed in a friendly duel.")
 	}
-	d.choices[side] = duelChoice{op, arg}
+	return nil
+}
+
+// Choose returns -1 while the duel is active; otherwise it returns the winning side.
+func (d *Duel) Choose(side, op, arg int) (winner int, updated bool, err error) {
+	if err := d.ValidateChoice(side, op, arg); err != nil {
+		return -1, false, err
+	}
+	winner, updated = d.ApplyChoice(side, op, arg, 1)
+	return winner, updated, nil
+}
+
+// ApplyChoice applies a validated choice and keeps its multiplier until the round resolves.
+func (d *Duel) ApplyChoice(side, op, arg int, xpMultiplier float64) (winner int, updated bool) {
+	their := 1 - side
+	my := &d.Parties[side][d.Active[side]]
+	d.beats = d.beats[:0]
+	if op == ActFlee {
+		return their, true
+	}
+	if op == ActSwitch && my.HP == 0 {
+		i := find(d.Parties[side], arg)
+		d.Active[side] = i
+		d.fight(side)
+		d.Log = []string{"Go, " + Dex[d.Parties[side][i].Species].Name + "!"}
+		d.beats = append(d.beats, BattleBeat{Kind: BeatSend, Side: side, Monster: d.Parties[side][i], Text: d.Log[0]})
+		return -1, true
+	}
+	d.choices[side] = duelChoice{op, arg, xpMultiplier}
 	if d.choices[their].op == 0 {
-		return -1, false, nil
+		return -1, false
 	}
 	d.Log = nil
 	d.Turns++
@@ -118,7 +139,7 @@ func (d *Duel) Choose(side, op, arg int) (winner int, updated bool, err error) {
 			d.beats = append(d.beats, BattleBeat{Kind: BeatSend, Side: i, Monster: d.Parties[i][d.Active[i]], Text: d.Log[len(d.Log)-1]})
 		}
 	}
-	my, foe = &d.Parties[side][d.Active[side]], &d.Parties[their][d.Active[their]]
+	my, foe := &d.Parties[side][d.Active[side]], &d.Parties[their][d.Active[their]]
 	order := [2]int{side, their}
 	if !firstAttack(my, foe, d.choices[side].arg, d.choices[their].arg) {
 		order = [2]int{their, side}
@@ -138,14 +159,14 @@ func (d *Duel) Choose(side, op, arg int) (winner int, updated bool, err error) {
 				d.Log = append(d.Log, Dex[target.Species].Name+" fainted.")
 				d.defeat(i, *target)
 				if !slices.ContainsFunc(d.Parties[1-i], func(m Monster) bool { return m.HP > 0 }) {
-					return i, true, nil
+					return i, true
 				}
 
 			}
 		}
 	}
 	d.choices = [2]duelChoice{}
-	return -1, true, nil
+	return -1, true
 }
 
 func (d *Duel) Beats(side int) []BattleBeat {
@@ -167,7 +188,7 @@ func (d *Duel) fight(side int) {
 func (d *Duel) Team(side int, settled []Monster) []TeamMember {
 	team := make([]TeamMember, len(d.Parties[side]))
 	for i, m := range d.Parties[side] {
-		t := TeamMember{Species: m.Species, Level: m.Level, Moves: m.Moves(), XP: d.Earned[side][m.ID],
+		t := TeamMember{Species: m.Species, Level: m.Level, Moves: m.Moves(), XP: d.Earned[side][m.ID], StreakXP: d.bonus[side][m.ID],
 			Fought: slices.Contains(d.Fought[side], m.ID)}
 		t.Fainted = t.Fought && m.HP == 0
 		if settled[i].Level != m.Level {
@@ -199,9 +220,10 @@ func (d *Duel) defeat(side int, foe Monster) {
 			earners = append(earners, id)
 		}
 	}
-	share := (xp + len(earners) - 1) / len(earners)
+	share, bonus := streakXP((xp+len(earners)-1)/len(earners), d.choices[side].xpMultiplier)
 	for _, id := range earners {
 		d.Earned[side][id] += share
+		d.bonus[side][id] += bonus
 	}
 }
 
@@ -228,6 +250,7 @@ type DuelSummary struct {
 // DuelReward is one monster's progression from a duel.
 type DuelReward struct {
 	Species, XP int
+	StreakXP    int `msgpack:",omitempty"`
 	// Level is the monster's level before the duel; Reached is its level afterwards.
 	Level, Reached int
 	// Learned lists moves added to an empty slot; Pending is set when a move waits in Learn moves.
@@ -256,6 +279,9 @@ func (d *Duel) RewardBeats(side int) []BattleBeat {
 			continue
 		}
 		b := BattleBeat{Kind: BeatXP, Text: fmt.Sprintf("%s earned %d XP!", Dex[m.Species].Name, xp), Value: xp}
+		if bonus := d.bonus[side][m.ID]; bonus != 0 {
+			b.Text += fmt.Sprintf(" (+%d streak bonus)", bonus)
+		}
 		if m.Earn(xp) {
 			b.Detail = fmt.Sprintf("%s reached level %d!", Dex[m.Species].Name, m.Level)
 		}

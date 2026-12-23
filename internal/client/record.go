@@ -393,12 +393,17 @@ func (c *client) duelResultMenu(dst *ebiten.Image, p *game.Player, r image.Recta
 		line("Lifetime record: "+score(*rec), mist)
 	}
 	y += 4
-	total := 0
+	total, bonus := 0, 0
 	for _, reward := range s.Rewards {
 		total += reward.XP
+		bonus += reward.StreakXP
 	}
 	if total > 0 {
-		line(fmt.Sprintf("Your team earned %d XP.", total), leaf)
+		xp := fmt.Sprintf("Your team earned %d XP.", total)
+		if bonus != 0 {
+			xp = fmt.Sprintf("%d XP (+%d streak bonus)", total, bonus)
+		}
+		line(xp, leaf)
 	} else {
 		line("No XP this time. Knock out an opposing monster to earn some.", mist)
 	}

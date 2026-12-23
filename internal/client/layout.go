@@ -49,6 +49,23 @@ func screenLayout(w, h int, f fontSet) layout {
 		box(8, 28, w-16, 204), true}
 }
 
+func streakGeometry(l layout) (indicator, details, close, notice image.Rectangle) {
+	indicator = box(84, 2, 32, 20)
+	m := l.menu
+	w, h := min(304, m.Dx()), 154
+	details = box(m.Min.X+(m.Dx()-w)/2, m.Min.Y+(m.Dy()-h)/2, w, h)
+	close = box(details.Min.X+10, details.Max.Y-34, w-20, 24)
+	notice = box(l.scene.Min.X+4, l.scene.Min.Y+4, min(l.scene.Dx()-8, 173), 20)
+	return
+}
+
+func onlineStatusX(l layout) int {
+	if !l.wide {
+		return l.bounds.Dx() - 118
+	}
+	return l.bounds.Dx() - 132
+}
+
 // controlWidth is the narrowest landscape control column whose battle moves, party
 // monsters and tabs fit their labels. It is at least 156 pixels, its width before it was
 // measured. The panel's 5-pixel inset surrounds the cells.

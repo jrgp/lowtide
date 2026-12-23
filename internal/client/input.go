@@ -96,7 +96,7 @@ func (c *client) bindBrowser(doc, canvas js.Value) {
 }
 
 func (c *client) walkable() bool {
-	return c.p != nil && len(c.p.Party) > 0 && c.p.Battle == nil && c.panel == "" && c.invite == nil && len(c.view.steps) == 0
+	return c.p != nil && len(c.p.Party) > 0 && c.p.Battle == nil && c.panel == "" && !c.streakOpen && c.invite == nil && len(c.view.steps) == 0
 }
 
 func (i *controls) at(x, y int) button {
@@ -166,7 +166,9 @@ func (c *client) updateInput() {
 		i.mouse = i.pressAt(mx, my)
 		i.focus = -1
 	}
-	c.atlasPointer()
+	if !c.streakOpen {
+		c.atlasPointer()
+	}
 	for _, id := range i.touchIDs {
 		if p, ok := i.touches[id]; ok {
 			x, y := touchAt(id)
@@ -228,7 +230,7 @@ func (c *client) keyboard() bool {
 	if dir == -1 {
 		i.blockKeys = false
 	}
-	if inpututil.IsKeyJustPressed(ebiten.KeyM) {
+	if !c.streakOpen && inpututil.IsKeyJustPressed(ebiten.KeyM) {
 		c.activate(named("atlas"))
 		return true
 	}
@@ -236,7 +238,7 @@ func (c *client) keyboard() bool {
 		c.activate(named("back"))
 		return true
 	}
-	if c.atlasKey(dir) {
+	if !c.streakOpen && c.atlasKey(dir) {
 		return true
 	}
 	switch {
@@ -247,7 +249,9 @@ func (c *client) keyboard() bool {
 		c.activate(command{name: "bag"})
 		return true
 	case inpututil.IsKeyJustPressed(ebiten.KeyEnter), inpututil.IsKeyJustPressed(ebiten.KeySpace), inpututil.IsKeyJustPressed(ebiten.KeyE):
-		if len(c.view.steps) != 0 {
+		if c.streakOpen {
+			c.activate(named("streak"))
+		} else if len(c.view.steps) != 0 {
 			c.activate(command{name: "skip"})
 		} else if i.focus >= 0 && i.focus < len(i.buttons) && i.buttons[i.focus].op != game.ActMove {
 			c.activate(i.buttons[i.focus].command)
@@ -304,6 +308,14 @@ func (i *controls) cycle(delta int) {
 }
 
 func (c *client) activate(cmd command) {
+	if cmd.name == "streak" && c.streak != nil || c.streakOpen && cmd.name == "back" {
+		c.streakOpen = !c.streakOpen
+		c.input.reset()
+		return
+	}
+	if c.streakOpen && cmd.name != "mute" {
+		return
+	}
 	if cmd.name == "atlas" {
 		if c.panel == "atlas" {
 			c.closeAtlas()

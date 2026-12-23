@@ -62,6 +62,7 @@ type peer struct {
 	nextDirectory   time.Time
 	nextRecords     time.Time
 	onlineCount     int
+	streakReset     int64
 	closing         bool
 }
 
@@ -86,6 +87,7 @@ type Server struct {
 	authRate     rate.Limit
 	trustedProxy net.IP
 	pvpXP        float64
+	streak       game.StreakRules
 }
 
 // New expects a Config validated by ConfigFromEnv or built by tests.
@@ -94,9 +96,12 @@ func New(db *storage.DB, static http.Handler, c Config) *Server {
 	if userURL == "" {
 		userURL = "https://discord.com/api/users/@me"
 	}
+	if c.Streak == (game.StreakRules{}) {
+		c.Streak = defaultStreakRules()
+	}
 	return &Server{db: db, static: static, origin: c.PublicURL, secure: strings.HasPrefix(c.PublicURL, "https://"),
 		oauth: newOAuth(c), userURL: userURL, client: &http.Client{Timeout: 10 * time.Second},
-		peers: make(map[int64]*peer), duels: make(map[int64]*match), attempts: make(map[string]attempt), limits: make(map[string]*rate.Limiter), authRate: rate.Every(3 * time.Second), trustedProxy: net.ParseIP(c.TrustedProxy), pvpXP: c.PvPXPMultiplier}
+		peers: make(map[int64]*peer), duels: make(map[int64]*match), attempts: make(map[string]attempt), limits: make(map[string]*rate.Limiter), authRate: rate.Every(3 * time.Second), trustedProxy: net.ParseIP(c.TrustedProxy), pvpXP: c.PvPXPMultiplier, streak: c.Streak}
 }
 
 func (s *Server) Handler() http.Handler {
@@ -266,6 +271,7 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 		s.resumeDuel(c, resuming, time.Now())
 	}
 	c.state(s.pendingDuel(c))
+	c.sendStreak(s.streak.Status(c.p.Streak, time.Now()))
 	s.mu.Unlock()
 	go c.write(ctx, ws)
 	tokens, last := 16.0, time.Now()
@@ -399,33 +405,42 @@ func (s *Server) process(c *peer, i protocol.Intent, now time.Time) {
 			return
 		}
 	}
-	before := c.p
+	before, dirty := c.p, c.dirty
 	if i.Op != game.ActMove {
 		before = c.p.Clone()
 	}
-	result, err := c.p.Act(i.Op, i.Arg, i.Turn, now)
+	next := before.Streak.Qualify(now)
+	result, err := c.p.ActWithXP(i.Op, i.Arg, i.Turn, now, s.streak.Multiplier(next, now))
 	if err != nil {
 		var speech game.Speech
 		errors.As(err, &speech)
 		c.send(protocol.Message{Kind: protocol.Error, Error: err.Error(), Speaker: speech.Speaker})
 		return
 	}
+	var streak *game.StreakStatus
+	if next != before.Streak && qualifies(i.Op, before, c.p) {
+		view := s.stageStreak(&c.p, next, now)
+		streak = &view
+	}
 	if i.Op == game.ActMove {
 		c.dirty = c.dirty || before.Pos != c.p.Pos || before.Dir != c.p.Dir
-		if c.p.Battle == nil && before.Visits == c.p.Visits {
+		if streak == nil && c.p.Battle == nil && before.Visits == c.p.Visits {
 			return
 		}
 	}
 	if err := s.save(c); err != nil {
-		c.p = before
+		c.p, c.dirty = before, dirty
 		log.Printf("save player %d: %v", c.p.ID, err)
 		c.send(protocol.Message{Kind: protocol.Error, Error: "Could not save your action. Try again."})
 		return
 	}
-	if i.Op == game.ActMove && c.p.Battle == nil {
+	if i.Op == game.ActMove && c.p.Battle == nil && streak == nil {
 		return
 	}
 	c.state(&result)
+	if streak != nil {
+		c.sendStreak(*streak)
+	}
 }
 
 // save stores c's changes since it was last saved.
@@ -593,7 +608,10 @@ func (s *Server) Run(ctx context.Context) {
 				if !c.online() {
 					continue
 				}
-				s.processQueue(c, slot, now)
+				s.processQueue(c, slot, time.Now)
+				if now.UnixMilli() >= c.streakReset {
+					c.sendStreak(s.streak.Status(c.p.Streak, time.Now()))
+				}
 			}
 			for _, c := range s.peers {
 				if i := c.invite; i != nil && (!now.Before(i.until) || !canDuel(i.from, i.to)) {

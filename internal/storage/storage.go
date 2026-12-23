@@ -126,6 +126,12 @@ var migrations = []migration{
 	) WITHOUT ROWID;`),
 	script(`ALTER TABLE players ADD COLUMN last_seen INTEGER;
 	CREATE INDEX players_directory ON players(last_seen DESC, id) WHERE discord_id IS NOT NULL;`),
+	script(`CREATE TABLE player_streaks (
+		player_id INTEGER PRIMARY KEY REFERENCES players(id),
+		current_streak INTEGER NOT NULL CHECK (current_streak > 0),
+		longest_streak INTEGER NOT NULL CHECK (longest_streak >= current_streak),
+		last_date TEXT NOT NULL CHECK (length(last_date) = 10)
+	);`),
 }
 
 func setup(db *sqlx.DB) error {

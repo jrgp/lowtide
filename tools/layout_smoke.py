@@ -8,6 +8,7 @@ import hashlib
 import json
 import sqlite3
 import subprocess
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -42,7 +43,7 @@ def save(**extra):
             "Pos": {"Map": 3, "X": 9, "Y": 8}, "Dir": 1, "Visits": 0b11111} | extra
 
 
-def rider(browser, url, db, state):
+def rider(browser, url, db, state, streak=False):
     g = smoke.Game(browser)
     smoke.DISCORD.user = g.user
     assert g.page.context.request.get(url + "/auth/discord/login").ok
@@ -51,6 +52,10 @@ def rider(browser, url, db, state):
         pid = conn.execute("SELECT player_id FROM sessions WHERE token_hash=?",
                            (hashlib.sha256(bytes.fromhex(token)).digest(),)).fetchone()[0]
     smoke.import_save(db, pid, state)
+    if streak:
+        yesterday = (datetime.now(timezone.utc).date() - timedelta(days=1)).isoformat()
+        with sqlite3.connect(db) as conn:
+            conn.execute("INSERT INTO player_streaks VALUES (?, 3, 5, ?)", (pid, yesterday))
     g.launch(url, signed_in=True)
     return g
 
@@ -69,7 +74,7 @@ def sent(g, op, since, name, arg=None):
 def overworld(browser, url, db, layouts):
     """Step left and right with the D-pad at every size."""
     # Del Mar's walkway, not the route's brush, so a random encounter can't interrupt the steps.
-    g = rider(browser, url, db, save(Pos={"Map": 0, "X": 6, "Y": 12}))
+    g = rider(browser, url, db, save(Pos={"Map": 0, "X": 6, "Y": 12}), streak=True)
     g.page.wait_for_timeout(1200)
     for n, (w, h) in enumerate(VIEWPORTS):
         resize(g, w, h)
@@ -80,6 +85,16 @@ def overworld(browser, url, db, layouts):
         g.tap(*center(arrow))
         sent(g, ACT_MOVE, before, f"D-pad step at {w}x{h}")
         g.page.wait_for_timeout(300)
+        if n == 0:
+            smoke.wait(g.page, lambda: any(
+                (m.get("Streak") or {}).get("SnareAwarded") and (m.get("Streak") or {}).get("XPActivated")
+                for m in g.incoming), "first step activates both daily rewards")
+        if n in (0, 1):
+            g.tap(*center(l["streak"]))
+            close = l["streakClose"]
+            g.color(close["Min"]["X"] + 4, close["Min"]["Y"] + 4, smoke.GOLD, f"streak details at {w}x{h}")
+            g.page.screenshot(path=f"build/layout-streak-{w}x{h}.png")
+            g.tap(*center(close))
     assert not g.errors, g.errors
     g.page.context.close()
 
@@ -123,7 +138,7 @@ def main():
             battle(browser, url, db, layouts)
         finally:
             smoke.stop(child)
-    print(f"Passed: live relayout and tappable D-pad, tabs and party at {len(set(VIEWPORTS))} viewports, "
+    print(f"Passed: live relayout, daily streak details and tappable D-pad, tabs and party at {len(set(VIEWPORTS))} viewports, "
           "turning between portrait and landscape without reloading.")
 
 

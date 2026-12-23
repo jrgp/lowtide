@@ -121,6 +121,20 @@ If your whole party faints, you wake up at the last nurse who healed you.
 Choose from 24 looks when you start, and change yours any time under **Guide → Account →
 Appearance**. Everyone else sees the look you picked.
 
+### Daily gameplay streaks
+
+Play on consecutive UTC dates to build a streak. Walking to a new tile, making a
+battle choice, and actions that change your progress count; just signing in, reading
+menus or dialogue, and sending duel invitations don't. Miss a UTC date and your next
+play day starts at 1. Tap the flame in the top bar for your current and longest streak,
+today's rewards, upcoming milestones and the UTC reset countdown.
+
+By default, day 1 starts the streak, days 2 and 3 give you one Snare each, and day 4
+and onward give you a Snare plus double monster XP every day you play. Earned Snares
+can take your bag over 99; shops still won't sell you more while you have 99 or more.
+The XP bonus applies to the battles you fight, including the first qualifying move
+of the day, and stacks with the usual friendly-duel XP fraction.
+
 ## Other riders
 
 Everyone on the same server shares the world. Riders in the same area see each other walk

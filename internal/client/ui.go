@@ -144,7 +144,7 @@ func (c *client) interfaceAt(dst *ebiten.Image) {
 	if c.wire != nil {
 		dot = leaf
 	}
-	status := w - 132
+	status := onlineStatusX(l)
 	rect(dst, box(status, 10, 4, 4), dot)
 	connection := c.connection
 	if c.wire != nil {
@@ -160,13 +160,24 @@ func (c *client) interfaceAt(dst *ebiten.Image) {
 		if p != nil && len(p.Party) > 0 {
 			area = p.Name
 		}
-		smallFont.center(dst, box(118, 0, smallFont.width(area), 24), area, mist)
+		area = smallFont.fit(area, status-136)
+		smallFont.draw(dst, 132, (24-smallFont.line())/2, area, mist)
 	}
 	sound := "Sound"
 	if c.muted {
 		sound = "Muted"
 	}
 	c.button(dst, box(w-52, 2, 48, 20), sound, named("mute"), true, false)
+	if c.streak != nil {
+		c.streakHUD(dst)
+		if c.streakOpen {
+			c.streakDetails(dst)
+			return
+		}
+		if dst != nil && c.now.Before(c.streakNoticeAt) {
+			defer c.drawStreakNotice(dst)
+		}
+	}
 
 	if p != nil && c.panel == "appearance" && p.Battle == nil && !movingScene {
 		c.appearanceMenu(dst, p, working)
