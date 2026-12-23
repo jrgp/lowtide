@@ -66,7 +66,7 @@ func applyTechnique(m, target *Monster, effect MoveEffect, damage, roll int) str
 		}
 		target.Combat.Aim--
 		return "The target lost focus."
-	case Burn, Poison, Sleep:
+	case Burn, PoisonStatus, Sleep:
 		if target.HP == 0 || target.Combat.Condition != Plain || effect != Sleep && roll >= 35 {
 			if effect == Sleep {
 				return "The target resisted."
@@ -78,7 +78,7 @@ func applyTechnique(m, target *Monster, effect MoveEffect, damage, roll int) str
 		case Burn:
 			target.Combat.Actions = 3
 			return "The target was burned."
-		case Poison:
+		case PoisonStatus:
 			target.Combat.Actions = 3
 			return "The target was poisoned."
 		case Sleep:
@@ -94,9 +94,9 @@ func conditionAction(m *Monster) (string, bool) {
 	case Sleep:
 		m.Combat.Condition, m.Combat.Actions = Plain, 0
 		return "Woke up, but missed this attack.", true
-	case Burn, Poison:
+	case Burn, PoisonStatus:
 		text := ""
-		if m.Combat.Condition == Poison {
+		if m.Combat.Condition == PoisonStatus {
 			damage := min(m.HP-1, max(1, m.MaxHP()/12))
 			m.HP -= damage
 			if damage != 0 {

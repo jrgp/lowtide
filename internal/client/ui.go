@@ -396,7 +396,16 @@ func (c *client) starters(dst *ebiten.Image, p *game.Player, working bool) {
 }
 
 func elemental(e game.Element) color.RGBA {
-	return [...]color.RGBA{ember, {123, 197, 216, 255}, leaf, mist}[e]
+	return [...]color.RGBA{
+		ember,
+		{123, 197, 216, 255},
+		leaf,
+		mist,
+		{247, 211, 92, 255},
+		{179, 132, 91, 255},
+		{154, 218, 237, 255},
+		{186, 121, 177, 255},
+	}[e]
 }
 
 func (c *client) overworldControls(dst *ebiten.Image, working bool) {

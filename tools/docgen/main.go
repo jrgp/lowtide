@@ -83,6 +83,25 @@ func monsters(out files) error {
 	fmt.Fprintf(&b, "Every monster in Lowtide, in species order. There are **%d species** across %d elements.\n", len(game.Dex), len(game.Elements))
 	b.WriteString("Back to the [README](README.md). Catch them yourself at [lowtide.jrgp.org](https://lowtide.jrgp.org/).\n\n")
 
+	b.WriteString("## Type effectiveness\n\n")
+	b.WriteString("Damage percentages: 200 is super effective, 50 is resisted, 0 has no effect, and 100 is neutral. Rows attack; columns defend.\n\n")
+	b.WriteString("| Attack ↓ / Defense → |")
+	for _, name := range game.Elements {
+		fmt.Fprintf(&b, " %s |", name)
+	}
+	b.WriteString("\n|---|")
+	for range game.Elements {
+		b.WriteString("---:|")
+	}
+	b.WriteByte('\n')
+	for attack, name := range game.Elements {
+		fmt.Fprintf(&b, "| %s |", name)
+		for _, effect := range game.Effect[attack] {
+			fmt.Fprintf(&b, " %d |", effect)
+		}
+		b.WriteByte('\n')
+	}
+
 	b.WriteString("| Element | Species | Share |\n|---|---:|---:|\n")
 	count := make([]int, len(game.Elements))
 	for id, s := range game.Dex {
@@ -93,6 +112,11 @@ func monsters(out files) error {
 	}
 	for e, n := range count {
 		fmt.Fprintf(&b, "| %s | %d | %.0f%% |\n", game.Elements[e], n, 100*float64(n)/float64(len(game.Dex)))
+	}
+	for id, m := range game.Moves {
+		if int(m.Type) >= len(game.Elements) || strings.TrimSpace(m.Name) == "" || strings.TrimSpace(m.Description) == "" {
+			return fmt.Errorf("move %d has incomplete content", id)
+		}
 	}
 
 	b.WriteString("\n## Species\n\n")
@@ -146,6 +170,12 @@ func monsters(out files) error {
 			moves = append(moves, fmt.Sprintf("Lv %d %s (%s)", l.Level, cell(m.Name), game.Elements[m.Type]))
 		}
 		fmt.Fprintf(&b, "| %d | %s | %s |\n", id, cell(s.Name), strings.Join(moves, " · "))
+	}
+	b.WriteString("\n## Move library\n\n")
+	b.WriteString("| ID | Name | Element | Power | Aim | PP | Description |\n|---:|---|---|---:|---:|---:|---|\n")
+	for id, m := range game.Moves {
+		fmt.Fprintf(&b, "| %d | %s | %s | %d | %d%% | %d | %s |\n",
+			id, cell(m.Name), game.Elements[m.Type], m.Power, m.Aim, m.PP, cell(m.Description))
 	}
 	out["MONSTERS.md"] = []byte(b.String())
 	return nil

@@ -10,10 +10,14 @@ import (
 )
 
 func TestExpandedRoster(t *testing.T) {
-	require.Len(t, Dex, 50)
-	require.GreaterOrEqual(t, len(Moves), 50)
+	require.Len(t, Dex, 80)
+	require.GreaterOrEqual(t, len(Moves), 80)
+	require.Equal(t, "Smog", Dex[0].Name)
+	require.Equal(t, "Tumble", Dex[49].Name)
+	require.Equal(t, "Bump", Moves[0].Name)
+	require.Equal(t, "Pounce", Moves[49].Name)
 	seenNames, obtainable := map[string]bool{}, map[int]bool{}
-	var types [4]int
+	var types [8]int
 	for route, table := range wild {
 		require.Contains(t, World[route].Tiles, Brush)
 		for _, entry := range table {
@@ -47,6 +51,9 @@ func TestExpandedRoster(t *testing.T) {
 		require.NotEmpty(t, createMonster(1, i, 1).Moves(), s.Name)
 	}
 	for _, count := range types {
+		require.GreaterOrEqual(t, count, 4)
+	}
+	for _, count := range types[:4] {
 		require.GreaterOrEqual(t, count, 10)
 	}
 	clear(seenNames)
@@ -67,6 +74,51 @@ func TestExpandedRoster(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestElementChartAndGroundImmunity(t *testing.T) {
+	want := [8][8]int{
+		{50, 50, 200, 100, 100, 100, 200, 100},
+		{200, 50, 50, 100, 100, 200, 100, 100},
+		{50, 200, 50, 100, 50, 200, 50, 50},
+		{100, 100, 100, 100, 100, 100, 100, 100},
+		{100, 200, 50, 100, 50, 0, 100, 100},
+		{200, 100, 50, 100, 200, 50, 100, 200},
+		{50, 50, 200, 100, 100, 200, 50, 100},
+		{100, 100, 200, 100, 100, 50, 100, 50},
+	}
+	require.Equal(t, want, Effect)
+	for _, row := range Effect {
+		for _, value := range row {
+			require.Contains(t, []int{0, 50, 100, 200}, value)
+		}
+	}
+	old := [4][4]int{{50, 50, 200, 100}, {200, 50, 50, 100}, {50, 200, 50, 100}, {100, 100, 100, 100}}
+	for attack := range old {
+		require.Equal(t, old[attack][:], Effect[attack][:4])
+	}
+	electric := createMonster(1, 50, 5)
+	ground := createMonster(2, 51, 5)
+	require.Zero(t, Damage(electric, ground, Moves[50], 100, false))
+	before := ground.HP
+	line, _ := strike(&electric, &ground, 1, 0)
+	require.Contains(t, line, "It has no effect.")
+	require.Equal(t, before, ground.HP)
+}
+
+func TestCollectionAndPendingMoveHighBits(t *testing.T) {
+	var p Player
+	p.recordCapture(79)
+	require.True(t, p.SeenSpecies(79))
+	require.True(t, p.CaughtSpecies(79))
+	require.Equal(t, 1, p.CollectionCount())
+	m := Monster{}
+	m.addPending(83)
+	require.True(t, m.HasPending(83))
+	require.True(t, m.hasPendingMoves())
+	m.clearPending(83)
+	require.False(t, m.HasPending(83))
+	require.False(t, m.hasPendingMoves())
 }
 
 func TestLearnReplacementSurvivesLegacyLoadAndRejectsReplay(t *testing.T) {

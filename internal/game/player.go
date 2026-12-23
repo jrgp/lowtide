@@ -49,6 +49,7 @@ type Monster struct {
 	PP                         [4]int
 	Learned                    [4]int      `json:",omitzero" msgpack:",omitempty"`
 	Pending                    uint64      `json:",omitempty" msgpack:",omitempty"`
+	PendingHigh                uint64      `json:"PendingHigh,omitempty" msgpack:"PendingHigh,omitempty"`
 	Combat                     combatStats `json:",omitzero" msgpack:",omitempty"`
 }
 
@@ -142,6 +143,8 @@ type Player struct {
 	Badges         [3]bool
 	Visits         uint64
 	Seen, Caught   uint64
+	SeenHigh       uint64 `json:"SeenHigh,omitempty" msgpack:"SeenHigh,omitempty"`
+	CaughtHigh     uint64 `json:"CaughtHigh,omitempty" msgpack:"CaughtHigh,omitempty"`
 	// EarlierDuels are totals from before individual duels were recorded. They no longer change.
 	EarlierDuels DuelStats `json:"Duels,omitzero" msgpack:",omitempty"`
 	// Respawn is where the player last stood when a nurse healed them. Nil means Start.
@@ -249,7 +252,7 @@ func (p *Player) Act(op, a, turn int, now time.Time) (Result, error) {
 		if !ok || turn != p.Turn || a < 0 || a > len(m.PP) {
 			return reject("That move choice is no longer available.")
 		}
-		m.Pending &^= uint64(1) << id
+		m.clearPending(id)
 		p.Turn++
 		if a == len(m.PP) {
 			return Result{Text: "Kept the current moves.", Panel: "lessons", Sound: "select"}, nil
@@ -439,11 +442,15 @@ func (p *Player) throwSnare(enemy Monster, item, roll int) (Result, bool) {
 }
 
 func Damage(attacker, defender Monster, mv Move, variation int, crit bool) int {
+	effectiveness := Effect[mv.Type][Dex[defender.Species].Type]
+	if effectiveness == 0 {
+		return 0
+	}
 	base := 2 + (8+attacker.Level)*mv.Power*attacker.attack()/(35*defender.defense())
 	if crit {
 		base = base * 3 / 2
 	}
-	return max(1, base*Effect[mv.Type][Dex[defender.Species].Type]*variation/10000)
+	return max(1, base*effectiveness*variation/10000)
 }
 
 var struggle = Move{Name: "Struggle", Type: Normal, Power: 23, Aim: 100}
@@ -500,7 +507,7 @@ func strike(m, target *Monster, slot, side int) (line string, beat BattleBeat) {
 		beat.Text, beat.Detail = name+" fell asleep.", status
 		return name + ": " + status, beat
 	}
-	if m.Combat.Condition == Burn || m.Combat.Condition == Poison {
+	if m.Combat.Condition == Burn || m.Combat.Condition == PoisonStatus {
 		defer func() {
 			m.Combat.Actions--
 			if m.Combat.Actions == 0 {
@@ -530,17 +537,23 @@ func strike(m, target *Monster, slot, side int) (line string, beat BattleBeat) {
 		result += " Critical!"
 		beat.Detail += "Critical hit! "
 	}
-	if detail := applyTechnique(m, target, mv.Effect, dmg, rand.IntN(100)); detail != "" {
-		beat.Detail += " " + detail
-		result += " " + detail
+	effectiveness := Effect[mv.Type][Dex[target.Species].Type]
+	if effectiveness != 0 {
+		if detail := applyTechnique(m, target, mv.Effect, dmg, rand.IntN(100)); detail != "" {
+			beat.Detail += " " + detail
+			result += " " + detail
+		}
 	}
-	switch Effect[mv.Type][Dex[target.Species].Type] {
+	switch effectiveness {
 	case 200:
 		result += " Super effective!"
 		beat.Detail += "Super effective!"
 	case 50:
 		result += " Not very effective."
 		beat.Detail += "Not very effective."
+	case 0:
+		result += " It has no effect."
+		beat.Detail += "No effect."
 	}
 	return result, beat
 }

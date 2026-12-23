@@ -7,9 +7,13 @@ const (
 	Water
 	Grass
 	Normal
+	Electric
+	Ground
+	Ice
+	Poison
 )
 
-var Elements = [...]string{"Fire", "Water", "Grass", "Normal"}
+var Elements = [...]string{"Fire", "Water", "Grass", "Normal", "Electric", "Ground", "Ice", "Poison"}
 
 type Move struct {
 	Name           string
@@ -24,7 +28,7 @@ type MoveEffect uint8
 const (
 	Plain MoveEffect = iota
 	Burn
-	Poison
+	PoisonStatus
 	Sleep
 	Heal
 	Boost
@@ -72,7 +76,7 @@ var Moves = [...]Move{
 	{"Root In", Grass, 0, 100, 12, Guard, "Raises the user's defense for this battle."},
 	{"Maulch", Grass, 49, 94, 14, Plain, "Hammers with a clump of packed roots."},
 	{"Switchgrass", Grass, 25, 100, 16, Priority, "A quick blade of grass that strikes first."},
-	{"Ivy Itch", Grass, 33, 94, 12, Poison, "May poison for three actions; poison cannot KO."},
+	{"Ivy Itch", Grass, 33, 94, 12, PoisonStatus, "May poison for three actions; poison cannot KO."},
 	{"Windfall", Grass, 84, 74, 5, Plain, "Drops a heavy branch, if it hits."},
 	{"Sap Tap", Grass, 44, 95, 10, Drain, "Recovers half the damage dealt."},
 	{"New Leaf", Grass, 0, 100, 5, Heal, "Restores a quarter of the user's HP."},
@@ -88,6 +92,40 @@ var Moves = [...]Move{
 	{"Catch Breath", Normal, 0, 100, 5, Heal, "Restores a quarter of the user's HP."},
 	{"Feint", Normal, 38, 98, 12, Blur, "Distracts the target, lowering accuracy."},
 	{"Pounce", Normal, 53, 91, 12, Plain, "Springs into the target."},
+	{"Live Wire", Electric, 39, 96, 16, Plain, "A quick crackle of stored charge."},
+	{"Static", Electric, 30, 94, 12, Blur, "A static pop distracts the target."},
+	{"Arc", Electric, 68, 87, 8, Plain, "A bright arc jumps to the target."},
+	{"Ground Loop", Electric, 0, 100, 12, Boost, "Builds charge and raises the user's attack."},
+	{"Thunderhead", Electric, 82, 74, 5, Plain, "A heavy, hard-to-aim burst of lightning."},
+	{"Pebble Pop", Ground, 34, 100, 20, Plain, "Flicks a sharp pebble at the target."},
+	{"Sinkhole", Ground, 49, 92, 12, Plain, "The earth gives way beneath the target."},
+	{"Dust Devil", Ground, 31, 94, 12, Blur, "Whips dust into the target's eyes."},
+	{"Bedrock", Ground, 0, 100, 12, Guard, "Sets a sturdy stance and raises defense."},
+	{"Fault Line", Ground, 79, 78, 6, Plain, "A rolling crack splits the ground."},
+	{"Snowcap", Ice, 34, 100, 20, Plain, "A chilly burst of powdery snow."},
+	{"Sleet", Ice, 43, 95, 14, Plain, "Stinging pellets of sleet strike the target."},
+	{"Ice Shard", Ice, 28, 100, 16, Priority, "A sharp shard flies before other attacks."},
+	{"Whiteout", Ice, 30, 94, 12, Blur, "A gust of snow clouds the target's vision."},
+	{"Glacier", Ice, 84, 74, 5, Plain, "A massive, slow-moving slab of ice."},
+	{"Nettle", Poison, 32, 96, 18, PoisonStatus, "A prickly hit that may poison the target."},
+	{"Miasma", Poison, 43, 92, 12, PoisonStatus, "A sour cloud that may poison the target."},
+	{"Toxin Tap", Poison, 35, 96, 14, Drain, "A poisonous nip that restores some HP."},
+	{"Hazewash", Poison, 29, 94, 12, Blur, "A drifting haze blurs the target's aim."},
+	{"Black Sludge", Poison, 74, 82, 7, Plain, "A heavy splash of thick, dark ooze."},
+	{"Rattletrap", Normal, 38, 98, 16, Plain, "A rattling body check."},
+	{"Keen Look", Normal, 0, 100, 12, Focus, "Studies the target and improves accuracy."},
+	{"Tailwind", Normal, 0, 100, 12, Haste, "A quick gust raises the user's speed."},
+	{"Puffball", Grass, 36, 94, 14, PoisonStatus, "Fires a fuzzy seed that may poison."},
+	{"Reef Rush", Water, 56, 91, 10, Priority, "Surges forward with a quick wave."},
+	{"Cinder Cone", Fire, 54, 91, 10, Burn, "A burst of hot ash may leave a burn."},
+	{"Frostbite", Ice, 52, 90, 10, Plain, "A concentrated blast of biting cold."},
+	{"Stone Skip", Ground, 42, 97, 16, Plain, "Skips a flat stone into the target."},
+	{"Oil Slick", Poison, 0, 83, 8, PoisonStatus, "Spills a slick that may poison the target."},
+	{"Spark Plug", Electric, 46, 94, 12, Priority, "A snap of current strikes first."},
+	{"Snowdrift", Ice, 58, 88, 9, Guard, "Piles snow around the user for defense."},
+	{"Boulder Roll", Ground, 68, 84, 8, Recoil, "A rolling stone hits hard and kicks back."},
+	{"Cleanse", Normal, 0, 100, 5, Heal, "Restores a quarter of the user's HP."},
+	{"Bog Breath", Poison, 47, 90, 10, PoisonStatus, "A breath of swamp gas may poison the target."},
 }
 
 type Lesson struct{ Level, Move int }
@@ -114,7 +152,18 @@ var legacyDex = [...]Species{
 	{"Pogo", "A black-tailed hare that hops over mailboxes.", Normal, 27, 14, 10, 20, 66, 8, []Lesson{{1, 0}, {1, 1}, {7, 8}, {12, 9}}, []string{"Sunline", "Red Grade"}},
 }
 
-var Effect = [4][4]int{{50, 50, 200, 100}, {200, 50, 50, 100}, {50, 200, 50, 100}, {100, 100, 100, 100}}
+// Effect is row=attacking element, column=defending element; values are percentages.
+// The original Fire/Water/Grass/Normal interactions remain unchanged.
+var Effect = [8][8]int{
+	{50, 50, 200, 100, 100, 100, 200, 100},   // Fire
+	{200, 50, 50, 100, 100, 200, 100, 100},   // Water
+	{50, 200, 50, 100, 50, 200, 50, 50},      // Grass
+	{100, 100, 100, 100, 100, 100, 100, 100}, // Normal
+	{100, 200, 50, 100, 50, 0, 100, 100},     // Electric
+	{200, 100, 50, 100, 200, 50, 100, 200},   // Ground
+	{50, 50, 200, 100, 100, 200, 50, 100},    // Ice
+	{100, 100, 200, 100, 100, 50, 100, 50},   // Poison
+}
 
 type Item struct {
 	Name        string

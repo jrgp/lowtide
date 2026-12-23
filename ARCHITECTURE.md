@@ -64,7 +64,7 @@ feels immediate, and reconciles against the server's acknowledgments.
 | `cmd/server` | Server entry point, flags, and the `players` and `link` admin commands |
 | `cmd/client` | WASM entry point (`client.Run`) |
 | `internal/game` | Rules and content: maps, collision, monsters, moves, combat, capture, progression, duels, the atlas, appearances. Shared by server and client. |
-| `internal/game/roster.json`, `appearances.json` | Data for species 10–49 and the 24 rider looks |
+| `internal/game/roster.json`, `appearances.json` | Data for species 10–79 and the 24 rider looks |
 | `internal/server` | HTTP routes, Discord OAuth2, sessions, WebSocket connections, simulation loop, replication, presence, duels |
 | `internal/protocol` | Wire format: intents and server messages |
 | `internal/storage` | SQLite schema, migrations, player load/save, sessions, duel records and statistics |
@@ -649,13 +649,33 @@ client.
   isn't rewritten; the corrected position is saved with the next change. Discoveries are
   kept as they are.
 - **Wild encounters:** `routes` in `roster.go` lists each encounter map with its level
-  range and base slots; species 10–49 join a route through the route column of
+  range and base slots; species 10–79 join a route through the route column of
   `roster.json`, which must name a map in that table. Habitats and the atlas's level
   ranges are derived from it.
-- **Species and moves:** the first ten species and all 50 moves are in `content.go`.
-  Species 10–49, with stats, lessons, habitats and rarity, are in `roster.json`. Run
+- **Species and moves:** the first ten species and all 84 moves are in `content.go`.
+  Species 10–79, with stats, lessons, habitats and rarity, are in `roster.json`. Run
   `go run ./tools/contentreport` for the full roster, learnsets, move descriptions and
   encounter odds.
+- **Elements:** species and moves are single-typed. `Element` numeric IDs 0–3
+  (Fire, Water, Grass, Normal) are save/wire compatible; Electric, Ground, Ice and Poison
+  append as IDs 4–7. `Effect[attack][defense]` is the complete damage percentage chart:
+
+  | Attack ↓ / Defense → | Fire | Water | Grass | Normal | Electric | Ground | Ice | Poison |
+  |---|---:|---:|---:|---:|---:|---:|---:|---:|
+  | Fire | 50 | 50 | 200 | 100 | 100 | 100 | 200 | 100 |
+  | Water | 200 | 50 | 50 | 100 | 100 | 200 | 100 | 100 |
+  | Grass | 50 | 200 | 50 | 100 | 50 | 200 | 50 | 50 |
+  | Normal | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 |
+  | Electric | 100 | 200 | 50 | 100 | 50 | 0 | 100 | 100 |
+  | Ground | 200 | 100 | 50 | 100 | 200 | 50 | 100 | 200 |
+  | Ice | 50 | 50 | 200 | 100 | 100 | 200 | 50 | 100 |
+  | Poison | 100 | 100 | 200 | 100 | 100 | 50 | 100 | 50 |
+
+  Values mean percent of ordinary damage: 200 is super effective, 50 resisted, 0 immune
+  (including Electric attacks against Ground), and 100 neutral. The original 4×4 block is
+  unchanged. `Player.Seen` and `Player.Caught` retain the original low 64 species bits;
+  companion high-word fields hold IDs 64–127. SQLite already stores collection flags as
+  one row per species ID, so expanding the in-memory bitsets needs no database migration.
 - **Generated documentation:** `MONSTERS.md` is built by `tools/docgen` from `game.Dex`,
   `game.Moves`, `game.Elements`, the encounter tables (`game.WildRoutes`,
   `game.EncounterWeight`, `game.Rarity`) and map names, so it uses the same loading and

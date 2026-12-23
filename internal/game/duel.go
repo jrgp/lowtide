@@ -178,7 +178,7 @@ func (d *Duel) Team(side int, settled []Monster) []TeamMember {
 				t.Learned = append(t.Learned, id)
 			}
 		}
-		t.Pending = settled[i].Pending&^m.Pending != 0
+		t.Pending = settled[i].Pending&^m.Pending != 0 || settled[i].PendingHigh&^m.PendingHigh != 0
 		team[i] = t
 	}
 	return team

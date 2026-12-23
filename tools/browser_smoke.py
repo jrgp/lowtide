@@ -678,7 +678,7 @@ def docs(page):
     assert "How to play Lowtide" in text and "Arrow keys or WASD" in text and "Learnsets" in text, text[:200]
     assert "Self-hosting" not in text and "The public server is" not in text, "the guide is for players"
     sprites = page.locator("main img")
-    assert sprites.count() == 50, sprites.count()
+    assert sprites.count() == 80, sprites.count()
     for i in range(sprites.count()):
         sprites.nth(i).scroll_into_view_if_needed()
     wait(page, lambda: page.evaluate("[...document.images].every(i => i.complete && i.naturalWidth > 0)"), "monster sprites")

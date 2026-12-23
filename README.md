@@ -62,10 +62,23 @@ is drawn from the area you're standing in and marks nurses, shops, gyms and exit
 
 ## Monsters and battles
 
-There are 50 species to find and 50 moves for them to learn. **[Browse every monster in
+There are 80 species to find and 84 moves for them to learn. **[Browse every monster in
 the illustrated catalog](MONSTERS.md)**, with their sprites, stats, habitats and moves.
-Each species and move is one of four elements: Fire, Water, Grass or Normal. Fire beats Grass, Grass beats Water and
-Water beats Fire. Normal is neutral against all of them.
+Each species and move has one of eight elements: Fire, Water, Grass, Normal, Electric,
+Ground, Ice or Poison. This table shows damage dealt by the attacking element (rows) to the
+defending element (columns): 200 is super effective, 50 is resisted, 0 has no effect, and
+100 is neutral.
+
+| Attack ↓ / Defense → | Fire | Water | Grass | Normal | Electric | Ground | Ice | Poison |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Fire | 50 | 50 | 200 | 100 | 100 | 100 | 200 | 100 |
+| Water | 200 | 50 | 50 | 100 | 100 | 200 | 100 | 100 |
+| Grass | 50 | 200 | 50 | 100 | 50 | 200 | 50 | 50 |
+| Normal | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 |
+| Electric | 100 | 200 | 50 | 100 | 50 | 0 | 100 | 100 |
+| Ground | 200 | 100 | 50 | 100 | 200 | 50 | 100 | 200 |
+| Ice | 50 | 50 | 200 | 100 | 100 | 200 | 50 | 100 |
+| Poison | 100 | 100 | 200 | 100 | 100 | 50 | 100 | 50 |
 
 Battles are turn-based. Faster monsters usually act first, but some moves strike first
 anyway. Beyond plain attacks, moves can burn, poison or put the target to sleep. They can

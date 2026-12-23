@@ -21,9 +21,9 @@ func (c *client) catalog(dst *ebiten.Image, p *game.Player, r image.Rectangle, y
 	for i := first; i < min(first+columns*rows, len(game.Dex)); i++ {
 		j := i - first
 		label := fmt.Sprintf("%02d", i+1)
-		if p.Caught>>i&1 != 0 {
+		if p.CaughtSpecies(i) {
 			label += "+"
-		} else if p.Seen>>i&1 != 0 {
+		} else if p.SeenSpecies(i) {
 			label += "?"
 		}
 		c.button(dst, box(r.Min.X+j%columns*(w+4), y+j/columns*24, w, 22),
@@ -36,13 +36,13 @@ func (c *client) catalog(dst *ebiten.Image, p *game.Player, r image.Rectangle, y
 		i = first
 	}
 	y += 52
-	if p.Seen>>i&1 == 0 {
+	if !p.SeenSpecies(i) {
 		titleFont.draw(dst, r.Min.X, y, fmt.Sprintf("No. %02d · Unseen", i+1), paper)
 		return
 	}
 	s := game.Dex[i]
 	status := "Seen"
-	if p.Caught>>i&1 != 0 {
+	if p.CaughtSpecies(i) {
 		status = "Caught"
 	}
 	if dst != nil {
@@ -51,7 +51,7 @@ func (c *client) catalog(dst *ebiten.Image, p *game.Player, r image.Rectangle, y
 	titleFont.draw(dst, r.Min.X, y, s.Name, paper)
 	smallFont.draw(dst, r.Min.X, y+16, game.Elements[s.Type]+" · "+status, elemental(s.Type))
 	bodyFont.paragraph(dst, box(r.Min.X, y+33, r.Dx()-52, max(0, r.Max.Y-y-32)), s.Description, mist, 1000)
-	if p.Caught>>i&1 != 0 && r.Max.Y-y >= 65 {
+	if p.CaughtSpecies(i) && r.Max.Y-y >= 65 {
 		smallFont.draw(dst, r.Min.X, r.Max.Y-13, smallFont.fit(strings.Join(s.Habitats, " · "), r.Dx()), mist)
 	}
 }

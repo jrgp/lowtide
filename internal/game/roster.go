@@ -81,6 +81,9 @@ func loadRoster() ([]Species, map[int][]encounterSlot) {
 		panic(err)
 	}
 	for _, row := range rows {
+		if len(row) != 8 {
+			panic("invalid species record: expected eight fields")
+		}
 		var id, route, weight int
 		var stats [6]int
 		var moves [6]int
@@ -90,8 +93,13 @@ func loadRoster() ([]Species, map[int][]encounterSlot) {
 				panic(err)
 			}
 		}
-		if id != len(dex) || weight <= 0 || len(routes[route].slots) == 0 {
+		if id != len(dex) || weight <= 0 || len(routes[route].slots) == 0 || s.Type >= Element(len(Elements)) {
 			panic(fmt.Sprintf("invalid species record %d", id))
+		}
+		for _, move := range moves {
+			if move < 0 || move >= len(Moves) {
+				panic(fmt.Sprintf("species %d references unknown move %d", id, move))
+			}
 		}
 		s.HP, s.ATK, s.DEF, s.Speed, s.Catch, s.Curve = stats[0], stats[1], stats[2], stats[3], stats[4], stats[5]
 		for i, level := range [...]int{1, 1, 5, 9, 14, 20} {

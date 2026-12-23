@@ -12,7 +12,9 @@ import (
 
 func TestEffectivenessAndDamage(t *testing.T) {
 	want := [4][4]int{{50, 50, 200, 100}, {200, 50, 50, 100}, {50, 200, 50, 100}, {100, 100, 100, 100}}
-	assert.Equal(t, want, Effect)
+	for attack := range want {
+		assert.Equal(t, want[attack][:], Effect[attack][:4])
+	}
 	attacker, defender := createMonster(1, 0, 5), createMonster(2, 2, 5)
 	mv := Moves[2]
 	assert.Equal(t, 32, Damage(attacker, defender, mv, 100, false), "super-effective damage")

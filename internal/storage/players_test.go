@@ -113,6 +113,13 @@ func TestSaveWritesOnlyChangedRows(t *testing.T) {
 	step("a battle turn", 3, func() { p.Party[0].HP--; p.Party[0].PP[0]--; p.Turn++ })
 	step("buying adds one inventory row", 1, func() { p.Bag[1] = 1 })
 	step("earning money updates the player row", 1, func() { p.Money++ })
+	step("high species and move IDs roundtrip", 2, func() {
+		p.SeenHigh, p.CaughtHigh = uint64(1)<<15, uint64(1)<<15
+		p.Party[0].PendingHigh = uint64(1) << (83 - 64)
+	})
+	require.True(t, p.SeenSpecies(79))
+	require.True(t, p.CaughtSpecies(79))
+	require.True(t, p.Party[0].HasPending(83))
 
 	// A battle's scalars share the players row that every action already updates.
 	foe := func(species, level int) game.Monster {
@@ -160,7 +167,7 @@ func TestSaveWritesOnlyChangedRows(t *testing.T) {
 	assert.ErrorContains(t, db.Save(invalid), "hitter")
 	step("reordering the party moves monsters between unique slots", 4, func() { p.Party[0], p.Party[2] = p.Party[2], p.Party[0] })
 	step("storing a monster moves it", 2, func() { p.Storage, p.Party = p.Party[2:], p.Party[:2] })
-	step("releasing a monster deletes its moves", 1+len(p.Storage[0].Moves()), func() { p.Storage = nil })
+	step("releasing a monster deletes its moves", 1+len(p.Storage[0].Moves())+len(p.Storage[0].PendingMoveIDs()), func() { p.Storage = nil })
 
 	moved := p
 	moved.Pos, moved.Dir, moved.Money = game.Pos{Map: 3, X: 4, Y: 6}, 2, 0

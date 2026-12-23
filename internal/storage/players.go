@@ -286,7 +286,7 @@ func toRecord(p game.Player) (record, error) {
 		}
 		for i, m := range b.Foes {
 			// Opponents are built from species and level, so their moves need no rows.
-			if m.ID != 0 || m.XP != 0 || m.Pending != 0 || !slices.Equal(m.Moves(), foeMoves(m)) {
+			if m.ID != 0 || m.XP != 0 || m.Pending != 0 || m.PendingHigh != 0 || !slices.Equal(m.Moves(), foeMoves(m)) {
 				return r, fmt.Errorf("opposing monster %d isn't a plain level %d %d", i, m.Level, m.Species)
 			}
 			r.foes = append(r.foes, foeRow{PlayerID: id, Slot: i, Species: m.Species, Level: m.Level, HP: m.HP,
@@ -322,7 +322,7 @@ func toRecord(p game.Player) (record, error) {
 						Slot: sql.NullInt64{Int64: int64(slot), Valid: true}, PP: m.PP[slot]})
 				}
 			}
-			for _, move := range ids(m.Pending) {
+			for _, move := range m.PendingMoveIDs() {
 				r.moves = append(r.moves, moveRow{PlayerID: id, MonsterID: m.ID, Move: move})
 			}
 		}
@@ -337,8 +337,8 @@ func toRecord(p game.Player) (record, error) {
 			r.badges = append(r.badges, badgeRow{PlayerID: id, Badge: badge})
 		}
 	}
-	for _, species := range ids(p.Seen | p.Caught) {
-		r.collection = append(r.collection, collectionRow{PlayerID: id, Species: species, Caught: p.Caught&(1<<species) != 0})
+	for _, species := range ids128(p.Seen|p.Caught, p.SeenHigh|p.CaughtHigh) {
+		r.collection = append(r.collection, collectionRow{PlayerID: id, Species: species, Caught: p.CaughtSpecies(species)})
 	}
 	for _, m := range ids(p.Visits) {
 		r.discoveries = append(r.discoveries, discoveryRow{PlayerID: id, Map: m})
@@ -370,6 +370,14 @@ func ids(set uint64) []int {
 		i := bits.TrailingZeros64(set)
 		out = append(out, i)
 		set &^= 1 << i
+	}
+	return out
+}
+
+func ids128(low, high uint64) []int {
+	out := ids(low)
+	for _, id := range ids(high) {
+		out = append(out, id+64)
 	}
 	return out
 }
@@ -455,10 +463,14 @@ func (r record) toPlayer() (game.Player, error) {
 	for _, mv := range r.moves {
 		m := index[mv.MonsterID]
 		switch {
-		case m == nil || mv.Move < 0 || mv.Move >= min(len(game.Moves), 64):
+		case m == nil || mv.Move < 0 || mv.Move >= len(game.Moves):
 			return p, fmt.Errorf("monster %d has invalid move %d", mv.MonsterID, mv.Move)
 		case !mv.Slot.Valid:
-			m.Pending |= 1 << mv.Move
+			if mv.Move < 64 {
+				m.Pending |= uint64(1) << mv.Move
+			} else {
+				m.PendingHigh |= uint64(1) << (mv.Move - 64)
+			}
 		case mv.Slot.Int64 < int64(len(m.Learned)):
 			m.Learned[mv.Slot.Int64], m.PP[mv.Slot.Int64] = mv.Move+1, mv.PP
 		default:
@@ -478,12 +490,20 @@ func (r record) toPlayer() (game.Player, error) {
 		p.Badges[b.Badge] = true
 	}
 	for _, c := range r.collection {
-		if c.Species < 0 || c.Species >= 64 {
+		if c.Species < 0 || c.Species >= len(game.Dex) || c.Species >= 128 {
 			return p, fmt.Errorf("unknown species %d", c.Species)
 		}
-		p.Seen |= 1 << c.Species
+		if c.Species < 64 {
+			p.Seen |= uint64(1) << c.Species
+		} else {
+			p.SeenHigh |= uint64(1) << (c.Species - 64)
+		}
 		if c.Caught {
-			p.Caught |= 1 << c.Species
+			if c.Species < 64 {
+				p.Caught |= uint64(1) << c.Species
+			} else {
+				p.CaughtHigh |= uint64(1) << (c.Species - 64)
+			}
 		}
 	}
 	for _, d := range r.discoveries {
