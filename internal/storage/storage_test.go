@@ -245,3 +245,23 @@ func TestOpenExplainsAnUnwritableDirectory(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, players)
 }
+
+func TestFlyingLessonMigrationQueuesPastLessons(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "v9.db")
+	oldDatabase(t, path, 9, `
+		INSERT INTO players(id, discord_id, discord_name, name) VALUES (4, '900', 'Rider', 'Rider');
+		INSERT INTO player_monsters(player_id, id, species, level, xp, hp, party_slot) VALUES (4, 1, 47, 10, 0, 30, 0);
+		INSERT INTO monster_moves(player_id, monster_id, move, slot, pp) VALUES
+			(4, 1, 40, 0, 10), (4, 1, 55, 1, 20), (4, 1, 43, 2, 10), (4, 1, 42, 3, 10);`)
+	db, err := Open(path)
+	require.NoError(t, err)
+	defer db.Close()
+	p, err := db.Load(4)
+	require.NoError(t, err)
+	kite := p.Party[0]
+	assert.Equal(t, []int{40, 55, 43, 42}, kite.Moves())
+	assert.Equal(t, []int{56}, kite.PendingMoveIDs(), "Downburst is Kite's only unlearned Flying lesson at or below level 10")
+	for _, l := range game.Dex[47].Lessons {
+		assert.Equal(t, l.Level <= 10 && game.Moves[l.Move].Type == game.Flying && l.Move != 55, kite.HasPending(l.Move), "move %d", l.Move)
+	}
+}

@@ -134,6 +134,17 @@ var migrations = []migration{
 	);`),
 	script(`ALTER TABLE players ADD COLUMN discord_username TEXT;
 	ALTER TABLE players ADD COLUMN discord_display_name TEXT;`),
+	// Pip, Prick, Kite, Knack and Mottle became Flying and gained Flying lessons. Monsters
+	// already past a lesson's level get it as a pending move in Learn moves.
+	script(`WITH lessons(species, move, level) AS (VALUES
+		(11, 55, 1), (11, 57, 9), (11, 77, 14), (11, 81, 20),
+		(46, 55, 1), (46, 57, 5), (46, 56, 14), (46, 81, 20),
+		(47, 55, 1), (47, 56, 9), (47, 58, 14), (47, 59, 20),
+		(66, 55, 1), (66, 57, 9), (66, 56, 20),
+		(76, 55, 5), (76, 77, 9), (76, 81, 20))
+	INSERT OR IGNORE INTO monster_moves(player_id, monster_id, move, slot, pp)
+	SELECT m.player_id, m.id, l.move, NULL, 0
+	FROM player_monsters m JOIN lessons l ON l.species = m.species AND m.level >= l.level;`),
 }
 
 func setup(db *sqlx.DB) error {

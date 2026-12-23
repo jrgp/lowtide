@@ -399,6 +399,7 @@ foreign_key_check` must pass before it commits. Released migrations are never ed
 | 7 | Adds nullable `players.last_seen` and a partial index over linked riders ordered by last seen and player ID |
 | 8 | Adds initially empty `player_streaks(player_id, current_streak, longest_streak, last_date)`; no past play dates are inferred |
 | 9 | Adds nullable `players.discord_username` and `players.discord_display_name`, populated only by a verified sign-in; existing presentation names are unchanged |
+| 10 | Queues the new Flying lessons of Pip, Prick, Kite, Knack and Mottle as pending `monster_moves` rows for owned monsters already at or past each lesson's level |
 
 Version 5 keeps every player ID, so sessions and duel records stay valid. It fills in what
 old saves lacked: the current district as visited and party and storage species as caught.

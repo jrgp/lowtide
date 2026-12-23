@@ -136,7 +136,7 @@ Moves each species learns as it levels up, with the level each is learned at.
 | 8 | Knap | Lv 1 Bump (Normal) · Lv 1 Burr Shot (Grass) · Lv 8 Side Swipe (Normal) · Lv 14 Bramble (Grass) · Lv 22 New Leaf (Grass) |
 | 9 | Pogo | Lv 1 Bump (Normal) · Lv 1 Scratch (Normal) · Lv 7 Side Swipe (Normal) · Lv 12 Slam (Normal) · Lv 22 Quickstep (Normal) |
 | 10 | Chips | Lv 1 Nip (Normal) · Lv 1 Rattle (Normal) · Lv 5 Quickstep (Normal) · Lv 9 Catch Breath (Normal) · Lv 14 Scamper (Normal) · Lv 20 Wallop (Normal) |
-| 11 | Pip | Lv 1 Nip (Normal) · Lv 1 Pounce (Normal) · Lv 5 Rattle (Normal) · Lv 9 Scamper (Normal) · Lv 14 Quickstep (Normal) · Lv 20 Catch Breath (Normal) |
+| 11 | Pip | Lv 1 Nip (Normal) · Lv 1 Wing Flick (Flying) · Lv 5 Rattle (Normal) · Lv 9 Feather Haze (Flying) · Lv 14 Wave Skim (Flying) · Lv 20 Spiral Dive (Flying) |
 | 12 | Crimp | Lv 1 Spritz (Water) · Lv 1 Shell Up (Water) · Lv 5 Skitter (Water) · Lv 9 Silt (Water) · Lv 14 Breakwater (Water) · Lv 20 Undertow (Water) |
 | 13 | Foam | Lv 1 Spritz (Water) · Lv 1 Rip Curl (Water) · Lv 5 Shell Up (Water) · Lv 9 Soak (Water) · Lv 14 Breakwater (Water) · Lv 20 Skitter (Water) |
 | 14 | Taffy | Lv 1 Spritz (Water) · Lv 1 Soak (Water) · Lv 5 Silt (Water) · Lv 9 Ebb (Water) · Lv 14 Rip Curl (Water) · Lv 20 Breakwater (Water) |
@@ -171,8 +171,8 @@ Moves each species learns as it levels up, with the level each is learned at.
 | 43 | Ridget | Lv 1 Nip (Normal) · Lv 1 Dropkick (Normal) · Lv 5 Catch Breath (Normal) · Lv 9 Pounce (Normal) · Lv 14 Feint (Normal) · Lv 20 Wallop (Normal) |
 | 44 | Kindle | Lv 1 Warm Snap (Fire) · Lv 1 Stoke (Fire) · Lv 5 Cautery (Fire) · Lv 9 Singe (Fire) · Lv 14 Flare (Fire) · Lv 20 Heat Crash (Fire) |
 | 45 | Pumice | Lv 1 Warm Snap (Fire) · Lv 1 Kiln (Fire) · Lv 5 Singe (Fire) · Lv 9 Cautery (Fire) · Lv 14 Stoke (Fire) · Lv 20 Flare (Fire) |
-| 46 | Prick | Lv 1 Seed Flick (Grass) · Lv 1 Bristle (Grass) · Lv 5 Switchgrass (Grass) · Lv 9 New Leaf (Grass) · Lv 14 Sap Tap (Grass) · Lv 20 Windfall (Grass) |
-| 47 | Kite | Lv 1 Nip (Normal) · Lv 1 Eyes Up (Normal) · Lv 5 Quickstep (Normal) · Lv 9 Dropkick (Normal) · Lv 14 Feint (Normal) · Lv 20 Wallop (Normal) |
+| 46 | Prick | Lv 1 Wing Flick (Flying) · Lv 1 Bristle (Grass) · Lv 5 Feather Haze (Flying) · Lv 9 Switchgrass (Grass) · Lv 14 Downburst (Flying) · Lv 20 Spiral Dive (Flying) |
+| 47 | Kite | Lv 1 Nip (Normal) · Lv 1 Wing Flick (Flying) · Lv 5 Eyes Up (Normal) · Lv 9 Downburst (Flying) · Lv 14 Skyguard (Flying) · Lv 20 Skybreaker (Flying) |
 | 48 | Hush | Lv 1 Warm Snap (Fire) · Lv 1 Ash Cloud (Fire) · Lv 5 Drowse (Grass) · Lv 9 Singe (Fire) · Lv 14 Kiln (Fire) · Lv 20 Flare (Fire) |
 | 49 | Tumble | Lv 1 Seed Flick (Grass) · Lv 1 Switchgrass (Grass) · Lv 5 Bristle (Grass) · Lv 9 Ivy Itch (Grass) · Lv 14 Windfall (Grass) · Lv 20 Drowse (Grass) |
 | 50 | Jolt | Lv 1 Nip (Normal) · Lv 1 Live Wire (Electric) · Lv 5 Rattletrap (Normal) · Lv 9 Static (Electric) · Lv 14 Ground Loop (Electric) · Lv 20 Arc (Electric) |
@@ -191,7 +191,7 @@ Moves each species learns as it levels up, with the level each is learned at.
 | 63 | Toastie | Lv 1 Nip (Normal) · Lv 1 Warm Snap (Fire) · Lv 5 Cinder Cone (Fire) · Lv 9 Flash (Fire) · Lv 14 Feather Haze (Flying) · Lv 20 Kiln (Fire) |
 | 64 | Ripple | Lv 1 Nip (Normal) · Lv 1 Spritz (Water) · Lv 5 Wave Skim (Flying) · Lv 9 Ebb (Water) · Lv 14 Reef Rush (Water) · Lv 20 Undertow (Water) |
 | 65 | Tendril | Lv 1 Nip (Normal) · Lv 1 Seed Flick (Grass) · Lv 5 Puffball (Grass) · Lv 9 Maulch (Grass) · Lv 14 Windfall (Grass) · Lv 20 New Leaf (Grass) |
-| 66 | Knack | Lv 1 Nip (Normal) · Lv 1 Rattle (Normal) · Lv 5 Rattletrap (Normal) · Lv 9 Keen Look (Normal) · Lv 14 Tailwind (Normal) · Lv 20 Quickstep (Normal) |
+| 66 | Knack | Lv 1 Nip (Normal) · Lv 1 Wing Flick (Flying) · Lv 5 Rattletrap (Normal) · Lv 9 Feather Haze (Flying) · Lv 14 Keen Look (Normal) · Lv 20 Downburst (Flying) |
 | 67 | Emberly | Lv 1 Nip (Normal) · Lv 1 Warm Snap (Fire) · Lv 5 Cinder Cone (Fire) · Lv 9 Stoke (Fire) · Lv 14 Ash Cloud (Fire) · Lv 20 Frostbite (Ice) |
 | 68 | Shoal | Lv 1 Nip (Normal) · Lv 1 Spritz (Water) · Lv 5 Reef Rush (Water) · Lv 9 Silt (Water) · Lv 14 Undertow (Water) · Lv 20 Wave Skim (Flying) |
 | 69 | Sprig | Lv 1 Nip (Normal) · Lv 1 Seed Flick (Grass) · Lv 5 Puffball (Grass) · Lv 9 Ivy Itch (Grass) · Lv 14 Drowse (Grass) · Lv 20 Windfall (Grass) |
@@ -201,7 +201,7 @@ Moves each species learns as it levels up, with the level each is learned at.
 | 73 | Gloam | Lv 1 Nip (Normal) · Lv 1 Nettle (Poison) · Lv 5 Hazewash (Poison) · Lv 9 Miasma (Poison) · Lv 14 Black Sludge (Poison) · Lv 20 Bog Breath (Poison) |
 | 74 | Patter | Lv 1 Nip (Normal) · Lv 1 Quickstep (Normal) · Lv 5 Rattletrap (Normal) · Lv 9 Keen Look (Normal) · Lv 14 Tailwind (Normal) · Lv 20 Pounce (Normal) |
 | 75 | Sear | Lv 1 Nip (Normal) · Lv 1 Warm Snap (Fire) · Lv 5 Cinder Cone (Fire) · Lv 9 Flash (Fire) · Lv 14 Heat Crash (Fire) · Lv 20 Kiln (Fire) |
-| 76 | Mottle | Lv 1 Nip (Normal) · Lv 1 Spritz (Water) · Lv 5 Reef Rush (Water) · Lv 9 Silt (Water) · Lv 14 Ebb (Water) · Lv 20 Undertow (Water) |
+| 76 | Mottle | Lv 1 Nip (Normal) · Lv 1 Spritz (Water) · Lv 5 Wing Flick (Flying) · Lv 9 Wave Skim (Flying) · Lv 14 Reef Rush (Water) · Lv 20 Spiral Dive (Flying) |
 | 77 | Tangle | Lv 1 Nip (Normal) · Lv 1 Seed Flick (Grass) · Lv 5 Puffball (Grass) · Lv 9 Ivy Itch (Grass) · Lv 14 New Leaf (Grass) · Lv 20 Windfall (Grass) |
 | 78 | Merrit | Lv 1 Nip (Normal) · Lv 1 Rattle (Normal) · Lv 5 Rattletrap (Normal) · Lv 9 Tailwind (Normal) · Lv 14 Catch Breath (Normal) · Lv 20 Feint (Normal) |
 | 79 | Glimmer | Lv 1 Nip (Normal) · Lv 1 Live Wire (Electric) · Lv 5 Static (Electric) · Lv 9 Arc (Electric) · Lv 14 Ground Loop (Electric) · Lv 20 Thunderhead (Electric) |
