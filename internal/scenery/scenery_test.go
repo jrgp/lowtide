@@ -32,6 +32,8 @@ func TestIndicesMatchAssetPipeline(t *testing.T) {
 	}
 	terrains := regexp.MustCompile(`"([A-Za-z_]+)"`).FindAllStringSubmatch(regexp.MustCompile(`TERRAINS = \[([^\]]*)\]`).FindStringSubmatch(src)[1], -1)
 	require.Len(t, terrains, DirtBrown+1)
+	assert.Equal(t, DirtBrown+1, Snow)
+	assert.Contains(t, src, "snow = atlas.crop")
 	assert.Equal(t, "Water", terrains[Water][1])
 	assert.Equal(t, "Grass_Dead", terrains[GrassDead][1])
 	assert.Contains(t, src, "G_ASPHALT, G_LANE, G_WALK, G_MAT, G_FLOOR, G_WALL, G_TRIM, G_RUG = 0, 1, 2, 18, 66, 69, 72, 86")
@@ -47,6 +49,16 @@ func TestScenesAreStableAndOnlyDecorate(t *testing.T) {
 			// Objects stand on the map; their base row decides drawing order against characters.
 			assert.True(t, sp.Depth > 0 && sp.Depth <= m.H*Tile+1, "map %d depth %d", id, sp.Depth)
 		}
+	}
+}
+
+func TestAlpineMapsUseSnowArtwork(t *testing.T) {
+	for _, id := range []int{13, 20} {
+		snow := false
+		for _, sp := range Build(id, game.World[id]).Ground {
+			snow = snow || sp.Sheet == TerrainSheet && sp.Src.Min.Y == Snow*Tile
+		}
+		assert.True(t, snow, "%s needs visible snow terrain", game.World[id].Name)
 	}
 }
 

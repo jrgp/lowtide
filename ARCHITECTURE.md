@@ -617,9 +617,12 @@ client.
 
 ## World and content
 
-- **Maps** are data in `internal/game/maps.go`: 22 maps (13 outdoor towns and routes on a
-  two-dimensional region, three gym interiors) indexed by stable map ID. Saves, trainers,
-  discoveries and cooldowns refer to these IDs, so append new maps instead of renumbering.
+- **Maps** are data in `internal/game/maps.go`: 28 maps (19 regional towns and routes,
+  seven gym interiors, and the Castillo and Tahoe lodge interiors) indexed by stable map ID.
+  The eight towns are Del Mar, Key Largo, Palmetto, Mesa Vista, Carmel, Sierra Vista,
+  St. Augustine and Tahoe. IDs 0–21 are preserved; new gyms are IDs 22–25, the Castillo
+  is 26 and the ski lodge is 27. Saves, trainers, discoveries and cooldowns refer to these
+  IDs, so append new maps instead of renumbering.
   Each map has an ASCII `layout`, one rune per tile in tile-constant order (the legend is
   `tileRunes`), parsed at start-up into `W`, `H` and `Tiles`; maps need not be square. A map
   also carries its name, NPCs, `Region` point on the Pocket Atlas, scenery `Theme` and
@@ -633,13 +636,14 @@ client.
   arrives in the same lane one tile inside the neighbour. A doorway joins two `Door` tiles
   and arrives on the door's one open neighbour. A map can have any number of exits. Signs
   read their directions from the links (`game.Directions`). To add a map, append it, draw
-  its layout with openings on the right edges and add its links.
+  its layout with openings on the right edges and add its links. St. Augustine's fort and
+  Tahoe's ski lodge are explorable interiors; each has a doorway into its gym.
 - **Validation:** `world_test.go` checks that every exit leads to an existing map and lands
   on a walkable tile that isn't another exit, that edge exits lead back where they came
   from, that no border tile is open without an exit, that every map is reachable from the
   start, that NPCs, signs and nurse respawn spots are reachable, that encounter maps have
-  tall grass, that trainers fit the per-map cooldown slots (`Player.ReadyAt`, currently ten
-  maps) and that atlas points are distinct. `buildWorld` panics on malformed layouts or
+  tall grass, that trainers fit the per-map cooldown slots (`Player.ReadyAt`, 32 maps with eight
+  trainer slots each) and that atlas points are distinct. `buildWorld` panics on malformed layouts or
   mismatched openings, so mistakes fail every test run.
 - **Saved positions after layout changes:** storage loads every saved position and nurse
   respawn point through `game.Relocate`. A position that is still valid is kept. One that
@@ -693,7 +697,10 @@ client.
   missing or wrongly sized sprite, an unknown element or an unknown move. To add another
   generated document, such as `MOVES.md`, write a function like `monsters` that adds its
   files to the output set and call it from `main`.
-- **Trainers** are listed in `game.Trainers` by map and NPC index.
+- **Trainers** are listed in `game.Trainers` by map and NPC index. Gym badges retain their
+  original IDs (Water 1, Grass 2, Fire 3); Electric, Ground, Poison and Ice append as IDs
+  4–7. The in-memory badge array preserves those first three positions when reading older
+  saves, and SQLite still stores earned badges by their original index.
 - **Pocket Atlas:** `game.WorldAtlas()` derives the regional map points, facilities and
   level ranges from the world data, and the local view is drawn from the actual tiles, so
   there's no separate map drawing to keep in sync. Served from `/maps/atlas`.
@@ -813,7 +820,7 @@ keep the manifests complete.
 
 `make test` builds everything and runs the race-checked Go tests. They cover:
 
-- Combat, capture, party ownership, item purchases, map connectivity and all three badges.
+- Combat, capture, party ownership, item purchases, map connectivity and all seven badges.
 - Roster, move references and obtainability.
 - SQLite WAL reopen, migrations and atomic duel results.
 - Player tables: migrating every kind of JSON save, writing only changed rows, trading

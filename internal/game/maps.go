@@ -61,6 +61,12 @@ var doorways = []doorway{
 	{Pos{2, 25, 9}, Pos{7, 8, 14}},
 	{Pos{4, 25, 9}, Pos{8, 8, 14}},
 	{Pos{6, 25, 9}, Pos{9, 8, 14}},
+	{Pos{10, 25, 9}, Pos{22, 8, 14}},
+	{Pos{11, 25, 9}, Pos{23, 8, 14}},
+	{Pos{12, 24, 11}, Pos{26, 0, 7}},
+	{Pos{13, 25, 9}, Pos{27, 0, 7}},
+	{Pos{26, 16, 7}, Pos{24, 8, 14}},
+	{Pos{27, 16, 7}, Pos{25, 8, 14}},
 }
 
 var World = buildWorld([]Map{
@@ -356,43 +362,45 @@ var World = buildWorld([]Map{
 #_______________#
 ########D########
 `},
-	10: {Name: "Carmel", Subtitle: "Cypress, cottages and white sand", Theme: 1, Region: &RegionPoint{38, 132},
+	10: {Name: "Carmel", Subtitle: "Cypress, cottages and white sand", Theme: 7, Region: &RegionPoint{38, 132},
 		NPCs: []NPC{
 			{7, 10, 6, "Nurse Jo", "heal", "Your party and moves are fully restored."},
 			{14, 10, 7, "Clerk Sol", "shop", "Grab supplies before you hit the road."},
 			{19, 10, 8, "Local", "guide", "Sunline's beach is just south. Mission Road winds east to Palmetto and Red Grade climbs north to Mesa Vista."},
+			{17, 19, 15, "Mica", "trainer", "The cliffs make a great place to practice. Show me your best."},
 		},
 		layout: `
 ####################==##########
-#~,,....*...........==.........#
-#~,,.........*......==.P.......#
-#~,,....P.......*...==........P#
+#~,,,,,,*...........==.........#
+#~,,,,,,.....*......==.P.......#
+#~,,,,,,P.......*...==........P#
 #~,,P.P.............==.........#
-#~,,................==......*..#
+#~,,,,,,............==......*..#
 #~,,.RRRRR..RRRRR...==.RRRRR...#
 #~,,.RRRRR..RRRRR...==.RRRRR...#
 #~,,.WWWWW..WWWWW...==.WWWWW...#
-#~,,.WWWWW..WWWWW...==.WWWWW...#
+#~,,.WWWWW..WWWWW...==.WWDWW...#
 #~,,++++S+++++++++++++++++++...#
 #~,,============================
 #~,,----------------------------
 #~,,++++++++++++++++++++++++...#
 #~,,++++++++++++++++++++++++...#
-#~,,..........==...............#
+#~,,,,,,......==...............#
 #~,,FFFFFFFF..==.*.....FFFFF...#
 #~,,..........==........P...P..#
-#~,,..........==...............#
-#~,,..........==...............#
+#~,,,,,,......==...............#
+#~,,,,,,......==...............#
 #~,,.*......P.==...........*...#
 #~,,..........==...............#
 #~,,..*.P..*..==...........P...#
 ##############==################
 `},
-	11: {Name: "Sierra Vista", Subtitle: "Foothill town of the canyons", Theme: 5, Backdrop: 3, Region: &RegionPoint{112, 72},
+	11: {Name: "Sierra Vista", Subtitle: "Foothill town of the canyons and quarries", Theme: 5, Backdrop: 3, Region: &RegionPoint{112, 72},
 		NPCs: []NPC{
 			{7, 10, 6, "Nurse Jo", "heal", "Your party and moves are fully restored."},
 			{14, 10, 7, "Clerk Sol", "shop", "Grab supplies before you hit the road."},
 			{19, 10, 8, "Local", "guide", "Every road meets here: Alpine Pass climbs north to Tahoe, Ridge Trail drops south to Palmetto and the Old Spanish Trail heads east."},
+			{17, 18, 16, "Quarry Hand", "trainer", "The foothills are rough on boots. Let's see how your team handles them."},
 		},
 		layout: `
 ####################==##########
@@ -404,7 +412,7 @@ var World = buildWorld([]Map{
 #....RRRRR..RRRRR...==.RRRRR...#
 #T...RRRRR..RRRRR*..==.RRRRR...#
 #....WWWWW.*WWWWW*..==.WWWWW...#
-#*...WWWWW..WWWWW...==.WWWWW...#
+#*...WWWWW..WWWWW...==.WWDWW...#
 #...++++S+++++++++++++++++++...#
 ================================
 --------------------------------
@@ -420,25 +428,26 @@ var World = buildWorld([]Map{
 #T....*.......==.........T.....#
 ##############==################
 `},
-	12: {Name: "St. Augustine", Subtitle: "Harbor beneath the old fort", Theme: 3, Backdrop: 2, Region: &RegionPoint{186, 72},
+	12: {Name: "St. Augustine", Subtitle: "Marshes and the old coastal stone fort", Theme: 3, Backdrop: 2, Region: &RegionPoint{186, 72},
 		NPCs: []NPC{
 			{7, 10, 6, "Nurse Jo", "heal", "Your party and moves are fully restored."},
 			{14, 10, 7, "Clerk Sol", "shop", "Grab supplies before you hit the road."},
-			{19, 10, 8, "Local", "guide", "The old fort walls stand by the water. Cypress Trail heads south through the swamp to Key Largo."},
+			{19, 10, 8, "Local", "guide", "The old stone fort is open to explore; its Poison Gym lies beyond the courtyard. Cypress Trail heads south through the swamp to Key Largo."},
+			{17, 18, 17, "Marsh Keeper", "trainer", "The fort's old stones keep the marsh air damp. Ready for a match?"},
 		},
 		layout: `
 ################################
-#.....T...........*.........,~~#
-#.....*.................*...,~~#
-#.......T............T....T.,~~#
-#..............*............,~~#
-#...........T.*.....T.......,~~#
-#....RRRRR..RRRRR......RRRRR,~~#
-#....RRRRR.TRRRRR..T...RRRRR,~~#
-#....WWWWW..WWWWW......WWWWW,~~#
-#T...WWWWW..WWWWW......WWWWW,~~#
-#...++++S+++++++++++++++++++,~~#
-============================,~~#
+#.....T...........*...o....o,~~#
+#.....*...............o....o,~~#
+#.......T.............o....o,~~#
+#..............*......o....o,~~#
+#...........T.*.......oRRRRo,~~#
+#....RRRRR..RRRRR.....oRRRRo,~~#
+#....RRRRR.TRRRRR..T..oWWWWo,~~#
+#....WWWWW..WWWWW.....oWWWWo,~~#
+#T...WWWWW..WWWWW.....oWWWWo,~~#
+#...++++S+++++++++++++oooooo,~~#
+======================ooDooo,~~#
 ----------------------------,~~#
 #...++++++++++++++++++++++++,~~#
 #.T.++++++++++++++++++++++++,~~#
@@ -452,11 +461,12 @@ var World = buildWorld([]Map{
 #.......T.....==.T........T*,~~#
 ##############==################
 `},
-	13: {Name: "Tahoe", Subtitle: "Alpine lake in the high pines", Theme: 5, Backdrop: 3, Region: &RegionPoint{112, 20},
+	13: {Name: "Tahoe", Subtitle: "Alpine lake, snow country and the high pines", Theme: 8, Backdrop: 3, Region: &RegionPoint{112, 20},
 		NPCs: []NPC{
 			{7, 10, 6, "Nurse Jo", "heal", "Your party and moves are fully restored."},
 			{14, 10, 7, "Clerk Sol", "shop", "Grab supplies before you hit the road."},
 			{19, 10, 8, "Local", "guide", "That's the lake. Alpine Pass is the only road down the mountain."},
+			{17, 18, 14, "Lift Operator", "trainer", "Fresh tracks, cold air, and a friendly challenge?"},
 		},
 		layout: `
 ################################
@@ -468,7 +478,7 @@ var World = buildWorld([]Map{
 #....RRRRR..RRRRR.T....RRRRR...#
 #....RRRRR..RRRRR.T....RRRRR.T.#
 #....WWWWW..WWWWW.TT.T.WWWWWTT.#
-#....WWWWW..WWWWW......WWWWW...#
+#....WWWWW..WWWWW......WWDWW...#
 #...++++S+++++++++++++++++++...#
 #==============================#
 #------------------------------#
@@ -670,7 +680,7 @@ var World = buildWorld([]Map{
 #.........T....T.....*.......T.#
 ################################
 `},
-	20: {Name: "Alpine Pass", Subtitle: "A climb above the tree line", Theme: 5, Backdrop: 3, Region: &RegionPoint{112, 46},
+	20: {Name: "Alpine Pass", Subtitle: "A climb through snow above the tree line", Theme: 8, Backdrop: 3, Region: &RegionPoint{112, 46},
 		layout: `
 ##############==########
 #...TT*...T...==.......#
@@ -728,6 +738,135 @@ var World = buildWorld([]Map{
 #~~~~~~~~~~~~~~~~~~~~~~#
 #~~~~~~~~~~~~~~~~~~~~~~#
 ########################
+`},
+	22: {Name: "Electric Gym", Subtitle: "Carmel's boardwalk in a storm", Theme: 1, Backdrop: 1,
+		NPCs: []NPC{
+			{7, 8, 12, "Boardwalk Runner", "trainer", "Keep your footing when the sparks start flying."},
+			{8, 4, 18, "Riley Crane", "trainer", "The coast teaches you to read every current. Let's battle."},
+		},
+		layout: `
+#################
+#_______________#
+#_______________#
+#_w__wwwwwww__w_#
+#____wwwwwww____#
+#____wwwwwww____#
+#____wwwwwww____#
+#____wwwwwww____#
+#_w__wwwwwww__w_#
+#____wwwwwww____#
+#____wwwwwww____#
+#____wwwwwww____#
+#_______________#
+#_______________#
+########D########
+`},
+	23: {Name: "Ground Gym", Subtitle: "Sierra Vista's quarry floor", Theme: 5, Backdrop: 3,
+		NPCs: []NPC{
+			{7, 8, 13, "Quarry Guide", "trainer", "The ground shifts underfoot. Stay sharp."},
+			{8, 4, 19, "Rafe Calder", "trainer", "Every stone tells a story. Let's see what your team can do."},
+		},
+		layout: `
+#################
+#_______________#
+#_______________#
+#_f__fffffff__f_#
+#____fffffff____#
+#____fffffff____#
+#____fffffff____#
+#____fffffff____#
+#_f__fffffff__f_#
+#____fffffff____#
+#____fffffff____#
+#____fffffff____#
+#_______________#
+#_______________#
+########D########
+`},
+	24: {Name: "Poison Gym", Subtitle: "A chamber within the old stone fort", Theme: 3, Backdrop: 2,
+		NPCs: []NPC{
+			{7, 8, 14, "Fort Keeper", "trainer", "Watch the old stones—and the marsh spores."},
+			{8, 4, 20, "Dr. Ines Solis", "trainer", "The marsh is a living archive. Let my team show you its edge."},
+		},
+		layout: `
+#################
+#_______________#
+#_______________#
+#_g__ggggggg__g_#
+#____ggggggg____#
+#____ggggggg____#
+#____ggggggg____#
+#____ggggggg____#
+#_g__ggggggg__g_#
+#____ggggggg____#
+#____ggggggg____#
+#____ggggggg____#
+#_______________#
+#_______________#
+########D########
+`},
+	25: {Name: "Ice Gym", Subtitle: "The Tahoe ski lodge", Theme: 8, Backdrop: 3,
+		NPCs: []NPC{
+			{7, 8, 15, "Lift Coach", "trainer", "Warm up before you head for the summit."},
+			{8, 4, 21, "Mara North", "trainer", "The mountain rewards patience. Ready for the climb?"},
+		},
+		layout: `
+#################
+#_______________#
+#_______________#
+#_w__wwwwwww__w_#
+#____wwwwwww____#
+#____wwwwwww____#
+#____wwwwwww____#
+#____wwwwwww____#
+#_w__wwwwwww__w_#
+#____wwwwwww____#
+#____wwwwwww____#
+#____wwwwwww____#
+#_______________#
+#_______________#
+########D########
+`},
+	26: {Name: "Castillo de San Marcos", Subtitle: "Courtyards, corridors and the old watch", Theme: 3, Backdrop: 2,
+		NPCs: []NPC{
+			{4, 3, 10, "Courtyard Guide", "trainer", "The fort has stood through many storms. Keep your eyes on the old corridors."},
+			{12, 11, 11, "Watchman", "trainer", "The marsh trails end here. Show me how you've prepared."},
+		},
+		layout: `
+#################
+#_______________#
+#_______#_______#
+#_______________#
+########.########
+#_____....._____#
+#_____.*..*_____#
+D_______________D
+#_______________#
+#_______________#
+########.########
+#_______________#
+#_______________#
+#################
+`},
+	27: {Name: "Tahoe Ski Lodge", Subtitle: "Timber, trail maps and a warm welcome", Theme: 8, Backdrop: 3,
+		NPCs: []NPC{
+			{12, 11, 11, "Ski Patroller", "trainer", "The snow is deep above the lodge. Take a practice run with me."},
+		},
+		layout: `
+#################
+#_______________#
+#_______#_______#
+#_______________#
+########.########
+#_______________#
+#_______________#
+D_______________D
+#_______________#
+#_______________#
+########.########
+#_______________#
+#_______________#
+#################
 `},
 })
 

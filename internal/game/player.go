@@ -140,7 +140,7 @@ type Player struct {
 	Party, Storage []Monster
 	NextID, Money  int
 	Bag            [3]int
-	Badges         [3]bool
+	Badges         [7]bool
 	Visits         uint64
 	Seen, Caught   uint64
 	SeenHigh       uint64 `json:"SeenHigh,omitempty" msgpack:"SeenHigh,omitempty"`
@@ -150,7 +150,7 @@ type Player struct {
 	// Respawn is where the player last stood when a nurse healed them. Nil means Start.
 	Respawn    *Pos `json:",omitempty"`
 	RespawnDir int  `json:",omitempty"`
-	ReadyAt    [10][2]int64
+	ReadyAt    [32][8]int64
 	Battle     *Battle
 	Turn       int
 	// UnseenDuel is a recorded duel that ended while the rider was away. Its results
@@ -694,7 +694,7 @@ func (p *Player) battleAction(op, a int, now time.Time) (Result, error) {
 			text := fmt.Sprintf("Victory! +$%d. %s", prize, b.Log[len(b.Log)-1])
 			if b.Badge > 0 {
 				p.Badges[b.Badge-1] = true
-				text += " You earned the " + [...]string{"Water", "Grass", "Fire"}[b.Badge-1] + " badge!"
+				text += " You earned the " + BadgeNames[b.Badge-1] + " badge!"
 			}
 			if _, _, pending := p.NextLesson(); pending {
 				text += " A move is ready to learn in Guide."

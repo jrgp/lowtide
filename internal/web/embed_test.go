@@ -57,6 +57,26 @@ func TestAppearanceArtwork(t *testing.T) {
 	}
 }
 
+func TestExpandedGymLeaderArtwork(t *testing.T) {
+	h, err := Handler()
+	require.NoError(t, err)
+	seen := map[[32]byte]bool{}
+	for _, mapID := range []int{22, 23, 24, 25} {
+		leader := game.World[mapID].NPCs[1]
+		require.GreaterOrEqual(t, leader.Look, 18)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, fmt.Sprintf("/assets/person-%d.png", leader.Look), nil))
+		require.Equal(t, http.StatusOK, w.Code, leader.Name)
+		hash := sha256.Sum256(w.Body.Bytes())
+		require.False(t, seen[hash], leader.Name+" has a unique LPC appearance")
+		seen[hash] = true
+		image, err := png.Decode(w.Body)
+		require.NoError(t, err)
+		require.Equal(t, 576, image.Bounds().Dx())
+		require.Equal(t, 256, image.Bounds().Dy())
+	}
+}
+
 func TestEmbeddedCacheAndCompression(t *testing.T) {
 	h, err := Handler()
 	require.NoError(t, err)

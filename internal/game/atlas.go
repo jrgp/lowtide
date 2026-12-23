@@ -23,11 +23,47 @@ type Atlas struct {
 }
 
 func districtID(id int) int {
-	m := World[id]
-	if m.Region == nil && len(m.Exits) > 0 {
-		return m.Exits[0].To.Map
+	if id < 0 || id >= len(World) {
+		return id
+	}
+	seen := map[int]bool{id: true}
+	queue := []int{id}
+	for len(queue) > 0 {
+		current := queue[0]
+		queue = queue[1:]
+		if World[current].Region != nil {
+			return current
+		}
+		for _, e := range World[current].Exits {
+			if World[current].Tile(e.X, e.Y) != Door || seen[e.To.Map] {
+				continue
+			}
+			seen[e.To.Map] = true
+			queue = append(queue, e.To.Map)
+		}
 	}
 	return id
+}
+
+func gymInFacility(id int, seen map[int]bool) (badge, gymMap int) {
+	if id < 0 || id >= len(World) || seen[id] {
+		return 0, 0
+	}
+	seen[id] = true
+	for _, trainer := range Trainers[id] {
+		if trainer.Badge > 0 {
+			return trainer.Badge, id
+		}
+	}
+	for _, e := range World[id].Exits {
+		if World[id].Tile(e.X, e.Y) != Door || World[e.To.Map].Region != nil {
+			continue
+		}
+		if badge, gymMap = gymInFacility(e.To.Map, seen); badge > 0 {
+			return badge, gymMap
+		}
+	}
+	return 0, 0
 }
 
 func WorldAtlas() Atlas {
@@ -49,8 +85,8 @@ func WorldAtlas() Atlas {
 		for _, e := range m.Exits {
 			to := e.To.Map
 			if World[to].Region == nil {
-				if a.Badges[to] > d.Badge {
-					d.Badge, d.Gym = a.Badges[to], World[to].Name
+				if badge, gymMap := gymInFacility(to, map[int]bool{}); badge > d.Badge {
+					d.Badge, d.Gym = badge, World[gymMap].Name
 				}
 			} else if !slices.Contains(d.Links, to) {
 				d.Links = append(d.Links, to)
@@ -70,9 +106,14 @@ func WorldAtlas() Atlas {
 			d.MinLevel, d.MaxLevel = lo, hi
 		} else if d.Badge > 0 {
 			for _, e := range m.Exits {
-				for _, t := range Trainers[e.To.Map] {
-					if t.Badge == d.Badge {
-						d.MinLevel, d.MaxLevel = t.Level, t.Level+len(t.Team)-1
+				if World[e.To.Map].Region != nil {
+					continue
+				}
+				if badge, gymMap := gymInFacility(e.To.Map, map[int]bool{}); badge == d.Badge {
+					for _, t := range Trainers[gymMap] {
+						if t.Badge == badge {
+							d.MinLevel, d.MaxLevel = t.Level, t.Level+len(t.Team)-1
+						}
 					}
 				}
 			}

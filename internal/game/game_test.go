@@ -221,20 +221,74 @@ func TestDefeatReturnsToLastNurse(t *testing.T) {
 
 func TestAllGymsAwardDistinctBadges(t *testing.T) {
 	p := NewPlayer()
-	p.Party = []Monster{createMonster(1, 9, MaxLevel)}
+	for id, species := range []int{1, 43, 50, 51, 53, 56} {
+		p.Party = append(p.Party, createMonster(id+1, species, MaxLevel))
+	}
 	now := time.Now()
-	for id := 7; id <= 9; id++ {
-		p.Pos = Pos{id, 8, 5}
+	for _, id := range []int{7, 8, 9, 22, 23, 24, 25} {
+		p.Pos = Pos{Map: id, X: 8, Y: 5}
 		_, err := p.Act(ActTalk, 0, 0, now)
 		require.NoError(t, err)
 		for p.Battle != nil {
+			for i := range p.Battle.Foes {
+				p.Battle.Foes[i].HP = 1
+			}
 			_, err := p.Act(ActAttack, 0, p.Turn, now)
 			require.NoError(t, err)
 		}
-		assert.True(t, p.Badges[id-7], "%s awarded no badge", World[id].Name)
+		assert.True(t, p.Badges[Trainers[id][1].Badge-1], "%s awarded no badge", World[id].Name)
+		p.heal()
 	}
 	_, err := p.Act(ActTalk, 0, 0, now)
 	assert.Error(t, err, "leader cannot pay out twice")
+}
+
+func TestGymLeaderTeamsAndProgression(t *testing.T) {
+	tests := []struct {
+		mapID, badge, level int
+		name                string
+		team                []int
+	}{
+		{7, 1, 8, "Captain Rio", []int{30, 6}},
+		{8, 2, 12, "Gardener Lee", []int{7, 29}},
+		{9, 3, 16, "Chief Ash", []int{3, 45, 0}},
+		{22, 4, 24, "Riley Crane", []int{50, 58, 70}},
+		{23, 5, 30, "Rafe Calder", []int{51, 71, 55}},
+		{24, 6, 36, "Dr. Ines Solis", []int{53, 57, 73}},
+		{25, 7, 42, "Mara North", []int{52, 56, 72}},
+	}
+	seenLeaders := map[string]bool{}
+	seenLooks := map[int]bool{}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			leader := World[test.mapID].NPCs[1]
+			trainer := Trainers[test.mapID][1]
+			assert.Equal(t, "trainer", leader.Role)
+			assert.Equal(t, test.name, leader.Name)
+			assert.Equal(t, test.badge, trainer.Badge)
+			assert.Equal(t, test.level, trainer.Level)
+			assert.Equal(t, test.team, trainer.Team)
+			assert.False(t, seenLeaders[leader.Name], "leader names are unique")
+			assert.False(t, seenLooks[leader.Look], "leader appearances are unique")
+			seenLeaders[leader.Name] = true
+			seenLooks[leader.Look] = true
+		})
+	}
+	require.Len(t, seenLeaders, 7)
+	require.Len(t, seenLooks, 7)
+	assert.Equal(t, []string{"Water", "Grass", "Fire", "Electric", "Ground", "Poison", "Ice"}, BadgeNames[:])
+}
+
+func TestThreeBadgePlayerCanChallengeNewGyms(t *testing.T) {
+	p := NewPlayer()
+	p.Party = []Monster{createMonster(1, 1, MaxLevel)}
+	p.Badges[0], p.Badges[1], p.Badges[2] = true, true, true
+	p.Pos = Pos{Map: 22, X: 8, Y: 5}
+	_, err := p.Act(ActTalk, 0, 0, time.Now())
+	require.NoError(t, err)
+	require.NotNil(t, p.Battle)
+	assert.Equal(t, 4, p.Battle.Badge)
+	assert.False(t, p.Badges[3], "new badge is awarded only after winning")
 }
 
 func TestResolvedBattleBeats(t *testing.T) {

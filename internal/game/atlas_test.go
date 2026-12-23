@@ -26,9 +26,11 @@ func TestAtlasUsesWorldConnectionsAndFacilities(t *testing.T) {
 				continue
 			}
 			assert.Equal(t, d.ID, a.Parents[to])
+			badge, gymMap := gymInFacility(to, map[int]bool{})
 			assert.Positive(t, d.Badge)
-			assert.Equal(t, d.Badge, a.Badges[to])
-			assert.Equal(t, World[to].Name, d.Gym)
+			assert.Equal(t, d.Badge, badge)
+			assert.Equal(t, d.Badge, a.Badges[gymMap])
+			assert.Equal(t, World[gymMap].Name, d.Gym)
 		}
 		for _, id := range linked {
 			assert.Contains(t, d.Links, id)

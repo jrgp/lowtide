@@ -74,7 +74,7 @@ def characters(save):
     return sheets
 
 
-# Terrain rows in terrain.png; internal/scenery uses the same order.
+# LPC terrain rows plus a pale Snow row derived from Grass_Light; scenery uses this order.
 TERRAINS = ["Grass", "Grass_Light", "Grass_Dark", "Grass_Dead", "Sand", "Water", "Water_Green", "Dirt_Tan",
             "Earth_Cracked", "Stone_Tan", "Dirt_Brown"]
 VARIANTS = 4
@@ -108,7 +108,7 @@ def terrain(save):
     def tile(i):
         return crop(src, i % cols * T, i // cols * T, T, T)
 
-    atlas = Image.new("RGBA", ((16 + VARIANTS) * T, len(TERRAINS) * T))
+    atlas = Image.new("RGBA", ((16 + VARIANTS) * T, (len(TERRAINS) + 1) * T))
     for row, name in enumerate(TERRAINS):
         masks = terrain_tiles()[name]
         for mask in range(1, 16):
@@ -125,6 +125,13 @@ def terrain(save):
         full = masks[15]
         for v in range(VARIANTS):
             atlas.paste(tile(full[v % len(full)]), ((16 + v) * T, row * T))
+    snow = atlas.crop((0, T, atlas.width, 2 * T))
+    snow.putdata([
+        (max(0, shade - 8), shade, min(255, shade + 10), a) if a else (0, 0, 0, 0)
+        for r, g, b, a in snow.getdata()
+        for shade in [160 + (r + g + b) * 95 // (3 * 255)]
+    ])
+    atlas.paste(snow, (0, len(TERRAINS) * T))
     save(atlas, "terrain")
     return atlas
 
@@ -401,8 +408,8 @@ TOWNS = {
     6: [("flat", "maroon", "brick", "clinic"), ("hip", "brown", "brick", "shop"), ("steep", "red", "brick", "gym", FIRE)],
     10: [("hip", "teal", "cream", "clinic"), ("gambrel", "charcoal", "blue", "shop"), ("steep", "gray", "cream", "house")],
     11: [("flat", "brown", "yellow", "clinic"), ("hip", "red", "cream", "shop"), ("gambrel", "brown", "brick", "house")],
-    12: [("flat", "cream", "cream", "clinic"), ("hip", "maroon", "yellow", "shop"), ("flat", "slate", "brick", "house")],
-    13: [("steep", "charcoal", "brick", "clinic"), ("steep", "green", "yellow", "shop"), ("steep", "brown", "cream", "house")],
+    12: [("flat", "cream", "cream", "clinic"), ("hip", "maroon", "yellow", "shop"), ("flat", "slate", "brick", "fortress")],
+    13: [("steep", "charcoal", "brick", "clinic"), ("steep", "green", "yellow", "shop"), ("steep", "brown", "cream", "lodge")],
 }
 
 
@@ -416,6 +423,14 @@ def towns(save):
                               extras=[(hospital_sign(), 124, 148)])
             elif kind == "shop":
                 im = building(shape, roof, wall, windows=[(35, 160, WIN_SHOP)], sign=("SHOP", SHOP, 44))
+            elif kind == "fortress":
+                im = building("flat", "slate", "brick", door=DOOR_OPEN,
+                              windows=[(8, 160, WIN_SMALL), (120, 160, WIN_SMALL)],
+                              sign=("FORT", (230, 215, 177, 255), 40))
+            elif kind == "lodge":
+                im = building(shape, roof, wall, door=DOOR_OPEN,
+                              windows=[(16, 162, WIN_CURTAIN), (64, 162, WIN_CURTAIN), (112, 162, WIN_CURTAIN)],
+                              sign=("LODGE", (230, 215, 177, 255), 44))
             elif kind == "house":
                 im = building(shape, roof, wall, windows=[(16, 162, WIN_CURTAIN), (64, 162, WIN_CURTAIN), (112, 162, WIN_CURTAIN)])
             else:

@@ -104,6 +104,22 @@ func TestEveryMapIsReachableAndHasPlaces(t *testing.T) {
 }
 
 func TestRouteAndRegionData(t *testing.T) {
+	require.Len(t, World, 28)
+	for id, name := range map[int]string{
+		0: "Del Mar", 1: "Sunline", 2: "Key Largo", 3: "Sawgrass", 4: "Palmetto",
+		5: "Red Grade", 6: "Mesa Vista", 7: "Water Gym", 8: "Grass Gym", 9: "Fire Gym",
+		10: "Carmel", 11: "Sierra Vista", 12: "St. Augustine", 13: "Tahoe",
+		22: "Electric Gym", 23: "Ground Gym", 24: "Poison Gym", 25: "Ice Gym",
+		26: "Castillo de San Marcos", 27: "Tahoe Ski Lodge",
+	} {
+		assert.Equal(t, name, World[id].Name, "stable map id %d", id)
+	}
+	towns := []int{0, 2, 4, 6, 10, 11, 12, 13}
+	for _, id := range towns {
+		assert.NotNil(t, World[id].Region, "%s is a town", World[id].Name)
+	}
+	require.Len(t, towns, 8)
+
 	points := map[RegionPoint]string{}
 	for id, m := range World {
 		if m.Region != nil {
@@ -130,6 +146,15 @@ func TestRouteAndRegionData(t *testing.T) {
 		lo, hi, _ := wildLevels(levels[0])
 		assert.Equal(t, levels[1:], []int{lo, hi}, World[levels[0]].Name)
 	}
+	for _, levels := range [][3]int{{16, 21, 23}, {17, 27, 29}, {18, 33, 35}, {19, 36, 40}, {20, 40, 44}} {
+		lo, hi, ok := wildLevels(levels[0])
+		assert.True(t, ok)
+		assert.Equal(t, levels[1:], []int{lo, hi}, World[levels[0]].Name)
+	}
+	assert.True(t, World[12].Tile(24, 11) == Door, "the St. Augustine fort is entered from town")
+	assert.True(t, World[26].Tile(16, 7) == Door, "the Poison Gym lies inside the fort")
+	assert.True(t, World[13].Tile(25, 9) == Door, "the Tahoe lodge is entered from town")
+	assert.True(t, World[27].Tile(16, 7) == Door, "the Ice Gym lies inside the lodge")
 }
 
 func TestDirectionsFollowLinks(t *testing.T) {

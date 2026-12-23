@@ -47,6 +47,7 @@ func TestSplitPlayerStateKeepsEverySave(t *testing.T) {
 	got, err := db.Load(8)
 	require.NoError(t, err)
 	assert.Equal(t, want, got)
+	assert.Equal(t, [7]bool{true, false, true}, got.Badges, "legacy badge indexes remain Water, Grass, Fire")
 	assert.EqualValues(t, 1|1<<1|1<<2|1<<6, got.Caught, "the collection is filled in from the party and storage")
 	assert.Equal(t, []int{4}, ids(got.Party[1].Pending))
 

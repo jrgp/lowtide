@@ -37,11 +37,12 @@ const (
 	EarthCracked
 	StoneTan
 	DirtBrown
+	Snow
 )
 
 // Lower terrains are painted first; higher ones overlap their edges.
 var rank = [...]int{Water: 0, WaterGreen: 1, Sand: 2, EarthCracked: 3, DirtTan: 4, DirtBrown: 5, StoneTan: 6,
-	GrassDead: 7, GrassLight: 8, Grass: 9, GrassDark: 10}
+	GrassDead: 7, GrassLight: 8, Snow: 8, Grass: 9, GrassDark: 10}
 
 // Props in props.png, matching tools/assetgen/lpc.py.
 const (
@@ -133,6 +134,12 @@ var themes = []theme{
 	{lawn: DirtTan, alt: GrassDead, brush: GrassDead, path: EarthCracked, sand: Sand, water: Water, stone: EarthCracked,
 		trees: []int{Saguaro, Saguaro2, Cactus, PricklyPear}, edge: []int{RockBig, Boulder2, Saguaro, RockPile}, rocks: []int{Boulder, Boulder2, RockPile, RockRound}, short: []int{PricklyPear, Boulder2},
 		flowers: []int{4, 2}},
+	{lawn: GrassLight, alt: Grass, brush: GrassDark, path: DirtTan, sand: Sand, water: Water, stone: StoneTan,
+		trees: []int{Cypress, TreeTall, TreeRound}, edge: []int{Cypress, TreeTall, Bush, TreeOak}, rocks: []int{BoulderGray}, short: []int{Bush, BushSmall},
+		flowers: []int{4, 1, 6, 9}},
+	{lawn: Snow, alt: Snow, brush: Snow, path: StoneTan, sand: Snow, water: Water, stone: StoneTan,
+		trees: []int{Conifer, ConiferSlim, Conifer}, edge: []int{Conifer, RockBig, ConiferSlim, BoulderGray}, rocks: []int{BoulderGray, RockPileGray, RockRound}, short: []int{BoulderGray, RockPileGray},
+		flowers: []int{4, 9}},
 }
 
 // hash gives stable per-tile variation, so decorations never move between loads.
@@ -444,6 +451,11 @@ func (s *Scene) interior(id int, m game.Map) {
 				s.Ground = append(s.Ground, piece(GroundSheet, gWall+k, px, py))
 			case t == game.Edge:
 				s.Ground = append(s.Ground, piece(GroundSheet, gTrim+wallTop(room, x, y), px, py))
+			case id == 26 && (t == game.Lawn || t == game.Flower):
+				s.Ground = append(s.Ground, piece(TerrainSheet, Grass, px, py))
+				if t == game.Flower {
+					s.Ground = append(s.Ground, decal(6, px, py))
+				}
 			default:
 				s.Ground = append(s.Ground, piece(GroundSheet, gFloor+k, px, py))
 			}

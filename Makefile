@@ -4,7 +4,7 @@ ADDR ?= 127.0.0.1:8080
 DB ?= lowtide.db
 FLAGS ?=
 DIST := internal/web/dist
-CLIENT := $(shell find cmd/client internal/client internal/game internal/protocol -name '*.go' 2>/dev/null)
+CLIENT := $(shell find cmd/client internal/client internal/game internal/protocol internal/scenery -name '*.go' 2>/dev/null)
 SERVER := $(shell find cmd/server internal -name '*.go' -o -name '*.html' 2>/dev/null)
 # Fonts for the sign-in page, which is shown before the game client loads.
 LOGIN_FONTS := $(addprefix $(DIST)/fonts/,Galmuri11.ttf Galmuri11-Bold.ttf Silkscreen-Regular.ttf)

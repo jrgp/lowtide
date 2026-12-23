@@ -668,16 +668,19 @@ func (c *client) guideMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle,
 	bodyFont.paragraph(dst, box(r.Min.X, y, r.Dx(), 2*bodyFont.line()), "Arrows/WASD move. E talks. Tab selects. Enter confirms or skips.", mist, 1000)
 	y += 2*bodyFont.line() + 4
 	titleFont.draw(dst, r.Min.X, y, "Badges", gold)
-	w := (r.Dx() - 50) / 3
-	for j, name := range []string{"Water", "Grass", "Fire"} {
-		x, tint := r.Min.X+50+j*w, mist
-		mark := box(x, y+4, 8, 8)
+	w := (r.Dx() - 48) / 4
+	badgeElements := [...]game.Element{game.Water, game.Grass, game.Fire, game.Electric, game.Ground, game.Poison, game.Ice}
+	for j, name := range game.BadgeNames {
+		x, row := r.Min.X+48+(j%4)*w, j/4
+		baseline := y + row*smallFont.line()
+		tint := mist
+		mark := box(x, baseline+1, 7, 7)
 		rect(dst, mark, ink)
 		if p.Badges[j] {
 			tint = leaf
-			rect(dst, mark.Inset(1), elemental(game.Element(j+1)%3))
+			rect(dst, mark.Inset(1), elemental(badgeElements[j]))
 		}
-		smallFont.draw(dst, x+11, y+titleFont.ascent-smallFont.ascent, name, tint)
+		smallFont.draw(dst, x+9, baseline, name, tint)
 	}
 	y += titleFont.line() + 6
 	titleFont.draw(dst, r.Min.X, y, "Nearby riders", gold)

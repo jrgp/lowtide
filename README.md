@@ -8,13 +8,13 @@ nothing to install.
 
 You see other players walking the same towns and routes in real time, and you can check
 their trainer profiles or challenge them to a friendly duel. There's a full single-player
-adventure alongside them: wild monsters to catch, a trainer waiting on each route, and
-three gyms whose leaders guard their badges.
+adventure alongside them: wild monsters to catch, trainers to challenge, and seven gyms
+whose leaders guard their badges.
 
 The world is an invented stretch of coast that borrows from California and Florida: beach
-towns, dune routes, sawgrass wetlands and a dry climb up into red-rock country. You pick a
-partner monster in Del Mar, catch and train a team on the road, and work your way through
-the gyms.
+towns, dune routes, sawgrass wetlands, red-rock foothills, a historic stone fort and an
+alpine lake. You pick a partner monster in Del Mar, catch and train a team on the road, and
+work your way through the gyms.
 
 It plays like a late-90s handheld RPG: a top-down tile world, turn-based battles,
 and a handful of menus. It's built for a phone held upright, and it also plays with a
@@ -52,9 +52,12 @@ climb north from each of them, up **Red Grade** to **Mesa Vista**, through the h
 **Sierra Vista** and through the swamp to **St. Augustine**. **Alpine Pass** climbs on to
 **Tahoe**. Paths loop back on each other, and a few quiet corners are off the main road.
 Towns have a nurse who heals your party for free and a shop that sells snares and tonics.
-Key Largo, Palmetto and Mesa Vista each have a gym: Water, Grass and Fire. The routes between
-towns have tall grass where wild monsters live, and some have a trainer who'll battle you
-again after a short rest. Monsters get stronger as you head farther from Del Mar.
+Key Largo, Palmetto and Mesa Vista keep their Water, Grass and Fire gyms. Carmel's electric
+gym sits among its cypress-lined beach cottages; Sierra Vista's Ground Gym faces the
+quarries; St. Augustine's Poison Gym is inside the Castillo-inspired stone fort; and the
+Ice Gym occupies Tahoe's ski lodge. The routes between towns have tall grass where wild
+monsters live, and trainers offer practice matches. Opponents grow stronger farther from
+Del Mar, but the roads are open to explore from the start.
 
 The **Pocket Atlas** has two views. The regional map shows the places you've visited and the
 badges you've earned, with facilities and recommended levels for each stop. The local map

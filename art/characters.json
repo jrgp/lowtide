@@ -828,6 +828,52 @@
      "color": "red"
     }
    ]
+  },
+  {
+   "name": "Carmel Gym Leader",
+   "layers": [
+    {"file": "body/bodies/female/walk.png", "z": 10, "material": "body", "color": "light"},
+    {"file": "feet/shoes/basic/thin/walk.png", "z": 15, "material": "cloth", "color": "tan"},
+    {"file": "legs/shorts/shorts/thin/walk.png", "z": 20, "material": "cloth", "color": "navy"},
+    {"file": "torso/clothes/shortsleeve/tshirt/female/walk.png", "z": 35, "material": "cloth", "color": "yellow"},
+    {"file": "head/heads/human/female/walk.png", "z": 100, "material": "body", "color": "light", "eyes": "green"},
+    {"file": "hair/bob/adult/walk.png", "z": 120, "material": "hair", "color": "red"}
+   ]
+  },
+  {
+   "name": "Sierra Vista Gym Leader",
+   "layers": [
+    {"file": "body/bodies/male/walk.png", "z": 10, "material": "body", "color": "brown"},
+    {"file": "feet/shoes/basic/male/walk.png", "z": 15, "material": "cloth", "color": "brown"},
+    {"file": "legs/pants/male/walk.png", "z": 20, "material": "cloth", "color": "tan"},
+    {"file": "torso/clothes/longsleeve/longsleeve2_buttoned/male/walk.png", "z": 35, "material": "cloth", "color": "orange"},
+    {"file": "head/heads/human/male/walk.png", "z": 100, "material": "body", "color": "brown", "eyes": "brown"},
+    {"file": "hair/parted/adult/walk.png", "z": 120, "material": "hair", "color": "dark_brown"},
+    {"file": "hat/cloth/bandana/adult/walk.png", "z": 121, "material": "cloth", "color": "red"}
+   ]
+  },
+  {
+   "name": "St. Augustine Gym Leader",
+   "layers": [
+    {"file": "body/bodies/female/walk.png", "z": 10, "material": "body", "color": "olive"},
+    {"file": "feet/shoes/basic/thin/walk.png", "z": 15, "material": "cloth", "color": "black"},
+    {"file": "legs/pants/thin/walk.png", "z": 20, "material": "cloth", "color": "purple"},
+    {"file": "torso/clothes/longsleeve/longsleeve2/female/walk.png", "z": 35, "material": "cloth", "color": "green"},
+    {"file": "head/heads/human/female/walk.png", "z": 100, "material": "body", "color": "olive", "eyes": "brown"},
+    {"file": "facial/glasses/glasses/adult/walk/brown.png", "z": 115},
+    {"file": "hair/braid/adult/fg/walk.png", "z": 120, "material": "hair", "color": "black"}
+   ]
+  },
+  {
+   "name": "Tahoe Gym Leader",
+   "layers": [
+    {"file": "body/bodies/male/walk.png", "z": 10, "material": "body", "color": "light"},
+    {"file": "feet/shoes/basic/male/walk.png", "z": 15, "material": "cloth", "color": "black"},
+    {"file": "legs/pants/male/walk.png", "z": 20, "material": "cloth", "color": "blue"},
+    {"file": "torso/clothes/longsleeve/longsleeve2_buttoned/male/walk.png", "z": 35, "material": "cloth", "color": "white"},
+    {"file": "head/heads/human/male/walk.png", "z": 100, "material": "body", "color": "light", "eyes": "blue"},
+    {"file": "hair/plain/adult/walk.png", "z": 120, "material": "hair", "color": "black"}
+   ]
   }
  ]
 }
