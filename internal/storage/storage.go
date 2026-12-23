@@ -12,7 +12,11 @@ import (
 	"lowtide/internal/game"
 )
 
-type DB struct{ sql *sqlx.DB }
+type DB struct {
+	sql *sqlx.DB
+	// The player queries, prepared once when the database opens; see statements.
+	stmts statements
+}
 
 func Open(path string) (*DB, error) {
 	db, err := sqlx.Open("sqlite", path)
@@ -23,7 +27,11 @@ func Open(path string) (*DB, error) {
 	if err = setup(db); err != nil {
 		return nil, errors.Join(err, db.Close())
 	}
-	return &DB{db}, nil
+	stmts, err := prepare(db)
+	if err != nil {
+		return nil, errors.Join(err, db.Close())
+	}
+	return &DB{sql: db, stmts: stmts}, nil
 }
 
 type migration func(*sqlx.Tx) error
@@ -143,7 +151,7 @@ type Identity struct{ ID, Name, DisplayName string }
 // A returning account keeps its player and progress; only its Discord name is refreshed.
 func (db *DB) Login(who Identity, tokenHash []byte, expires time.Time) (int64, error) {
 	var id int64
-	return id, db.transact(func(tx *sqlx.Tx) error {
+	return id, db.transact(func(tx txn) error {
 		err := tx.Get(&id, `INSERT INTO players(discord_id, discord_name, name) VALUES (?,?,?)
 			ON CONFLICT(discord_id) DO NOTHING RETURNING id`, who.ID, who.Name, who.DisplayName)
 		switch {
@@ -255,4 +263,4 @@ func (db *DB) Link(playerID int64, discordID string) error {
 	return tx.Commit()
 }
 
-func (db *DB) Close() error { return db.sql.Close() }
+func (db *DB) Close() error { return errors.Join(db.stmts.close(), db.sql.Close()) }

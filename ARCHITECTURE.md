@@ -280,9 +280,10 @@ stays in the game definitions; tables store their IDs.
 
 | Table | Key | Holds | Why it is separate |
 |---|---|---|---|
-| `players` | `id` | Discord ID (unique) and name, in-game name, look, money, next monster ID, action turn, respawn point and facing, earlier duel totals, the battle in progress, `unseen_duel_id` | One row per rider |
+| `players` | `id` | Discord ID (unique) and name, in-game name, look, money, next monster ID, action turn, respawn point and facing, earlier duel totals, `unseen_duel_id`, and the battle in progress as `battle_*` columns (title, wild, trainer, badge, prize, active monster, current opponent, log) | One row per rider. `battle_title` is null outside battles. |
 | `player_positions` | `player_id` (rowid) | Map, x, y, facing | Walking changes it constantly. Small rowid-keyed rows are batched and don't rewrite the wider `players` row. |
-| `player_monsters` | `(player_id, id)` | Species, level, XP, HP, battle stages and condition; `party_slot` or `storage_slot` | One-to-many. Exactly one slot is set; partial unique indexes keep slots unique. |
+| `player_monsters` | `(player_id, id)` | Species, level, XP, HP, battle stages and condition; `party_slot` or `storage_slot`; `battle_hit_order` | One-to-many. Exactly one slot is set; partial unique indexes keep slots unique. `battle_hit_order` marks party monsters that damaged the current opponent, in order, since they share its XP. |
+| `battle_foes` | `(player_id, slot)` | The battle's opponents in send-out order: species, level, HP, PP of move slots 0–3 (`pp_0`–`pp_3`), battle stages and condition | One-to-many, and changed every turn. Opponents' moves follow from species and level, so only their PP is stored; saving refuses an opponent whose moves differ. |
 | `monster_moves` | `(player_id, monster_id, move)` | `slot` 0–3 and PP; a null slot means the move waits in Learn moves | Up to four moves plus waiting lessons per monster. A partial unique index keeps slots unique. Its foreign key is deferred so a monster row can be replaced within a save. |
 | `player_inventory` | `(player_id, item)` | Quantity (above 0) | Items held |
 | `player_badges` | `(player_id, badge)` | Earned badges | |
@@ -294,9 +295,14 @@ stays in the game definitions; tables store their IDs.
 | `duel_sides` | `(player_id, duel_id)` | `opponent_id`, `result` (1 win, 0 draw, −1 loss), `defeated`, `xp`, `team` | Each rider's view of a duel |
 
 Child tables are `WITHOUT ROWID`, clustered by player, so loading a rider reads a few
-contiguous ranges. JSON stays in two places only: `duel_sides.team`, an immutable snapshot,
-and `players.battle`, the wild or trainer battle in progress. That one is replaced whole
-every turn, deleted when the battle ends and never queried.
+contiguous ranges. The only JSON is `duel_sides.team`, an immutable snapshot.
+
+The battle in progress is ordinary columns and rows too. Its scalars sit on `players`
+because every action already updates that row (`turn`), so they cost no extra write; its
+log is the latest turn's messages, newline-separated, kept only for display. A battle
+turn updates the `players` row, the active monster's row, one `monster_moves` row and the
+current opponent's `battle_foes` row. Wild battles have no trainer (`battle_trainer` is
+null); checks keep the battle columns consistent.
 
 ### Saving
 
@@ -312,6 +318,12 @@ so SQLite doesn't rewrite those indexes.
 - `Update(saved, p)` diffs against a copy instead. The server keeps each online rider's
   last saved state and uses it for every action, so ordinary saves read nothing.
 - `SavePositions` writes the positions of many riders in one transaction.
+
+`statements.go` prepares the player queries once when the database opens. The database
+has a single connection, so every transaction reuses them through `tx.Stmtx` and
+`tx.NamedStmt` instead of parsing SQL again, which was most of the cost of a save. They
+are prepared up front because a transaction holds the only connection. Migrations run
+before that and prepare their queries as they go.
 
 When saves happen:
 
@@ -339,7 +351,7 @@ foreign_key_check` must pass before it commits. Released migrations are never ed
 | 2 | Discord accounts: rebuild `players` with `discord_id`, add `sessions` |
 | 3 | `duel_results` |
 | 4 | `duels` and `duel_sides`, index `duel_sides_rival(player_id, opponent_id, duel_id)`; drops `duel_results` |
-| 5 | Player tables (`migrate.go`): every JSON save is decoded and written through the same code as a normal save, then the `state` column is gone |
+| 5 | Player tables (`migrate.go`): every JSON save, including any battle in progress, is decoded and written through the same code as a normal save, then the `state` column is gone |
 
 Version 5 keeps every player ID, so sessions and duel records stay valid. It fills in what
 old saves lacked: the current district as visited and party and storage species as caught.
@@ -707,7 +719,9 @@ keep the manifests complete.
 - SQLite WAL reopen, migrations and atomic duel results.
 - Player tables: migrating every kind of JSON save, writing only changed rows, trading
   party slots, releasing monsters with their moves, batched positions, `import`, and
-  foreign keys after migrating.
+  foreign keys after migrating. Battles: the rows each turn writes, a full trainer battle
+  of real turns reloaded after every turn, and refusing opponents or hitters that can't be
+  stored.
 - Duel records: exactly-once saving, statistics, streaks, draws, head-to-head from both
   sides, snapshots after monsters change, renames, rival ordering, paging, filters,
   participant-only details and migration of old counters.
@@ -821,9 +835,9 @@ and they don't represent production capacity.
 | 64 riders on one map, about 21 moving each tick (`BenchmarkReplicate64Moving`) | 0.49–0.59 ms per replication pass; 20.6 KB sent per tick; about 322 bytes per client update |
 | 12 authenticated WebSocket clients, 8 steps each, same map | All 96 steps accepted; 32.4 KB of game messages received in total |
 | Held movement, 0–200 ms simulated RTT and ±35 ms jitter (`movement_smoke.py`) | Every unobstructed step accepted; authoritative step gap p95 160–188 ms at fixed latency |
-| Saving 64 walking riders (26 monsters each), JSON saves → player tables | 2.2 ms and 264 KB of WAL → 0.74 ms and 4 KB per flush |
-| One battle turn (HP, PP and turn), JSON saves → player tables | 34 µs and 4 KB of WAL → 160 µs and 12 KB (three rows on three pages) |
-| Loading a rider on connect, JSON saves → player tables | 61 µs → 380 µs (nine indexed reads) |
+| Saving 64 walking riders (26 monsters each), JSON saves → player tables | 2.2 ms and 264 KB of WAL → 0.16 ms and 4 KB per flush |
+| One trainer battle turn (both monsters' HP, PP, log and turn), JSON saves → player tables | 37 µs and 4 KB of WAL → 113 µs and 16 KB (four rows on four pages) |
+| Loading a rider in a battle on connect, JSON saves → player tables | 70 µs → 240 µs (ten indexed reads) |
 
 Design choices that keep it light:
 

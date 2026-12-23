@@ -20,7 +20,8 @@ const legacySave = `{"Name":"Mara","Appearance":3,"Pos":{"Map":2,"X":5,"Y":6},"D
 	"NextID":4,"Money":321,"Bag":[2,0,5],"Badges":[true,false,true],"Visits":5,"Seen":72,"Caught":64,
 	"Duels":{"Wins":1,"Losses":2,"Completed":3},"Respawn":{"Map":2,"X":7,"Y":11},"RespawnDir":3,
 	"ReadyAt":[[0,0],[0,1999999999]],"Turn":17,
-	"Battle":{"Wild":true,"Title":"Wild Pogo","Foes":[{"ID":0,"Species":9,"Level":3,"HP":4,"PP":[25,0,0,0]}],"Log":["Wild Pogo appeared!"]},
+	"Battle":{"Wild":true,"Title":"Wild Pogo","Trainer":-1,"Foes":[{"ID":0,"Species":9,"Level":3,"HP":4,"PP":[25,0,0,0],"Combat":{"Speed":-1,"Condition":1}}],
+		"Log":["Pogo used Kick.",""],"Hitters":[3,1]},
 	"DuelResult":{"Text":"Reconnect time expired."}}`
 
 func TestSplitPlayerStateKeepsEverySave(t *testing.T) {
@@ -38,8 +39,10 @@ func TestSplitPlayerStateKeepsEverySave(t *testing.T) {
 	require.NoError(t, err)
 	want.ID, want.UnseenDuel = 8, 41
 	// The first monster's moves came from its species; they're now recorded.
-	for i, id := range want.Party[0].Moves() {
-		want.Party[0].Learned[i] = id + 1
+	for _, m := range []*game.Monster{&want.Party[0], &want.Battle.Foes[0]} {
+		for i, id := range m.Moves() {
+			m.Learned[i] = id + 1
+		}
 	}
 	got, err := db.Load(8)
 	require.NoError(t, err)
@@ -110,6 +113,51 @@ func TestSaveWritesOnlyChangedRows(t *testing.T) {
 	step("a battle turn", 3, func() { p.Party[0].HP--; p.Party[0].PP[0]--; p.Turn++ })
 	step("buying adds one inventory row", 1, func() { p.Bag[1] = 1 })
 	step("earning money updates the player row", 1, func() { p.Money++ })
+
+	// A battle's scalars share the players row that every action already updates.
+	foe := func(species, level int) game.Monster {
+		m := game.Monster{Species: species, Level: level}
+		for i, id := range m.Moves() {
+			m.Learned[i] = id + 1
+		}
+		m.Heal()
+		return m
+	}
+	step("starting a battle adds its opponents", 3, func() {
+		p.Battle = &game.Battle{Title: "Trainer Dale", Trainer: 1, Prize: 65, Foes: []game.Monster{foe(9, 4), foe(13, 5)},
+			Log: []string{"Trainer Dale challenges you!"}}
+		p.Turn++
+	})
+	step("a battle turn updates the player, both monsters and one move", 4, func() {
+		b := p.Battle
+		b.Foes[0].HP -= 3
+		b.Foes[0].Combat.Speed = -1
+		p.Party[0].HP--
+		p.Party[0].PP[0]--
+		b.Hitters = []int{p.Party[0].ID}
+		b.Log = []string{"Smog used Ember.", ""}
+		p.Turn++
+	})
+	step("a second hitter updates its monster row", 2, func() {
+		p.Battle.Active = 1
+		p.Battle.Hitters = append(p.Battle.Hitters, p.Party[1].ID)
+		p.Turn++
+	})
+	step("the next opponent clears the hitters", 4, func() {
+		b := p.Battle
+		b.Foes[0].HP, b.Enemy, b.Hitters = 0, 1, nil
+		p.Turn++
+	})
+	step("ending the battle removes its opponents", 3, func() { p.Battle = nil; p.Turn++ })
+
+	invalid := p.Clone()
+	invalid.Battle = &game.Battle{Title: "Wild Pogo", Wild: true, Foes: []game.Monster{foe(9, 3)}}
+	invalid.Battle.Foes[0].Learned[0] = 40
+	assert.ErrorContains(t, db.Save(invalid), "opposing monster", "an opponent's moves must follow from its species")
+	invalid.Battle = &game.Battle{Title: "Duel", Duel: true}
+	assert.Error(t, db.Save(invalid), "duels are never saved as battles")
+	invalid.Battle = &game.Battle{Title: "Wild Pogo", Wild: true, Foes: []game.Monster{foe(9, 3)}, Hitters: []int{77}}
+	assert.ErrorContains(t, db.Save(invalid), "hitter")
 	step("reordering the party moves monsters between unique slots", 4, func() { p.Party[0], p.Party[2] = p.Party[2], p.Party[0] })
 	step("storing a monster moves it", 2, func() { p.Storage, p.Party = p.Party[2:], p.Party[:2] })
 	step("releasing a monster deletes its moves", 1+len(p.Storage[0].Moves()), func() { p.Storage = nil })
@@ -128,6 +176,42 @@ func TestSaveWritesOnlyChangedRows(t *testing.T) {
 	gone.ID, gone.Money = 99, 1
 	assert.ErrorIs(t, db.Update(game.Player{ID: 99}, gone), sql.ErrNoRows)
 	assert.Error(t, db.Update(p, gone), "the kept copy must be the same player's")
+}
+
+func TestRealBattleTurnsRoundTrip(t *testing.T) {
+	db, err := Open(filepath.Join(t.TempDir(), "world.db"))
+	require.NoError(t, err)
+	defer db.Close()
+	id := login(t, db, Identity{ID: "1", Name: "ana", DisplayName: "Ana"})
+	save := `{"Name":"Ana","Party":[{"ID":1,"Species":0,"Level":30,"HP":110,"PP":[25,20,15,10],"Learned":[1,2,3,4]},
+		{"ID":2,"Species":2,"Level":30,"HP":110,"PP":[25,20,0,0],"Learned":[1,3,0,0]}],"NextID":3,"Bag":[5,0,3],"Turn":1,
+		"Battle":{"Title":"Trainer Dale","Trainer":1,"Prize":65,"Log":["Trainer Dale challenges you!"],
+			"Foes":[{"Species":9,"Level":12,"HP":60,"PP":[25,20,0,0]},{"Species":13,"Level":14,"HP":70,"PP":[25,20,0,0]}]}}`
+	require.NoError(t, db.Import(id, []byte(save)))
+	p, err := db.Load(id)
+	require.NoError(t, err)
+	saved := p.Clone()
+	now := time.Now()
+	for turn := 0; p.Battle != nil && turn < 60; turn++ {
+		op, arg := game.ActAttack, 0
+		if turn == 1 {
+			op, arg = game.ActSwitch, 2 // A second monster joins in, so the opponent's XP is shared.
+		}
+		if p.Party[p.Battle.Active].HP == 0 {
+			op, arg = game.ActSwitch, p.Party[1-p.Battle.Active].ID
+		}
+		_, err := p.Act(op, arg, p.Turn, now)
+		require.NoError(t, err)
+		require.NoError(t, db.Update(saved, p))
+		saved = p.Clone()
+		loaded, err := db.Load(id)
+		require.NoError(t, err)
+		require.Equal(t, p, loaded, "turn %d", turn)
+	}
+	assert.Nil(t, p.Battle, "the battle finished")
+	var foes int
+	require.NoError(t, db.sql.Get(&foes, "SELECT COUNT(*) FROM battle_foes"))
+	assert.Zero(t, foes)
 }
 
 func TestImportReplacesASave(t *testing.T) {

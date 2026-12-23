@@ -6,8 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"math/bits"
-
-	"github.com/jmoiron/sqlx"
+	"slices"
+	"strings"
 
 	"lowtide/internal/game"
 )
@@ -29,7 +29,14 @@ type (
 		EarlierWins      int            `db:"earlier_duel_wins"`
 		EarlierLosses    int            `db:"earlier_duel_losses"`
 		EarlierCompleted int            `db:"earlier_duel_completed"`
-		Battle           sql.NullString `db:"battle"`
+		BattleTitle      sql.NullString `db:"battle_title"`
+		BattleWild       bool           `db:"battle_wild"`
+		BattleTrainer    sql.NullInt64  `db:"battle_trainer"`
+		BattleBadge      int            `db:"battle_badge"`
+		BattlePrize      int            `db:"battle_prize"`
+		BattleActive     int            `db:"battle_active"`
+		BattleEnemy      int            `db:"battle_enemy"`
+		BattleLog        sql.NullString `db:"battle_log"`
 		UnseenDuel       sql.NullInt64  `db:"unseen_duel_id"`
 	}
 	positionRow struct {
@@ -54,6 +61,24 @@ type (
 		AimStage     int           `db:"aim_stage"`
 		Condition    int           `db:"condition"`
 		Actions      int           `db:"actions"`
+		HitOrder     sql.NullInt64 `db:"battle_hit_order"`
+	}
+	foeRow struct {
+		PlayerID     int64 `db:"player_id"`
+		Slot         int   `db:"slot"`
+		Species      int   `db:"species"`
+		Level        int   `db:"level"`
+		HP           int   `db:"hp"`
+		PP0          int   `db:"pp_0"`
+		PP1          int   `db:"pp_1"`
+		PP2          int   `db:"pp_2"`
+		PP3          int   `db:"pp_3"`
+		AttackStage  int   `db:"attack_stage"`
+		DefenseStage int   `db:"defense_stage"`
+		SpeedStage   int   `db:"speed_stage"`
+		AimStage     int   `db:"aim_stage"`
+		Condition    int   `db:"condition"`
+		Actions      int   `db:"actions"`
 	}
 	moveRow struct {
 		PlayerID  int64         `db:"player_id"`
@@ -102,14 +127,25 @@ var (
 	monsters = table[monsterRow]{
 		load: `SELECT * FROM player_monsters WHERE player_id=? ORDER BY party_slot IS NULL, party_slot, storage_slot`,
 		insert: `INSERT INTO player_monsters(player_id, id, species, level, xp, hp, party_slot, storage_slot,
-			attack_stage, defense_stage, speed_stage, aim_stage, condition, actions) VALUES (:player_id, :id, :species, :level, :xp, :hp, :party_slot, :storage_slot,
-			:attack_stage, :defense_stage, :speed_stage, :aim_stage, :condition, :actions)`,
+			attack_stage, defense_stage, speed_stage, aim_stage, condition, actions, battle_hit_order) VALUES (:player_id, :id, :species, :level, :xp, :hp, :party_slot, :storage_slot,
+			:attack_stage, :defense_stage, :speed_stage, :aim_stage, :condition, :actions, :battle_hit_order)`,
 		update: `UPDATE player_monsters SET species=:species, level=:level, xp=:xp, hp=:hp, attack_stage=:attack_stage,
-			defense_stage=:defense_stage, speed_stage=:speed_stage, aim_stage=:aim_stage, condition=:condition, actions=:actions
-			WHERE player_id=:player_id AND id=:id`,
+			defense_stage=:defense_stage, speed_stage=:speed_stage, aim_stage=:aim_stage, condition=:condition, actions=:actions,
+			battle_hit_order=:battle_hit_order WHERE player_id=:player_id AND id=:id`,
 		delete: `DELETE FROM player_monsters WHERE player_id=:player_id AND id=:id`,
 		key:    func(r monsterRow) any { return r.ID },
 		place:  func(r monsterRow) any { return [2]sql.NullInt64{r.PartySlot, r.StorageSlot} },
+	}
+	foes = table[foeRow]{
+		load: `SELECT * FROM battle_foes WHERE player_id=? ORDER BY slot`,
+		insert: `INSERT INTO battle_foes(player_id, slot, species, level, hp, pp_0, pp_1, pp_2, pp_3, attack_stage, defense_stage,
+			speed_stage, aim_stage, condition, actions) VALUES (:player_id, :slot, :species, :level, :hp, :pp_0, :pp_1, :pp_2, :pp_3,
+			:attack_stage, :defense_stage, :speed_stage, :aim_stage, :condition, :actions)`,
+		update: `UPDATE battle_foes SET species=:species, level=:level, hp=:hp, pp_0=:pp_0, pp_1=:pp_1, pp_2=:pp_2, pp_3=:pp_3,
+			attack_stage=:attack_stage, defense_stage=:defense_stage, speed_stage=:speed_stage, aim_stage=:aim_stage,
+			condition=:condition, actions=:actions WHERE player_id=:player_id AND slot=:slot`,
+		delete: `DELETE FROM battle_foes WHERE player_id=:player_id AND slot=:slot`,
+		key:    func(r foeRow) any { return r.Slot },
 	}
 	moves = table[moveRow]{
 		load:   `SELECT * FROM monster_moves WHERE player_id=? ORDER BY monster_id, slot IS NULL, slot, move`,
@@ -154,18 +190,23 @@ var (
 	}
 )
 
-func (t table[R]) read(tx *sqlx.Tx, id int64) ([]R, error) {
-	var rows []R
-	return rows, tx.Select(&rows, t.load, id)
+// queries lists the table's reads and writes, for preparing.
+func (t table[R]) queries() (reads, writes []string) {
+	return []string{t.load}, []string{t.insert, t.update, t.delete}
 }
 
-func (t table[R]) sync(tx *sqlx.Tx, old, new []R) error {
+func (t table[R]) read(tx txn, id int64) ([]R, error) {
+	var rows []R
+	return rows, tx.selectRows(&rows, t.load, id)
+}
+
+func (t table[R]) sync(tx txn, old, new []R) error {
 	next := make(map[any]R, len(new))
 	for _, r := range new {
 		next[t.key(r)] = r
 	}
 	kept := make(map[any]bool, len(old))
-	exec := func(query string, r R) error { _, err := tx.NamedExec(query, r); return err }
+	exec := func(query string, r R) error { _, err := tx.exec(query, r); return err }
 	for _, r := range old {
 		n, ok := next[t.key(r)]
 		var err error
@@ -197,6 +238,7 @@ type record struct {
 	player      playerRow
 	position    positionRow
 	monsters    []monsterRow
+	foes        []foeRow
 	moves       []moveRow
 	inventory   []inventoryRow
 	badges      []badgeRow
@@ -218,12 +260,36 @@ func toRecord(p game.Player) (record, error) {
 		r.player.RespawnX = sql.NullInt64{Int64: int64(p.Respawn.X), Valid: true}
 		r.player.RespawnY = sql.NullInt64{Int64: int64(p.Respawn.Y), Valid: true}
 	}
-	if p.Battle != nil {
-		raw, err := json.Marshal(p.Battle)
-		if err != nil {
-			return r, err
+	hitOrder := map[int]int64{}
+	if b := p.Battle; b != nil {
+		if b.Duel || b.Title == "" {
+			return r, errors.New("only a wild or trainer battle with a title can be saved")
 		}
-		r.player.Battle = sql.NullString{String: string(raw), Valid: true}
+		r.player.BattleTitle = sql.NullString{String: b.Title, Valid: true}
+		r.player.BattleWild, r.player.BattleBadge, r.player.BattlePrize = b.Wild, b.Badge, b.Prize
+		if !b.Wild {
+			// Wild battles have no trainer; the game marks that with -1.
+			r.player.BattleTrainer = sql.NullInt64{Int64: int64(b.Trainer), Valid: true}
+		}
+		r.player.BattleActive, r.player.BattleEnemy = b.Active, b.Enemy
+		if len(b.Log) > 0 {
+			r.player.BattleLog = sql.NullString{String: strings.Join(b.Log, "\n"), Valid: true}
+		}
+		for i, id := range b.Hitters {
+			if find(p.Party, id) < 0 {
+				return r, fmt.Errorf("battle hitter %d is not in the party", id)
+			}
+			hitOrder[id] = int64(i + 1)
+		}
+		for i, m := range b.Foes {
+			// Opponents are built from species and level, so their moves need no rows.
+			if m.ID != 0 || m.XP != 0 || m.Pending != 0 || !slices.Equal(m.Moves(), foeMoves(m)) {
+				return r, fmt.Errorf("opposing monster %d isn't a plain level %d %d", i, m.Level, m.Species)
+			}
+			r.foes = append(r.foes, foeRow{PlayerID: id, Slot: i, Species: m.Species, Level: m.Level, HP: m.HP,
+				PP0: m.PP[0], PP1: m.PP[1], PP2: m.PP[2], PP3: m.PP[3], AttackStage: m.Combat.Attack, DefenseStage: m.Combat.Defense,
+				SpeedStage: m.Combat.Speed, AimStage: m.Combat.Aim, Condition: int(m.Combat.Condition), Actions: m.Combat.Actions})
+		}
 	}
 	for place, list := range [][]game.Monster{p.Party, p.Storage} {
 		for i, m := range list {
@@ -233,6 +299,9 @@ func toRecord(p game.Player) (record, error) {
 				Condition: int(m.Combat.Condition), Actions: m.Combat.Actions}
 			if place == 0 {
 				row.PartySlot = slot
+				if n, ok := hitOrder[m.ID]; ok {
+					row.HitOrder = sql.NullInt64{Int64: n, Valid: true}
+				}
 			} else {
 				row.StorageSlot = slot
 			}
@@ -281,6 +350,16 @@ func toRecord(p game.Player) (record, error) {
 	return r, nil
 }
 
+// foeMoves is the moves of a fresh monster of m's species and level.
+func foeMoves(m game.Monster) []int {
+	return game.Monster{Species: m.Species, Level: m.Level}.Moves()
+}
+
+// find returns the index of the monster with the given ID, or -1.
+func find(list []game.Monster, id int) int {
+	return slices.IndexFunc(list, func(m game.Monster) bool { return m.ID == id })
+}
+
 // ids lists the set bits of a bitset.
 func ids(set uint64) []int {
 	var out []int
@@ -304,16 +383,46 @@ func (r record) toPlayer() (game.Player, error) {
 	if row.RespawnMap.Valid {
 		p.Respawn = &game.Pos{Map: int(row.RespawnMap.Int64), X: int(row.RespawnX.Int64), Y: int(row.RespawnY.Int64)}
 	}
-	if row.Battle.Valid {
-		if err := json.Unmarshal([]byte(row.Battle.String), &p.Battle); err != nil {
-			return p, fmt.Errorf("battle: %w", err)
+	if row.BattleTitle.Valid {
+		b := &game.Battle{Title: row.BattleTitle.String, Wild: row.BattleWild, Trainer: -1, Badge: row.BattleBadge,
+			Prize: row.BattlePrize, Active: row.BattleActive, Enemy: row.BattleEnemy}
+		if row.BattleTrainer.Valid {
+			b.Trainer = int(row.BattleTrainer.Int64)
 		}
+		if row.BattleLog.Valid {
+			b.Log = strings.Split(row.BattleLog.String, "\n")
+		}
+		for i, f := range r.foes {
+			if f.Slot != i {
+				return p, fmt.Errorf("opposing monster in slot %d after %d others", f.Slot, i)
+			}
+			if f.Species < 0 || f.Species >= len(game.Dex) {
+				return p, fmt.Errorf("opposing monster has unknown species %d", f.Species)
+			}
+			m := game.Monster{Species: f.Species, Level: f.Level, HP: f.HP, PP: [4]int{f.PP0, f.PP1, f.PP2, f.PP3}}
+			for slot, move := range foeMoves(m) {
+				m.Learned[slot] = move + 1
+			}
+			m.Combat.Attack, m.Combat.Defense, m.Combat.Speed, m.Combat.Aim = f.AttackStage, f.DefenseStage, f.SpeedStage, f.AimStage
+			m.Combat.Condition, m.Combat.Actions = game.MoveEffect(f.Condition), f.Actions
+			b.Foes = append(b.Foes, m)
+		}
+		if b.Enemy >= len(b.Foes) {
+			return p, fmt.Errorf("battle against opponent %d of %d", b.Enemy, len(b.Foes))
+		}
+		p.Battle = b
+	} else if len(r.foes) > 0 {
+		return p, errors.New("opposing monsters without a battle")
 	}
+	var hitters []monsterRow
 	index := map[int]*game.Monster{}
 	for _, m := range r.monsters {
 		monster := game.Monster{ID: m.ID, Species: m.Species, Level: m.Level, XP: m.XP, HP: m.HP}
 		monster.Combat.Attack, monster.Combat.Defense, monster.Combat.Speed, monster.Combat.Aim = m.AttackStage, m.DefenseStage, m.SpeedStage, m.AimStage
 		monster.Combat.Condition, monster.Combat.Actions = game.MoveEffect(m.Condition), m.Actions
+		if m.HitOrder.Valid {
+			hitters = append(hitters, m)
+		}
 		list, slot := &p.Party, m.PartySlot
 		if !slot.Valid {
 			list, slot = &p.Storage, m.StorageSlot
@@ -328,6 +437,16 @@ func (r record) toPlayer() (game.Player, error) {
 		for i := range list {
 			index[list[i].ID] = &list[i]
 		}
+	}
+	if len(hitters) > 0 && p.Battle == nil {
+		return p, errors.New("battle hitters without a battle")
+	}
+	if p.Battle != nil && p.Battle.Active >= len(p.Party) {
+		return p, fmt.Errorf("battle with party monster %d of %d", p.Battle.Active, len(p.Party))
+	}
+	slices.SortFunc(hitters, func(a, b monsterRow) int { return int(a.HitOrder.Int64 - b.HitOrder.Int64) })
+	for _, m := range hitters {
+		p.Battle.Hitters = append(p.Battle.Hitters, m.ID)
 	}
 	for _, mv := range r.moves {
 		m := index[mv.MonsterID]
@@ -378,20 +497,19 @@ func (r record) toPlayer() (game.Player, error) {
 	return p, nil
 }
 
-func load(tx *sqlx.Tx, id int64) (record, error) {
+func load(tx txn, id int64) (record, error) {
 	var r record
-	if err := tx.Get(&r.player, `SELECT id, name, appearance, money, next_monster_id, turn, respawn_map, respawn_x,
-		respawn_y, respawn_dir, earlier_duel_wins, earlier_duel_losses, earlier_duel_completed, battle, unseen_duel_id
-		FROM players WHERE id=?`, id); err != nil {
+	if err := tx.get(&r.player, loadPlayer, id); err != nil {
 		return r, err
 	}
 	// Every player has a position; a missing one is left zero, as a fresh save would have.
-	err := tx.Get(&r.position, `SELECT * FROM player_positions WHERE player_id=?`, id)
+	err := tx.get(&r.position, loadPosition, id)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return r, err
 	}
 	for _, read := range []func() error{
 		func() (err error) { r.monsters, err = monsters.read(tx, id); return },
+		func() (err error) { r.foes, err = foes.read(tx, id); return },
 		func() (err error) { r.moves, err = moves.read(tx, id); return },
 		func() (err error) { r.inventory, err = inventory.read(tx, id); return },
 		func() (err error) { r.badges, err = badges.read(tx, id); return },
@@ -406,13 +524,25 @@ func load(tx *sqlx.Tx, id int64) (record, error) {
 	return r, nil
 }
 
+const (
+	loadPlayer = `SELECT id, name, appearance, money, next_monster_id, turn, respawn_map, respawn_x, respawn_y, respawn_dir,
+		earlier_duel_wins, earlier_duel_losses, earlier_duel_completed, battle_title, battle_wild, battle_trainer, battle_badge,
+		battle_prize, battle_active, battle_enemy, battle_log, unseen_duel_id FROM players WHERE id=?`
+	updatePlayer = `UPDATE players SET name=:name, appearance=:appearance, money=:money,
+		next_monster_id=:next_monster_id, turn=:turn, respawn_map=:respawn_map, respawn_x=:respawn_x, respawn_y=:respawn_y,
+		respawn_dir=:respawn_dir, earlier_duel_wins=:earlier_duel_wins, earlier_duel_losses=:earlier_duel_losses,
+		earlier_duel_completed=:earlier_duel_completed, battle_title=:battle_title, battle_wild=:battle_wild,
+		battle_trainer=:battle_trainer, battle_badge=:battle_badge, battle_prize=:battle_prize, battle_active=:battle_active,
+		battle_enemy=:battle_enemy, battle_log=:battle_log, unseen_duel_id=:unseen_duel_id WHERE id=:id`
+	loadPosition   = `SELECT * FROM player_positions WHERE player_id=?`
+	upsertPosition = `INSERT INTO player_positions(player_id, map, x, y, dir) VALUES (:player_id, :map, :x, :y, :dir)
+		ON CONFLICT(player_id) DO UPDATE SET map=excluded.map, x=excluded.x, y=excluded.y, dir=excluded.dir`
+)
+
 // write changes the saved rows from old to new.
-func write(tx *sqlx.Tx, old, new record) error {
+func write(tx txn, old, new record) error {
 	if old.player != new.player {
-		result, err := tx.NamedExec(`UPDATE players SET name=:name, appearance=:appearance, money=:money,
-			next_monster_id=:next_monster_id, turn=:turn, respawn_map=:respawn_map, respawn_x=:respawn_x, respawn_y=:respawn_y,
-			respawn_dir=:respawn_dir, earlier_duel_wins=:earlier_duel_wins, earlier_duel_losses=:earlier_duel_losses,
-			earlier_duel_completed=:earlier_duel_completed, battle=:battle, unseen_duel_id=:unseen_duel_id WHERE id=:id`, new.player)
+		result, err := tx.exec(updatePlayer, new.player)
 		if err != nil {
 			return err
 		}
@@ -428,6 +558,7 @@ func write(tx *sqlx.Tx, old, new record) error {
 	for _, sync := range []func() error{
 		func() error { return moves.sync(tx, old.moves, new.moves) },
 		func() error { return monsters.sync(tx, old.monsters, new.monsters) },
+		func() error { return foes.sync(tx, old.foes, new.foes) },
 		func() error { return inventory.sync(tx, old.inventory, new.inventory) },
 		func() error { return badges.sync(tx, old.badges, new.badges) },
 		func() error { return collection.sync(tx, old.collection, new.collection) },
@@ -441,9 +572,8 @@ func write(tx *sqlx.Tx, old, new record) error {
 	return nil
 }
 
-func savePosition(tx *sqlx.Tx, p positionRow) error {
-	_, err := tx.NamedExec(`INSERT INTO player_positions(player_id, map, x, y, dir) VALUES (:player_id, :map, :x, :y, :dir)
-		ON CONFLICT(player_id) DO UPDATE SET map=excluded.map, x=excluded.x, y=excluded.y, dir=excluded.dir`, p)
+func savePosition(tx txn, p positionRow) error {
+	_, err := tx.exec(upsertPosition, p)
 	return err
 }
 
@@ -454,7 +584,7 @@ func (db *DB) Load(id int64) (game.Player, error) {
 		return game.Player{}, err
 	}
 	defer tx.Rollback()
-	r, err := load(tx, id)
+	r, err := load(txn{tx, db.stmts}, id)
 	if err != nil {
 		return game.Player{}, err
 	}
@@ -468,7 +598,7 @@ func (db *DB) Load(id int64) (game.Player, error) {
 // Save stores a player's state. It reads the saved state first and writes only the rows
 // that differ.
 func (db *DB) Save(p game.Player) error {
-	return db.transact(func(tx *sqlx.Tx) error { return save(tx, p) })
+	return db.transact(func(tx txn) error { return save(tx, p) })
 }
 
 // Update stores a player's state without reading it first: saved must be the state last
@@ -485,10 +615,10 @@ func (db *DB) Update(saved, p game.Player) error {
 	if err != nil {
 		return err
 	}
-	return db.transact(func(tx *sqlx.Tx) error { return write(tx, old, new) })
+	return db.transact(func(tx txn) error { return write(tx, old, new) })
 }
 
-func save(tx *sqlx.Tx, p game.Player) error {
+func save(tx txn, p game.Player) error {
 	old, err := load(tx, p.ID)
 	if err != nil {
 		return err
@@ -503,7 +633,7 @@ func save(tx *sqlx.Tx, p game.Player) error {
 // SavePositions stores where each player stands, in one transaction. Walking changes only
 // the position, so the server batches it rather than saving whole players.
 func (db *DB) SavePositions(players []game.Player) error {
-	return db.transact(func(tx *sqlx.Tx) error {
+	return db.transact(func(tx txn) error {
 		for _, p := range players {
 			if err := savePosition(tx, positionRow{PlayerID: p.ID, Map: p.Pos.Map, X: p.Pos.X, Y: p.Pos.Y, Dir: p.Dir}); err != nil {
 				return err
@@ -513,13 +643,13 @@ func (db *DB) SavePositions(players []game.Player) error {
 	})
 }
 
-func (db *DB) transact(f func(*sqlx.Tx) error) error {
+func (db *DB) transact(f func(txn) error) error {
 	tx, err := db.sql.Beginx()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	if err := f(tx); err != nil {
+	if err := f(txn{tx, db.stmts}); err != nil {
 		return err
 	}
 	return tx.Commit()

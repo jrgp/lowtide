@@ -7,11 +7,11 @@ import (
 	"github.com/jmoiron/sqlx"
 )
 
-// playerSchema stores player state relationally. Scalars live on players; a separate table
-// holds each one-to-many relationship. player_positions is the one one-to-one table: walking
+// playerSchema stores player state relationally. Scalars live on players, including those of
+// the battle in progress; a separate table holds each one-to-many relationship, including
+// the battle's opposing monsters. player_positions is the one one-to-one table: walking
 // updates it constantly, and its small rowid-keyed rows batch well and keep those writes
-// from rewriting the wider players row. The in-progress battle stays a JSON document on
-// players: it is short-lived, replaced whole each turn and never queried.
+// from rewriting the wider players row.
 const playerSchema = `
 CREATE TABLE players (
 	id INTEGER PRIMARY KEY,
@@ -29,9 +29,22 @@ CREATE TABLE players (
 	earlier_duel_wins INTEGER NOT NULL DEFAULT 0 CHECK (earlier_duel_wins >= 0),
 	earlier_duel_losses INTEGER NOT NULL DEFAULT 0 CHECK (earlier_duel_losses >= 0),
 	earlier_duel_completed INTEGER NOT NULL DEFAULT 0 CHECK (earlier_duel_completed >= 0),
-	battle TEXT CHECK (json_valid(battle)),
+	-- The wild or trainer battle in progress; battle_title is NULL outside battles.
+	battle_title TEXT CHECK (battle_title <> ''),
+	battle_wild INTEGER NOT NULL DEFAULT 0 CHECK (battle_wild IN (0, 1)),
+	battle_trainer INTEGER CHECK (battle_trainer >= 0), -- NULL in wild battles
+	battle_badge INTEGER NOT NULL DEFAULT 0 CHECK (battle_badge >= 0),
+	battle_prize INTEGER NOT NULL DEFAULT 0 CHECK (battle_prize >= 0),
+	battle_active INTEGER NOT NULL DEFAULT 0 CHECK (battle_active >= 0),
+	battle_enemy INTEGER NOT NULL DEFAULT 0 CHECK (battle_enemy >= 0),
+	-- The latest turn's messages, one per line, for display only.
+	battle_log TEXT,
 	unseen_duel_id INTEGER REFERENCES duels(id),
-	CHECK ((respawn_map IS NULL) = (respawn_x IS NULL) AND (respawn_map IS NULL) = (respawn_y IS NULL))
+	CHECK ((respawn_map IS NULL) = (respawn_x IS NULL) AND (respawn_map IS NULL) = (respawn_y IS NULL)),
+	CHECK (CASE WHEN battle_title IS NULL
+		THEN (battle_wild, battle_badge, battle_prize, battle_active, battle_enemy) = (0, 0, 0, 0, 0)
+			AND battle_trainer IS NULL AND battle_log IS NULL
+		ELSE battle_wild = (battle_trainer IS NULL) END)
 );
 CREATE TABLE player_positions (
 	player_id INTEGER PRIMARY KEY REFERENCES players(id),
@@ -55,8 +68,11 @@ CREATE TABLE player_monsters (
 	aim_stage INTEGER NOT NULL DEFAULT 0,
 	condition INTEGER NOT NULL DEFAULT 0,
 	actions INTEGER NOT NULL DEFAULT 0,
+	-- Party monsters that damaged the current opponent share its XP, in this order.
+	battle_hit_order INTEGER CHECK (battle_hit_order > 0),
 	PRIMARY KEY (player_id, id),
-	CHECK ((party_slot IS NULL) <> (storage_slot IS NULL))
+	CHECK ((party_slot IS NULL) <> (storage_slot IS NULL)),
+	CHECK (battle_hit_order IS NULL OR party_slot IS NOT NULL)
 ) WITHOUT ROWID;
 CREATE UNIQUE INDEX player_monsters_party ON player_monsters(player_id, party_slot) WHERE party_slot IS NOT NULL;
 CREATE UNIQUE INDEX player_monsters_storage ON player_monsters(player_id, storage_slot) WHERE storage_slot IS NOT NULL;
@@ -71,6 +87,26 @@ CREATE TABLE monster_moves (
 	FOREIGN KEY (player_id, monster_id) REFERENCES player_monsters(player_id, id) DEFERRABLE INITIALLY DEFERRED
 ) WITHOUT ROWID;
 CREATE UNIQUE INDEX monster_moves_slot ON monster_moves(player_id, monster_id, slot) WHERE slot IS NOT NULL;
+-- The opposing monsters of the battle in progress, in the order they are sent out. Their
+-- moves follow from species and level, so only each move slot's remaining PP is kept.
+CREATE TABLE battle_foes (
+	player_id INTEGER NOT NULL REFERENCES players(id),
+	slot INTEGER NOT NULL CHECK (slot >= 0),
+	species INTEGER NOT NULL CHECK (species >= 0),
+	level INTEGER NOT NULL CHECK (level >= 0),
+	hp INTEGER NOT NULL CHECK (hp >= 0),
+	pp_0 INTEGER NOT NULL CHECK (pp_0 >= 0),
+	pp_1 INTEGER NOT NULL CHECK (pp_1 >= 0),
+	pp_2 INTEGER NOT NULL CHECK (pp_2 >= 0),
+	pp_3 INTEGER NOT NULL CHECK (pp_3 >= 0),
+	attack_stage INTEGER NOT NULL DEFAULT 0,
+	defense_stage INTEGER NOT NULL DEFAULT 0,
+	speed_stage INTEGER NOT NULL DEFAULT 0,
+	aim_stage INTEGER NOT NULL DEFAULT 0,
+	condition INTEGER NOT NULL DEFAULT 0,
+	actions INTEGER NOT NULL DEFAULT 0,
+	PRIMARY KEY (player_id, slot)
+) WITHOUT ROWID;
 CREATE TABLE player_inventory (
 	player_id INTEGER NOT NULL REFERENCES players(id),
 	item INTEGER NOT NULL CHECK (item >= 0),
@@ -132,7 +168,8 @@ func splitPlayerState(tx *sqlx.Tx) error {
 		if _, err := tx.Exec("INSERT INTO players(id, discord_id, discord_name) VALUES (?,?,?)", row.ID, row.DiscordID, row.DiscordName); err != nil {
 			return err
 		}
-		if err := save(tx, p); err != nil {
+		// Migrations run before statements are prepared, so this save prepares its own.
+		if err := save(txn{Tx: tx}, p); err != nil {
 			return fmt.Errorf("player %d: %w", row.ID, err)
 		}
 	}

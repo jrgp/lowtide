@@ -7,8 +7,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/jmoiron/sqlx"
-
 	"lowtide/internal/game"
 )
 
@@ -33,7 +31,7 @@ type Duel struct {
 // missed the results screen; SaveDuel saves it with them for sides marked Unseen.
 func (db *DB) SaveDuel(d Duel, a, b game.Player) (int64, error) {
 	var id int64
-	return id, db.transact(func(tx *sqlx.Tx) error {
+	return id, db.transact(func(tx txn) error {
 		err := tx.Get(&id, `INSERT INTO duels(match_key, started, finished, turns, reason) VALUES (?,?,?,?,?)
 			ON CONFLICT(match_key) DO NOTHING RETURNING id`,
 			d.Key, d.Started.UnixMilli(), d.Finished.UnixMilli(), d.Turns, d.Reason)
