@@ -26,6 +26,86 @@ func labelRoom(r image.Rectangle) int { return r.Dx() - 2*buttonPad }
 // fontSet is the fonts that layout measures with.
 type fontSet struct{ title, body, small *fontMetrics }
 
+type itemListLayout struct {
+	panel, back, cash, notice image.Rectangle
+	rows                      [len(game.Items)]itemRow
+}
+
+type itemRow struct {
+	icon, name, owned, buy, desc image.Rectangle
+	text                         string
+}
+
+func ownedItems(n int) string          { return fmt.Sprintf("×%d", n) }
+func purchaseLabel(i game.Item) string { return fmt.Sprintf("Buy $%d", i.Price) }
+
+// The wide layout fits the three columns to their content; portrait puts the
+// description below the icon, quantity and purchase target.
+func itemListGeometry(l layout, mode string, snares bool, f fontSet) itemListLayout {
+	const inset, gap, rowHeight = 7, 6, 24
+	const iconSize, iconGap, descWidth = 16, 5, 186
+	var g itemListLayout
+	shop := mode == "shop"
+	cash := mode != "item-info"
+	nameWidth, buyWidth := 0, 0
+	for _, item := range game.Items {
+		nameWidth = max(nameWidth, f.body.width(item.Name))
+		buyWidth = max(buyWidth, f.body.width(purchaseLabel(item))+2*buttonPad+6)
+	}
+	ownedWidth := f.small.width(ownedItems(game.ItemStackMax))
+	itemWidth := iconSize + iconGap + nameWidth + gap + ownedWidth
+	columns := itemWidth
+	if shop {
+		columns += gap + buyWidth
+	}
+	width := l.menu.Dx()
+	if l.wide {
+		width = min(width, columns+gap+descWidth+2*inset)
+	}
+	x, y := l.menu.Min.X+(l.menu.Dx()-width)/2, l.menu.Min.Y
+	area := box(x+inset, y+inset, width-2*inset, l.menu.Dy()-2*inset)
+	g.back = backButton(area)
+	top := area.Min.Y + 27
+	if cash {
+		g.cash = box(area.Min.X, top, area.Dx(), 16)
+		top = g.cash.Max.Y + 2
+	}
+	for j, item := range game.Items {
+		if !snares && item.Catch > 0 {
+			continue
+		}
+		text := item.Description()
+		dx, dy := area.Min.X, top+rowHeight+2
+		if l.wide {
+			dx, dy = area.Min.X+columns+gap, top
+		}
+		dw := area.Max.X - dx
+		dh := len(f.small.wrap(text, dw)) * f.small.line()
+		row := itemRow{
+			icon:  box(area.Min.X, top+(rowHeight-iconSize)/2, iconSize, iconSize),
+			name:  box(area.Min.X+iconSize+iconGap, top, nameWidth, rowHeight),
+			owned: box(area.Min.X+itemWidth-ownedWidth, top, ownedWidth, rowHeight),
+			desc:  box(dx, dy, dw, dh),
+			text:  text,
+		}
+		if shop {
+			row.buy = box(area.Min.X+itemWidth+gap, top, buyWidth, rowHeight)
+		}
+		g.rows[j] = row
+		top = max(top+rowHeight, row.desc.Max.Y) + gap
+	}
+	if cash {
+		lines := 2
+		if l.wide {
+			lines = 1
+		}
+		g.notice = box(area.Min.X, top, area.Dx(), lines*f.body.line())
+		top = g.notice.Max.Y
+	}
+	g.panel = box(x, y, width, top+inset-y)
+	return g
+}
+
 // uiSize is the UI's size in UI pixels for a canvas of w×h CSS pixels: 240 pixels across
 // the short side, keeping the aspect ratio within limits.
 func uiSize(w, h int) (int, int) {

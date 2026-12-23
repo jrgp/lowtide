@@ -425,7 +425,7 @@ func (c *client) activate(cmd command) {
 		return
 	}
 	switch cmd.name {
-	case "moves", "items", "switch":
+	case "moves", "items", "item-info", "switch":
 		c.sub = cmd.name
 	case "party", "storage", "bag", "guide", "account", "catalog", "lessons":
 		c.panel = cmd.name
@@ -443,7 +443,11 @@ func (c *client) activate(cmd command) {
 		c.directory, c.page, c.notice = nil, 0, line{}
 	case "back":
 		if c.p.Battle != nil {
-			c.sub = "moves"
+			if c.sub == "item-info" {
+				c.sub = "items"
+			} else {
+				c.sub = "moves"
+			}
 		} else if c.panel == "account" || c.panel == "catalog" || c.panel == "lessons" || c.panel == "online" || c.panel == "record" {
 			c.panel = "guide"
 		} else if c.panel == "history" {

@@ -1,5 +1,7 @@
 package game
 
+import "fmt"
+
 type Element uint8
 
 const (
@@ -171,4 +173,26 @@ type Item struct {
 	Catch       int
 }
 
-var Items = [...]Item{{"Snare", 30, 0, 100}, {"Grip Snare", 70, 0, 150}, {"Tonic", 25, 30, 0}}
+const (
+	ItemStackMax    = 99
+	catchBase       = 100
+	catchMaxHPScale = 3
+	catchHPWeight   = 2
+	catchMin        = 5
+	catchMax        = 95
+)
+
+var Items = [...]Item{{"Snare", 30, 0, catchBase}, {"Grip Snare", 70, 0, 150}, {"Tonic", 25, 30, 0}}
+
+func (i Item) Description() string {
+	switch {
+	case i.Heal > 0:
+		return fmt.Sprintf("Heals an injured, conscious monster by %d HP, up to max HP.", i.Heal)
+	case i.Catch == catchBase:
+		return fmt.Sprintf("Wild catch %%: species rate × (%d × max HP - %d × current HP) / (%d × max HP). Round down; limit to %d–%d%%.",
+			catchMaxHPScale, catchHPWeight, catchMaxHPScale, catchMin, catchMax)
+	default:
+		return fmt.Sprintf("Wild catch: Snare's raw chance ×%g before rounding or limits. The %d%% floor and %d%% ceiling can shrink or erase the gain.",
+			float64(i.Catch)/catchBase, catchMin, catchMax)
+	}
+}

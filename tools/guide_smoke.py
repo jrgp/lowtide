@@ -32,6 +32,9 @@ def check(browser, url, label, options):
         assert page.locator('img[src^="/assets/beast-"]').count() == 80
         pictures = page.locator(".guide-image img")
         assert pictures.count() >= 10, label
+        for illustration in ("shop", "nickname"):
+            src = f"/guide-images/guide-{illustration}.png"
+            expect(page.locator(f'a.guide-image[href="{src}"] > img[src="{src}"]')).to_have_count(1)
         for picture in pictures.all():
             picture.scroll_into_view_if_needed()
             picture.evaluate("(image) => image.decode()")

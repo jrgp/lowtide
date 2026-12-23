@@ -22,6 +22,7 @@ from playwright.sync_api import sync_playwright
 
 GOLD = (245, 188, 121)
 LEAF = (135, 205, 151)
+DISABLED = (23, 41, 50)
 
 
 CLIENT_ID = "1234567890"
@@ -137,6 +138,20 @@ def wait(page, pred, name, timeout=7):
             return value
         page.wait_for_timeout(20)
     raise AssertionError(f"Timed out: {name}")
+
+
+def layout_report(sizes):
+    sizes = [f"{w}x{h}" for w, h in sizes]
+    out = subprocess.run(["go", "run", "./tools/layoutreport", *sizes], capture_output=True, check=True).stdout
+    return json.loads(out)
+
+
+def center(r):
+    return (r["Min"]["X"] + r["Max"]["X"]) // 2, (r["Min"]["Y"] + r["Max"]["Y"]) // 2
+
+
+def button_color(g, r, color, name):
+    g.color(r["Min"]["X"] + 4, r["Min"]["Y"] + 4, color, name)
 
 
 class Game:
@@ -534,8 +549,10 @@ def seed(game, url, db, mode):
         ally.update(HP=1, XP=0)
         save["Respawn"], save["RespawnDir"] = {"Map": 2, "X": 7, "Y": 11}, 3
         foe.update(Level=50, HP=227, PP=[25, 0, 0, 0])
-    if mode == "shop":
+    if mode in ("shop", "shop-full"):
         save["Pos"] = {"Map": 0, "X": 14, "Y": 11}
+        if mode == "shop-full":
+            save.update(Money=30, Bag=[99, 0, 3])
     if mode == "trainer":
         save["Party"].append(dict(ally, ID=2))
         save["NextID"] = 3
@@ -546,6 +563,7 @@ def seed(game, url, db, mode):
 
 
 def battles(browser, url, db):
+    shop = layout_report([(390, 844)])["390x844"]["shopBuy"]
     for mode in ("shop", "trainer", "victory", "capture", "defeat"):
         a = Game(browser)
         seed(a, url, db, mode)
@@ -554,8 +572,10 @@ def battles(browser, url, db):
             a.can_talk()
             a.talk()
             a.message(lambda m: m.get("Result", {}).get("Panel") == "shop", "shop opened")
-            a.color(165, 115, GOLD, "shop buy button drawn")
-            a.tap(190, 122)
+            for item, buy in enumerate(shop):
+                button_color(a, buy, GOLD, f"buy button {item} drawn")
+            a.shot("shop-mobile")
+            a.tap(*center(shop[1]))
             a.player(lambda p: p["Money"] == 70 and p["Bag"][1] == 1)
         elif mode == "trainer":
             a.can_talk()
@@ -582,6 +602,10 @@ def battles(browser, url, db):
             a.tap(89, a.h-16)  # Bag
             a.color(15, a.h-102, GOLD, "snare button")
             a.shot("snare-mobile")
+            a.tap(175, a.h-54)  # Item info, below the Grip Snare
+            a.color(9, 32, (37, 58, 65), "battle item descriptions panel")
+            a.tap(202, 46)  # Back to battle Bag
+            a.color(15, a.h-102, GOLD, "snare button after returning from item info")
             a.tap(56, a.h-89)
             res = a.message(lambda m: any(b["Kind"] == 5 for b in m.get("Result", {}).get("Beats", [])),
                             "resolved capture")

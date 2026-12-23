@@ -5,9 +5,7 @@ relayout the canvas live. Controls are tapped where tools/layoutreport says the 
 them, so the test fails if what is drawn and what is clickable drift apart.
 """
 import hashlib
-import json
 import sqlite3
-import subprocess
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -15,21 +13,12 @@ from tempfile import TemporaryDirectory
 from playwright.sync_api import sync_playwright
 
 import browser_smoke as smoke
+from browser_smoke import button_color, center
 
 # Phones, tablets and desktops, turned back and forth between portrait and landscape.
-VIEWPORTS = [(390, 844), (844, 390), (768, 1024), (1024, 768), (1280, 720), (1920, 1080), (2560, 1080),
+VIEWPORTS = [(390, 844), (844, 390), (768, 1024), (1024, 768), (1280, 800), (1280, 720), (1920, 1080), (2560, 1080),
              (390, 844), (844, 390)]
-ACT_MOVE, ACT_SWITCH = 1, 5
-
-
-def report():
-    sizes = [f"{w}x{h}" for w, h in VIEWPORTS]
-    out = subprocess.run(["go", "run", "./tools/layoutreport", *sizes], capture_output=True, check=True).stdout
-    return json.loads(out)
-
-
-def center(r):
-    return (r["Min"]["X"] + r["Max"]["X"]) // 2, (r["Min"]["Y"] + r["Max"]["Y"]) // 2
+ACT_MOVE, ACT_SWITCH, ACT_BUY = 1, 5, 8
 
 
 def monster(i, species, moves):
@@ -126,8 +115,55 @@ def battle(browser, url, db, layouts):
     g.page.context.close()
 
 
+def shop(browser, url, db, layouts):
+    g = smoke.Game(browser)
+    smoke.seed(g, url, db, "shop")
+    g.launch(url, signed_in=True)
+    g.can_talk()
+    g.talk()
+    g.message(lambda m: m.get("Result", {}).get("Panel") == "shop", "shop opened")
+    for w, h in VIEWPORTS:
+        resize(g, w, h)
+        for item, buy in enumerate(layouts[f"{w}x{h}"]["shopBuy"]):
+            button_color(g, buy, smoke.GOLD, f"item {item} is affordable at {w}x{h}")
+        g.shot(f"layout-shop-{w}x{h}")
+    for (w, h), item, cash, bag in [
+        ((844, 390), 1, 70, [5, 1, 3]),
+        ((1280, 800), 2, 45, [5, 1, 4]),
+        ((2560, 1080), 0, 15, [6, 1, 4]),
+    ]:
+        resize(g, w, h)
+        buy = layouts[f"{w}x{h}"]["shopBuy"][item]
+        before, since = len(g.outgoing), len(g.incoming)
+        g.tap(*center(buy))
+        sent(g, ACT_BUY, before, f"buy item {item} at {w}x{h}", arg=item)
+        g.player(lambda p: p["Money"] == cash and p["Bag"] == bag, since=since)
+    for buy in layouts["2560x1080"]["shopBuy"]:
+        button_color(g, buy, smoke.DISABLED, "unaffordable after buying")
+    assert not g.errors, g.errors
+    g.page.context.close()
+
+    g = smoke.Game(browser)
+    smoke.seed(g, url, db, "shop-full")
+    g.launch(url, signed_in=True)
+    g.can_talk()
+    g.talk()
+    g.message(lambda m: m.get("Result", {}).get("Panel") == "shop", "shop opened with a full slot")
+    buys = layouts["390x844"]["shopBuy"]
+    before = len(g.outgoing)
+    for buy, label in zip(buys, ("full Snare slot", "unaffordable Grip Snare")):
+        button_color(g, buy, smoke.DISABLED, label)
+        g.tap(*center(buy))
+    button_color(g, buys[2], smoke.GOLD, "affordable Tonic has room")
+    assert not any(i[0] == ACT_BUY for i in g.outgoing[before:]), "a disabled button sent a purchase"
+    g.tap(*center(buys[2]))
+    g.player(lambda p: p["Money"] == 5 and p["Bag"] == [99, 0, 4])
+    assert not g.errors, g.errors
+    g.page.context.close()
+
+
 def main():
-    layouts = report()
+    layouts = smoke.layout_report(VIEWPORTS)
     smoke.DISCORD = smoke.FakeDiscord()
     with TemporaryDirectory() as tmp, sync_playwright() as pw:
         db = Path(tmp) / "game.db"
@@ -136,9 +172,10 @@ def main():
             browser = pw.chromium.launch()
             overworld(browser, url, db, layouts)
             battle(browser, url, db, layouts)
+            shop(browser, url, db, layouts)
         finally:
             smoke.stop(child)
-    print(f"Passed: live relayout, daily streak details and tappable D-pad, tabs and party at {len(set(VIEWPORTS))} viewports, "
+    print(f"Passed: live relayout, daily streak details and tappable D-pad, tabs, party and shop at {len(set(VIEWPORTS))} viewports, "
           "turning between portrait and landscape without reloading.")
 
 

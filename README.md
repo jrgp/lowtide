@@ -123,8 +123,9 @@ If your whole party faints, you wake up at the last nurse who healed you.
 
 ## Your rider
 
-Choose from 24 looks when you start, and change yours any time under **Guide → Account →
-Appearance**. Everyone else sees the look you picked.
+Choose from 24 looks when you start, and change your look or trainer nickname under
+**Guide → Account → Appearance**. Other riders see your chosen look and nickname.
+**Use Discord** goes back to the Discord display name from your latest sign-in.
 
 ### Daily gameplay streaks
 

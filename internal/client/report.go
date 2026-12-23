@@ -30,6 +30,11 @@ func LayoutReport(cssW, cssH int) map[string]any {
 		onlineRows[i], riderTravel[i] = onlineRiderGeometry(menu, menuY+31, i, l.wide)
 	}
 	_, profileSide := riderColumns(menu, menuY, profileHeader+profileStats, l.wide)
+	shop := itemListGeometry(l, "shop", true, f)
+	var buys [len(game.Items)]image.Rectangle
+	for i, row := range shop.rows {
+		buys[i] = row.buy
+	}
 	return map[string]any{
 		"size": image.Pt(w, h), "wide": l.wide, "controls": l.controls, "menu": l.menu,
 		"arrows": pad.arrows, "talk": pad.talk, "party": pad.party, "bag": pad.bag, "guide": pad.guide,
@@ -37,6 +42,7 @@ func LayoutReport(cssW, cssH int) map[string]any {
 		"switch": battleControls(l.controls, columns, rows, labels, f).cells[:game.PartyMax],
 		"tabs":   tabs,
 		"streak": streak, "streakClose": streakClose,
+		"shopBuy":   buys,
 		"atlasView": chart.Inset(7), "atlasTravel": atlasTravel, "profileTravel": profileTravel(profileSide),
 		"onlineRows": onlineRows, "riderTravel": riderTravel, "onlineTop": image.Pt(onlineStatusX(l)+17, 12),
 		"directions": []string{"down", "left", "right", "up"},

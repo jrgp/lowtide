@@ -3,6 +3,7 @@ package client
 import (
 	"fmt"
 	"image"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -69,6 +70,61 @@ func target(t *testing.T, name string, r image.Rectangle) {
 	t.Helper()
 	assert.GreaterOrEqual(t, r.Dx(), 20, "%s is too narrow", name)
 	assert.GreaterOrEqual(t, r.Dy(), 20, "%s is too short", name)
+}
+
+func TestItemListLayout(t *testing.T) {
+	small := smallSpec.metrics()
+	for _, item := range game.Items {
+		for _, r := range item.Description() {
+			_, ok := small.measure.GlyphAdvance(r)
+			require.True(t, ok, "%q description has an unsupported glyph %q", item.Name, r)
+		}
+	}
+	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
+		for _, mode := range []string{"shop", "bag", "item-info"} {
+			g := itemListGeometry(l, mode, true, f)
+			assert.True(t, g.panel.In(l.menu), "%s panel is outside the menu: %v", mode, g.panel)
+			rects := map[string]image.Rectangle{"back": g.back}
+			if mode != "item-info" {
+				rects["cash"], rects["notice"] = g.cash, g.notice
+			}
+			for j, row := range g.rows {
+				item := game.Items[j]
+				rects[item.Name+" icon"] = row.icon
+				rects[item.Name+" name"] = row.name
+				rects[item.Name+" owned"] = row.owned
+				rects[item.Name+" description"] = row.desc
+				assert.LessOrEqual(t, f.body.width(item.Name), row.name.Dx())
+				assert.LessOrEqual(t, f.small.width(ownedItems(game.ItemStackMax)), row.owned.Dx())
+				lines := f.small.wrap(item.Description(), row.desc.Dx())
+				assert.Equal(t, item.Description(), strings.Join(lines, " "), "no item text is cut")
+				assert.LessOrEqual(t, len(lines)*f.small.line(), row.desc.Dy())
+				last := row.owned
+				if mode == "shop" {
+					rects[item.Name+" buy"] = row.buy
+					target(t, item.Name, row.buy)
+					fits(t, f, row.buy, purchaseLabel(item))
+					assert.Equal(t, g.rows[0].buy.Min.X, row.buy.Min.X)
+					assert.LessOrEqual(t, row.buy.Min.X-row.owned.Max.X, 10)
+					last = row.buy
+				} else {
+					assert.True(t, row.buy.Empty())
+				}
+				if l.wide {
+					assert.Equal(t, row.name.Min.Y, row.desc.Min.Y)
+					assert.Equal(t, g.rows[0].desc.Min.X, row.desc.Min.X)
+					assert.LessOrEqual(t, row.desc.Min.X-last.Max.X, 10)
+					assert.Less(t, g.panel.Dx(), l.menu.Dx(), "wide inventory stays content-width")
+				} else {
+					assert.GreaterOrEqual(t, row.desc.Min.Y, last.Max.Y)
+				}
+			}
+			separate(t, g.panel, rects)
+		}
+		trainer := itemListGeometry(l, "item-info", false, f)
+		assert.True(t, trainer.rows[0].desc.Empty() && trainer.rows[1].desc.Empty())
+		assert.False(t, trainer.rows[2].desc.Empty())
+	})
 }
 
 func TestDirectoryLayout(t *testing.T) {

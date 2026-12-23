@@ -5,7 +5,7 @@ mid-game save, and drives the real WASM client in Chromium at a phone-shaped vie
 The 480x1040 viewport maps the portrait canvas 1:1, so no pixel is resampled.
 
 Usage: python3 tools/readme_screenshots.py [--guide] [OUTPUT_DIR]
-       (default docs/screenshots; --guide requires fresh browser, travel, PvP and layout smokes)
+       (default docs/screenshots; --guide uses fresh browser, appearance, travel, PvP and layout smokes)
 """
 import argparse
 import hashlib
@@ -25,11 +25,13 @@ VIEWPORT = {"width": 480, "height": 1040}
 ROOT = Path(__file__).resolve().parent.parent
 GUIDE_SHOTS = {
     "del-mar": "town-mobile",
+    "shop": "shop-mobile",
     "wild-battle": "wild-mobile",
     "snare": "snare-mobile",
     "atlas": "travel-atlas-portrait",
     "local-map": "atlas-local-mobile",
     "flying-gym": "flying-gym-portrait",
+    "nickname": "nickname-landscape",
     "directory": "directory-portrait",
     "duel": "pvp-result-winner-landscape",
     "streak": "layout-streak-390x844",

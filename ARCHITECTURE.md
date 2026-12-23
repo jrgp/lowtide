@@ -657,7 +657,8 @@ battles and duels use the same `strike`, turn-order and technique code.
 - Capture chance is
   `clamp(5, 95, floor(catch score × (3 × max HP − 2 × current HP) × item modifier / (300 × max HP)))`
   percent. The modifier is 100 for a Snare and 150 for a Grip Snare. Every throw uses one
-  item. With a full party, catches go to storage (120 slots).
+  item. With a full party, catches go to storage (120 slots). The shop, overworld Bag,
+  and battle Bag's **Item info** use descriptions from the same game item definitions.
 - Nurses restore HP and PP for free and become the respawn point. A wipe returns the
   player, healed, to the last nurse who healed them, or to Del Mar. Ordinary trainers can
   be fought again after 45 seconds. Each gym leader awards a one-time badge; defeated
@@ -949,10 +950,10 @@ python -m playwright install chromium
 make
 python tools/browser_smoke.py      # gameplay, touch and keyboard, atlas, shop, battles, capture, duels under jitter, restart, accounts
 python tools/movement_smoke.py     # held movement at 0/50/100/200 ms simulated RTT and jitter, collision, reconnection
-python tools/appearance_smoke.py   # appearance picker and persistence
+python tools/appearance_smoke.py   # appearance, nickname controls and persistence
 python tools/content_smoke.py      # collection and move-lesson screens
 python tools/pvp_smoke.py          # repeated duels between two phones, records, paged directory, offline profiles and rivalry
-python tools/layout_smoke.py       # live resizing through phone, tablet, desktop and ultrawide; taps at reported positions
+python tools/layout_smoke.py       # live resizing through phone, tablet, desktop and ultrawide; taps and purchases at reported positions
 python tools/travel_smoke.py       # atlas and online rider travel in portrait/landscape, gym artwork, replication and reconnect
 python tools/guide_smoke.py        # public guide links, images and layout at desktop and iPhone sizes
 # Optional: install Playwright's WebKit browser and its host dependencies, then run:
@@ -966,7 +967,7 @@ Other tools:
 
 - `python tools/screenshots.py DIR` captures every map ID: the 19 regional areas, seven gyms and two landmark interiors.
 - `python tools/readme_screenshots.py` captures README map, collection, badge and rematch screens from the compiled game using a temporary database and fake Discord; it also cuts the logo from the in-game top bar.
-- After running the browser, travel, PvP and layout smokes above, run
+- After running the browser, appearance, travel, PvP and layout smokes above, run
   `python tools/readme_screenshots.py --guide` to optimize their selected gameplay
   captures into `docs/screenshots/guide-*.png`. Review the images before committing;
   the guide and README share the same source files.

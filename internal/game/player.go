@@ -377,7 +377,7 @@ func (p *Player) ActWithXP(op, a, turn int, now time.Time, xpMultiplier float64)
 		if _, npc := p.neighbor("shop"); npc == nil || a < 0 || a >= len(Items) {
 			return reject("Items can only be bought next to a shop clerk.")
 		}
-		if p.Bag[a] >= 99 || p.Money < Items[a].Price {
+		if p.Bag[a] >= ItemStackMax || p.Money < Items[a].Price {
 			return reject("Not enough cash or room in your bag.")
 		}
 		p.Bag[a]++
@@ -534,7 +534,8 @@ func tonic(m *Monster) bool {
 }
 
 func CaptureChance(m Monster, item Item) int {
-	return min(95, max(5, Dex[m.Species].Catch*(3*m.MaxHP()-2*m.HP)*item.Catch/(300*m.MaxHP())))
+	hp := m.MaxHP()
+	return min(catchMax, max(catchMin, Dex[m.Species].Catch*(catchMaxHPScale*hp-catchHPWeight*m.HP)*item.Catch/(catchBase*catchMaxHPScale*hp)))
 }
 
 func (p *Player) throwSnare(enemy Monster, item, roll int) (Result, bool) {

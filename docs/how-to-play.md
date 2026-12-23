@@ -22,6 +22,16 @@ talking to someone in Del Mar before heading out.
 
 [![The Del Mar waterfront and the on-screen D-pad and Talk controls](screenshots/guide-del-mar.png)](screenshots/guide-del-mar.png)
 
+## Stock up at the Supply Shop
+
+Face a town shopkeeper and use **Talk**. The shop shows your cash, how many of
+each item you own, the price for one, and what it does. Descriptions sit below
+the item on a narrow screen. A Buy button is disabled if you can't afford the
+item or already have 99 of it. Open **Bag** to review your supplies away from
+the shop; in battle, use **Bag → Item info** for details without taking a turn.
+
+[![The Supply Shop in portrait with prices, owned quantities and descriptions for all three items](screenshots/guide-shop.png)](screenshots/guide-shop.png)
+
 <a id="monsters-and-battles"></a>
 
 ## Fight wild monsters
@@ -43,6 +53,12 @@ limited uses (**PP**). Open **Guide** outside battle to toggle 2× battle speed.
 Buy more Snares at a town shop or earn them from your [daily streak](#build-a-daily-streak).
 Snares only work on wild monsters, not trainers' teams.
 
+For a **Snare**, multiply the species' catch rate by `(3 × max HP − 2 × current HP) /
+(3 × max HP)`. A **Grip Snare** multiplies that result by **1.5 before rounding
+down**. Both then apply a **5% minimum and 95% maximum**. The Grip Snare is
+stronger before those limits; rounding or either limit can shrink or erase the
+difference in the final chance.
+
 [![The battle Bag with a Snare ready to use on a weakened wild monster](screenshots/guide-snare.png)](screenshots/guide-snare.png)
 
 ## Train and heal your party
@@ -52,8 +68,9 @@ Snares only work on wild monsters, not trainers' teams.
   one back. **Guide → Collection** tracks seen and caught species and reveals
   habitats for the ones you've caught.
 - Talk to a **nurse** in town to restore HP and PP for free. A **Tonic** restores
-  some HP to an injured, conscious monster. If the whole team faints, you return
-  to your last healing point, healed.
+  30 HP, up to max HP, to an injured, conscious monster. Use it from **Party** or
+  on your active monster from the battle **Bag**. If the whole team faints, you
+  return to your last healing point, healed.
 - Knocking out foes earns XP. The active monster and conscious teammates that
   helped damage the foe can share it. Monsters level up to 50. When all four
   move slots are full, use **Guide → Learn moves** to replace a move or skip the lesson.
@@ -106,6 +123,15 @@ against a stronger, fixed six-monster team. Rematches pay XP and currency but
 not another badge. Talk to the leader to see your separate record for that gym.
 
 [![Inside the Flying Gym at Sierra Vista](screenshots/guide-flying-gym.png)](screenshots/guide-flying-gym.png)
+
+## Change your trainer nickname
+
+Open **Guide → Account → Appearance** and choose **Edit nickname**. Enter a
+name and select **Save nickname** (or press Enter). Other riders see your new nickname
+right away; it doesn't change your Discord account. **Use Discord** resets
+your name to the Discord display name from your latest sign-in.
+
+[![The Appearance screen showing the trainer nickname, Edit nickname and Use Discord controls](screenshots/guide-nickname.png)](screenshots/guide-nickname.png)
 
 <a id="other-riders"></a>
 

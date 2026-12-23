@@ -41,10 +41,14 @@ func TestExperienceAndPP(t *testing.T) {
 func TestCaptureChance(t *testing.T) {
 	m := createMonster(0, 9, 3)
 	full := CaptureChance(m, Items[0])
+	assert.Equal(t, 22, full)
+	assert.Equal(t, 33, CaptureChance(m, Items[1]))
+	m.HP = 36
+	assert.Equal(t, 25, CaptureChance(m, Items[0]))
+	assert.Equal(t, 38, CaptureChance(m, Items[1]), "boost applies to the fractional chance, before rounding")
 	m.HP = 1
 	weak := CaptureChance(m, Items[0])
 	strong := CaptureChance(m, Items[1])
-	assert.Equal(t, 22, full)
 	assert.Greater(t, weak, full)
 	assert.Equal(t, 95, strong)
 	assert.Equal(t, 5, CaptureChance(m, Item{Catch: 1}), "minimum capture chance")

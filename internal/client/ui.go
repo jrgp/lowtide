@@ -198,14 +198,14 @@ func (c *client) interfaceAt(dst *ebiten.Image) {
 		c.menu(dst, p, working)
 		return
 	}
+	if p.Battle != nil && !movingScene {
+		c.battleMenu(dst, p, working)
+		return
+	}
 	panel(dst, l.dialogue)
 	panel(dst, l.controls)
 	if movingScene {
 		c.transitionUI(dst, s)
-		return
-	}
-	if p.Battle != nil {
-		c.battleMenu(dst, p, working)
 		return
 	}
 	if dst != nil {
@@ -462,6 +462,12 @@ func (c *client) overworldControls(dst *ebiten.Image, working bool) {
 func (c *client) battleMenu(dst *ebiten.Image, p *game.Player, working bool) {
 	b := p.Battle
 	active := p.Party[b.Active]
+	if c.sub == "item-info" && !b.Duel && !b.Waiting && active.HP > 0 {
+		c.itemList(dst, p, "item-info", b.Wild, false)
+		return
+	}
+	panel(dst, c.layout.dialogue)
+	panel(dst, c.layout.controls)
 	message := "Choose your move."
 	if b.OpponentAway {
 		message = "Opponent disconnected. Waiting to reconnect."
@@ -506,9 +512,10 @@ func (c *client) battleMenu(dst *ebiten.Image, p *game.Player, working bool) {
 				if !b.Wild && item.Catch != 0 {
 					continue
 				}
-				c.cell(dst, cell(i), item.Name, fmt.Sprintf("×%d", p.Bag[j]), action(game.ActItem, j), working && p.Bag[j] > 0 && (j != 2 || active.HP < active.MaxHP()), true)
+				c.cell(dst, cell(i), item.Name, ownedItems(p.Bag[j]), action(game.ActItem, j), working && p.Bag[j] > 0 && (item.Heal == 0 || active.HP < active.MaxHP()), true)
 				i++
 			}
+			c.button(dst, cell(3), "Item info", named("item-info"), true, false)
 		case "switch":
 			for i, m := range p.Party {
 				c.cell(dst, cell(i), game.Dex[m.Species].Name, hpText(m.HP), action(game.ActSwitch, m.ID), working && i != b.Active && m.HP > 0, true)
@@ -563,10 +570,14 @@ func (c *client) battleMenu(dst *ebiten.Image, p *game.Player, working bool) {
 }
 
 func (c *client) menu(dst *ebiten.Image, p *game.Player, working bool) {
+	if c.panel == "bag" || c.panel == "shop" {
+		c.itemList(dst, p, c.panel, true, working)
+		return
+	}
 	r := c.layout.menu
 	panel(dst, r)
 	i := r.Inset(7)
-	title := map[string]string{"party": "Party", "storage": "Storage", "bag": "Bag", "shop": "Supply Shop", "guide": "Guide", "account": "Account", "catalog": "Collection", "lessons": "Learn moves", "online": "Player directory", "rider": "Nearby rider", "profile": "Trainer profile", "duel-result": "Duel results", "record": "Battle record", "history": "Battle history", "duel": "Duel details"}[c.panel]
+	title := map[string]string{"party": "Party", "storage": "Storage", "guide": "Guide", "account": "Account", "catalog": "Collection", "lessons": "Learn moves", "online": "Player directory", "rider": "Nearby rider", "profile": "Trainer profile", "duel-result": "Duel results", "record": "Battle record", "history": "Battle history", "duel": "Duel details"}[c.panel]
 	if c.panel == "history" && c.history != nil && c.history.Rival != nil {
 		title = "Rivalry"
 	}
@@ -576,22 +587,6 @@ func (c *client) menu(dst *ebiten.Image, p *game.Player, working bool) {
 	switch c.panel {
 	case "party", "storage":
 		c.partyMenu(dst, p, i, y, c.menuNotice(dst, i), working)
-	case "bag", "shop":
-		titleFont.draw(dst, i.Min.X, y, fmt.Sprintf("Cash $%d", p.Money), gold)
-		y += 22
-		for j, item := range game.Items {
-			c.itemIcon(dst, j, i.Min.X, y+3, 1)
-			row := box(i.Min.X+21, y, bodyFont.width(item.Name), 23)
-			bodyFont.center(dst, row, item.Name, paper)
-			baseline := row.Min.Y + (row.Dy()-bodyFont.cap+1)/2 + bodyFont.cap
-			smallFont.draw(dst, row.Max.X+5, baseline-smallFont.ascent, fmt.Sprintf("×%d", p.Bag[j]), mist)
-			if c.panel == "shop" {
-				c.button(dst, box(i.Max.X-68, y, 68, 23), fmt.Sprintf("Buy $%d", item.Price), action(game.ActBuy, j), working && p.Money >= item.Price && p.Bag[j] < 99, true)
-			}
-			y += 25
-		}
-		bottom := i.Max.Y - c.menuNotice(dst, i) - 4
-		bodyFont.paragraph(dst, box(i.Min.X, y+5, i.Dx(), max(0, bottom-y-5)), "Snares catch wild monsters. Tonics heal from Party or in battle.", mist, 1000)
 	case "guide":
 		c.guideMenu(dst, p, i, y, working)
 	case "account":
@@ -612,6 +607,42 @@ func (c *client) menu(dst *ebiten.Image, p *game.Player, working bool) {
 		c.historyMenu(dst, p, i, y, working)
 	case "duel":
 		c.duelMenu(dst, i, y)
+	}
+}
+
+func (c *client) itemList(dst *ebiten.Image, p *game.Player, mode string, snares, working bool) {
+	g := itemListGeometry(c.layout, mode, snares, uiFonts)
+	panel(dst, g.panel)
+	title := "Bag"
+	switch mode {
+	case "shop":
+		title = "Supply Shop"
+	case "item-info":
+		title = "Item info"
+	}
+	titleFont.center(dst, box(g.panel.Min.X+7, g.back.Min.Y, titleFont.width(title), g.back.Dy()), title, gold)
+	c.button(dst, g.back, "Back", named("back"), true, false)
+	if !g.cash.Empty() {
+		titleFont.draw(dst, g.cash.Min.X, g.cash.Min.Y, fmt.Sprintf("Cash $%d", p.Money), gold)
+		bodyFont.paragraph(dst, g.notice, c.said().text, gold, 1000)
+	}
+	for j, row := range g.rows {
+		if row.name.Empty() {
+			continue
+		}
+		item := game.Items[j]
+		c.itemIcon(dst, j, row.icon.Min.X, row.icon.Min.Y, 1)
+		name := row.name
+		name.Max.X = name.Min.X + bodyFont.width(item.Name)
+		bodyFont.center(dst, name, item.Name, paper)
+		owned := ownedItems(p.Bag[j])
+		qty := row.owned
+		qty.Min.X = qty.Max.X - smallFont.width(owned)
+		smallFont.center(dst, qty, owned, mist)
+		if !row.buy.Empty() {
+			c.button(dst, row.buy, purchaseLabel(item), action(game.ActBuy, j), working && p.Money >= item.Price && p.Bag[j] < game.ItemStackMax, true)
+		}
+		smallFont.paragraph(dst, row.desc, row.text, paper, 1000)
 	}
 }
 
