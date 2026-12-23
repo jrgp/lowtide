@@ -150,10 +150,8 @@ func (c *client) recordMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle
 
 	l := list
 	titleFont.draw(dst, l.Min.X, l.Min.Y+2, "Rivals", gold)
-	w := 56
-	for i, label := range []string{"Recent", "Most", "Win %"} {
-		x := l.Max.X - (3-i)*(w+2) + 2
-		c.button(dst, box(x, l.Min.Y, w, 20), label, c.recordsQuery(0, i), working, page.Query.Option == i)
+	for i, tab := range rivalTabs(l, uiFonts) {
+		c.button(dst, tab, rivalOrders[i], c.recordsQuery(0, i), working, page.Query.Option == i)
 	}
 	rows := listRows(l, rivalRowH)
 	y = l.Min.Y + 24

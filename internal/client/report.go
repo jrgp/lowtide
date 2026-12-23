@@ -1,0 +1,31 @@
+package client
+
+import (
+	"image"
+
+	"lowtide/internal/game"
+)
+
+// LayoutReport is where the client draws its main controls for a CSS viewport, in UI
+// pixels, so browser tests can tap them in any orientation.
+func LayoutReport(cssW, cssH int) map[string]any {
+	title, body, small := titleSpec.metrics(), bodySpec.metrics(), smallSpec.metrics()
+	f := fontSet{&title, &body, &small}
+	w, h := uiSize(cssW, cssH)
+	l := screenLayout(w, h, f)
+	pad := overworldControls(l.controls, l.wide)
+	columns, rows := switchGrid(l.wide)
+	labels := battleTabLabels(false, false)
+	tabs := map[string]image.Rectangle{}
+	for i, r := range battleControls(l.controls, 2, 2, labels, f).tabs {
+		tabs[labels[i]] = r
+	}
+	return map[string]any{
+		"size": image.Pt(w, h), "wide": l.wide, "controls": l.controls, "menu": l.menu,
+		"arrows": pad.arrows, "talk": pad.talk, "party": pad.party, "bag": pad.bag, "guide": pad.guide,
+		"moves":      battleControls(l.controls, 2, 2, labels, f).cells,
+		"switch":     battleControls(l.controls, columns, rows, labels, f).cells[:game.PartyMax],
+		"tabs":       tabs,
+		"directions": []string{"down", "left", "right", "up"},
+	}
+}

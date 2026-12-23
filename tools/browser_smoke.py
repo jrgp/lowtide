@@ -206,6 +206,15 @@ class Game:
         data = self.page.screenshot(path=f"build/{name}.png" if name else None)
         return Image.open(io.BytesIO(data)).convert("RGB")
 
+    def landscape_shot(self, name):
+        """Save the current screen turned to landscape, then turn back without reloading."""
+        size = self.page.viewport_size
+        self.page.set_viewport_size({"width": size["height"], "height": size["width"]})
+        self.page.wait_for_timeout(400)
+        self.shot(name)
+        self.page.set_viewport_size(size)
+        self.page.wait_for_timeout(400)
+
     def pixel(self, x, y):
         img = self.shot()
         k = img.width // self.page.viewport_size["width"]
@@ -306,12 +315,14 @@ def multiplayer(browser, url):
     a.tap(185, 113)  # Online riders
     a.message(lambda m: len(m.get("Riders", [])) == 2, "online rider list")
     a.shot("online-mobile")
+    a.landscape_shot("online-landscape")
     a.tap(193, 46)  # Back to Guide
     a.tap(100, 140)  # Nearby rider entry
     a.message(lambda m: m["Kind"] == 8 and m["Profile"]["ID"] == two["ID"], "rider interaction")
     a.tap(100, 116)  # View trainer profile
     a.message(lambda m: m["Kind"] == 9 and m["Profile"]["Caught"] == 1, "trainer profile")
     a.shot("profile-mobile")
+    a.landscape_shot("profile-landscape")
     a.tap(193, 46)
     a.tap(100, 147)  # Challenge to duel
     b.message(lambda m: m.get("Challenge", {}).get("Rider", {}).get("ID") == one["ID"], "duel invite")
@@ -322,6 +333,7 @@ def multiplayer(browser, url):
     a.page.bring_to_front()
     a.can_attack()
     a.shot("duel-mobile")
+    a.landscape_shot("duel-invite-landscape")
     a.tap(52, a.h-85)
     a.player(lambda p: p.get("Battle", {}).get("Waiting") if p.get("Battle") else False)
     b.page.bring_to_front()
@@ -404,7 +416,7 @@ def multiplayer(browser, url):
 
 def atlas(a, b):
     a.tap(175, a.h-25)  # Guide
-    a.tap(184, a.h-22)  # Map
+    a.tap(210, a.h-22)  # Map
     a.color(15, 37, GOLD, "portrait atlas controls")
 
     chart_bottom = a.h - 121
@@ -600,7 +612,7 @@ def accounts(browser, url):
     c.tap(175, c.h-25)  # Guide
     c.page.wait_for_timeout(400)
     c.shot("guide-mobile")
-    c.tap(130, c.h-22)  # Account
+    c.tap(200, c.h-50)  # Account
     c.color(30, c.h-58, GOLD, "Log out button")
     c.shot("account-mobile")
     c.tap(120, c.h-58)
@@ -617,7 +629,7 @@ def accounts(browser, url):
     assert p["ID"] == first["ID"] and p["Party"] == first["Party"] and p["Pos"] == first["Pos"], p
     c.can_talk()
     c.tap(175, c.h-25)  # Guide
-    c.tap(130, c.h-22)  # Account
+    c.tap(200, c.h-50)  # Account
     c.color(30, c.h-58, GOLD, "Log out button")
     # The credits button sits just above Log out, whose height depends on the menu notice.
     img, top = c.shot(), c.h - 58

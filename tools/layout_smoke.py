@@ -1,0 +1,130 @@
+"""Resize one running game through phone, tablet and desktop viewports and tap its controls.
+
+The page is never reloaded: each size, and each turn between portrait and landscape, must
+relayout the canvas live. Controls are tapped where tools/layoutreport says the client draws
+them, so the test fails if what is drawn and what is clickable drift apart.
+"""
+import hashlib
+import json
+import sqlite3
+import subprocess
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from playwright.sync_api import sync_playwright
+
+import browser_smoke as smoke
+
+# Phones, tablets and desktops, turned back and forth between portrait and landscape.
+VIEWPORTS = [(390, 844), (844, 390), (768, 1024), (1024, 768), (1280, 720), (1920, 1080), (2560, 1080),
+             (390, 844), (844, 390)]
+ACT_MOVE, ACT_SWITCH = 1, 5
+
+
+def report():
+    sizes = [f"{w}x{h}" for w, h in VIEWPORTS]
+    out = subprocess.run(["go", "run", "./tools/layoutreport", *sizes], capture_output=True, check=True).stdout
+    return json.loads(out)
+
+
+def center(r):
+    return (r["Min"]["X"] + r["Max"]["X"]) // 2, (r["Min"]["Y"] + r["Max"]["Y"]) // 2
+
+
+def monster(i, species, moves):
+    return {"ID": i, "Species": species, "Level": 50, "XP": 0, "HP": 200, "PP": [25, 0, 0, 0],
+            "Learned": [m + 1 for m in moves] + [0] * (4 - len(moves))}
+
+
+def save(**extra):
+    party = [monster(i + 1, s, [0]) for i, s in enumerate([45, 49, 25, 36, 45, 49])]
+    return {"Name": "Marisol", "Appearance": 32, "Party": party, "NextID": 8, "Bag": [3, 3, 3], "Money": 100,
+            "Pos": {"Map": 3, "X": 9, "Y": 8}, "Dir": 1, "Visits": 0b11111} | extra
+
+
+def rider(browser, url, db, state):
+    g = smoke.Game(browser)
+    smoke.DISCORD.user = g.user
+    assert g.page.context.request.get(url + "/auth/discord/login").ok
+    token = next(c["value"] for c in g.page.context.cookies() if c["name"] == "lowtide_session")
+    with sqlite3.connect(db) as conn:
+        pid = conn.execute("SELECT player_id FROM sessions WHERE token_hash=?",
+                           (hashlib.sha256(bytes.fromhex(token)).digest(),)).fetchone()[0]
+    smoke.import_save(db, pid, state)
+    g.launch(url, signed_in=True)
+    return g
+
+
+def resize(g, w, h):
+    g.page.set_viewport_size({"width": w, "height": h})
+    g.page.wait_for_timeout(400)
+    box = g.page.locator("canvas").bounding_box()
+    assert (round(box["width"]), round(box["height"])) == (w, h), f"canvas did not follow the {w}x{h} viewport: {box}"
+
+
+def sent(g, op, since, name, arg=None):
+    smoke.wait(g.page, lambda: any(i[0] == op and arg in (None, i[1]) for i in g.outgoing[since:]), name)
+
+
+def overworld(browser, url, db, layouts):
+    """Step left and right with the D-pad at every size."""
+    g = rider(browser, url, db, save())
+    g.page.wait_for_timeout(1200)
+    for n, (w, h) in enumerate(VIEWPORTS):
+        resize(g, w, h)
+        l = layouts[f"{w}x{h}"]
+        g.page.screenshot(path=f"build/layout-overworld-{w}x{h}.png")
+        arrow = l["arrows"][1 + n % 2]  # left, then right, so the rider stays put
+        before = len(g.outgoing)
+        g.tap(*center(arrow))
+        sent(g, ACT_MOVE, before, f"D-pad step at {w}x{h}")
+        g.page.wait_for_timeout(300)
+    assert not g.errors, g.errors
+    g.page.context.close()
+
+
+def battle(browser, url, db, layouts):
+    """Open the party with the Swap tab and send in a different monster at every size."""
+    foe = {"ID": 0, "Species": 49, "Level": 2, "HP": 12, "PP": [25, 0, 0, 0]}
+    fight = {"Wild": False, "Title": "Trainer Dale", "Trainer": 0, "Prize": 65, "Foes": [foe],
+             "Log": ["Trainer Dale wants to battle!"]}
+    g = rider(browser, url, db, save(Battle=fight))
+    g.page.wait_for_timeout(1500)
+    for n, (w, h) in enumerate(VIEWPORTS):
+        resize(g, w, h)
+        l = layouts[f"{w}x{h}"]
+        g.page.screenshot(path=f"build/layout-battle-moves-{w}x{h}.png")
+        slot = 1 + n % 5
+        since, before = len(g.incoming), len(g.outgoing)
+        for _ in range(20):  # The previous turn's animation must finish before the menu answers.
+            g.tap(*center(l["tabs"]["Swap"]))
+            g.page.wait_for_timeout(200)
+            g.tap(*center(l["switch"][slot]))
+            g.page.wait_for_timeout(200)
+            if any(i[0] == ACT_SWITCH for i in g.outgoing[before:]):
+                break
+        sent(g, ACT_SWITCH, before, f"switch at {w}x{h}", arg=slot + 1)
+        g.player(lambda p: p["Battle"] and p["Battle"]["Active"] == slot, since=since)
+        g.page.screenshot(path=f"build/layout-battle-switch-{w}x{h}.png")
+    assert not g.errors, g.errors
+    g.page.context.close()
+
+
+def main():
+    layouts = report()
+    smoke.DISCORD = smoke.FakeDiscord()
+    with TemporaryDirectory() as tmp, sync_playwright() as pw:
+        db = Path(tmp) / "game.db"
+        child, url = smoke.start(db, smoke.free_addr())
+        try:
+            browser = pw.chromium.launch()
+            overworld(browser, url, db, layouts)
+            battle(browser, url, db, layouts)
+        finally:
+            smoke.stop(child)
+    print(f"Passed: live relayout and tappable D-pad, tabs and party at {len(set(VIEWPORTS))} viewports, "
+          "turning between portrait and landscape without reloading.")
+
+
+if __name__ == "__main__":
+    main()

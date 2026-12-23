@@ -31,31 +31,13 @@ var (
 	ember = color.RGBA{231, 138, 108, 255}
 )
 
-type layout struct {
-	bounds, scene, dialogue, controls, menu image.Rectangle
-	wide                                    bool
-}
-
-func box(x, y, w, h int) image.Rectangle { return image.Rect(x, y, x+w, y+h) }
+var uiFonts = fontSet{&titleFont.fontMetrics, &bodyFont.fontMetrics, &smallFont.fontMetrics}
 
 func (c *client) Layout(w, h int) (int, int) {
-	lenW, lenH := 240, min(600, max(340, h*240/max(1, w)))
-	wide := w > h
-	if wide {
-		lenW, lenH = min(535, max(425, w*240/max(1, h))), 240
-	}
+	lenW, lenH := uiSize(w, h)
 	if c.layout.bounds.Size() != image.Pt(lenW, lenH) {
 		c.input.reset()
-		if wide {
-			// Keep the playfield at handheld resolution and leave the right hand free.
-			side := lenW - 164
-			c.layout = layout{box(0, 0, lenW, lenH), box(8, 29, side-14, 202),
-				box(side, 29, 156, 72), box(side, 106, 156, 125), box(8, 28, lenW-16, 204), true}
-		} else {
-			c.layout = layout{box(0, 0, lenW, lenH), box(6, 28, 228, lenH-219),
-				box(6, lenH-186, 228, 70), box(6, lenH-111, 228, 103),
-				box(6, 28, 228, lenH-36), false}
-		}
+		c.layout = screenLayout(lenW, lenH, uiFonts)
 	}
 	return lenW * uiScale, lenH * uiScale
 }
@@ -108,7 +90,38 @@ func (c *client) button(dst *ebiten.Image, r image.Rectangle, label string, cmd 
 		h--
 	}
 	rect(dst, box(r.Min.X+2, r.Min.Y+1, r.Dx()-4, h), bg)
-	bodyFont.center(dst, r, bodyFont.fit(label, r.Dx()-8), fg)
+	bodyFont.center(dst, r, bodyFont.fit(label, labelRoom(r)), fg)
+}
+
+// buttonText is the color of text drawn on a button made by button.
+func buttonText(enabled, primary, pressed bool) color.RGBA {
+	switch {
+	case !enabled:
+		return mist
+	case primary, pressed:
+		return ink
+	}
+	return paper
+}
+
+// cell is a button showing a name with a detail, beside it or below it as space allows.
+func (c *client) cell(dst *ebiten.Image, r image.Rectangle, name, detail string, cmd command, enabled, primary bool) {
+	c.button(dst, r, "", cmd, enabled, primary)
+	if dst == nil {
+		return
+	}
+	pressed := enabled && c.input.pressed(button{r, cmd})
+	if pressed {
+		r = r.Add(image.Pt(0, 1))
+	}
+	fg := buttonText(enabled, primary, pressed)
+	nameAt, detailAt, ok := cellText(r, name, detail, uiFonts)
+	if !ok {
+		name, detail = bodyFont.fit(name, labelRoom(r)), smallFont.fit(detail, labelRoom(r))
+		nameAt, detailAt, _ = cellText(r, name, detail, uiFonts)
+	}
+	bodyFont.draw(dst, nameAt.Min.X, nameAt.Min.Y, name, fg)
+	smallFont.draw(dst, detailAt.Min.X, detailAt.Min.Y, detail, fg)
 }
 
 func gauge(dst *ebiten.Image, r image.Rectangle, value, total int, tint color.RGBA) {
@@ -292,7 +305,11 @@ func (c *client) transitionUI(dst *ebiten.Image, s step) {
 	}
 	c.dialog(dst, title, msg, letters)
 	r := c.layout.controls.Inset(6)
-	smallFont.draw(dst, r.Min.X+1, r.Min.Y+8, "Tap Continue or press Enter to skip", mist)
+	hint := box(r.Min.X+1, r.Min.Y+1, r.Dx()-1, 26)
+	if lines := smallFont.wrap(skipHint, hint.Dx()); len(lines) == 1 {
+		hint.Min.Y += 7
+	}
+	smallFont.paragraph(dst, hint, skipHint, mist, 1000)
 	c.button(dst, box(r.Min.X, r.Min.Y+30, r.Dx(), 28), "Continue  »", named("skip"), !c.view.start.IsZero(), true)
 	c.speedButton(dst, box(r.Min.X, r.Min.Y+63, r.Dx(), 24))
 }
@@ -358,27 +375,19 @@ func elemental(e game.Element) color.RGBA {
 }
 
 func (c *client) overworldControls(dst *ebiten.Image, working bool) {
-	r := c.layout.controls
-	size := 30
-	if c.layout.wide {
-		size = 34
-	}
-	x, y := r.Min.X+6, r.Min.Y+5
-	for _, d := range []struct {
-		x, y, dir int
-	}{{1, 0, 3}, {0, 1, 1}, {2, 1, 2}, {1, 2, 0}} {
-		button := box(x+d.x*size, y+d.y*size, size-1, size-1)
-		c.button(dst, button, "", action(game.ActMove, d.dir), working, false)
+	l := overworldControls(c.layout.controls, c.layout.wide)
+	for dir, button := range l.arrows {
+		c.button(dst, button, "", action(game.ActMove, dir), working, false)
 		at := button.Min.Add(image.Pt(button.Dx()/2, button.Dy()/2))
 		tint := paper
-		if c.input.dir == d.dir {
+		if c.input.dir == dir {
 			tint = ink
 			at.Y++
 		}
 		for i := range 5 {
 			w := 2*i + 1
 			r := box(at.X-i, at.Y+i-2, w, 1)
-			switch d.dir {
+			switch dir {
 			case 0:
 				r = box(at.X-i, at.Y+2-i, w, 1)
 			case 1:
@@ -389,21 +398,11 @@ func (c *client) overworldControls(dst *ebiten.Image, working bool) {
 			rect(dst, r, tint)
 		}
 	}
-	rect(dst, box(x+size, y+size, size-1, size-1), deep)
-	if c.layout.wide {
-		c.button(dst, box(r.Max.X-42, r.Min.Y+22, 38, 42), "Talk", action(game.ActTalk, 0), working, true)
-		w := (r.Dx() - 13) / 3
-		for i, cmd := range []string{"Party", "Bag", "Guide"} {
-			c.button(dst, box(x+i*(w+1), r.Max.Y-25, w, 22), cmd, named(strings.ToLower(cmd)), true, false)
-		}
-		return
-	}
-	x += 3*size + 7
-	w := r.Max.X - x - 6
-	c.button(dst, box(x, y+6, w, 36), "Talk", action(game.ActTalk, 0), working, true)
-	c.button(dst, box(x, y+46, (w-4)/2, 24), "Party", named("party"), true, false)
-	c.button(dst, box(x+(w+4)/2, y+46, (w-4)/2, 24), "Bag", named("bag"), true, false)
-	c.button(dst, box(x, y+74, w, 22), "Guide", named("guide"), true, false)
+	rect(dst, l.hub, deep)
+	c.button(dst, l.talk, "Talk", action(game.ActTalk, 0), working, true)
+	c.button(dst, l.party, "Party", named("party"), true, false)
+	c.button(dst, l.bag, "Bag", named("bag"), true, false)
+	c.button(dst, l.guide, "Guide", named("guide"), true, false)
 }
 
 func (c *client) battleMenu(dst *ebiten.Image, p *game.Player, working bool) {
@@ -427,7 +426,6 @@ func (c *client) battleMenu(dst *ebiten.Image, p *game.Player, working bool) {
 		title = timer + title
 	}
 	c.dialog(dst, title, message, 1000)
-	r := c.layout.controls.Inset(5)
 	sub := c.sub
 	if active.HP == 0 {
 		sub = "switch"
@@ -435,13 +433,14 @@ func (c *client) battleMenu(dst *ebiten.Image, p *game.Player, working bool) {
 	if b.Duel && sub == "items" {
 		sub = "moves"
 	}
-	w := (r.Dx() - 3) / 2
-	rows := 2
+	columns, rows := 2, 2
 	if sub == "switch" {
-		rows = 3
+		columns, rows = switchGrid(c.layout.wide)
 	}
-	h := (r.Dy() - 24 - 3*rows) / rows
-	cell := func(i int) image.Rectangle { return box(r.Min.X+(w+3)*(i%2), r.Min.Y+(h+3)*(i/2), w, h) }
+	tabs := battleTabLabels(b.Duel, b.Wild)
+	l := battleControls(c.layout.controls, columns, rows, tabs, uiFonts)
+	r := l.inner
+	cell := func(i int) image.Rectangle { return l.cells[i] }
 	if !b.Waiting {
 		switch sub {
 		case "items":
@@ -450,17 +449,12 @@ func (c *client) battleMenu(dst *ebiten.Image, p *game.Player, working bool) {
 				if !b.Wild && item.Catch != 0 {
 					continue
 				}
-				name := item.Name
-				if name == "Grip Snare" && c.layout.wide {
-					name = "Grip"
-				}
-				c.button(dst, cell(i), fmt.Sprintf("%s ×%d", name, p.Bag[j]), action(game.ActItem, j), working && p.Bag[j] > 0 && (j != 2 || active.HP < active.MaxHP()), true)
+				c.cell(dst, cell(i), item.Name, fmt.Sprintf("×%d", p.Bag[j]), action(game.ActItem, j), working && p.Bag[j] > 0 && (j != 2 || active.HP < active.MaxHP()), true)
 				i++
 			}
 		case "switch":
 			for i, m := range p.Party {
-				name := game.Dex[m.Species].Name
-				c.button(dst, cell(i), fmt.Sprintf("%s  %d HP", name, m.HP), action(game.ActSwitch, m.ID), working && i != b.Active && m.HP > 0, true)
+				c.cell(dst, cell(i), game.Dex[m.Species].Name, hpText(m.HP), action(game.ActSwitch, m.ID), working && i != b.Active && m.HP > 0, true)
 			}
 		default:
 			hasPP := false
@@ -474,39 +468,40 @@ func (c *client) battleMenu(dst *ebiten.Image, p *game.Player, working bool) {
 					mv := game.Moves[id]
 					cellBox := cell(i)
 					enabled := working && active.PP[i] > 0
-					c.button(dst, cellBox, "", action(game.ActAttack, i), enabled, true)
-					fg := mist
-					if enabled {
-						fg = ink
+					cmd := action(game.ActAttack, i)
+					c.button(dst, cellBox, "", cmd, enabled, true)
+					if enabled && c.input.pressed(button{cellBox, cmd}) {
+						cellBox = cellBox.Add(image.Pt(0, 1))
 					}
-					smallFont.center(dst, box(cellBox.Min.X, cellBox.Min.Y+1, cellBox.Dx(), 12), smallFont.fit(mv.Name, cellBox.Dx()-6), fg)
-					smallFont.center(dst, box(cellBox.Min.X, cellBox.Min.Y+13, cellBox.Dx(), 12), fmt.Sprintf("%s · %d PP", game.Elements[mv.Type], active.PP[i]), fg)
-					rect(dst, box(cellBox.Min.X+4, cellBox.Max.Y-5, (cellBox.Dx()-8)*active.PP[i]/mv.PP, 2), elemental(mv.Type))
+					fg := buttonText(enabled, true, false)
+					name, detail := moveText(cellBox)
+					smallFont.center(dst, name, smallFont.fit(mv.Name, labelRoom(cellBox)), fg)
+					smallFont.center(dst, detail, smallFont.fit(moveDetail(mv, active.PP[i]), labelRoom(cellBox)), fg)
+					rect(dst, box(cellBox.Min.X+buttonPad, cellBox.Max.Y-5, labelRoom(cellBox)*active.PP[i]/mv.PP, 2), elemental(mv.Type))
 				}
 			}
 		}
 	}
-	x := r.Min.X
-	tab := func(label string, cmd command, allowed bool) {
-		width := (r.Dx() - 6) / 4
-		c.button(dst, box(x, r.Max.Y-21, width, 21), label, cmd, allowed, false)
-		x += width + 2
-	}
 	if b.Waiting || active.HP == 0 {
 		if b.Duel {
-			c.button(dst, box(x, r.Max.Y-21, 60, 21), "Forfeit", action(game.ActFlee, 0), working, false)
+			forfeit := l.tabs[len(l.tabs)-1]
+			c.button(dst, box(r.Min.X, forfeit.Min.Y, max(60, forfeit.Dx()), forfeit.Dy()), "Forfeit", action(game.ActFlee, 0), working, false)
 		}
 		return
 	}
-	tab("Move", named("moves"), sub != "moves")
-	if !b.Duel {
-		tab("Bag", named("items"), sub != "items")
-	}
-	tab("Swap", named("switch"), sub != "switch")
-	if b.Duel {
-		tab("Forfeit", action(game.ActFlee, 0), working)
-	} else if b.Wild {
-		tab("Run", action(game.ActFlee, 0), working)
+	for i, label := range tabs {
+		cmd, allowed := map[string]command{"Move": named("moves"), "Bag": named("items"), "Swap": named("switch")}[label], true
+		switch label {
+		case "Move":
+			allowed = sub != "moves"
+		case "Bag":
+			allowed = sub != "items"
+		case "Swap":
+			allowed = sub != "switch"
+		default:
+			cmd, allowed = action(game.ActFlee, 0), working
+		}
+		c.button(dst, l.tabs[i], label, cmd, allowed, false)
 	}
 }
 
@@ -589,13 +584,13 @@ func (c *client) partyMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle,
 	y += 25
 	// The selected monster's details sit above the menu notice; page buttons sit above those.
 	details := r.Max.Y - notice - 49
-	rows := max(1, min(8, (details-24-y)/24))
+	lines := listGrid(r, y, details-24, c.layout.wide)
+	rows := len(lines)
 	page := min(c.page, max(0, (len(list)-1)/rows))
 	first := page * rows
 	for j := first; j < min(first+rows, len(list)); j++ {
 		m := list[j]
-		line := box(r.Min.X, y+(j-first)*24, r.Dx(), 22)
-		c.listRow(dst, line, choice("select", m.ID), m.ID == c.selected, game.Dex[m.Species].Name, fmt.Sprintf("Lv%d  ·  HP %d/%d", m.Level, m.HP, m.MaxHP()))
+		c.listRow(dst, lines[j-first], choice("select", m.ID), m.ID == c.selected, game.Dex[m.Species].Name, partyDetail(m))
 	}
 	if len(list) == 0 {
 		bodyFont.draw(dst, r.Min.X, y+3, "No monsters here yet.", mist)
@@ -624,7 +619,8 @@ func (c *client) partyMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle,
 		break
 	}
 	if page > 0 || first+rows < len(list) {
-		pos := y + rows*24
+		last := lines[len(lines)-1]
+		pos := last.Max.Y + 2
 		c.button(dst, box(r.Min.X, pos, 59, 22), "« Prev", choice("page", page-1), page > 0, false)
 		c.button(dst, box(r.Max.X-59, pos, 59, 22), "Next »", choice("page", page+1), first+rows < len(list), false)
 	}
@@ -670,23 +666,23 @@ func (c *client) guideMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle,
 		c.button(dst, box(r.Min.X, r.Max.Y-72, 59, 21), "« Prev", choice("page", page-1), page > 0, false)
 		c.button(dst, box(r.Max.X-59, r.Max.Y-72, 59, 21), "Next »", choice("page", page+1), first+rows < len(neighbors), false)
 	}
-	third := (r.Dx() - 4) / 3
-	c.button(dst, box(r.Min.X, r.Max.Y-49, third, 22), "Collection", named("catalog"), true, false)
-	c.button(dst, box(r.Min.X+third+2, r.Max.Y-49, third, 22), "Records", named("records"), working, false)
+	links, actions := guideButtons(r, uiFonts)
+	c.button(dst, links[0], "Collection", named("catalog"), true, false)
+	c.button(dst, links[1], "Records", named("records"), working, false)
+	c.button(dst, links[2], "Account", named("account"), true, false)
+	c.speedButton(dst, actions[0])
 	_, _, lesson := p.NextLesson()
-	c.button(dst, box(r.Max.X-third, r.Max.Y-49, third, 22), "Learn moves", named("lessons"), lesson, lesson)
-	mapW := 52
-	w = (r.Dx() - mapW - 8) / 2
-	c.speedButton(dst, box(r.Min.X, r.Max.Y-25, w, 23))
-	c.button(dst, box(r.Min.X+w+4, r.Max.Y-25, r.Dx()-mapW-w-8, 23), "Account", named("account"), true, false)
-	c.button(dst, box(r.Max.X-mapW, r.Max.Y-25, mapW, 23), "Map", named("atlas"), true, true)
+	c.button(dst, actions[1], "Learn moves", named("lessons"), lesson, lesson)
+	c.button(dst, actions[2], "Map", named("atlas"), true, true)
 }
 
 func (c *client) accountMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle, y int) {
+	l := accountLayout(r, y, c.menuNotice(dst, r), c.layout.wide, uiFonts)
+	y = l.fields.Min.Y
 	field := func(label, value string) {
-		smallFont.draw(dst, r.Min.X, y, label, mist)
+		smallFont.draw(dst, l.fields.Min.X, y, label, mist)
 		y += smallFont.line() + 1
-		bodyFont.draw(dst, r.Min.X, y, bodyFont.fit(value, r.Dx()), paper)
+		bodyFont.draw(dst, l.fields.Min.X, y, bodyFont.fit(value, l.fields.Dx()), paper)
 		y += bodyFont.line() + 8
 	}
 	field("Rider name", p.Name)
@@ -695,19 +691,15 @@ func (c *client) accountMenu(dst *ebiten.Image, p *game.Player, r image.Rectangl
 	if c.diag.enabled.Load() {
 		diagnostics = "Diagnostics: on"
 	}
-	c.button(dst, box(r.Min.X, y, r.Dx(), 24), diagnostics, named("diagnostics"), true, false)
-	y += 28
-	c.button(dst, box(r.Min.X, y, r.Dx(), 24), "Appearance", named("appearance"), true, false)
-	y += 28
-	text := "Your rider, monsters and badges are saved to this Discord account. Sign in with it on any device to continue."
-	bottom := r.Max.Y - 34 - c.menuNotice(dst, r)
-	bodyFont.paragraph(dst, box(r.Min.X, y, r.Dx(), max(0, bottom-30-y)), text, mist, 1000)
-	c.button(dst, box(r.Min.X, bottom-26, r.Dx(), 24), "Artwork credits", named("credits"), true, false)
+	c.button(dst, l.diagnostics, diagnostics, named("diagnostics"), true, false)
+	c.button(dst, l.appearance, "Appearance", named("appearance"), true, false)
+	bodyFont.paragraph(dst, l.text, accountText, mist, 1000)
+	c.button(dst, l.credits, "Artwork credits", named("credits"), true, false)
 	label := "Log out"
 	if c.signingOut.Load() {
 		label = "Logging out…"
 	}
-	c.button(dst, box(r.Min.X, bottom+4, r.Dx(), 28), label, named("logout"), !c.signingOut.Load(), true)
+	c.button(dst, l.logout, label, named("logout"), !c.signingOut.Load(), true)
 }
 
 // listRow is a selectable menu row with a name on the left and details on the right.

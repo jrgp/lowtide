@@ -59,6 +59,9 @@
 * Run `make test` for a build and race-checked Go tests. For meaningful runtime
   changes, also run `python tools/browser_smoke.py` after building and setting
   up Playwright as documented in [ARCHITECTURE.md](ARCHITECTURE.md).
+* Put client screen geometry in `internal/client/layout.go` as pure functions so
+  `layout_test.go` can check it at every viewport. For UI layout changes, also run
+  `python tools/layout_smoke.py` and look at portrait and landscape screenshots.
 * `MONSTERS.md` is generated. After changing species, moves or encounters, run
   `make docs` and commit the result; `make test` runs `make docs-check`. Monster
   sprites are committed in `assets/monsters`; redraw them with `make monster-sprites`.

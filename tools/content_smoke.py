@@ -31,9 +31,11 @@ def main():
             assert any("/assets/beast-10.png" in u for u in g.page.evaluate(
                 "performance.getEntriesByType('resource').map(r => r.name)"))
             g.shot("collection-mobile")
+            g.landscape_shot("collection-landscape")
             g.tap(204, 47)
-            g.tap(175, g.h-44)  # Learn moves
+            g.tap(140, g.h-22)  # Learn moves
             g.shot("learning-mobile")
+            g.landscape_shot("learning-landscape")
             start = len(g.incoming)
             g.tap(120, 119)  # Replace slot 1
             learned = g.player(lambda p: p["Party"][0].get("Learned", [0])[0] == 46, since=start)

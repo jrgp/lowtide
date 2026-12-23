@@ -108,7 +108,7 @@ def main():
             g = rider(browser, url, db, save("Marisol", 32, (4, 14, 12, 0)))
             g.can_talk()
             g.tap(175, g.h - 25)  # Guide
-            g.tap(184, g.h - 22)  # Map
+            g.tap(210, g.h - 22)  # Map
             g.color(15, 37, smoke.GOLD, "regional map")
             g.page.wait_for_timeout(900)
             keep(g, out, "atlas")

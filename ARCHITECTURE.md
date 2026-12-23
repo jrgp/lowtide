@@ -75,7 +75,7 @@ feels immediate, and reconciles against the server's acknowledgments.
 | `tools/assetgen` | Pillow pipeline that produces every runtime sprite sheet, icon and sound |
 | `tools/*.py` | Browser smoke tests and screenshot capture (Playwright) |
 | `LICENSE` | MIT license for Lowtide's code |
-| `tools/contentreport`, `tools/scenepreview` | Go tools that print the roster and render whole maps |
+| `tools/contentreport`, `tools/scenepreview`, `tools/layoutreport` | Go tools that print the roster, render whole maps and print where controls are drawn |
 | `tools/docgen` | Go generator for `MONSTERS.md` |
 | `MONSTERS.md` | Generated monster catalog. Don't edit by hand. |
 | `assets/monsters` | Lowtide's original monster sprites, shipped by the game and shown in `MONSTERS.md` |
@@ -650,6 +650,25 @@ client.
 - The interface is laid out at 240 logical pixels wide in portrait (or 240 tall in
   landscape) and drawn at 2× so the 32 px LPC tiles keep full detail. Filtering is always
   nearest-neighbor.
+- Screen geometry lives in `internal/client/layout.go` as pure functions of the logical
+  size and the font metrics, without Ebitengine, so native tests check it. Portrait stacks
+  the scene, dialogue and a full-width control panel. Landscape puts the dialogue and
+  controls in a right-hand column that is as wide as its content needs: the longest move
+  name or "Element · PP" line, the longest monster name, and every battle tab label,
+  measured in their fonts (at least the original 156 px). The playfield gets the rest.
+  - Battle tabs are equal quarter-width slots when their labels fit them (portrait), and
+    otherwise each label's width plus an even share of the rest, so Move and Swap are
+    never cut. Button rows in menus use the same `labelRow` rule.
+  - The battle party is two columns of three in portrait and three columns of two in
+    landscape, each monster's name above or beside its HP. The landscape D-pad is centered
+    vertically with Talk, Party, Bag and Guide in a column beside it.
+  - Landscape menus that are too short to stack (Party, Account, a rider's profile) use two
+    columns.
+  - `layout_test.go` checks 13 viewports from 320×568 to ultrawide: controls stay inside
+    their panels and don't overlap, the longest moves, monsters, HP, items and labels fit,
+    tap targets are at least 20 px, and portrait geometry is unchanged.
+    `tools/layout_smoke.py` resizes one live game through seven viewports and both
+    orientations and taps the D-pad and party where `tools/layoutreport` says they are.
 - The overworld is drawn in layers: ground, animated water, and objects, NPCs and riders
   sorted by their feet's Y position so people walk behind trees and buildings, with name
   tags and battle markers on top. `internal/scenery` maps gameplay tiles to sprites and
@@ -657,7 +676,9 @@ client.
   sheet.
 - Ebitengine handles touch IDs, mouse and keyboard. Small browser hooks cover touch
   cancel, focus loss and audio unlock. Several fingers can be on the screen at once.
-- Text uses Ebitengine `text/v2` with pixel fonts embedded at their native sizes:
+- Text uses Ebitengine `text/v2` with pixel fonts embedded at their native sizes. Faces
+  are measured with `x/image/font` advances, which `text/v2` also draws with, so layout
+  tests measure exactly what the browser renders:
   Galmuri11 (12 px) for body text and menus, Galmuri11 Bold for headings and names,
   Galmuri9 (10 px) for secondary text, and Silkscreen for the LOWTIDE wordmark. Text is
   measured, wrapped and truncated by pixel width. See
@@ -774,10 +795,11 @@ python tools/movement_smoke.py     # held movement at 0/50/100/200 ms simulated 
 python tools/appearance_smoke.py   # appearance picker and persistence
 python tools/content_smoke.py      # collection and move-lesson screens
 python tools/pvp_smoke.py          # repeated duels between two phones: XP, results, records, rivalry, duel details, profile
+python tools/layout_smoke.py       # live resizing through phone, tablet, desktop and ultrawide; taps at reported positions
 ```
 
-`tools/browser_smoke.py` writes screenshots to `build/`. Set `LOWTIDE_SMOKE_HOST` to bind the
-movement test server to a LAN address.
+The smoke tests write screenshots to `build/`, including landscape versions of the
+menus. Set `LOWTIDE_SMOKE_HOST` to bind the movement test server to a LAN address.
 
 Other tools:
 

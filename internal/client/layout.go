@@ -1,0 +1,374 @@
+package client
+
+import (
+	"fmt"
+	"image"
+
+	"lowtide/internal/game"
+)
+
+// Layout is computed here, without Ebitengine, so tests can check it with the real fonts.
+// Rectangles are in UI pixels, which the game scales by uiScale.
+
+type layout struct {
+	bounds, scene, dialogue, controls, menu image.Rectangle
+	wide                                    bool
+}
+
+func box(x, y, w, h int) image.Rectangle { return image.Rect(x, y, x+w, y+h) }
+
+// buttonPad is the space a button's frame and fill leave on each side of its label.
+const buttonPad = 4
+
+// labelRoom is the width a button leaves for its label.
+func labelRoom(r image.Rectangle) int { return r.Dx() - 2*buttonPad }
+
+// fontSet is the fonts that layout measures with.
+type fontSet struct{ title, body, small *fontMetrics }
+
+// uiSize is the UI's size in UI pixels for a canvas of w×h CSS pixels: 240 pixels across
+// the short side, keeping the aspect ratio within limits.
+func uiSize(w, h int) (int, int) {
+	if w > h {
+		return min(535, max(425, w*240/max(1, h))), 240
+	}
+	return 240, min(600, max(340, h*240/max(1, w)))
+}
+
+// screenLayout places the scene, dialogue and controls. Portrait stacks them; landscape
+// keeps the playfield at handheld size and puts the dialogue and controls in a column to
+// its right, as wide as the controls' longest labels need.
+func screenLayout(w, h int, f fontSet) layout {
+	if w <= h {
+		return layout{box(0, 0, w, h), box(6, 28, 228, h-219), box(6, h-186, 228, 70), box(6, h-111, 228, 103),
+			box(6, 28, 228, h-36), false}
+	}
+	column := controlWidth(f)
+	side := w - column - 8
+	return layout{box(0, 0, w, h), box(8, 29, side-14, 202), box(side, 29, column, 72), box(side, 106, column, 125),
+		box(8, 28, w-16, 204), true}
+}
+
+// controlWidth is the narrowest landscape control column whose battle moves, party
+// monsters and tabs fit their labels. It is at least 156 pixels, its width before it was
+// measured. The panel's 5-pixel inset surrounds the cells.
+func controlWidth(f fontSet) int {
+	move := 0
+	for _, mv := range game.Moves {
+		move = max(move, f.small.width(mv.Name), f.small.width(moveDetail(mv, mv.PP)))
+	}
+	// In landscape the party is three columns of monsters, each name above its HP.
+	monster := f.small.width(hpText(maxHP()))
+	for _, d := range game.Dex {
+		monster = max(monster, f.body.width(d.Name))
+	}
+	inner := max(gridWidth(2, move+2*buttonPad), gridWidth(landscapeSwitchColumns, monster+2*buttonPad),
+		tabsWidth(battleTabLabels(true, false), f), tabsWidth(battleTabLabels(false, true), f))
+	return max(156, inner+10)
+}
+
+const cellGap = 3
+
+func gridWidth(columns, cell int) int { return columns*cell + (columns-1)*cellGap }
+
+// switchGrid is the columns and rows of the battle's party: two columns of three in
+// portrait, and three columns of two in landscape, where the panel is wider than it is tall.
+func switchGrid(wide bool) (int, int) {
+	if wide {
+		return landscapeSwitchColumns, game.PartyMax / landscapeSwitchColumns
+	}
+	return 2, (game.PartyMax + 1) / 2
+}
+
+const landscapeSwitchColumns = 3
+
+func hpText(hp int) string { return fmt.Sprintf("%d HP", hp) }
+
+// maxHP is the most HP any monster can have.
+func maxHP() int {
+	hp := 0
+	for _, d := range game.Dex {
+		hp = max(hp, d.HP+4*game.MaxLevel)
+	}
+	return hp
+}
+
+func moveDetail(mv game.Move, pp int) string {
+	return fmt.Sprintf("%s · %d PP", game.Elements[mv.Type], pp)
+}
+
+// battleTabLabels names the tabs under the battle controls: Bag is only for wild and
+// trainer battles; duels can be forfeited and wild battles run from.
+func battleTabLabels(duel, wild bool) []string {
+	tabs := []string{"Move"}
+	if !duel {
+		tabs = append(tabs, "Bag")
+	}
+	tabs = append(tabs, "Swap")
+	if duel {
+		tabs = append(tabs, "Forfeit")
+	} else if wild {
+		tabs = append(tabs, "Run")
+	}
+	return tabs
+}
+
+const tabGap = 2
+
+func tabsWidth(labels []string, f fontSet) int { return rowWidth(labels, tabGap, f) }
+
+// battleLayout is the battle controls inside the controls panel.
+type battleLayout struct {
+	inner image.Rectangle
+	cells []image.Rectangle
+	tabs  []image.Rectangle
+}
+
+const tabHeight = 21
+
+// battleControls lays out a grid of cells above a row of tabs. Tabs share the width in
+// proportion to their labels, so short labels such as Move and Swap are never cut.
+func battleControls(controls image.Rectangle, columns, rows int, labels []string, f fontSet) battleLayout {
+	r := controls.Inset(5)
+	l := battleLayout{inner: r}
+	w := (r.Dx() - cellGap*(columns-1)) / columns
+	h := (r.Dy() - tabHeight - cellGap - cellGap*rows) / rows
+	for i := range columns * rows {
+		l.cells = append(l.cells, box(r.Min.X+(w+cellGap)*(i%columns), r.Min.Y+(h+cellGap)*(i/columns), w, h))
+	}
+	// Tabs are quarter-width slots from the left, as long as their labels fit.
+	row := r.Dx()
+	slot := (r.Dx() - 3*tabGap) / 4
+	if equalFits(labels, slot, f) {
+		row = len(labels)*slot + (len(labels)-1)*tabGap
+	}
+	l.tabs = labelRow(box(r.Min.X, r.Max.Y-tabHeight, row, tabHeight), labels, tabGap, f)
+	return l
+}
+
+func equalFits(labels []string, w int, f fontSet) bool {
+	for _, label := range labels {
+		if f.body.width(label)+2*buttonPad > w {
+			return false
+		}
+	}
+	return true
+}
+
+// labelRow divides row into buttons that fit their labels: equal widths when every label
+// fits one, otherwise each label's width plus an even share of what's left, so short
+// labels such as Move and Swap are never cut.
+func labelRow(row image.Rectangle, labels []string, gap int, f fontSet) []image.Rectangle {
+	n := len(labels)
+	need := make([]int, n)
+	spare := row.Dx() - gap*(n-1)
+	equal := equalFits(labels, spare/n, f)
+	for i, label := range labels {
+		need[i] = f.body.width(label) + 2*buttonPad + 2
+		if equal {
+			need[i] = spare / n
+		}
+	}
+	for _, w := range need {
+		spare -= w
+	}
+	spare = max(0, spare)
+	var out []image.Rectangle
+	x := row.Min.X
+	for i := range labels {
+		w := need[i] + spare/n
+		if i < spare%n && !equal {
+			w++
+		}
+		out = append(out, box(x, row.Min.Y, w, row.Dy()))
+		x += w + gap
+	}
+	return out
+}
+
+// rowWidth is the narrowest row that fits labels as buttons gap pixels apart.
+func rowWidth(labels []string, gap int, f fontSet) int {
+	w := gap * (len(labels) - 1)
+	for _, l := range labels {
+		w += f.body.width(l) + 2*buttonPad + 2
+	}
+	return w
+}
+
+// moveText is where a move button shows its name and, below it, its type and PP: centered
+// in the space above the PP bar, but never closer than a pixel to the top.
+func moveText(r image.Rectangle) (name, detail image.Rectangle) {
+	top := r.Min.Y + max(1, (r.Dy()-6-24)/2)
+	return box(r.Min.X, top, r.Dx(), 12), box(r.Min.X, top+12, r.Dx(), 12)
+}
+
+const skipHint = "Tap Continue or press Enter to skip"
+
+// cellText places a name and a detail inside a button: side by side when both fit on one
+// line, otherwise stacked and centered. ok is false when neither arrangement fits.
+func cellText(r image.Rectangle, name, detail string, f fontSet) (nameAt, detailAt image.Rectangle, ok bool) {
+	nw, dw := f.body.width(name), f.small.width(detail)
+	room := r.Inset(buttonPad + 3)
+	if nw+6+dw <= room.Dx() {
+		y := r.Min.Y + (r.Dy()-f.body.cap+1)/2 - (f.body.ascent - f.body.cap)
+		baseline := y + f.body.ascent
+		return box(room.Min.X, y, nw, f.body.line()), box(room.Max.X-dw, baseline-f.small.ascent, dw, f.small.line()), true
+	}
+	h := f.body.line() + f.small.line()
+	y := r.Min.Y + (r.Dy()-h)/2
+	nameAt = box(r.Min.X+(r.Dx()-nw)/2, y, nw, f.body.line())
+	detailAt = box(r.Min.X+(r.Dx()-dw)/2, y+f.body.line(), dw, f.small.line())
+	inside := r.Inset(2)
+	return nameAt, detailAt, nw <= labelRoom(r) && dw <= labelRoom(r) && detailAt.Max.Y <= inside.Max.Y+f.small.descent && y >= inside.Min.Y
+}
+
+// padLayout is the overworld controls: arrows by direction (down, left, right, up), the
+// pad's center, and the action buttons.
+type padLayout struct {
+	arrows                  [4]image.Rectangle
+	hub                     image.Rectangle
+	talk, party, bag, guide image.Rectangle
+}
+
+func overworldControls(r image.Rectangle, wide bool) padLayout {
+	var l padLayout
+	size, x, y := 30, r.Min.X+6, r.Min.Y+5
+	if wide {
+		// The pad fills the panel's height; the actions take a column to its right.
+		size = min(34, (r.Dy()-10)/3)
+		y = r.Min.Y + (r.Dy()-3*size)/2
+	}
+	for _, d := range []struct{ x, y, dir int }{{1, 0, 3}, {0, 1, 1}, {2, 1, 2}, {1, 2, 0}} {
+		l.arrows[d.dir] = box(x+d.x*size, y+d.y*size, size-1, size-1)
+	}
+	l.hub = box(x+size, y+size, size-1, size-1)
+	right := x + 3*size + 6
+	w := r.Max.X - 6 - right
+	if wide {
+		inside := r.Inset(5)
+		gap := 3
+		h := min(24, (inside.Dy()-3*gap)/4)
+		talk := inside.Dy() - 3*gap - 3*h
+		l.talk = box(right, inside.Min.Y, w, talk)
+		for i, b := range []*image.Rectangle{&l.party, &l.bag, &l.guide} {
+			*b = box(right, inside.Min.Y+talk+gap+i*(h+gap), w, h)
+		}
+		return l
+	}
+	right++
+	w--
+	l.talk = box(right, y+6, w, 36)
+	l.party = box(right, y+46, (w-4)/2, 24)
+	l.bag = box(right+(w+4)/2, y+46, (w-4)/2, 24)
+	l.guide = box(right, y+74, w, 22)
+	return l
+}
+
+// listGrid lays out the rows of a paged list between top and bottom. Portrait stacks up to
+// eight full-width rows. Landscape is short but wide, so its rows are two columns, slightly
+// shorter, which shows a whole party on one page.
+func listGrid(r image.Rectangle, top, bottom int, wide bool) []image.Rectangle {
+	columns, step, height := 1, 24, 22
+	if wide {
+		columns, step, height = 2, 21, 20
+	}
+	rows := max(1, min(8, (bottom-top)/step))
+	w := (r.Dx() - cellGap*(columns-1)) / columns
+	var out []image.Rectangle
+	for i := range rows * columns {
+		out = append(out, box(r.Min.X+(w+cellGap)*(i/rows), top+step*(i%rows), w, height))
+	}
+	return out
+}
+
+// listRowFits reports whether a list row shows its name and detail without shortening them.
+func listRowFits(r image.Rectangle, name, detail string, f fontSet) bool {
+	return f.body.width(name)+f.small.width(detail)+20 <= r.Dx()
+}
+
+func partyDetail(m game.Monster) string {
+	return fmt.Sprintf("Lv%d  ·  HP %d/%d", m.Level, m.HP, m.MaxHP())
+}
+
+// accountRects are the account menu's controls. fields is where the rider and Discord
+// names go and text is the paragraph about saving.
+type accountRects struct {
+	fields, diagnostics, appearance, text, credits, logout image.Rectangle
+}
+
+// accountFieldsHeight is the height of the two labelled account fields.
+func accountFieldsHeight(f fontSet) int { return 2 * (f.small.line() + 1 + f.body.line() + 8) }
+
+// accountLayout stacks the account menu in portrait. Landscape is too short for the stack,
+// so its buttons form a column on the right, beside the fields and text.
+func accountLayout(r image.Rectangle, y, notice int, wide bool, f fontSet) accountRects {
+	bottom := r.Max.Y - 34 - notice
+	fields := accountFieldsHeight(f)
+	if wide {
+		w := (r.Dx() - 8) / 2
+		x := r.Max.X - w
+		return accountRects{
+			fields:      box(r.Min.X, y, w, fields),
+			text:        box(r.Min.X, y+fields, w, max(0, bottom+32-y-fields)),
+			diagnostics: box(x, bottom-82, w, 24),
+			appearance:  box(x, bottom-54, w, 24),
+			credits:     box(x, bottom-26, w, 24),
+			logout:      box(x, bottom+4, w, 28),
+		}
+	}
+	a := accountRects{
+		fields:      box(r.Min.X, y, r.Dx(), fields),
+		diagnostics: box(r.Min.X, y+fields, r.Dx(), 24),
+		appearance:  box(r.Min.X, y+fields+28, r.Dx(), 24),
+		text:        box(r.Min.X, y+fields+56, r.Dx(), max(0, bottom-30-y-fields-56)),
+		credits:     box(r.Min.X, bottom-26, r.Dx(), 24),
+		logout:      box(r.Min.X, bottom+4, r.Dx(), 28),
+	}
+	// Short screens put the two settings side by side to leave room for the whole text.
+	if len(f.body.wrap(accountText, r.Dx()))*f.body.line() > a.text.Dy() {
+		need := f.body.width("Diagnostics: off") + 2*buttonPad
+		w := need + (r.Dx()-4-need-f.body.width("Appearance")-2*buttonPad)/2
+		a.diagnostics = box(r.Min.X, y+fields, w, 24)
+		a.appearance = box(r.Min.X+w+4, y+fields, r.Dx()-w-4, 24)
+		a.text = box(r.Min.X, y+fields+28, r.Dx(), max(0, bottom-30-y-fields-28))
+	}
+	return a
+}
+
+const accountText = "Your rider, monsters and badges are saved to this Discord account. Sign in with it on any device to continue."
+
+var (
+	guideLinks   = []string{"Collection", "Records", "Account"}
+	guideActions = []string{"Speed: 2x", "Learn moves", "Map"}
+	rivalOrders  = []string{"Recent", "Most", "Win %"}
+)
+
+// guideButtons are the guide's two bottom rows: other menus, then speed, lessons and the
+// map, sized to their labels.
+func guideButtons(r image.Rectangle, f fontSet) (links, actions []image.Rectangle) {
+	return labelRow(box(r.Min.X, r.Max.Y-49, r.Dx(), 22), guideLinks, 2, f),
+		labelRow(box(r.Min.X, r.Max.Y-25, r.Dx(), 23), guideActions, 4, f)
+}
+
+// rivalTabs are the rival list's sort buttons, right of its title: 56 pixels each where
+// there is room, and narrower, though never narrower than their labels, where there isn't.
+func rivalTabs(list image.Rectangle, f fontSet) []image.Rectangle {
+	w := min(3*56+2*2, list.Dx()-f.title.width("Rivals")-6)
+	return labelRow(box(list.Max.X-w, list.Min.Y, w, 20), rivalOrders, 2, f)
+}
+
+// riderColumns splits a rider's menu into its details and the controls below them. Landscape
+// is too short to stack them, so the controls sit in a column to the right instead.
+func riderColumns(r image.Rectangle, y, details int, wide bool) (info, side image.Rectangle) {
+	if wide {
+		half := (r.Dx() - 10) / 2
+		return box(r.Min.X, y, half, r.Max.Y-y), box(r.Max.X-half, y, half, r.Max.Y-y)
+	}
+	return box(r.Min.X, y, r.Dx(), details), box(r.Min.X, y+details, r.Dx(), r.Max.Y-y-details)
+}
+
+// Rider menu heights: the rider's name and badges, and the profile's collection and record.
+const (
+	riderHeader  = 40
+	profileStats = 56
+)

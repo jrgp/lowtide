@@ -82,6 +82,7 @@ def duel(a, b, b_id, shots=False, again=False):
     if shots:
         a.shot("pvp-result-winner")
         b.shot("pvp-result-loser")
+        a.landscape_shot("pvp-result-winner-landscape")
     return won, lost
 
 
@@ -96,11 +97,13 @@ def records(a, b, b_id):
     assert [r["Name"] for r in page["Rivals"]] == ["Ryan"], page
     a.page.wait_for_timeout(300)
     a.shot("pvp-record")
+    a.landscape_shot("pvp-record-landscape")
     tap_until(a, lambda: a.tap(*RIVAL_ROW), lambda m: m.get("History"), "rivalry")
     history = a.message(lambda m: m.get("History"), "rivalry")["History"]
     assert history["Rival"]["Name"] == "Ryan" and len(history["Duels"]) == 2, history
     a.page.wait_for_timeout(300)
     a.shot("pvp-rivalry")
+    a.landscape_shot("pvp-rivalry-landscape")
     tap_until(a, lambda: a.tap(*DUEL_ROW), lambda m: m.get("Detail"), "duel detail")
     detail = a.message(lambda m: m.get("Detail"), "duel detail")["Detail"]
     assert detail["Turns"] == 2 and detail["Sides"][1]["Team"][0]["Species"] == 2, detail
@@ -108,10 +111,7 @@ def records(a, b, b_id):
     a.tap(*TEAM_CARD)
     a.page.wait_for_timeout(300)
     a.shot("pvp-duel-detail")
-    a.page.set_viewport_size({"width": 844, "height": 390})
-    a.page.wait_for_timeout(400)
-    a.shot("pvp-duel-detail-landscape")
-    a.page.set_viewport_size({"width": 390, "height": 844})
+    a.landscape_shot("pvp-duel-detail-landscape")
 
     b.tap(193, b.h - 28)  # Done
     b.can_talk()
@@ -123,6 +123,7 @@ def records(a, b, b_id):
     assert profile["Rivalry"]["Losses"] == 2 and profile["Record"]["Wins"] == 2, profile
     b.page.wait_for_timeout(300)
     b.shot("pvp-profile")
+    b.landscape_shot("pvp-profile-landscape")
 
 
 def absent(a, b, b_id, url):

@@ -1,0 +1,264 @@
+package client
+
+import (
+	"fmt"
+	"image"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"lowtide/internal/game"
+)
+
+// viewports are CSS pixel sizes from phones to ultrawide monitors.
+var viewports = []image.Point{
+	{390, 844}, {844, 390}, {768, 1024}, {1024, 768}, {1280, 720}, {1920, 1080}, {2560, 1080},
+	{320, 568}, {568, 320}, {360, 740}, {740, 360}, {1366, 768}, {1080, 1920},
+}
+
+func testFonts() fontSet {
+	title, body, small := titleSpec.metrics(), bodySpec.metrics(), smallSpec.metrics()
+	return fontSet{&title, &body, &small}
+}
+
+func eachLayout(t *testing.T, test func(t *testing.T, l layout, f fontSet)) {
+	f := testFonts()
+	for _, v := range viewports {
+		t.Run(fmt.Sprintf("%dx%d", v.X, v.Y), func(t *testing.T) {
+			w, h := uiSize(v.X, v.Y)
+			test(t, screenLayout(w, h, f), f)
+		})
+	}
+}
+
+// separate asserts that every rectangle lies in area and that none overlap.
+func separate(t *testing.T, area image.Rectangle, rects map[string]image.Rectangle) {
+	t.Helper()
+	for name, r := range rects {
+		assert.False(t, r.Empty(), "%s is empty", name)
+		assert.True(t, r.In(area), "%s %v is outside %v", name, r, area)
+		for other, o := range rects {
+			if name < other {
+				assert.False(t, r.Overlaps(o), "%s %v overlaps %s %v", name, r, other, o)
+			}
+		}
+	}
+}
+
+// fits asserts that a button label fits inside the button.
+func fits(t *testing.T, f fontSet, r image.Rectangle, label string) {
+	t.Helper()
+	assert.LessOrEqual(t, f.body.width(label), labelRoom(r), "%q in %v", label, r)
+}
+
+// target asserts that a control is large enough to tap.
+func target(t *testing.T, name string, r image.Rectangle) {
+	t.Helper()
+	assert.GreaterOrEqual(t, r.Dx(), 20, "%s is too narrow", name)
+	assert.GreaterOrEqual(t, r.Dy(), 20, "%s is too short", name)
+}
+
+func TestScreenLayoutSeparatesPanels(t *testing.T) {
+	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
+		below := image.Rect(0, 24, l.bounds.Max.X, l.bounds.Max.Y)
+		separate(t, below, map[string]image.Rectangle{"scene": l.scene, "dialogue": l.dialogue, "controls": l.controls})
+		assert.True(t, l.menu.In(below))
+		assert.GreaterOrEqual(t, l.scene.Dx(), 200, "the playfield keeps handheld width")
+	})
+}
+
+func TestOverworldControlsDoNotOverlap(t *testing.T) {
+	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
+		p := overworldControls(l.controls, l.wide)
+		rects := map[string]image.Rectangle{"hub": p.hub, "Talk": p.talk, "Party": p.party, "Bag": p.bag, "Guide": p.guide}
+		for dir, r := range p.arrows {
+			rects[fmt.Sprintf("arrow %d", dir)] = r
+			target(t, "arrow", r)
+		}
+		separate(t, l.controls.Inset(2), rects)
+		for _, label := range []string{"Talk", "Party", "Bag", "Guide"} {
+			target(t, label, rects[label])
+			fits(t, f, rects[label], label)
+		}
+	})
+}
+
+func TestBattleControlsFitTheLongestContent(t *testing.T) {
+	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
+		for _, kind := range []struct {
+			name       string
+			duel, wild bool
+		}{{"wild", false, true}, {"trainer", false, false}, {"duel", true, false}} {
+			labels := battleTabLabels(kind.duel, kind.wild)
+			switchColumns, switchRows := switchGrid(l.wide)
+			assert.Equal(t, game.PartyMax, switchColumns*switchRows)
+			for _, grid := range [][2]int{{2, 2}, {switchColumns, switchRows}} {
+				b := battleControls(l.controls, grid[0], grid[1], labels, f)
+				require.True(t, b.inner.In(l.controls.Inset(2)))
+				rects := map[string]image.Rectangle{}
+				for i, r := range b.cells {
+					rects[fmt.Sprintf("cell %d", i)] = r
+					target(t, "cell", r)
+				}
+				for i, r := range b.tabs {
+					rects[labels[i]] = r
+					target(t, labels[i], r)
+					fits(t, f, r, labels[i])
+				}
+				separate(t, b.inner, rects)
+			}
+			moves := battleControls(l.controls, 2, 2, labels, f).cells[0]
+			for _, mv := range game.Moves {
+				name, detail := moveText(moves)
+				assert.LessOrEqual(t, f.small.width(mv.Name), labelRoom(moves), mv.Name)
+				assert.LessOrEqual(t, f.small.width(moveDetail(mv, mv.PP)), labelRoom(moves), moveDetail(mv, mv.PP))
+				assert.True(t, name.In(moves) && detail.In(moves), "%s text leaves its button", mv.Name)
+				assert.LessOrEqual(t, detail.Max.Y, moves.Max.Y-5, "%s text runs into the PP bar", mv.Name)
+			}
+			for _, d := range game.Dex {
+				cellFits(t, f, battleControls(l.controls, switchColumns, switchRows, labels, f).cells[0], d.Name, hpText(maxHP()))
+			}
+			for _, item := range game.Items {
+				cellFits(t, f, battleControls(l.controls, 2, 2, labels, f).cells[0], item.Name, "×99")
+			}
+		}
+	})
+}
+
+func cellFits(t *testing.T, f fontSet, r image.Rectangle, name, detail string) {
+	t.Helper()
+	nameAt, detailAt, ok := cellText(r, name, detail, f)
+	assert.True(t, ok, "%q and %q don't fit %v", name, detail, r)
+	assert.True(t, nameAt.In(r) && detailAt.In(r.Inset(1)), "%q and %q leave %v", name, detail, r)
+	assert.False(t, nameAt.Overlaps(detailAt) && nameAt.Max.Y > detailAt.Min.Y+f.small.ascent-f.small.cap,
+		"%q overlaps %q", name, detail)
+}
+
+func TestTransitionHintFits(t *testing.T) {
+	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
+		lines := f.small.wrap(skipHint, l.controls.Inset(6).Dx()-1)
+		assert.LessOrEqual(t, len(lines), 2, lines)
+		for _, line := range lines {
+			assert.NotContains(t, line, ellipsis)
+		}
+	})
+}
+
+func TestLandscapeColumnFitsMoves(t *testing.T) {
+	f := testFonts()
+	w := controlWidth(f)
+	assert.Greater(t, w, 156, "the longest move details need more than the old fixed column")
+	assert.Equal(t, w, screenLayout(425, 240, f).controls.Dx())
+}
+
+func TestPortraitLayoutIsUnchanged(t *testing.T) {
+	f := testFonts()
+	for _, h := range []int{340, 500, 600} {
+		assert.Equal(t, layout{box(0, 0, 240, h), box(6, 28, 228, h-219), box(6, h-186, 228, 70), box(6, h-111, 228, 103),
+			box(6, 28, 228, h-36), false}, screenLayout(240, h, f))
+		p := overworldControls(box(6, h-111, 228, 103), false)
+		assert.Equal(t, box(12+30, h-106, 29, 29), p.arrows[3])
+		assert.Equal(t, box(12+97, h-106+6, 228-6-97-6, 36), p.talk)
+		assert.Equal(t, box(12+97, h-106+74, 228-6-97-6, 22), p.guide)
+		// Battle cells are two columns and tabs are quarter-width slots from the left.
+		b := battleControls(box(6, h-111, 228, 103), 2, 3, battleTabLabels(true, false), f)
+		assert.Equal(t, box(11+107+3, h-106+2*(20+3), 107, 20), b.cells[5])
+		for i, tab := range b.tabs {
+			assert.Equal(t, box(11+i*(53+2), h-13-21, 53, 21), tab)
+		}
+	}
+}
+
+func TestPartyListFitsTheMenu(t *testing.T) {
+	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
+		r := l.menu.Inset(7)
+		top := r.Min.Y + 29 + 25
+		// The selected monster's details are 49 pixels tall; page buttons sit above them.
+		rows := listGrid(r, top, r.Max.Y-49-24, l.wide)
+		if l.wide {
+			assert.GreaterOrEqual(t, len(rows), game.PartyMax, "the whole party fits one page")
+		}
+		named := map[string]image.Rectangle{}
+		for i, row := range rows {
+			named[fmt.Sprintf("row %d", i)] = row
+			target(t, "row", row)
+			for species, d := range game.Dex {
+				m := game.Monster{Species: species, Level: game.MaxLevel}
+				m.HP = m.MaxHP()
+				assert.True(t, listRowFits(row, d.Name, partyDetail(m), f), "%s in %v", d.Name, row)
+			}
+		}
+		named["pager"] = box(r.Min.X, rows[len(rows)-1].Max.Y+2, 59, 22)
+		separate(t, image.Rect(r.Min.X, top, r.Max.X, r.Max.Y-49), named)
+	})
+}
+
+func TestAccountMenuDoesNotOverlap(t *testing.T) {
+	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
+		r := l.menu.Inset(7)
+		notice := 2 * f.body.line()
+		if l.wide {
+			notice = f.body.line()
+		}
+		a := accountLayout(r, r.Min.Y+29, notice, l.wide, f)
+		separate(t, image.Rect(r.Min.X, r.Min.Y+29, r.Max.X, r.Max.Y-notice), map[string]image.Rectangle{
+			"fields": a.fields, "diagnostics": a.diagnostics, "appearance": a.appearance, "text": a.text, "credits": a.credits, "logout": a.logout,
+		})
+		fits(t, f, a.diagnostics, "Diagnostics: off")
+		fits(t, f, a.appearance, "Appearance")
+		fits(t, f, a.credits, "Artwork credits")
+		fits(t, f, a.logout, "Logging out…")
+		assert.LessOrEqual(t, len(f.body.wrap(accountText, a.text.Dx()))*f.body.line(), a.text.Dy(), "the account text is cut")
+	})
+}
+
+func TestMenuButtonRowsFitTheirLabels(t *testing.T) {
+	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
+		r := l.menu.Inset(7)
+		links, actions := guideButtons(r, f)
+		rects := map[string]image.Rectangle{}
+		for i, link := range links {
+			fits(t, f, link, guideLinks[i])
+			fits(t, f, actions[i], guideActions[i])
+			rects[guideLinks[i]], rects[guideActions[i]] = link, actions[i]
+		}
+		separate(t, r, rects)
+
+		list := r
+		if l.wide {
+			half := (r.Dx() - 10) / 2
+			list = box(r.Max.X-half, r.Min.Y+27, half, r.Max.Y-r.Min.Y-27)
+		}
+		rects = map[string]image.Rectangle{"Rivals": box(list.Min.X, list.Min.Y, f.title.width("Rivals"), 20)}
+		for i, tab := range rivalTabs(list, f) {
+			fits(t, f, tab, rivalOrders[i])
+			rects[rivalOrders[i]] = tab
+		}
+		separate(t, list, rects)
+		for _, item := range game.Items {
+			fits(t, f, box(r.Max.X-68, 0, 68, 23), fmt.Sprintf("Buy $%d", item.Price))
+		}
+	})
+}
+
+func TestRiderMenusFitAboveTheNotice(t *testing.T) {
+	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
+		r := l.menu.Inset(7)
+		notice := 2 * f.body.line()
+		if l.wide {
+			notice = f.body.line()
+		}
+		bottom := r.Max.Y - notice
+		// A nearby rider's four buttons, and a profile's rivalry card and its button.
+		for details, height := range map[int]int{riderHeader: 116, riderHeader + profileStats: 90} {
+			info, side := riderColumns(r, r.Min.Y+29, details, l.wide)
+			controls := box(side.Min.X, side.Min.Y, side.Dx(), height)
+			assert.LessOrEqual(t, controls.Max.Y, bottom, "controls run into the notice")
+			assert.False(t, controls.Overlaps(box(info.Min.X, info.Min.Y, info.Dx(), details)))
+			for _, label := range []string{"View trainer profile", "Challenge to duel", "Rivalry history"} {
+				fits(t, f, controls, label)
+			}
+		}
+	})
+}

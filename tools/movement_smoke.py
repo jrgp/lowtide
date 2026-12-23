@@ -176,7 +176,7 @@ def diagnostics(browser, url, db):
     g.can_talk()
     assert not g.outgoing, "diagnostics must be off by default"
     g.tap(175, g.h - 25)  # Guide
-    g.tap(130, g.h - 22)  # Account
+    g.tap(200, g.h - 50)  # Account
     g.color(30, 144, (52, 79, 83), "diagnostics toggle rendered")
     g.tap(120, 144)
     g.tap(195, 47)  # Back to Guide

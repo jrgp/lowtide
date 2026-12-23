@@ -56,38 +56,44 @@ func (c *client) riderMenu(dst *ebiten.Image, r image.Rectangle, y int, working 
 		return
 	}
 	a := c.profile
-	c.riderPreview(dst, r.Min.X, y, a.Presence)
-	titleFont.draw(dst, r.Min.X+44, y, titleFont.fit(a.Name, r.Dx()-44), paper)
-	bodyFont.draw(dst, r.Min.X+44, y+17, fmt.Sprintf("%d badges", a.Badges), mist)
-	y += 40
+	details := riderHeader
+	if c.panel == "profile" {
+		details += profileStats
+	}
+	info, side := riderColumns(r, y, details, c.layout.wide)
+	c.riderPreview(dst, info.Min.X, y, a.Presence)
+	titleFont.draw(dst, info.Min.X+44, y, titleFont.fit(a.Name, info.Dx()-44), paper)
+	bodyFont.draw(dst, info.Min.X+44, y+17, fmt.Sprintf("%d badges", a.Badges), mist)
+	y += riderHeader
 	history := c.historyQuery(a.ID, 0, protocol.AllResults)
 	if c.panel == "profile" {
-		bodyFont.draw(dst, r.Min.X+5, y, fmt.Sprintf("Collection: %d / %d", a.Caught, len(game.Dex)), paper)
+		bodyFont.draw(dst, info.Min.X+5, y, fmt.Sprintf("Collection: %d / %d", a.Caught, len(game.Dex)), paper)
 		lifetime := "No duels yet"
 		if a.Record.Duels() > 0 {
 			lifetime = fmt.Sprintf("%s · %s won", score(a.Record), percent(a.Record))
 		}
-		smallFont.draw(dst, r.Min.X+5, y+20, "Lifetime record", mist)
-		bodyFont.draw(dst, r.Min.X+5, y+32, bodyFont.fit(lifetime, r.Dx()-10), paper)
-		y += 56
+		smallFont.draw(dst, info.Min.X+5, y+20, "Lifetime record", mist)
+		bodyFont.draw(dst, info.Min.X+5, y+32, bodyFont.fit(lifetime, info.Dx()-10), paper)
+		y = side.Min.Y
 		if rec := a.Rivalry; rec != nil {
-			card := box(r.Min.X, y, r.Dx(), 60)
+			card := box(side.Min.X, y, side.Dx(), 60)
 			rect(dst, card, rim)
 			rect(dst, card.Inset(1), deep)
 			smallFont.draw(dst, card.Min.X+6, card.Min.Y+5, smallFont.fit("Your record against "+a.Name, card.Dx()-12), mist)
 			titleFont.draw(dst, card.Min.X+6, card.Min.Y+18, score(*rec), gold)
 			smallFont.paragraph(dst, box(card.Min.X+6, card.Min.Y+36, card.Dx()-12, 2*smallFont.line()), rivalryLine(*rec, a.Name), paper, 1000)
 			y += 64
-			c.button(dst, box(r.Min.X, y, r.Dx(), 26), "Rivalry history", history, working, true)
+			c.button(dst, box(side.Min.X, y, side.Dx(), 26), "Rivalry history", history, working, true)
 		} else {
-			bodyFont.paragraph(dst, box(r.Min.X+5, y, r.Dx()-10, 2*bodyFont.line()), "You haven't dueled "+a.Name+" yet.", mist, 1000)
+			bodyFont.paragraph(dst, box(side.Min.X+5, y, side.Dx()-10, 2*bodyFont.line()), "You haven't dueled "+a.Name+" yet.", mist, 1000)
 		}
 	} else {
 		target, visible := c.actors[a.ID]
-		c.button(dst, box(r.Min.X, y, r.Dx(), 26), "View trainer profile", action(game.ActProfile, int(a.ID)), working, false)
-		c.button(dst, box(r.Min.X, y+30, r.Dx(), 26), "Challenge to duel", action(game.ActChallenge, int(a.ID)), working && !a.Battling && (!visible || !target.Battling), true)
-		c.button(dst, box(r.Min.X, y+60, r.Dx(), 26), "Battle history", history, working, false)
-		c.button(dst, box(r.Min.X, y+90, r.Dx(), 26), "Cancel", named("back"), true, false)
+		y = side.Min.Y
+		c.button(dst, box(side.Min.X, y, side.Dx(), 26), "View trainer profile", action(game.ActProfile, int(a.ID)), working, false)
+		c.button(dst, box(side.Min.X, y+30, side.Dx(), 26), "Challenge to duel", action(game.ActChallenge, int(a.ID)), working && !a.Battling && (!visible || !target.Battling), true)
+		c.button(dst, box(side.Min.X, y+60, side.Dx(), 26), "Battle history", history, working, false)
+		c.button(dst, box(side.Min.X, y+90, side.Dx(), 26), "Cancel", named("back"), true, false)
 	}
 	c.menuNotice(dst, r)
 }
