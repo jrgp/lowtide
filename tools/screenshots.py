@@ -3,7 +3,6 @@
 Usage: python3 tools/screenshots.py OUTPUT_DIR [PREFIX]
 """
 import hashlib
-import json
 import sqlite3
 import sys
 from pathlib import Path
@@ -42,7 +41,7 @@ def place(game, url, db, where):
             "NextID": 2, "Bag": [5, 0, 3], "Money": 140, "Pos": {"Map": m, "X": x, "Y": y}, "Dir": facing}
     with sqlite3.connect(db) as conn:
         player_id = conn.execute("SELECT player_id FROM sessions WHERE token_hash=?", (digest,)).fetchone()[0]
-        conn.execute("UPDATE players SET state=? WHERE id=?", (json.dumps(save), player_id))
+    smoke.import_save(db, player_id, save)
 
 
 def main():

@@ -8,12 +8,29 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jmoiron/sqlx"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	_ "modernc.org/sqlite"
 
 	"lowtide/internal/game"
 )
+
+// oldDatabase creates a database at an earlier schema version and runs seed in it.
+func oldDatabase(t *testing.T, path string, version int, seed string) {
+	t.Helper()
+	db, err := sqlx.Open("sqlite", path)
+	require.NoError(t, err)
+	defer db.Close()
+	tx, err := db.Beginx()
+	require.NoError(t, err)
+	for _, m := range migrations[:version] {
+		require.NoError(t, m(tx))
+	}
+	_, err = tx.Exec(seed + fmt.Sprintf(";PRAGMA user_version=%d", version))
+	require.NoError(t, err)
+	require.NoError(t, tx.Commit())
+}
 
 func login(t *testing.T, db *DB, who Identity) int64 {
 	t.Helper()
@@ -112,6 +129,7 @@ func TestConcurrentLoginsCreateOnePlayer(t *testing.T) {
 
 func TestVisitsResumeAndLegacySaveKnowsCurrentDistrict(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "atlas.db")
+	oldDatabase(t, path, 4, `INSERT INTO players(id, discord_id, state) VALUES (2, '2', '{"Pos":{"Map":8,"X":8,"Y":13},"Money":99}')`)
 	db, err := Open(path)
 	require.NoError(t, err)
 	p, err := db.Load(login(t, db, Identity{ID: "1", Name: "visitor"}))
@@ -119,9 +137,6 @@ func TestVisitsResumeAndLegacySaveKnowsCurrentDistrict(t *testing.T) {
 	p.Enter(game.Pos{Map: 1, X: 1, Y: 12})
 	p.Enter(game.Pos{Map: 2, X: 1, Y: 12})
 	require.NoError(t, db.Save(p))
-	legacy := login(t, db, Identity{ID: "2", Name: "legacy"})
-	_, err = db.sql.Exec(`UPDATE players SET state=? WHERE id=?`, `{"Pos":{"Map":8,"X":8,"Y":13},"Money":99}`, legacy)
-	require.NoError(t, err)
 	require.NoError(t, db.Close())
 	db, err = Open(path)
 	require.NoError(t, err)
@@ -130,6 +145,7 @@ func TestVisitsResumeAndLegacySaveKnowsCurrentDistrict(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, p.Visits, saved.Visits)
 	assert.EqualValues(t, 7, saved.Visits)
+	legacy := int64(2)
 	saved, err = db.Load(legacy)
 	require.NoError(t, err)
 	assert.EqualValues(t, 1<<4, saved.Visits)
@@ -140,14 +156,9 @@ func TestVisitsResumeAndLegacySaveKnowsCurrentDistrict(t *testing.T) {
 // An anonymous version-1 database keeps every rider; they are unreachable until linked.
 func TestMigrateAnonymousRidersAndLink(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "v1.db")
-	raw, err := sql.Open("sqlite", path)
-	require.NoError(t, err)
-	_, err = raw.Exec(migrations[0] + `INSERT INTO players(id, token_hash, state) VALUES
+	oldDatabase(t, path, 1, `INSERT INTO players(id, token_hash, state) VALUES
 		(4, x'01', '{"Name":"Rider 4","Money":174,"Party":[{"Species":1,"Level":7}]}'),
-		(5, x'02', '{}');
-		PRAGMA user_version=1;`)
-	require.NoError(t, err)
-	require.NoError(t, raw.Close())
+		(5, x'02', '{}')`)
 
 	db, err := Open(path)
 	require.NoError(t, err)

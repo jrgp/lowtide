@@ -78,6 +78,26 @@ type TeamMember struct {
 	Reached int  `msgpack:",omitempty"`
 	Fought  bool `msgpack:",omitempty"`
 	Fainted bool `msgpack:",omitempty"`
+	// Learned lists moves the settled XP taught; Pending is set when a move waits in Learn moves.
+	Learned []int `json:",omitempty" msgpack:",omitempty"`
+	Pending bool  `json:",omitempty" msgpack:",omitempty"`
+}
+
+// Rewards lists the progression of team members that earned XP, in party order.
+func Rewards(team []TeamMember) []DuelReward {
+	var rewards []DuelReward
+	for _, t := range team {
+		if t.XP == 0 {
+			continue
+		}
+		reached := t.Reached
+		if reached == 0 {
+			reached = t.Level
+		}
+		rewards = append(rewards, DuelReward{Species: t.Species, XP: t.XP, Level: t.Level, Reached: reached,
+			Learned: t.Learned, Pending: t.Pending})
+	}
+	return rewards
 }
 
 // DuelSide is one participant's part of a recorded duel.

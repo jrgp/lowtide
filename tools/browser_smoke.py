@@ -88,6 +88,18 @@ def free_addr():
         return f"127.0.0.1:{s.getsockname()[1]}"
 
 
+def import_save(db, player_id, save):
+    """Replace a rider's save with the server's import command."""
+    subprocess.run(["./build/lowtide", "import", "-player", str(player_id), "-db", str(db)],
+                   input=json.dumps(save).encode(), check=True)
+
+
+def export_save(db, player_id):
+    out = subprocess.run(["./build/lowtide", "export", "-player", str(player_id), "-db", str(db)],
+                         capture_output=True, check=True).stdout
+    return json.loads(out)
+
+
 def start(db, addr):
     env = dict(os.environ, PUBLIC_URL=f"http://{addr}", DISCORD_CLIENT_ID=CLIENT_ID,
                DISCORD_CLIENT_SECRET=CLIENT_SECRET, DISCORD_URL=DISCORD.url)
@@ -504,8 +516,7 @@ def seed(game, url, db, mode):
     if mode in ("victory", "defeat", "capture"):
         save["Battle"] = {"Wild": True, "Title": "Wild Pogo", "Foes": [foe],
                           "Log": ["Wild Pogo appeared!"]}
-    with sqlite3.connect(db) as conn:
-        assert conn.execute("UPDATE players SET state=? WHERE id=?", (json.dumps(save), player_id)).rowcount == 1
+    import_save(db, player_id, save)
 
 
 def battles(browser, url, db):

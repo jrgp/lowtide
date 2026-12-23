@@ -88,6 +88,7 @@ func (m *Monster) Heal() {
 }
 func createMonster(id, species, level int) Monster {
 	m := Monster{ID: id, Species: species, Level: level}
+	m.materializeMoves()
 	m.Heal()
 	return m
 }
@@ -149,9 +150,9 @@ type Player struct {
 	ReadyAt    [10][2]int64
 	Battle     *Battle
 	Turn       int
-	// DuelResult is a duel's results screen kept for a rider who was away when the duel
-	// ended. It is saved with the duel and shown, then cleared, when they next connect.
-	DuelResult *Result `json:",omitempty" msgpack:"-"`
+	// UnseenDuel is a recorded duel that ended while the rider was away. Its results
+	// screen is shown, and this cleared, when they next connect.
+	UnseenDuel int64 `json:"-" msgpack:"-"`
 }
 
 func NewPlayer() Player {

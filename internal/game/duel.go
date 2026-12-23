@@ -173,6 +173,12 @@ func (d *Duel) Team(side int, settled []Monster) []TeamMember {
 		if settled[i].Level != m.Level {
 			t.Reached = settled[i].Level
 		}
+		for _, id := range settled[i].Moves() {
+			if !slices.Contains(t.Moves, id) {
+				t.Learned = append(t.Learned, id)
+			}
+		}
+		t.Pending = settled[i].Pending&^m.Pending != 0
 		team[i] = t
 	}
 	return team
@@ -230,27 +236,14 @@ type DuelReward struct {
 }
 
 // Settle applies side's earned XP to p's own party, which is otherwise left exactly as it
-// was before the duel, and returns the rewards in party order.
-func (d *Duel) Settle(side int, p *Player) []DuelReward {
-	var rewards []DuelReward
+// was before the duel. Team then records what each monster gained.
+func (d *Duel) Settle(side int, p *Player) {
 	for i := range p.Party {
 		m := &p.Party[i]
-		xp := d.Earned[side][m.ID]
-		if xp == 0 {
-			continue
+		if xp := d.Earned[side][m.ID]; xp != 0 {
+			m.Earn(xp)
 		}
-		m.materializeMoves()
-		before := *m
-		m.Earn(xp)
-		r := DuelReward{Species: m.Species, XP: xp, Level: before.Level, Reached: m.Level, Pending: m.Pending&^before.Pending != 0}
-		for _, id := range m.Learned {
-			if id != 0 && !slices.Contains(before.Learned[:], id) {
-				r.Learned = append(r.Learned, id-1)
-			}
-		}
-		rewards = append(rewards, r)
 	}
-	return rewards
 }
 
 // RewardBeats presents side's rewards with the battle's usual XP animation, applied to

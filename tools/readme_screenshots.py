@@ -49,7 +49,7 @@ def seed(game, url, db, state):
     digest = hashlib.sha256(bytes.fromhex(token)).digest()
     with sqlite3.connect(db) as conn:
         player = conn.execute("SELECT player_id FROM sessions WHERE token_hash=?", (digest,)).fetchone()[0]
-        conn.execute("UPDATE players SET state=? WHERE id=?", (json.dumps(state), player))
+    smoke.import_save(db, player, state)
 
 
 def rider(browser, url, db, state):

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
@@ -31,19 +32,21 @@ const (
 )
 
 type peer struct {
-	p               game.Player
-	session         []byte
-	expires         time.Time
-	cancel          context.CancelFunc
-	ws              *websocket.Conn
-	done            chan struct{}
-	in              chan request
-	out             chan []byte
-	head            request
-	nextStep        int64
-	move            protocol.MoveAck
-	moveChanged     bool
-	dirty           bool
+	p           game.Player
+	session     []byte
+	expires     time.Time
+	cancel      context.CancelFunc
+	ws          *websocket.Conn
+	done        chan struct{}
+	in          chan request
+	out         chan []byte
+	head        request
+	nextStep    int64
+	move        protocol.MoveAck
+	moveChanged bool
+	// saved is the rider's state as last saved; saves write only what differs from it.
+	saved           game.Player
+	dirty           bool // The rider walked since their position was last saved.
 	seen            bool
 	pos             game.Pos
 	dir             int
@@ -212,7 +215,7 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx, cancel := context.WithCancel(r.Context())
-	c := &peer{p: p, session: signedIn.hash, expires: signedIn.Expires, cancel: cancel, done: make(chan struct{}), in: make(chan request, 8), out: make(chan []byte, 24), dirty: true}
+	c := &peer{p: p, session: signedIn.hash, expires: signedIn.Expires, cancel: cancel, done: make(chan struct{}), in: make(chan request, 8), out: make(chan []byte, 24), saved: p.Clone()}
 	resuming := s.duels[p.ID]
 	s.peers[p.ID] = c
 	s.mu.Unlock()
@@ -392,26 +395,47 @@ func (s *Server) process(c *peer, i protocol.Intent, now time.Time) {
 			return
 		}
 	}
-	if err := s.db.Save(c.p); err != nil {
+	if err := s.save(c); err != nil {
 		c.p = before
 		log.Printf("save player %d: %v", c.p.ID, err)
 		c.send(protocol.Message{Kind: protocol.Error, Error: "Could not save your action. Try again."})
 		return
 	}
-	c.dirty = false
 	if i.Op == game.ActMove && c.p.Battle == nil {
 		return
 	}
 	c.state(&result)
 }
 
-func (s *Server) flush(c *peer) {
-	if c.dirty {
-		if err := s.db.Save(c.p); err != nil {
-			log.Printf("save position for %d: %v", c.p.ID, err)
-			return
+// save stores c's changes since it was last saved.
+func (s *Server) save(c *peer) error {
+	if err := s.db.Update(c.saved, c.p); err != nil {
+		return err
+	}
+	c.saved, c.dirty = c.p.Clone(), false
+	return nil
+}
+
+// flush saves the positions of riders who walked since they were last saved, in one
+// transaction. Every other change is saved as it happens.
+func (s *Server) flush(peers ...*peer) {
+	var moved []game.Player
+	for _, c := range peers {
+		if c.dirty {
+			moved = append(moved, c.p)
 		}
-		c.dirty = false
+	}
+	if len(moved) == 0 {
+		return
+	}
+	if err := s.db.SavePositions(moved); err != nil {
+		log.Printf("save %d positions: %v", len(moved), err)
+		return
+	}
+	for _, c := range peers {
+		if c.dirty {
+			c.saved.Pos, c.saved.Dir, c.dirty = c.p.Pos, c.p.Dir, false
+		}
 	}
 }
 
@@ -518,8 +542,8 @@ func (s *Server) Run(ctx context.Context) {
 		case <-ctx.Done():
 			s.mu.Lock()
 			s.closed = true
+			s.flush(slices.Collect(maps.Values(s.peers))...)
 			for _, c := range s.peers {
-				s.flush(c)
 				c.cancel()
 			}
 			clear(s.peers)
@@ -528,9 +552,7 @@ func (s *Server) Run(ctx context.Context) {
 			return
 		case <-save.C:
 			s.mu.Lock()
-			for _, c := range s.peers {
-				s.flush(c)
-			}
+			s.flush(slices.Collect(maps.Values(s.peers))...)
 			s.mu.Unlock()
 		case scheduled := <-tick.C:
 			s.mu.Lock()

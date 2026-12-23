@@ -80,7 +80,7 @@ func (m *match) detach(c *peer, now time.Time) {
 func (s *Server) resumeDuel(c *peer, m *match, now time.Time) {
 	side := m.side(c.p.ID)
 	m.expire(s, now)
-	c.p = m.peers[side].p
+	c.p, c.saved = m.peers[side].p, m.peers[side].saved
 	if s.duels[c.p.ID] == nil {
 		return
 	}
@@ -110,27 +110,19 @@ func (m *match) complete(s *Server, now time.Time, winner int, reason string) {
 		results[m.winner], results[1-m.winner] = game.DuelWon, game.DuelLost
 	}
 	record := storage.Duel{Key: m.key, Started: m.started, Finished: m.ended, Turns: m.duel.Turns, Reason: m.reason}
-	var shown [2]game.Result
 	for i := range players {
 		p := &players[i]
-		rewards := m.duel.Settle(i, p)
+		m.duel.Settle(i, p)
 		p.Turn++
 		side := game.DuelSide{Player: p.ID, Result: results[i], Defeated: m.duel.Defeated[i], Team: m.duel.Team(i, p.Party)}
 		for _, member := range side.Team {
 			side.XP += member.XP
 		}
 		record.Sides[i] = side
-		msg := endings[m.reason] + " " + map[int]string{game.DuelWon: "You won the friendly duel.",
-			game.DuelLost: "Your opponent won the friendly duel.", game.DuelDrawn: "The duel ended in a draw."}[results[i]]
-		shown[i] = game.Result{Text: strings.TrimSpace(msg), Sound: "victory", Duel: &game.DuelSummary{Opponent: players[1-i].Name,
-			OpponentID: players[1-i].ID, Result: results[i], Reason: m.reason, Rewards: rewards}}
-		if !m.away[i].IsZero() {
-			// Nobody is watching this side; keep its results screen for the next connection.
-			pending := shown[i]
-			p.DuelResult = &pending
-		}
+		// Nobody is watching an away side; its results screen waits for the next connection.
+		record.Unseen[i] = !m.away[i].IsZero()
 	}
-	err := s.db.SaveDuel(record, players[0], players[1])
+	id, err := s.db.SaveDuel(record, players[0], players[1])
 	if errors.Is(err, storage.ErrDuelRecorded) {
 		// An earlier attempt committed but reported failure; the saved riders are authoritative.
 		for i := range players {
@@ -153,11 +145,15 @@ func (m *match) complete(s *Server, now time.Time, winner int, reason string) {
 	}
 	for i, c := range m.peers {
 		delete(s.duels, c.p.ID)
-		c.p, c.dirty, c.game = players[i], false, nil
-		if !m.away[i].IsZero() {
+		if record.Unseen[i] && id != 0 {
+			players[i].UnseenDuel = id
+		}
+		c.p, c.saved, c.dirty, c.game = players[i], players[i].Clone(), false, nil
+		if record.Unseen[i] {
 			continue
 		}
-		res := shown[i]
+		side := record.Sides[i]
+		res := duelResult(m.reason, side.Result, players[1-i].Name, players[1-i].ID, side.Team)
 		s.addRecords(&c.p, res.Duel)
 		if m.reason == game.EndKnockout {
 			res.Beats = m.duel.Beats(i)
@@ -165,6 +161,14 @@ func (m *match) complete(s *Server, now time.Time, winner int, reason string) {
 		res.Beats = append(res.Beats, m.duel.RewardBeats(i)...)
 		c.state(&res)
 	}
+}
+
+// duelResult is the results screen of a recorded duel from one side.
+func duelResult(reason string, result int, opponent string, opponentID int64, team []game.TeamMember) game.Result {
+	msg := endings[reason] + " " + map[int]string{game.DuelWon: "You won the friendly duel.",
+		game.DuelLost: "Your opponent won the friendly duel.", game.DuelDrawn: "The duel ended in a draw."}[result]
+	return game.Result{Text: strings.TrimSpace(msg), Sound: "victory", Duel: &game.DuelSummary{Opponent: opponent,
+		OpponentID: opponentID, Result: result, Reason: reason, Rewards: game.Rewards(team)}}
 }
 
 // addRecords puts the rider's head-to-head and lifetime records, which include the duel,
@@ -183,17 +187,27 @@ func (s *Server) addRecords(p *game.Player, summary *game.DuelSummary) {
 	}
 }
 
-// pendingDuel returns, and clears, the results of a duel that ended while c was away.
+// pendingDuel returns, and clears, the results screen of a duel that ended while c was
+// away, rebuilt from the duel's record.
 func (s *Server) pendingDuel(c *peer) *game.Result {
-	res := c.p.DuelResult
-	if res == nil || c.game != nil {
+	id := c.p.UnseenDuel
+	if id == 0 || c.game != nil {
 		return nil
 	}
-	c.p.DuelResult, c.dirty = nil, true
-	if res.Duel != nil {
-		s.addRecords(&c.p, res.Duel)
+	d, err := s.db.DuelDetail(c.p.ID, id)
+	if err != nil {
+		log.Printf("unseen duel %d for %d: %v", id, c.p.ID, err)
+		return nil
 	}
-	return res
+	c.p.UnseenDuel = 0
+	if err := s.save(c); err != nil {
+		// It will be shown again next time; that's better than never.
+		log.Printf("clear unseen duel for %d: %v", c.p.ID, err)
+		c.p.UnseenDuel = id
+	}
+	res := duelResult(d.Reason, d.Result, d.OpponentName, d.Opponent, d.Sides[0].Team)
+	s.addRecords(&c.p, res.Duel)
+	return &res
 }
 
 func (m *match) expire(s *Server, now time.Time) bool {

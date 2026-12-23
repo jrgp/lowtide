@@ -1,5 +1,4 @@
 """Verify the collection and a pending learned move in the real mobile UI."""
-import json
 import sqlite3
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -19,10 +18,10 @@ def main():
             g = smoke.Game(pw.chromium.launch())
             place(g, url, db, ("content", 0, 14, 11, 3))
             with sqlite3.connect(db) as conn:
-                player_id, raw = conn.execute("SELECT id, state FROM players").fetchone()
-                state = json.loads(raw)
-                state["Party"][0].update(Species=10, Level=14, Learned=[41, 42, 44, 48], Pending=1 << 45)
-                conn.execute("UPDATE players SET state=? WHERE id=?", (json.dumps(state), player_id))
+                player_id = conn.execute("SELECT id FROM players").fetchone()[0]
+            state = smoke.export_save(db, player_id)
+            state["Party"][0].update(Species=10, Level=14, Learned=[41, 42, 44, 48], Pending=1 << 45)
+            smoke.import_save(db, player_id, state)
             g.launch(url, signed_in=True)
             g.can_talk()
             g.tap(175, g.h-25)  # Guide

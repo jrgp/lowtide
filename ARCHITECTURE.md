@@ -92,6 +92,7 @@ Go modules are pinned in `go.mod`:
 | `github.com/coder/websocket` | WebSockets on both server and WASM client |
 | `github.com/vmihailenco/msgpack/v5` | Binary message encoding |
 | `modernc.org/sqlite` | Pure-Go SQLite driver (no cgo) |
+| `github.com/jmoiron/sqlx` | Scanning rows into structs and named parameters for player saves |
 | `golang.org/x/oauth2` | Discord authorization code flow with PKCE |
 | `golang.org/x/time/rate` | Sign-in rate limits |
 | `github.com/joho/godotenv` | Optional `.env` file |
@@ -158,7 +159,12 @@ for the same computer won't keep you signed in. With an `https://` URL, cookies 
 lowtide [-addr host:port] [-db lowtide.db] [-env .env]
 lowtide players [-db lowtide.db]
 lowtide link -player ID -discord DISCORD_USER_ID [-db lowtide.db]
+lowtide export -player ID [-db lowtide.db]
+lowtide import -player ID [-db lowtide.db] < save.json
 ```
+
+`export` prints a save as JSON; `import` replaces an offline player's save with that JSON.
+The browser tests use `import` to set up riders.
 
 The default address, `127.0.0.1:8080`, accepts connections from this computer only.
 
@@ -263,17 +269,69 @@ chosen a starter. The empty rider is unlinked, not deleted. Sign in again afterw
 ## Persistence
 
 `internal/storage` uses one SQLite file with `journal_mode=WAL`, `synchronous=NORMAL`,
-`busy_timeout=5000` and foreign keys, through a single connection.
+`busy_timeout=5000` and foreign keys, through a single connection and `sqlx`.
 
-| Table | Columns | Purpose |
-|---|---|---|
-| `players` | `id`, `discord_id` (unique), `discord_name`, `state` | One row per rider. `state` is the JSON-encoded `game.Player`. |
-| `sessions` | `token_hash`, `player_id`, `expires` | Hashed session tokens |
-| `duels` | `id`, `match_key` (unique), `started`, `finished` (Unix ms), `turns`, `reason` | One immutable row per completed duel |
-| `duel_sides` | `player_id`, `duel_id`, `opponent_id`, `result` (1 win, 0 draw, −1 loss), `defeated`, `xp`, `team` | Each rider's view of a duel, keyed `(player_id, duel_id)` |
+### Tables
+
+A player's state is one wide `players` row plus rows in child tables keyed by `player_id`.
+Scalars stay on `players`; a separate table exists only for one-to-many data, plus one
+deliberate one-to-one table for positions. Static content (species, moves, items, maps)
+stays in the game definitions; tables store their IDs.
+
+| Table | Key | Holds | Why it is separate |
+|---|---|---|---|
+| `players` | `id` | Discord ID (unique) and name, in-game name, look, money, next monster ID, action turn, respawn point and facing, earlier duel totals, the battle in progress, `unseen_duel_id` | One row per rider |
+| `player_positions` | `player_id` (rowid) | Map, x, y, facing | Walking changes it constantly. Small rowid-keyed rows are batched and don't rewrite the wider `players` row. |
+| `player_monsters` | `(player_id, id)` | Species, level, XP, HP, battle stages and condition; `party_slot` or `storage_slot` | One-to-many. Exactly one slot is set; partial unique indexes keep slots unique. |
+| `monster_moves` | `(player_id, monster_id, move)` | `slot` 0–3 and PP; a null slot means the move waits in Learn moves | Up to four moves plus waiting lessons per monster. A partial unique index keeps slots unique. Its foreign key is deferred so a monster row can be replaced within a save. |
+| `player_inventory` | `(player_id, item)` | Quantity (above 0) | Items held |
+| `player_badges` | `(player_id, badge)` | Earned badges | |
+| `player_collection` | `(player_id, species)` | Seen, and whether caught | |
+| `player_discoveries` | `(player_id, map)` | Districts visited, for the Pocket Atlas | |
+| `player_trainer_rematches` | `(player_id, map, trainer)` | When a beaten trainer can be fought again (Unix seconds) | |
+| `sessions` | `token_hash` | `player_id`, `expires` | Hashed session tokens; indexed by player and expiry |
+| `duels` | `id`; `match_key` unique | `started`, `finished` (Unix ms), `turns`, `reason` | One immutable row per completed duel |
+| `duel_sides` | `(player_id, duel_id)` | `opponent_id`, `result` (1 win, 0 draw, −1 loss), `defeated`, `xp`, `team` | Each rider's view of a duel |
+
+Child tables are `WITHOUT ROWID`, clustered by player, so loading a rider reads a few
+contiguous ranges. JSON stays in two places only: `duel_sides.team`, an immutable snapshot,
+and `players.battle`, the wild or trainer battle in progress. That one is replaced whole
+every turn, deleted when the battle ends and never queried.
+
+### Saving
+
+`playerRow`, `monsterRow` and the other row types in `players.go` mirror the tables.
+`toRecord` turns a `game.Player` into rows, and `toPlayer` turns them back, rejecting
+unknown items, badges, moves or slots. A save compares old and new rows by key: rows that
+disappeared are deleted, changed rows are updated in place and new rows are inserted. Only
+a row that changes slot, such as when the party is reordered, is deleted and re-inserted,
+so slots can be traded without breaking the unique indexes. Updates leave slot columns out
+so SQLite doesn't rewrite those indexes.
+
+- `Save(p)` reads the saved rows first. Logins, duels, `import` and migrations use it.
+- `Update(saved, p)` diffs against a copy instead. The server keeps each online rider's
+  last saved state and uses it for every action, so ordinary saves read nothing.
+- `SavePositions` writes the positions of many riders in one transaction.
+
+When saves happen:
+
+- Each important action (starter, catches, purchases, battle turns, badges, appearance,
+  move lessons) is saved immediately with `Update`. If the write fails, the action is
+  rolled back and the player sees an error.
+- Movement only marks the rider dirty. Every 5 seconds, on disconnect and on graceful
+  shutdown, the dirty riders' positions are saved together in one transaction. A first
+  visit to a district, or a step that starts an encounter, saves the whole rider at once.
+- A finished duel saves both players, including the XP their monsters earned, in one
+  transaction that also inserts its `duels` row and both `duel_sides` rows. The insert uses
+  `ON CONFLICT(match_key) DO NOTHING`. If a retry finds the key already there, `SaveDuel`
+  returns `ErrDuelRecorded` and the server reloads both players instead of applying the
+  result twice.
+
+### Migrations
 
 `PRAGMA user_version` holds the schema version. `migrations[i]` in `storage.go` upgrades
-version `i` to `i+1` on open. Released migrations are never edited.
+version `i` to `i+1` on open, in one transaction with foreign keys off; `PRAGMA
+foreign_key_check` must pass before it commits. Released migrations are never edited.
 
 | Version | Change |
 |---|---|
@@ -281,24 +339,13 @@ version `i` to `i+1` on open. Released migrations are never edited.
 | 2 | Discord accounts: rebuild `players` with `discord_id`, add `sessions` |
 | 3 | `duel_results` |
 | 4 | `duels` and `duel_sides`, index `duel_sides_rival(player_id, opponent_id, duel_id)`; drops `duel_results` |
+| 5 | Player tables (`migrate.go`): every JSON save is decoded and written through the same code as a normal save, then the `state` column is gone |
 
-Most features add fields to the player JSON rather than columns. New fields use zero values
-that keep old saves valid. For example, `Appearance` 0 means the original look derived
-from the player ID, and missing `Seen`/`Caught` bits and learned moves are backfilled when
-a player loads.
-
-When saves happen:
-
-- Each important action (starter, catches, purchases, battle results, badges, appearance,
-  move lessons) is saved immediately. If the write fails, the action is rolled back and
-  the player sees an error.
-- Movement only marks the player dirty. Dirty players are saved every 5 seconds, on
-  disconnect and on graceful shutdown. First visits to a location are saved when entering it.
-- A finished duel saves both players, including the XP their monsters earned, in one
-  transaction that also inserts its `duels` row and both `duel_sides` rows. The insert uses
-  `ON CONFLICT(match_key) DO NOTHING`. If a retry finds the key already there, `SaveDuel`
-  returns `ErrDuelRecorded` and the server reloads both players instead of applying the
-  result twice.
+Version 5 keeps every player ID, so sessions and duel records stay valid. It fills in what
+old saves lacked: the current district as visited and party and storage species as caught.
+Monsters whose moves were implied by their species get them written out; their moves don't
+change. A rider waiting to see a duel's results gets `unseen_duel_id` pointing at their
+latest duel. New monsters record their starting moves too.
 
 **Duel records** (`internal/storage/duels.go`):
 
@@ -312,7 +359,8 @@ When saves happen:
   history. All statistics are computed from these rows with plain SQL: totals and
   opponents by aggregation, streaks with a window query over consecutive results.
 - Version 3 kept only a ledger and per-player counters (`Player.Duels`). Version 4 drops
-  the ledger and leaves the counters in the save as `EarlierDuels`, frozen. Lifetime
+  the ledger and leaves the counters in the save as `EarlierDuels`, frozen; since version 5
+  they are the `players.earlier_duel_*` columns. Lifetime
   wins, losses and duel counts add them; streaks, rivals, duel XP and history come from
   recorded duels only, and the battle record says how many duels came before history.
 
@@ -476,10 +524,11 @@ stateDiagram-v2
   levels and moves, and the updated head-to-head and lifetime records). The client plays
   the normal XP beats, then shows **Duel results** with a **Rematch** button that sends an
   ordinary challenge, and a **Rivalry** button.
-- A rider who is away when the duel ends gets the same results screen later: their summary
-  is stored as `Player.DuelResult` in the save written by the duel's transaction, so it
-  survives restarts. The first state after they next connect carries it, with records read
-  at that moment, and clears it, so it's shown once on whichever device connects.
+- A rider who is away when the duel ends gets the same results screen later. The duel's
+  transaction sets their `players.unseen_duel_id`, so it survives restarts. When they next
+  connect, the server rebuilds the screen from the duel record (outcome, reason and each
+  monster's XP, level and new moves from `team`), adds records read at that moment and
+  clears the reference, so it's shown once on whichever device connects.
 - **What counts:** knockouts, forfeits, disconnect losses and timeouts are recorded, once
   per duel. Declined, canceled or expired invitations and duels canceled by a restart are
   not. Turns count resolved rounds, not forced replacements.
@@ -656,6 +705,9 @@ keep the manifests complete.
 - Combat, capture, party ownership, item purchases, map connectivity and all three badges.
 - Roster, move references and obtainability.
 - SQLite WAL reopen, migrations and atomic duel results.
+- Player tables: migrating every kind of JSON save, writing only changed rows, trading
+  party slots, releasing monsters with their moves, batched positions, `import`, and
+  foreign keys after migrating.
 - Duel records: exactly-once saving, statistics, streaks, draws, head-to-head from both
   sides, snapshots after monsters change, renames, rival ordering, paging, filters,
   participant-only details and migration of old counters.
@@ -769,6 +821,9 @@ and they don't represent production capacity.
 | 64 riders on one map, about 21 moving each tick (`BenchmarkReplicate64Moving`) | 0.49–0.59 ms per replication pass; 20.6 KB sent per tick; about 322 bytes per client update |
 | 12 authenticated WebSocket clients, 8 steps each, same map | All 96 steps accepted; 32.4 KB of game messages received in total |
 | Held movement, 0–200 ms simulated RTT and ±35 ms jitter (`movement_smoke.py`) | Every unobstructed step accepted; authoritative step gap p95 160–188 ms at fixed latency |
+| Saving 64 walking riders (26 monsters each), JSON saves → player tables | 2.2 ms and 264 KB of WAL → 0.74 ms and 4 KB per flush |
+| One battle turn (HP, PP and turn), JSON saves → player tables | 34 µs and 4 KB of WAL → 160 µs and 12 KB (three rows on three pages) |
+| Loading a rider on connect, JSON saves → player tables | 61 µs → 380 µs (nine indexed reads) |
 
 Design choices that keep it light:
 

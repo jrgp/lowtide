@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jmoiron/sqlx"
+
 	"lowtide/internal/game"
 )
 
@@ -21,50 +23,53 @@ type Duel struct {
 	Turns             int
 	Reason            string
 	Sides             [2]game.DuelSide
+	// Unseen marks sides whose rider was away when the duel ended.
+	Unseen [2]bool
 }
 
 // SaveDuel records a completed duel and saves both players, with the XP they earned, in
-// one transaction. The match key makes completion retryable and the record unique.
-func (db *DB) SaveDuel(d Duel, a, b game.Player) error {
-	tx, err := db.sql.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
+// one transaction, returning the duel's ID. The match key makes completion retryable and
+// the record unique. Set a player's UnseenDuel to the returned ID after saving if they
+// missed the results screen; SaveDuel saves it with them for sides marked Unseen.
+func (db *DB) SaveDuel(d Duel, a, b game.Player) (int64, error) {
 	var id int64
-	err = tx.QueryRow(`INSERT INTO duels(match_key, started, finished, turns, reason) VALUES (?,?,?,?,?)
-		ON CONFLICT(match_key) DO NOTHING RETURNING id`,
-		d.Key, d.Started.UnixMilli(), d.Finished.UnixMilli(), d.Turns, d.Reason).Scan(&id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return ErrDuelRecorded
-	}
-	if err != nil {
-		return err
-	}
-	for i, side := range d.Sides {
-		team, err := json.Marshal(side.Team)
+	return id, db.transact(func(tx *sqlx.Tx) error {
+		err := tx.Get(&id, `INSERT INTO duels(match_key, started, finished, turns, reason) VALUES (?,?,?,?,?)
+			ON CONFLICT(match_key) DO NOTHING RETURNING id`,
+			d.Key, d.Started.UnixMilli(), d.Finished.UnixMilli(), d.Turns, d.Reason)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrDuelRecorded
+		}
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(`INSERT INTO duel_sides(player_id, duel_id, opponent_id, result, defeated, xp, team)
-			VALUES (?,?,?,?,?,?,?)`, side.Player, id, d.Sides[1-i].Player, side.Result, side.Defeated, side.XP, string(team)); err != nil {
-			return err
+		for i, side := range d.Sides {
+			team, err := json.Marshal(side.Team)
+			if err != nil {
+				return err
+			}
+			if _, err := tx.Exec(`INSERT INTO duel_sides(player_id, duel_id, opponent_id, result, defeated, xp, team)
+				VALUES (?,?,?,?,?,?,?)`, side.Player, id, d.Sides[1-i].Player, side.Result, side.Defeated, side.XP, string(team)); err != nil {
+				return err
+			}
 		}
-	}
-	if err := save(tx, a); err != nil {
-		return err
-	}
-	if err := save(tx, b); err != nil {
-		return err
-	}
-	return tx.Commit()
+		for i, p := range []game.Player{a, b} {
+			if d.Unseen[i] {
+				p.UnseenDuel = id
+			}
+			if err := save(tx, p); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
-// Players' current names and looks come from their saves, so renames and new looks
+// Players' current names and looks come from the players table, so renames and new looks
 // apply to their whole history.
 const (
-	riderName       = `COALESCE(NULLIF(json_extract(p.state, '$.Name'), ''), 'Rider ' || p.id)`
-	riderAppearance = `COALESCE(json_extract(p.state, '$.Appearance'), 0)`
+	riderName       = `COALESCE(NULLIF(p.name, ''), 'Rider ' || p.id)`
+	riderAppearance = `p.appearance`
 )
 
 // Record derives a player's record from their recorded duels, against one opponent or,

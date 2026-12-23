@@ -2,9 +2,11 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"io/fs"
 	"log"
 	"net"
@@ -31,6 +33,10 @@ const usage = `Usage:
   lowtide link -player ID -discord DISCORD_USER_ID [-db lowtide.db]
       Development migration: attach an unlinked pre-Discord player to a Discord account.
       Stop the server first.
+  lowtide export -player ID [-db lowtide.db]
+      Print a player's save as JSON.
+  lowtide import -player ID [-db lowtide.db] < save.json
+      Replace a player's save with JSON in the export format. The player must be offline.
 `
 
 func main() {
@@ -52,7 +58,7 @@ func admin(command string, args []string) error {
 	discord := flags.String("discord", "", "numeric Discord user ID")
 	flags.Usage = func() { fmt.Fprint(os.Stderr, usage) }
 	switch command {
-	case "players", "link":
+	case "players", "link", "export", "import":
 	default:
 		flags.Usage()
 		return fmt.Errorf("unknown command %q", command)
@@ -66,6 +72,25 @@ func admin(command string, args []string) error {
 		return err
 	}
 	defer db.Close()
+	if (command == "export" || command == "import") && *player <= 0 {
+		return fmt.Errorf("%s needs -player", command)
+	}
+	switch command {
+	case "export":
+		p, err := db.Load(*player)
+		if err != nil {
+			return err
+		}
+		out := json.NewEncoder(os.Stdout)
+		out.SetIndent("", "  ")
+		return out.Encode(p)
+	case "import":
+		raw, err := io.ReadAll(os.Stdin)
+		if err != nil {
+			return err
+		}
+		return db.Import(*player, raw)
+	}
 	if command == "link" {
 		if *player <= 0 || *discord == "" {
 			return errors.New("link needs -player and -discord")

@@ -2,19 +2,20 @@ package storage
 
 import (
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
 
-	"lowtide/internal/game"
+	"github.com/jmoiron/sqlx"
 	_ "modernc.org/sqlite"
+
+	"lowtide/internal/game"
 )
 
-type DB struct{ sql *sql.DB }
+type DB struct{ sql *sqlx.DB }
 
 func Open(path string) (*DB, error) {
-	db, err := sql.Open("sqlite", path)
+	db, err := sqlx.Open("sqlite", path)
 	if err != nil {
 		return nil, err
 	}
@@ -25,17 +26,23 @@ func Open(path string) (*DB, error) {
 	return &DB{db}, nil
 }
 
+type migration func(*sqlx.Tx) error
+
+func script(sql string) migration {
+	return func(tx *sqlx.Tx) error { _, err := tx.Exec(sql); return err }
+}
+
 // migrations[i] upgrades schema version i to i+1. Never edit a released migration.
-var migrations = []string{
-	`CREATE TABLE players (
+var migrations = []migration{
+	script(`CREATE TABLE players (
 		id INTEGER PRIMARY KEY,
 		token_hash BLOB UNIQUE NOT NULL,
 		state TEXT NOT NULL
-	);`,
+	);`),
 	// Discord accounts replace anonymous cookie riders. Rebuilding the table keeps every
 	// player ID and save but drops the anonymous token, so unlinked riders are
 	// unreachable until an administrator links them to a Discord account.
-	`CREATE TABLE players_v2 (
+	script(`CREATE TABLE players_v2 (
 		id INTEGER PRIMARY KEY,
 		discord_id TEXT UNIQUE,
 		discord_name TEXT NOT NULL DEFAULT '',
@@ -50,15 +57,15 @@ var migrations = []string{
 		expires INTEGER NOT NULL
 	);
 	CREATE INDEX sessions_player ON sessions(player_id);
-	CREATE INDEX sessions_expires ON sessions(expires);`,
-	`CREATE TABLE duel_results (
+	CREATE INDEX sessions_expires ON sessions(expires);`),
+	script(`CREATE TABLE duel_results (
 		match_key TEXT PRIMARY KEY
-	) WITHOUT ROWID;`,
+	) WITHOUT ROWID;`),
 	// Duel history. Each completed duel has one row in duels and one duel_sides row per
 	// participant, keyed by player for history and head-to-head queries. Earlier aggregate
 	// counters stay in the player state; no individual duels are invented for them. The
 	// match keys in duel_results belonged to duels that have all finished, so it is replaced.
-	`CREATE TABLE duels (
+	script(`CREATE TABLE duels (
 		id INTEGER PRIMARY KEY,
 		match_key TEXT NOT NULL UNIQUE,
 		started INTEGER NOT NULL,
@@ -77,36 +84,56 @@ var migrations = []string{
 		PRIMARY KEY (player_id, duel_id)
 	) WITHOUT ROWID;
 	CREATE INDEX duel_sides_rival ON duel_sides(player_id, opponent_id, duel_id);
-	DROP TABLE duel_results;`,
+	DROP TABLE duel_results;`),
+	// Player state moves from one JSON document per player into tables; see migrate.go.
+	splitPlayerState,
 }
 
-func setup(db *sql.DB) error {
-	for _, stmt := range []string{"PRAGMA busy_timeout=5000", "PRAGMA journal_mode=WAL", "PRAGMA synchronous=NORMAL", "PRAGMA foreign_keys=ON"} {
+func setup(db *sqlx.DB) error {
+	// Foreign keys stay off while migrating so tables can be rebuilt; they're checked
+	// before the migration commits.
+	for _, stmt := range []string{"PRAGMA busy_timeout=5000", "PRAGMA journal_mode=WAL", "PRAGMA synchronous=NORMAL", "PRAGMA foreign_keys=OFF"} {
 		if _, err := db.Exec(stmt); err != nil {
 			return err
 		}
 	}
-	tx, err := db.Begin()
+	tx, err := db.Beginx()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
 	var version int
-	if err = tx.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
+	if err = tx.Get(&version, "PRAGMA user_version"); err != nil {
 		return err
 	}
 	if version > len(migrations) {
 		return fmt.Errorf("unsupported database schema version %d", version)
 	}
 	for ; version < len(migrations); version++ {
-		if _, err = tx.Exec(migrations[version]); err != nil {
+		if err = migrations[version](tx); err != nil {
 			return fmt.Errorf("migrate schema to version %d: %w", version+1, err)
 		}
+	}
+	var broken []struct {
+		Table  string        `db:"table"`
+		Row    sql.NullInt64 `db:"rowid"`
+		Parent string        `db:"parent"`
+		FKID   int           `db:"fkid"`
+	}
+	if err = tx.Select(&broken, "PRAGMA foreign_key_check"); err != nil {
+		return err
+	}
+	if len(broken) > 0 {
+		return fmt.Errorf("migrated database has %d rows with missing references, such as in %s to %s", len(broken), broken[0].Table, broken[0].Parent)
 	}
 	if _, err = tx.Exec(fmt.Sprintf("PRAGMA user_version=%d", version)); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err = tx.Commit(); err != nil {
+		return err
+	}
+	_, err = db.Exec("PRAGMA foreign_keys=ON")
+	return err
 }
 
 // Identity is a verified Discord account. ID is Discord's immutable user ID.
@@ -115,28 +142,24 @@ type Identity struct{ ID, Name, DisplayName string }
 // Login finds or creates the player for a Discord account and starts a session for it.
 // A returning account keeps its player and progress; only its Discord name is refreshed.
 func (db *DB) Login(who Identity, tokenHash []byte, expires time.Time) (int64, error) {
-	fresh := game.NewPlayer()
-	fresh.Name = who.DisplayName
-	raw, err := json.Marshal(fresh)
-	if err != nil {
-		return 0, err
-	}
-	tx, err := db.sql.Begin()
-	if err != nil {
-		return 0, err
-	}
-	defer tx.Rollback()
 	var id int64
-	err = tx.QueryRow(`INSERT INTO players(discord_id, discord_name, state) VALUES (?,?,?)
-		ON CONFLICT(discord_id) DO UPDATE SET discord_name=excluded.discord_name RETURNING id`,
-		who.ID, who.Name, string(raw)).Scan(&id)
-	if err != nil {
-		return 0, err
-	}
-	if _, err = tx.Exec("INSERT INTO sessions(token_hash, player_id, expires) VALUES (?,?,?)", tokenHash, id, expires.Unix()); err != nil {
-		return 0, err
-	}
-	return id, tx.Commit()
+	return id, db.transact(func(tx *sqlx.Tx) error {
+		err := tx.Get(&id, `INSERT INTO players(discord_id, discord_name, name) VALUES (?,?,?)
+			ON CONFLICT(discord_id) DO NOTHING RETURNING id`, who.ID, who.Name, who.DisplayName)
+		switch {
+		case err == nil:
+			fresh := game.NewPlayer()
+			fresh.ID, fresh.Name = id, who.DisplayName
+			err = save(tx, fresh)
+		case errors.Is(err, sql.ErrNoRows):
+			err = tx.Get(&id, "UPDATE players SET discord_name=? WHERE discord_id=? RETURNING id", who.Name, who.ID)
+		}
+		if err != nil {
+			return err
+		}
+		_, err = tx.Exec("INSERT INTO sessions(token_hash, player_id, expires) VALUES (?,?,?)", tokenHash, id, expires.Unix())
+		return err
+	})
 }
 
 type Session struct {
@@ -169,92 +192,25 @@ func (db *DB) DeleteExpiredSessions(now time.Time) (int64, error) {
 	return result.RowsAffected()
 }
 
-func (db *DB) Load(id int64) (game.Player, error) {
-	var p game.Player
-	var raw string
-	if err := db.sql.QueryRow("SELECT state FROM players WHERE id=?", id).Scan(&raw); err != nil {
-		return p, err
-	}
-	if err := json.Unmarshal([]byte(raw), &p); err != nil {
-		return p, err
-	}
-	p.ID = id
-	// Older JSON saves had no visit history; only the saved location is known.
-	p.MarkCurrentVisit()
-	p.BackfillCollection()
-	if p.Name == "" {
-		p.Name = fmt.Sprintf("Rider %d", id)
-	}
-	return p, nil
-}
-
-// Each player's complete state is committed in one SQLite statement.
-func (db *DB) Save(p game.Player) error {
-	return save(db.sql, p)
-}
-
-type playerWriter interface {
-	Exec(string, ...any) (sql.Result, error)
-}
-
-func save(writer playerWriter, p game.Player) error {
-	raw, err := json.Marshal(p)
-	if err != nil {
-		return err
-	}
-	result, err := writer.Exec("UPDATE players SET state=? WHERE id=?", string(raw), p.ID)
-	if err != nil {
-		return err
-	}
-	n, err := result.RowsAffected()
-	if err == nil && n != 1 {
-		return sql.ErrNoRows
-	}
-	return err
-}
-
 // Summary describes a saved player for administrators.
 type Summary struct {
-	ID          int64
-	DiscordID   string
-	DiscordName string
-	Name        string
-	Party       int
-	Stored      int
-	Money       int
-	Badges      int
+	ID          int64  `db:"id"`
+	DiscordID   string `db:"discord_id"`
+	DiscordName string `db:"discord_name"`
+	Name        string `db:"name"`
+	Party       int    `db:"party"`
+	Stored      int    `db:"stored"`
+	Money       int    `db:"money"`
+	Badges      int    `db:"badges"`
 }
 
 func (db *DB) Players() ([]Summary, error) {
-	rows, err := db.sql.Query("SELECT id, COALESCE(discord_id,''), discord_name FROM players ORDER BY id")
-	if err != nil {
-		return nil, err
-	}
 	var out []Summary
-	for rows.Next() {
-		var s Summary
-		if err = rows.Scan(&s.ID, &s.DiscordID, &s.DiscordName); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		out = append(out, s)
-	}
-	if err = errors.Join(rows.Err(), rows.Close()); err != nil {
-		return nil, err
-	}
-	for i := range out {
-		p, err := db.Load(out[i].ID)
-		if err != nil {
-			return nil, fmt.Errorf("player %d: %w", out[i].ID, err)
-		}
-		out[i].Name, out[i].Party, out[i].Stored, out[i].Money = p.Name, len(p.Party), len(p.Storage), p.Money
-		for _, b := range p.Badges {
-			if b {
-				out[i].Badges++
-			}
-		}
-	}
-	return out, nil
+	return out, db.sql.Select(&out, `SELECT p.id, COALESCE(p.discord_id, '') AS discord_id, p.discord_name, `+riderName+` AS name,
+		(SELECT COUNT(*) FROM player_monsters m WHERE m.player_id = p.id AND m.party_slot IS NOT NULL) AS party,
+		(SELECT COUNT(*) FROM player_monsters m WHERE m.player_id = p.id AND m.storage_slot IS NOT NULL) AS stored,
+		p.money, (SELECT COUNT(*) FROM player_badges b WHERE b.player_id = p.id) AS badges
+		FROM players p ORDER BY p.id`)
 }
 
 var ErrLinked = errors.New("player is already linked to a Discord account")
@@ -276,14 +232,11 @@ func (db *DB) Link(playerID int64, discordID string) error {
 		return fmt.Errorf("%w (%s)", ErrLinked, current.String)
 	}
 	var other int64
-	var raw string
-	switch err = tx.QueryRow("SELECT id, state FROM players WHERE discord_id=?", discordID).Scan(&other, &raw); {
+	var started bool
+	switch err = tx.QueryRow(`SELECT id, EXISTS(SELECT 1 FROM player_monsters m WHERE m.player_id = p.id)
+		FROM players p WHERE discord_id=?`, discordID).Scan(&other, &started); {
 	case err == nil:
-		var p game.Player
-		if err = json.Unmarshal([]byte(raw), &p); err != nil {
-			return fmt.Errorf("player %d: %w", other, err)
-		}
-		if len(p.Party) > 0 || len(p.Storage) > 0 {
+		if started {
 			return fmt.Errorf("Discord user %s already plays as player %d", discordID, other)
 		}
 		// Its sessions end too, so that browser signs in again and reaches the linked rider.

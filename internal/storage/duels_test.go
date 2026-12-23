@@ -45,9 +45,8 @@ func (h *history) duel(a, b, result int) int64 {
 			{Player: h.players[a].ID, Result: result, Defeated: 1, XP: 10 * h.n, Team: team},
 			{Player: h.players[b].ID, Result: -result, Team: []game.TeamMember{{Species: b, Level: 3}}},
 		}}
-	require.NoError(h.t, h.db.SaveDuel(d, h.players[a], h.players[b]))
-	var id int64
-	require.NoError(h.t, h.db.sql.QueryRow("SELECT id FROM duels WHERE match_key=?", d.Key).Scan(&id))
+	id, err := h.db.SaveDuel(d, h.players[a], h.players[b])
+	require.NoError(h.t, err)
 	return id
 }
 
@@ -57,7 +56,8 @@ func TestDuelIsRecordedOnceWithProgression(t *testing.T) {
 	a.Party = []game.Monster{{ID: 1, Species: 0, Level: 6, XP: 30}}
 	d := Duel{Key: "match", Started: h.at, Finished: h.at.Add(time.Minute), Turns: 4, Reason: game.EndForfeit,
 		Sides: [2]game.DuelSide{{Player: a.ID, Result: 1, XP: 30}, {Player: b.ID + 9, Result: -1}}}
-	require.Error(t, h.db.SaveDuel(d, a, b), "an unknown participant fails the whole transaction")
+	_, err := h.db.SaveDuel(d, a, b)
+	require.Error(t, err, "an unknown participant fails the whole transaction")
 	saved, err := h.db.Load(a.ID)
 	require.NoError(t, err)
 	assert.Empty(t, saved.Party, "no XP is saved without the record")
@@ -66,9 +66,11 @@ func TestDuelIsRecordedOnceWithProgression(t *testing.T) {
 	assert.Zero(t, empty.Duels())
 
 	d.Sides[1].Player = b.ID
-	require.NoError(t, h.db.SaveDuel(d, a, b), "the failed attempt left no ledger row")
+	_, err = h.db.SaveDuel(d, a, b)
+	require.NoError(t, err, "the failed attempt left no ledger row")
 	a.Party[0].XP += 30
-	require.ErrorIs(t, h.db.SaveDuel(d, a, b), ErrDuelRecorded, "a retried result is never applied twice")
+	_, err = h.db.SaveDuel(d, a, b)
+	require.ErrorIs(t, err, ErrDuelRecorded, "a retried result is never applied twice")
 	saved, err = h.db.Load(a.ID)
 	require.NoError(t, err)
 	assert.Equal(t, 30, saved.Party[0].XP)
@@ -190,14 +192,9 @@ func TestDuelStatistics(t *testing.T) {
 // A version-3 database keeps its aggregate duel counters as earlier totals.
 func TestMigrateDuelCountersToHistory(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "v3.db")
-	raw, err := sql.Open("sqlite", path)
-	require.NoError(t, err)
-	_, err = raw.Exec(migrations[0] + migrations[1] + migrations[2] + `
+	oldDatabase(t, path, 3, `
 		INSERT INTO players(id, discord_id, state) VALUES (7, '700', '{"Name":"Vet","Duels":{"Wins":3,"Losses":2,"Completed":6}}');
-		INSERT INTO duel_results(match_key) VALUES ('old');
-		PRAGMA user_version=3;`)
-	require.NoError(t, err)
-	require.NoError(t, raw.Close())
+		INSERT INTO duel_results(match_key) VALUES ('old');`)
 
 	db, err := Open(path)
 	require.NoError(t, err)

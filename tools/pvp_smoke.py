@@ -3,7 +3,6 @@
 Run from the repository root after `make`; screenshots are written to build/.
 """
 import hashlib
-import json
 import sqlite3
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -31,7 +30,7 @@ def seed(game, url, db, name, pos, party):
             "Pos": pos, "Dir": 2, "Turn": 1, "Visits": 1}
     with sqlite3.connect(db) as conn:
         player_id = conn.execute("SELECT player_id FROM sessions WHERE token_hash=?", (digest,)).fetchone()[0]
-        assert conn.execute("UPDATE players SET state=? WHERE id=?", (json.dumps(save), player_id)).rowcount == 1
+    smoke.import_save(db, player_id, save)
     return player_id
 
 

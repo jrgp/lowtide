@@ -111,7 +111,8 @@ func TestDuelSettlementKeepsOnlyProgression(t *testing.T) {
 	d.Parties[0][0].HP, d.Parties[0][0].PP[0] = 1, 0 // Duel damage and PP use are discarded.
 	d.Earned[0] = map[int]int{1: full.NextXP(), 2: open.NextXP()}
 
-	rewards := d.Settle(0, &p)
+	d.Settle(0, &p)
+	rewards := Rewards(d.Team(0, p.Party))
 	require.Len(t, rewards, 2)
 	assert.Equal(t, DuelReward{Species: species, XP: full.NextXP(), Level: full.Level, Reached: lesson.Level, Pending: true}, rewards[0])
 	assert.Equal(t, DuelReward{Species: species, XP: open.NextXP(), Level: open.Level, Reached: lesson.Level, Learned: []int{lesson.Move}}, rewards[1])
