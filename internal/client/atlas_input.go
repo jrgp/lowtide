@@ -119,6 +119,9 @@ func (c *client) atlasTap(at image.Point) {
 		}
 	}
 	if selected >= 0 {
+		if selected != a.selection {
+			c.notice = line{}
+		}
 		a.selection = selected
 		c.cue("select")
 	}
@@ -163,6 +166,7 @@ func (c *client) atlasKey(dir int) bool {
 			if d.ID == a.selection {
 				n := len(a.data.Districts)
 				a.selection = a.data.Districts[(i+delta+n)%n].ID
+				c.notice = line{}
 				break
 			}
 		}

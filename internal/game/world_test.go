@@ -109,7 +109,7 @@ func TestRouteAndRegionData(t *testing.T) {
 		0: "Del Mar", 1: "Sunline", 2: "Key Largo", 3: "Sawgrass", 4: "Palmetto",
 		5: "Red Grade", 6: "Mesa Vista", 7: "Water Gym", 8: "Grass Gym", 9: "Fire Gym",
 		10: "Carmel", 11: "Sierra Vista", 12: "St. Augustine", 13: "Tahoe",
-		22: "Electric Gym", 23: "Ground Gym", 24: "Poison Gym", 25: "Ice Gym",
+		22: "Electric Gym", 23: "Flying Gym", 24: "Poison Gym", 25: "Ice Gym",
 		26: "Castillo de San Marcos", 27: "Tahoe Ski Lodge",
 	} {
 		assert.Equal(t, name, World[id].Name, "stable map id %d", id)

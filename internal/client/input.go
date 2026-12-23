@@ -316,6 +316,9 @@ func (c *client) activate(cmd command) {
 	if c.streakOpen && cmd.name != "mute" {
 		return
 	}
+	if c.npcDialogueActive() && (cmd.name == "guide" || cmd.op == game.ActOnline || cmd.op == game.ActInteract) {
+		return
+	}
 	if cmd.name == "atlas" {
 		if c.panel == "atlas" {
 			c.closeAtlas()
@@ -400,7 +403,7 @@ func (c *client) activate(cmd command) {
 	if len(c.view.steps) != 0 || c.p == nil {
 		return
 	}
-	if cmd.op == game.ActProfile || cmd.op >= game.ActRecords {
+	if cmd.op == game.ActProfile || cmd.op >= game.ActRecords && cmd.op <= game.ActDirectoryProfile {
 		c.asking = c.panel
 		c.submit(cmd.op, cmd.arg, cmd.turn)
 		return

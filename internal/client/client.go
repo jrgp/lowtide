@@ -365,6 +365,10 @@ func (c *client) submit(op, arg, turn int) {
 	if c.wire == nil || c.p == nil || len(c.view.steps) != 0 || !c.awaiting.IsZero() || !c.ready(c.view.shown) {
 		return
 	}
+	if (op == game.ActTravelMap || op == game.ActTravelPlayer) &&
+		(c.p.Battle != nil || c.invite != nil || c.npcDialogueActive()) {
+		return
+	}
 	now := c.now
 	intent := protocol.Intent{Op: op, Arg: arg, Turn: turn}
 	switch op {
@@ -428,11 +432,15 @@ func (c *client) message(m protocol.Message) {
 		}
 		old := c.p
 		c.p = m.Player
+		travel := m.Result != nil && m.Result.Travel
+		if travel {
+			c.panel, c.profile, c.notice = "", nil, line{}
+		}
 		if b := c.p.Battle; b != nil && b.Duel {
 			c.duelUntil = c.now.Add(time.Duration(b.RemainingMS) * time.Millisecond)
 		}
 		switch {
-		case old == nil || old.Pos.Map != c.p.Pos.Map || old.Battle != nil || len(old.Party) == 0:
+		case travel || old == nil || old.Pos.Map != c.p.Pos.Map || old.Battle != nil || len(old.Party) == 0:
 			c.move.reset(c.p.Pos, c.p.Dir)
 		case c.p.Battle != nil:
 			if c.move.local.Pos == c.p.Pos {

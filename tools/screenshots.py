@@ -39,7 +39,7 @@ PLACES = [
     ("alpine-pass", 20, 14, 2, 0),
     ("lantern-cove", 21, 11, 2, 0),
     ("electric-gym", 22, 8, 10, 3),
-    ("ground-gym", 23, 8, 10, 3),
+    ("flying-gym", 23, 8, 10, 3),
     ("poison-gym", 24, 8, 10, 3),
     ("ice-gym", 25, 8, 10, 3),
     ("fort-interior", 26, 8, 6, 0),

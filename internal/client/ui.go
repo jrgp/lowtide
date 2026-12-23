@@ -150,7 +150,7 @@ func (c *client) interfaceAt(dst *ebiten.Image) {
 	if c.wire != nil {
 		connection = fmt.Sprintf("Online: %d", c.online)
 	}
-	if c.wire != nil && working && p != nil && len(p.Party) > 0 && p.Battle == nil && !movingScene && c.invite == nil {
+	if c.wire != nil && working && p != nil && len(p.Party) > 0 && p.Battle == nil && !movingScene && c.invite == nil && !c.npcDialogueActive() {
 		c.onlineStatus(dst, box(status-4, 2, smallFont.width(connection)+16, 20), connection)
 	} else {
 		smallFont.draw(dst, status+8, (24-smallFont.line())/2, connection, mist)
@@ -304,6 +304,15 @@ func (c *client) revealNotice() bool {
 	return false
 }
 
+// Ordinary NPC lines are client presentation, unlike battles and live invites.
+func (c *client) npcDialogueActive() bool {
+	if c.said().speaker == "" {
+		return false
+	}
+	chunk, more := c.noticeChunk()
+	return more || c.letters(c.now.Sub(c.noticeAt)) < utf8.RuneCountInString(chunk)
+}
+
 func (c *client) transitionUI(dst *ebiten.Image, s step) {
 	k := c.view.progress(c.now)
 	title := "Coastal League"
@@ -413,7 +422,7 @@ func elemental(e game.Element) color.RGBA {
 		leaf,
 		mist,
 		{247, 211, 92, 255},
-		{179, 132, 91, 255},
+		{162, 175, 253, 255},
 		{154, 218, 237, 255},
 		{186, 121, 177, 255},
 	}[e]
@@ -680,7 +689,7 @@ func (c *client) guideMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle,
 	y += 2*bodyFont.line() + 4
 	titleFont.draw(dst, r.Min.X, y, "Badges", gold)
 	w := (r.Dx() - 48) / 4
-	badgeElements := [...]game.Element{game.Water, game.Grass, game.Fire, game.Electric, game.Ground, game.Poison, game.Ice}
+	badgeElements := [...]game.Element{game.Water, game.Grass, game.Fire, game.Electric, game.Flying, game.Poison, game.Ice}
 	for j, name := range game.BadgeNames {
 		x, row := r.Min.X+48+(j%4)*w, j/4
 		baseline := y + row*smallFont.line()
@@ -689,7 +698,14 @@ func (c *client) guideMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle,
 		rect(dst, mark, ink)
 		if p.Badges[j] {
 			tint = leaf
-			rect(dst, mark.Inset(1), elemental(badgeElements[j]))
+			if badgeElements[j] == game.Flying {
+				tint := elemental(game.Flying)
+				rect(dst, box(x+1, baseline+2, 2, 1), tint)
+				rect(dst, box(x+2, baseline+3, 3, 2), tint)
+				rect(dst, box(x+2, baseline+5, 2, 1), tint)
+			} else {
+				rect(dst, mark.Inset(1), elemental(badgeElements[j]))
+			}
 		}
 		smallFont.draw(dst, x+9, baseline, name, tint)
 	}

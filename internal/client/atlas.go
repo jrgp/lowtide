@@ -40,7 +40,7 @@ const (
 )
 
 func (c *client) openAtlas() {
-	if c.p == nil || len(c.p.Party) == 0 || c.p.Battle != nil || c.invite != nil || !c.awaiting.IsZero() || len(c.view.steps) != 0 {
+	if c.p == nil || len(c.p.Party) == 0 || c.p.Battle != nil || c.invite != nil || !c.awaiting.IsZero() || len(c.view.steps) != 0 || c.npcDialogueActive() {
 		return
 	}
 	a := &c.atlas
@@ -99,6 +99,7 @@ func (c *client) refreshAtlas() {
 
 func (c *client) mapMode(mode int) {
 	a := &c.atlas
+	c.notice = line{}
 	a.mode = mode
 	a.selection = -1
 	if mode == regionView && a.data != nil {
@@ -119,11 +120,7 @@ func (c *client) chartSize() (int, int) {
 }
 
 func (c *client) chartBox() image.Rectangle {
-	r := c.layout.menu.Inset(6)
-	if c.layout.wide {
-		return box(r.Min.X, r.Min.Y+27, r.Dx()-164, r.Dy()-29)
-	}
-	return box(r.Min.X, r.Min.Y+27, r.Dx(), r.Dy()-134)
+	return atlasChart(c.layout)
 }
 
 func (c *client) chartViewport() image.Rectangle { return c.chartBox().Inset(7) }
@@ -184,30 +181,25 @@ func (c *client) atlasMenu(dst *ebiten.Image) {
 			c.drawChart(dst, chart)
 		}
 	}
-	info := box(r.Min.X, chart.Max.Y+4, r.Dx(), 68)
-	if c.layout.wide {
-		info = box(chart.Max.X+5, chart.Min.Y, r.Max.X-chart.Max.X-5, chart.Dy()-56)
-	}
+	_, selected := a.district(a.selection)
+	regional := a.mode == regionView && !a.legend && selected
+	flying := regional && c.p.CanFly()
+	info, travel := atlasInfoGeometry(r, chart, c.layout.wide, flying)
 	c.chartDetails(dst, info)
-	y := r.Max.Y - 28
-	x := info.Min.X
-	wide := c.layout.wide
-	if wide {
-		y -= 26
+	if flying {
+		c.button(dst, travel, "Fast Travel", action(game.ActTravelMap, a.selection), enabled && c.awaiting.IsZero() && c.wire != nil, true)
 	}
-	c.button(dst, box(x, y, 57, 24), "Center", named("atlas-center"), enabled && !a.legend, false)
-	c.button(dst, box(x+60, y, 25, 24), "-", named("atlas-minus"), enabled && !a.legend && a.camera.zoom > 1, false)
-	c.button(dst, box(x+88, y, 25, 24), "+", named("atlas-plus"), enabled && !a.legend && a.camera.zoom < 4, false)
-	x += 117
-	if wide {
-		x = info.Min.X
-		y += 26
-	}
+	b := atlasTools(r, info, c.layout.wide, flying)
+	c.button(dst, b[0], "Center", named("atlas-center"), enabled && !a.legend, false)
+	c.button(dst, b[1], "-", named("atlas-minus"), enabled && !a.legend && a.camera.zoom > 1, false)
+	c.button(dst, b[2], "+", named("atlas-plus"), enabled && !a.legend && a.camera.zoom < 4, false)
 	label := "Legend"
 	if a.legend {
 		label = "Hide key"
+	} else if flying && !c.layout.wide {
+		label = "Key"
 	}
-	c.button(dst, box(x, y, 71, 24), label, named("atlas-legend"), enabled, a.legend)
+	c.button(dst, b[3], label, named("atlas-legend"), enabled, a.legend)
 }
 
 func (c *client) drawAtlas(dst *ebiten.Image) {
@@ -439,7 +431,7 @@ func (c *client) chartDetails(dst *ebiten.Image, r image.Rectangle) {
 				}
 				progress = append(progress, status)
 			}
-			detail = strings.Join(facilities, " · ") + "\n" + strings.Join(progress, " · ")
+			detail = strings.TrimSpace(strings.Join(facilities, " · ") + "\n" + strings.Join(progress, " · "))
 		}
 	} else if m, ok := c.maps[c.p.Pos.Map]; ok {
 		title = m.Name
@@ -451,7 +443,22 @@ func (c *client) chartDetails(dst *ebiten.Image, r image.Rectangle) {
 		}
 	}
 	titleFont.draw(dst, content.Min.X, content.Min.Y-1, titleFont.fit(title, content.Dx()), gold)
-	bodyFont.paragraph(dst, image.Rect(content.Min.X, content.Min.Y+titleFont.line(), content.Max.X, content.Max.Y+2), strings.TrimSpace(desc+"\n"+detail), paper, 1000)
+	text := image.Rect(content.Min.X, content.Min.Y+titleFont.line(), content.Max.X, content.Max.Y+2)
+	if notice := c.said().text; notice != "" {
+		smallFont.paragraph(dst, text, notice, gold, 1000)
+		return
+	}
+	if _, ok := a.district(a.selection); a.mode == regionView && !a.legend && ok {
+		if !c.p.CanFly() {
+			help := "Needs a Flying monster in your party."
+			y := text.Max.Y - smallFont.line()
+			smallFont.draw(dst, text.Min.X, y, smallFont.fit(help, text.Dx()), gold)
+			text.Max.Y = y
+		}
+		smallFont.paragraph(dst, text, strings.TrimSpace(desc+"\n"+detail), paper, 1000)
+	} else {
+		bodyFont.paragraph(dst, text, strings.TrimSpace(desc+"\n"+detail), paper, 1000)
+	}
 }
 
 func (c *client) drawLegend(dst *ebiten.Image, r image.Rectangle) {

@@ -164,8 +164,12 @@ func (v *presentation) plan(old, next *game.Player, res *game.Result) bool {
 			add(fadeIn, 250, "", "")
 			v.steps[len(v.steps)-1].show = next
 		}
-	case old.Pos.Map != next.Pos.Map:
-		add(fadeOut, 180, "", "")
+	case old.Pos.Map != next.Pos.Map || res != nil && res.Travel:
+		cue := ""
+		if res != nil {
+			cue = res.Sound
+		}
+		add(fadeOut, 180, "", cue)
 		add(fadeIn, 235, "", "")
 		v.steps[len(v.steps)-1].show = next
 	}

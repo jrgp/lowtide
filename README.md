@@ -53,8 +53,8 @@ climb north from each of them, up **Red Grade** to **Mesa Vista**, through the h
 **Tahoe**. Paths loop back on each other, and a few quiet corners are off the main road.
 Towns have a nurse who heals your party for free and a shop that sells snares and tonics.
 Key Largo, Palmetto and Mesa Vista keep their Water, Grass and Fire gyms. Carmel's electric
-gym sits among its cypress-lined beach cottages; Sierra Vista's Ground Gym faces the
-quarries; St. Augustine's Poison Gym is inside the Castillo-inspired stone fort; and the
+gym sits among its cypress-lined beach cottages; Sierra Vista's Flying Gym is a highland
+aerie; St. Augustine's Poison Gym is inside the Castillo-inspired stone fort; and the
 Ice Gym occupies Tahoe's ski lodge. The routes between towns have tall grass where wild
 monsters live, and trainers offer practice matches. Opponents grow stronger farther from
 Del Mar, but the roads are open to explore from the start.
@@ -62,6 +62,12 @@ Del Mar, but the roads are open to explore from the start.
 The **Pocket Atlas** has two views. The regional map shows the places you've visited and the
 badges you've earned, with facilities and recommended levels for each stop. The local map
 is drawn from the area you're standing in and marks nurses, shops, gyms and exits.
+
+With any **Flying** monster in your active party, select a town or route in the regional
+atlas and choose **Fast Travel**, even if you haven't visited it. You can also choose
+**Fast Travel to Player** from the Online list or an online trainer's profile to land
+near them. It costs nothing and doesn't disturb the other rider. A fainted Flying
+monster still counts; a monster in storage doesn't. Look for Sails in Sunline's tall grass.
 
 The seven gyms offer a gradual route through the campaign. Levels are guides, not access
 requirements; every road stays open from the start.
@@ -72,7 +78,7 @@ requirements; every road stays open from the start.
 | Palmetto | Grass | 13–17 |
 | Mesa Vista | Fire | 18–22 |
 | Carmel | Electric | 24–28 |
-| Sierra Vista | Ground | 30–34 |
+| Sierra Vista | Flying | 30–34 |
 | St. Augustine | Poison | 36–40 |
 | Tahoe | Ice | 42–46 |
 
@@ -81,20 +87,19 @@ requirements; every road stays open from the start.
 There are 80 species to find and 84 moves for them to learn. **[Browse every monster in
 the illustrated catalog](MONSTERS.md)**, with their sprites, stats, habitats and moves.
 Each species and move has one of eight elements: Fire, Water, Grass, Normal, Electric,
-Ground, Ice or Poison. This table shows damage dealt by the attacking element (rows) to the
-defending element (columns): 200 is super effective, 50 is resisted, 0 has no effect, and
-100 is neutral.
+Flying, Ice or Poison. This table shows damage dealt by the attacking element (rows) to the
+defending element (columns): 200 is super effective, 50 is resisted, and 100 is neutral.
 
-| Attack ↓ / Defense → | Fire | Water | Grass | Normal | Electric | Ground | Ice | Poison |
+| Attack ↓ / Defense → | Fire | Water | Grass | Normal | Electric | Flying | Ice | Poison |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Fire | 50 | 50 | 200 | 100 | 100 | 100 | 200 | 100 |
-| Water | 200 | 50 | 50 | 100 | 100 | 200 | 100 | 100 |
-| Grass | 50 | 200 | 50 | 100 | 50 | 200 | 50 | 50 |
+| Water | 200 | 50 | 50 | 100 | 100 | 100 | 100 | 100 |
+| Grass | 50 | 200 | 50 | 100 | 50 | 50 | 50 | 50 |
 | Normal | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 |
-| Electric | 100 | 200 | 50 | 100 | 50 | 0 | 100 | 100 |
-| Ground | 200 | 100 | 50 | 100 | 200 | 50 | 100 | 200 |
+| Electric | 100 | 200 | 50 | 100 | 50 | 200 | 100 | 100 |
+| Flying | 100 | 100 | 200 | 100 | 50 | 100 | 50 | 200 |
 | Ice | 50 | 50 | 200 | 100 | 100 | 200 | 50 | 100 |
-| Poison | 100 | 100 | 200 | 100 | 100 | 50 | 100 | 50 |
+| Poison | 100 | 100 | 200 | 100 | 100 | 100 | 100 | 50 |
 
 Battles are turn-based. Faster monsters usually act first, but some moves strike first
 anyway. Beyond plain attacks, moves can burn, poison or put the target to sleep. They can

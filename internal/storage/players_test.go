@@ -113,6 +113,53 @@ func TestGymRecordsAndRematchBattlesPersistAcrossRestart(t *testing.T) {
 	assert.Equal(t, before, changes(t, db), "an unchanged record row is not rewritten")
 }
 
+func TestLegacyFlyingGymFoesAndOwnedMonstersReload(t *testing.T) {
+	db, err := Open(filepath.Join(t.TempDir(), "former-ground-gym.db"))
+	require.NoError(t, err)
+	defer db.Close()
+	id := login(t, db, Identity{ID: "old-gym", Name: "rider", DisplayName: "Rider"})
+	for _, tc := range []struct {
+		name, battle string
+		moves        []int
+		level        int
+	}{
+		{"ordinary", `"Foes":[{"Species":51,"Level":30,"HP":120,"PP":[2,3,4,5]},
+			{"Species":71,"Level":31,"HP":167,"PP":[25,20,12,6]},
+			{"Species":55,"Level":32,"HP":168,"PP":[25,20,12,12]}]`, []int{40, 55, 41, 57}, 30},
+		{"rematch", `"Rematch":true,"Foes":[{"Species":51,"Level":53,"HP":178,"PP":[2,3,4,5],"Learned":[42,58,59,60]},
+			{"Species":55,"Level":54,"HP":256,"PP":[12,12,12,6],"Learned":[57,58,59,60]}]`, []int{41, 57, 58, 59}, 53},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p, _, err := decodeSave([]byte(`{"Name":"Rider","Pos":{"Map":23,"X":8,"Y":5},"NextID":8,"Turn":9,
+				"Party":[{"ID":7,"Species":51,"Level":21,"XP":47,"HP":0,"PP":[2,3,4,5],"Learned":[41,56,42,58]}],
+				"Badges":[true,true,true,true,true,true,true],"GymRecords":[{},{},{},{},{"Wins":2,"Recent":["W","W"]}],
+				"SeenHigh":128,"CaughtHigh":128,"Battle":{"Title":"Rafe Calder","Trainer":1,"Badge":5,"Prize":930,` + tc.battle + `}}`))
+			require.NoError(t, err)
+			p.ID = id
+			require.NoError(t, db.Save(p))
+			got, err := db.Load(id)
+			require.NoError(t, err)
+			assert.Equal(t, p.Party, got.Party)
+			assert.True(t, got.CaughtSpecies(51))
+			assert.True(t, got.CaughtSpecies(71))
+			assert.True(t, got.Badges[4])
+			assert.Equal(t, p.GymRecords[4], got.GymRecords[4])
+			assert.Equal(t, p.Pos, got.Pos)
+			require.NotNil(t, got.Battle)
+			assert.Equal(t, tc.moves, got.Battle.Foes[0].Moves())
+			assert.Equal(t, tc.level, got.Battle.Foes[0].Level)
+			assert.Equal(t, [4]int{2, 3, 4, 5}, got.Battle.Foes[0].PP)
+			for i, foe := range got.Battle.Foes {
+				assert.Equal(t, p.Battle.Foes[i].Species, foe.Species, "saved lineup, not the new trainer lineup")
+				assert.Equal(t, p.Battle.Foes[i].PP, foe.PP)
+			}
+			before := changes(t, db)
+			require.NoError(t, db.Save(got))
+			assert.Equal(t, before, changes(t, db))
+		})
+	}
+}
+
 func changes(t *testing.T, db *DB) int {
 	t.Helper()
 	var n int

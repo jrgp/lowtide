@@ -45,6 +45,8 @@ const (
 	ActDuelDetail
 	ActDirectory
 	ActDirectoryProfile
+	ActTravelMap
+	ActTravelPlayer
 )
 
 type Monster struct {
@@ -242,6 +244,7 @@ func (p Player) Clone() Player {
 
 type Result struct {
 	Text, Panel, Sound string
+	Travel             bool `msgpack:",omitempty"`
 	// Speaker is who says Text: an NPC's name from World, or "Sign" for a signpost. It is
 	// empty when Text is a system message, such as a purchase or a catch.
 	Speaker string       `msgpack:",omitempty"`

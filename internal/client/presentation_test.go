@@ -20,6 +20,21 @@ func battleView() *game.Player {
 	return &p
 }
 
+func TestSameMapTravelFadesFromOldPositionToNew(t *testing.T) {
+	old := battleView()
+	old.Battle = nil
+	next := old.Clone()
+	next.Pos.X++
+	var v presentation
+	require.True(t, v.plan(old, &next, &game.Result{Travel: true}))
+	require.Equal(t, fadeOut, v.steps[0].kind)
+	assert.Equal(t, old.Pos, v.shown.Pos)
+	v.finish()
+	require.Equal(t, fadeIn, v.steps[0].kind)
+	v.apply(v.steps[0])
+	assert.Equal(t, next.Pos, v.shown.Pos)
+}
+
 func TestVictoryPresentationKeepsOldSceneUntilAfterRewards(t *testing.T) {
 	old := battleView()
 	next := old.Clone()

@@ -33,6 +33,31 @@ def art(w, h, color=None):
     return im, ImageDraw.Draw(im)
 
 
+def aerie():
+    sheet, _ = art(16 * 32, 2 * 32)
+    for mask in range(16):
+        tile, d = art(32, 32, "#535d92")
+        d.line((0, 29, 31, 29), fill="#596499")
+        for side, (outer, inner) in enumerate((
+            ((0, 0, 31, 1), (0, 3, 31, 3)),
+            ((0, 0, 1, 31), (3, 0, 3, 31)),
+            ((0, 30, 31, 31), (0, 28, 31, 28)),
+            ((30, 0, 31, 31), (28, 0, 28, 31)),
+        )):
+            if not mask & (1 << side):
+                d.rectangle(outer, fill="#293451")
+                d.rectangle(inner, fill="#a5b2ed")
+        sheet.alpha_composite(tile, (mask * 32, 0))
+    crest, d = art(96, 64)
+    d.ellipse((25, 8, 70, 53), outline="#c3cdf3", width=2)
+    d.polygon([(47, 42), (22, 32), (9, 15), (30, 24), (43, 26),
+               (48, 19), (54, 18), (60, 22), (54, 24), (52, 29),
+               (68, 24), (86, 15), (73, 33), (56, 38), (52, 45)],
+              fill="#f3d9a1", outline="#334064", width=2)
+    sheet.alpha_composite(crest, (0, 32))
+    save(sheet, "aerie")
+
+
 def save(im, name):
     """Save a PNG, using an exact palette when the image has at most 256 colours."""
     im = im.convert("RGBA")
@@ -233,6 +258,7 @@ terrain_atlas = lpc.terrain(save)
 prop_atlas = lpc.props(save)
 lpc.decals(save)
 lpc.ground(save)
+aerie()
 lpc.water(save)
 lpc.towns(save)
 lpc.battle_scenes(save, terrain_atlas, prop_atlas)

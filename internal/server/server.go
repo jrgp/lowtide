@@ -363,7 +363,10 @@ func (c *peer) state(result *game.Result) {
 	c.send(protocol.Message{Kind: protocol.State, Player: &p, Result: result})
 }
 
-func (s *Server) process(c *peer, i protocol.Intent, now time.Time) {
+func (s *Server) process(c *peer, i protocol.Intent, now time.Time) (travelled bool) {
+	if i.Op == game.ActTravelMap || i.Op == game.ActTravelPlayer {
+		return s.travel(c, i)
+	}
 	if i.Op == game.ActResync {
 		c.state(nil)
 		c.seen = false
@@ -441,6 +444,7 @@ func (s *Server) process(c *peer, i protocol.Intent, now time.Time) {
 	if streak != nil {
 		c.sendStreak(*streak)
 	}
+	return
 }
 
 // save stores c's changes since it was last saved.

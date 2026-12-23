@@ -19,6 +19,7 @@ const Tile = 32
 const (
 	TerrainSheet = "terrain.png"
 	GroundSheet  = "ground.png"
+	AerieSheet   = "aerie.png"
 	DecalSheet   = "decals.png"
 	PropSheet    = "props.png"
 	WaterSheet   = "water.png"
@@ -466,12 +467,19 @@ func (s *Scene) interior(id int, m game.Map) {
 						mask |= 1 << bit
 					}
 				}
-				s.Ground = append(s.Ground, piece(GroundSheet, gMat+16*v+mask, px, py))
+				if id == 23 {
+					s.Ground = append(s.Ground, Sprite{Sheet: AerieSheet, Src: image.Rect(mask*Tile, 0, (mask+1)*Tile, Tile), X: px, Y: py})
+				} else {
+					s.Ground = append(s.Ground, piece(GroundSheet, gMat+16*v+mask, px, py))
+				}
 			}
 			if t == game.Door {
 				s.Ground = append(s.Ground, piece(GroundSheet, gRug, px, py))
 			}
 		}
+	}
+	if id == 23 {
+		s.Ground = append(s.Ground, Sprite{Sheet: AerieSheet, Src: image.Rect(0, Tile, 3*Tile, 3*Tile), X: 7 * Tile, Y: 5 * Tile})
 	}
 	// Greenery stands against the back wall, never on walkable floor.
 	plant := []int{BushSmall, Bush, BushSmall}[k]

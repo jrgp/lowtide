@@ -13,6 +13,7 @@ import (
 func TestIntent(t *testing.T) {
 	for _, want := range []Intent{{Op: game.ActSwitch, Arg: 128, Turn: 5000},
 		{Op: game.ActMove, Arg: 2, Turn: 5000}, {Op: game.ActMove, Arg: 2, Seq: 300},
+		{Op: game.ActTravelMap, Arg: 0}, {Op: game.ActTravelPlayer, Arg: 98765},
 		{Op: Probe, Arg: 6}} {
 		raw, err := Encode(want)
 		require.NoError(t, err)

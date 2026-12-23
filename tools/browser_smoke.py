@@ -268,12 +268,13 @@ class Game:
     def talk(self):
         self.tap(175, self.h-83)
 
-    def move_until(self, dir_, pred, where):
+    def move_until(self, dir_, pred, where, *, or_battle=False):
         since = len(self.incoming)
         pid = self.next_touch()
         self.down(*self.pad(dir_), pid)
         try:
-            return self.message(lambda m: m.get("Pos") and pred(m["Pos"]), where, since=since)
+            return self.message(lambda m: m.get("Pos") and pred(m["Pos"]) or
+                                or_battle and (m.get("Player") or {}).get("Battle"), where, since=since)
         finally:
             self.up(pid)
 
@@ -401,9 +402,10 @@ def multiplayer(browser, url):
     a.shot("town-landscape")
     a.page.set_viewport_size({"width": 390, "height": 844})
     a.can_talk()
-    a.move_until("left", lambda p: p["X"] <= 26, "route brush entrance")
+    # This wider opening tolerates a queued touch step without getting stuck on a palm.
+    a.move_until("left", lambda p: p["X"] <= 11, "route brush entrance")
     since = len(a.incoming)
-    a.move_until("up", lambda p: p["Y"] <= 9, "inside route brush")
+    a.move_until("up", lambda p: p["Y"] <= 10, "inside route brush", or_battle=True)
     for i in range(65):
         if any(m.get("Player", {}).get("Battle") for m in a.incoming[since:]):
             break
@@ -508,8 +510,7 @@ def atlas(a, b):
     a.page.bring_to_front()
 
 
-def seed(game, url, db, mode):
-    # Real SQLite save fixtures make knockouts and level-ups deterministic.
+def seed_save(game, url, db, save):
     ctx = game.page.context
     DISCORD.user = game.user
     response = ctx.request.get(url+"/auth/discord/login")
@@ -518,6 +519,11 @@ def seed(game, url, db, mode):
     digest = hashlib.sha256(bytes.fromhex(token)).digest()
     with sqlite3.connect(db) as conn:
         player_id = conn.execute("SELECT player_id FROM sessions WHERE token_hash=?", (digest,)).fetchone()[0]
+    import_save(db, player_id, save)
+
+
+def seed(game, url, db, mode):
+    # Real SQLite save fixtures make knockouts and level-ups deterministic.
     ally = {"ID": 1, "Species": 0, "Level": 5, "XP": 125, "HP": 48, "PP": [25, 16, 0, 0]}
     foe = {"ID": 0, "Species": 9, "Level": 3, "HP": 1, "PP": [25, 20, 0, 0]}
     save = {"Party": [ally], "NextID": 2, "Bag": [5, 0, 3], "Money": 140,
@@ -534,7 +540,7 @@ def seed(game, url, db, mode):
     if mode in ("victory", "defeat", "capture"):
         save["Battle"] = {"Wild": True, "Title": "Wild Pogo", "Foes": [foe],
                           "Log": ["Wild Pogo appeared!"]}
-    import_save(db, player_id, save)
+    seed_save(game, url, db, save)
 
 
 def battles(browser, url, db):

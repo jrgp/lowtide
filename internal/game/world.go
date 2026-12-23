@@ -49,6 +49,7 @@ type Map struct {
 	Exits           []Exit
 	NPCs            []NPC
 	Region          *RegionPoint `json:",omitempty"`
+	Landing         *RegionPoint `json:"-"`
 	layout          string
 }
 
@@ -57,7 +58,7 @@ type Trainer struct {
 	Level, Badge, Prize int
 }
 
-var BadgeNames = [...]string{"Water", "Grass", "Fire", "Electric", "Ground", "Poison", "Ice"}
+var BadgeNames = [...]string{"Water", "Grass", "Fire", "Electric", "Flying", "Poison", "Ice"}
 
 // GymRematches are fixed endgame teams; the level is the first monster's level and
 // subsequent opponents are one level higher, matching the ordinary trainer format.
@@ -66,7 +67,7 @@ var GymRematches = map[int]Trainer{
 	8:  {Team: []int{65, 69, 77, 29, 32, 73}, Level: 47, Badge: 2, Prize: 2_750},
 	9:  {Team: []int{63, 67, 75, 18, 41, 33}, Level: 49, Badge: 3, Prize: 3_000},
 	22: {Team: []int{50, 54, 58, 70, 79, 62}, Level: 51, Badge: 4, Prize: 3_250},
-	23: {Team: []int{51, 55, 59, 71, 43, 66}, Level: 53, Badge: 5, Prize: 3_500},
+	23: {Team: []int{51, 59, 66, 55, 71, 43}, Level: 53, Badge: 5, Prize: 3_500},
 	24: {Team: []int{53, 57, 61, 73, 33, 77}, Level: 55, Badge: 6, Prize: 3_750},
 	25: {Team: []int{52, 56, 60, 72, 18, 74}, Level: 57, Badge: 7, Prize: 4_000},
 }
@@ -85,7 +86,7 @@ var (
 		8:  {0: {[]int{2, 28}, 10, 0, 95}, 1: {[]int{7, 29}, 12, 2, 290}},
 		9:  {0: {[]int{0, 42}, 14, 0, 130}, 1: {[]int{3, 45, 0}, 16, 3, 380}},
 		22: {0: {[]int{50, 58}, 23, 0, 300}, 1: {[]int{50, 58, 70}, 24, 4, 720}},
-		23: {0: {[]int{51, 55}, 29, 0, 380}, 1: {[]int{51, 71, 55}, 30, 5, 930}},
+		23: {0: {[]int{51, 66}, 29, 0, 380}, 1: {[]int{55, 71, 43}, 30, 5, 930}},
 		24: {0: {[]int{53, 57}, 35, 0, 480}, 1: {[]int{53, 57, 73}, 36, 6, 1_160}},
 		25: {0: {[]int{52, 56}, 41, 0, 600}, 1: {[]int{52, 56, 72}, 42, 7, 1_420}},
 		26: {

@@ -8,12 +8,12 @@ const (
 	Grass
 	Normal
 	Electric
-	Ground
+	Flying
 	Ice
 	Poison
 )
 
-var Elements = [...]string{"Fire", "Water", "Grass", "Normal", "Electric", "Ground", "Ice", "Poison"}
+var Elements = [...]string{"Fire", "Water", "Grass", "Normal", "Electric", "Flying", "Ice", "Poison"}
 
 type Move struct {
 	Name           string
@@ -97,11 +97,11 @@ var Moves = [...]Move{
 	{"Arc", Electric, 68, 87, 8, Plain, "A bright arc jumps to the target."},
 	{"Ground Loop", Electric, 0, 100, 12, Boost, "Builds charge and raises the user's attack."},
 	{"Thunderhead", Electric, 82, 74, 5, Plain, "A heavy, hard-to-aim burst of lightning."},
-	{"Pebble Pop", Ground, 34, 100, 20, Plain, "Flicks a sharp pebble at the target."},
-	{"Sinkhole", Ground, 49, 92, 12, Plain, "The earth gives way beneath the target."},
-	{"Dust Devil", Ground, 31, 94, 12, Blur, "Whips dust into the target's eyes."},
-	{"Bedrock", Ground, 0, 100, 12, Guard, "Sets a sturdy stance and raises defense."},
-	{"Fault Line", Ground, 79, 78, 6, Plain, "A rolling crack splits the ground."},
+	{"Wing Flick", Flying, 34, 100, 20, Plain, "Snaps a wing to send a sharp gust."},
+	{"Downburst", Flying, 49, 92, 12, Plain, "Drops a column of air onto the target."},
+	{"Feather Haze", Flying, 31, 94, 12, Blur, "Scatters down to obscure the target's aim."},
+	{"Skyguard", Flying, 0, 100, 12, Guard, "Banks into the wind to raise defense."},
+	{"Skybreaker", Flying, 79, 78, 6, Plain, "Plunges from high above to strike."},
 	{"Snowcap", Ice, 34, 100, 20, Plain, "A chilly burst of powdery snow."},
 	{"Sleet", Ice, 43, 95, 14, Plain, "Stinging pellets of sleet strike the target."},
 	{"Ice Shard", Ice, 28, 100, 16, Priority, "A sharp shard flies before other attacks."},
@@ -119,11 +119,11 @@ var Moves = [...]Move{
 	{"Reef Rush", Water, 56, 91, 10, Priority, "Surges forward with a quick wave."},
 	{"Cinder Cone", Fire, 54, 91, 10, Burn, "A burst of hot ash may leave a burn."},
 	{"Frostbite", Ice, 52, 90, 10, Plain, "A concentrated blast of biting cold."},
-	{"Stone Skip", Ground, 42, 97, 16, Plain, "Skips a flat stone into the target."},
+	{"Wave Skim", Flying, 42, 97, 16, Plain, "Skims the surface before sweeping upward."},
 	{"Oil Slick", Poison, 0, 83, 8, PoisonStatus, "Spills a slick that may poison the target."},
 	{"Spark Plug", Electric, 46, 94, 12, Priority, "A snap of current strikes first."},
 	{"Snowdrift", Ice, 58, 88, 9, Guard, "Piles snow around the user for defense."},
-	{"Boulder Roll", Ground, 68, 84, 8, Recoil, "A rolling stone hits hard and kicks back."},
+	{"Spiral Dive", Flying, 68, 84, 8, Recoil, "Spins into a dive that jars the user on impact."},
 	{"Cleanse", Normal, 0, 100, 5, Heal, "Restores a quarter of the user's HP."},
 	{"Bog Breath", Poison, 47, 90, 10, PoisonStatus, "A breath of swamp gas may poison the target."},
 }
@@ -156,13 +156,13 @@ var legacyDex = [...]Species{
 // The original Fire/Water/Grass/Normal interactions remain unchanged.
 var Effect = [8][8]int{
 	{50, 50, 200, 100, 100, 100, 200, 100},   // Fire
-	{200, 50, 50, 100, 100, 200, 100, 100},   // Water
-	{50, 200, 50, 100, 50, 200, 50, 50},      // Grass
+	{200, 50, 50, 100, 100, 100, 100, 100},   // Water
+	{50, 200, 50, 100, 50, 50, 50, 50},       // Grass
 	{100, 100, 100, 100, 100, 100, 100, 100}, // Normal
-	{100, 200, 50, 100, 50, 0, 100, 100},     // Electric
-	{200, 100, 50, 100, 200, 50, 100, 200},   // Ground
+	{100, 200, 50, 100, 50, 200, 100, 100},   // Electric
+	{100, 100, 200, 100, 50, 100, 50, 200},   // Flying
 	{50, 50, 200, 100, 100, 200, 50, 100},    // Ice
-	{100, 100, 200, 100, 100, 50, 100, 50},   // Poison
+	{100, 100, 200, 100, 100, 100, 100, 50},  // Poison
 }
 
 type Item struct {

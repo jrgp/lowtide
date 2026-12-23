@@ -447,7 +447,7 @@ Messages are MessagePack (`internal/protocol`).
 
 | Form | Meaning |
 |---|---|
-| `[op, arg, turn]` | Most actions. `turn` must match `Player.Turn`, which rejects stale or replayed actions. |
+| `[op, arg, turn]` | Most actions. Battle turns and move lessons require a matching `Player.Turn` to reject stale or replayed choices. |
 | `[ActMove, dir, turn, seq]` | Movement with a connection-local sequence number for acknowledgments |
 | `[ActAttack/ActSwitch/ActFlee, arg, turn, match]` | Duel actions bound to a duel ID |
 
@@ -456,6 +456,9 @@ the wire format. `ActRecords`, `ActHistory` (arg: rival ID, or 0 for all) and
 `ActDuelDetail` (arg: duel ID) carry a `protocol.PageQuery` in place of the turn:
 `page<<8 | size<<2 | option`, with size clamped to 1–12 and option the rival order
 (recent, most duels, win rate) or result filter (all, wins, losses, draws). Opcode 17 is the diagnostics `Probe`, which the reader answers directly.
+`ActTravelMap` (29) uses an outdoor map ID; `ActTravelPlayer` (30) uses an online
+rider ID. They use the normal intent queue and return a `State` result with `Travel`
+on success, including same-map flights.
 Anything malformed is rejected with an error message. Frames over the read limit close the
 connection.
 
@@ -679,7 +682,7 @@ client.
   battle `Backdrop`. Tiles define collision and encounters. The client fetches each map as
   JSON from `/maps/{id}` when needed.
 - **Connections:** `links` and `doorways` in `maps.go` are the single source of truth for
-  travel; `Map.Exits` is derived from them in both directions, so a connection can't be
+  walking between maps; `Map.Exits` is derived from them in both directions, so a connection can't be
   one-way by accident. A link `{A, Side, B}` puts B beyond A's north, south, east or west
   edge. The opening on each edge is its one run of passable border tiles; both runs must be
   the same length, and the offset along the run is kept, so walking off a two-lane road
@@ -711,22 +714,25 @@ client.
   `go run ./tools/contentreport` for the full roster, learnsets, move descriptions and
   encounter odds.
 - **Elements:** species and moves are single-typed. `Element` numeric IDs 0–3
-  (Fire, Water, Grass, Normal) are save/wire compatible; Electric, Ground, Ice and Poison
-  append as IDs 4–7. `Effect[attack][defense]` is the complete damage percentage chart:
+  (Fire, Water, Grass, Normal) are save/wire compatible; Electric, Flying, Ice and Poison
+  use IDs 4–7. Flying replaces Ground at ID 5 without rewriting saves: the five converted
+  species and seven renamed moves keep their IDs, stats/PP and lesson order. In-progress
+  foes (including Flying Gym rematches) still reconstruct their moves from species and
+  level, not from the current trainer lineup. `Effect[attack][defense]` is the damage chart:
 
-  | Attack ↓ / Defense → | Fire | Water | Grass | Normal | Electric | Ground | Ice | Poison |
+  | Attack ↓ / Defense → | Fire | Water | Grass | Normal | Electric | Flying | Ice | Poison |
   |---|---:|---:|---:|---:|---:|---:|---:|---:|
   | Fire | 50 | 50 | 200 | 100 | 100 | 100 | 200 | 100 |
-  | Water | 200 | 50 | 50 | 100 | 100 | 200 | 100 | 100 |
-  | Grass | 50 | 200 | 50 | 100 | 50 | 200 | 50 | 50 |
+  | Water | 200 | 50 | 50 | 100 | 100 | 100 | 100 | 100 |
+  | Grass | 50 | 200 | 50 | 100 | 50 | 50 | 50 | 50 |
   | Normal | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 |
-  | Electric | 100 | 200 | 50 | 100 | 50 | 0 | 100 | 100 |
-  | Ground | 200 | 100 | 50 | 100 | 200 | 50 | 100 | 200 |
+  | Electric | 100 | 200 | 50 | 100 | 50 | 200 | 100 | 100 |
+  | Flying | 100 | 100 | 200 | 100 | 50 | 100 | 50 | 200 |
   | Ice | 50 | 50 | 200 | 100 | 100 | 200 | 50 | 100 |
-  | Poison | 100 | 100 | 200 | 100 | 100 | 50 | 100 | 50 |
+  | Poison | 100 | 100 | 200 | 100 | 100 | 100 | 100 | 50 |
 
-  Values mean percent of ordinary damage: 200 is super effective, 50 resisted, 0 immune
-  (including Electric attacks against Ground), and 100 neutral. The original 4×4 block is
+  Values mean percent of ordinary damage: 200 is super effective, 50 resisted,
+  and 100 neutral. The original 4×4 block is
   unchanged. `Player.Seen` and `Player.Caught` retain the original low 64 species bits;
   companion high-word fields hold IDs 64–127. SQLite already stores collection flags as
   one row per species ID, so expanding the in-memory bitsets needs no database migration.
@@ -748,12 +754,21 @@ client.
   generated document, such as `MOVES.md`, write a function like `monsters` that adds its
   files to the output set and call it from `main`.
 - **Trainers** are listed in `game.Trainers` by map and NPC index. Gym badges retain their
-  original IDs (Water 1, Grass 2, Fire 3); Electric, Ground, Poison and Ice append as IDs
+  original IDs (Water 1, Grass 2, Fire 3); Electric, Flying, Poison and Ice use IDs
   4–7. The in-memory badge array preserves those first three positions when reading older
   saves, and SQLite still stores earned badges by their original index.
 - **Pocket Atlas:** `game.WorldAtlas()` derives the regional map points, facilities and
   level ranges from the world data, and the local view is drawn from the actual tiles, so
   there's no separate map drawing to keep in sync. Served from `/maps/atlas`.
+- **Fast Travel:** the atlas and online rider controls share the server's intent queue
+  and a transition that marks discovery, saves before replying, and replicates presence
+  in the same tick. The active party must contain a Flying species (HP and moves don't
+  matter). Battle and invite state are checked server-side; unread NPC dialogue is local
+  presentation and gates the client rather than inventing a persistent server dialogue
+  state. Outdoor destinations have validated fixed landing tiles. Player destinations
+  resolve the current rider position and search up to six walking steps without crossing
+  exits, skipping encounter tiles and occupied landings. Travel uses the existing map
+  fades, even when both positions are in the same map.
 - **Appearances:** `appearances.json` lists 24 stable IDs and their LPC layer recipes.
   ID 0 means the original look derived from the player ID.
 
@@ -924,6 +939,7 @@ python tools/appearance_smoke.py   # appearance picker and persistence
 python tools/content_smoke.py      # collection and move-lesson screens
 python tools/pvp_smoke.py          # repeated duels between two phones, records, paged directory, offline profiles and rivalry
 python tools/layout_smoke.py       # live resizing through phone, tablet, desktop and ultrawide; taps at reported positions
+python tools/travel_smoke.py       # atlas and online rider travel in portrait/landscape, gym artwork, replication and reconnect
 ```
 
 The smoke tests write screenshots to `build/`, including landscape versions of the

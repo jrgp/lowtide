@@ -297,7 +297,7 @@ func TestRiderMenusFitAboveTheNotice(t *testing.T) {
 		}
 		bottom := r.Max.Y - notice
 		// A nearby rider's four buttons, and a profile's rivalry card and its button.
-		for details, height := range map[int]int{riderHeader: 116, riderHeader + profileStats: 90} {
+		for details, height := range map[int]int{riderHeader: 116, profileHeader + profileStats: 118} {
 			info, side := riderColumns(r, r.Min.Y+29, details, l.wide)
 			controls := box(side.Min.X, side.Min.Y, side.Dx(), height)
 			assert.LessOrEqual(t, controls.Max.Y, bottom, "controls run into the notice")
@@ -306,5 +306,31 @@ func TestRiderMenusFitAboveTheNotice(t *testing.T) {
 				fits(t, f, controls, label)
 			}
 		}
+	})
+}
+
+func TestTravelControlsFitInBothLayouts(t *testing.T) {
+	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
+		r := l.menu.Inset(6)
+		chart := atlasChart(l)
+		info, travel := atlasInfoGeometry(r, chart, l.wide, true)
+		separate(t, r, map[string]image.Rectangle{"chart": chart, "info": info, "Fast Travel": travel})
+		target(t, "Fast Travel", travel)
+		fits(t, f, travel, "Fast Travel")
+		if !l.wide {
+			tools := map[string]image.Rectangle{"Fast Travel": travel}
+			for i, label := range []string{"Center", "-", "+", "Key"} {
+				tools[label] = atlasTools(r, info, false, true)[i]
+				fits(t, f, tools[label], label)
+			}
+			separate(t, r, tools)
+		}
+		r = l.menu.Inset(7)
+		row, rider := onlineRiderGeometry(r, r.Min.Y+60, 0, l.wide)
+		separate(t, r, map[string]image.Rectangle{"rider details": row, "Fast Travel to Player": rider})
+		target(t, "Fast Travel to Player", rider)
+		fits(t, f, rider, "Fast Travel to Player")
+		_, side := riderColumns(r, r.Min.Y+29, profileHeader+profileStats, l.wide)
+		fits(t, f, profileTravel(side), "Fast Travel to Player")
 	})
 }

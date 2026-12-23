@@ -256,7 +256,7 @@ func TestGymLeaderTeamsAndProgression(t *testing.T) {
 		{8, 2, 12, "Gardener Lee", []int{7, 29}},
 		{9, 3, 16, "Chief Ash", []int{3, 45, 0}},
 		{22, 4, 24, "Riley Crane", []int{50, 58, 70}},
-		{23, 5, 30, "Rafe Calder", []int{51, 71, 55}},
+		{23, 5, 30, "Rafe Calder", []int{55, 71, 43}},
 		{24, 6, 36, "Dr. Ines Solis", []int{53, 57, 73}},
 		{25, 7, 42, "Mara North", []int{52, 56, 72}},
 	}
@@ -279,7 +279,7 @@ func TestGymLeaderTeamsAndProgression(t *testing.T) {
 	}
 	require.Len(t, seenLeaders, 7)
 	require.Len(t, seenLooks, 7)
-	assert.Equal(t, []string{"Water", "Grass", "Fire", "Electric", "Ground", "Poison", "Ice"}, BadgeNames[:])
+	assert.Equal(t, []string{"Water", "Grass", "Fire", "Electric", "Flying", "Poison", "Ice"}, BadgeNames[:])
 }
 
 func TestThreeBadgePlayerCanChallengeNewGyms(t *testing.T) {
@@ -303,7 +303,7 @@ func TestGymRematchesRequireCampaignAndUseFixedTeams(t *testing.T) {
 		{8, 47, 2, Grass},
 		{9, 49, 3, Fire},
 		{22, 51, 4, Electric},
-		{23, 53, 5, Ground},
+		{23, 53, 5, Flying},
 		{24, 55, 6, Poison},
 		{25, 57, 7, Ice},
 	}

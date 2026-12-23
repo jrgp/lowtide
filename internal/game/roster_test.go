@@ -76,16 +76,16 @@ func TestExpandedRoster(t *testing.T) {
 	}
 }
 
-func TestElementChartAndGroundImmunity(t *testing.T) {
+func TestFlyingElementInteractions(t *testing.T) {
 	want := [8][8]int{
 		{50, 50, 200, 100, 100, 100, 200, 100},
-		{200, 50, 50, 100, 100, 200, 100, 100},
-		{50, 200, 50, 100, 50, 200, 50, 50},
+		{200, 50, 50, 100, 100, 100, 100, 100},
+		{50, 200, 50, 100, 50, 50, 50, 50},
 		{100, 100, 100, 100, 100, 100, 100, 100},
-		{100, 200, 50, 100, 50, 0, 100, 100},
-		{200, 100, 50, 100, 200, 50, 100, 200},
+		{100, 200, 50, 100, 50, 200, 100, 100},
+		{100, 100, 200, 100, 50, 100, 50, 200},
 		{50, 50, 200, 100, 100, 200, 50, 100},
-		{100, 100, 200, 100, 100, 50, 100, 50},
+		{100, 100, 200, 100, 100, 100, 100, 50},
 	}
 	require.Equal(t, want, Effect)
 	for _, row := range Effect {
@@ -99,11 +99,7 @@ func TestElementChartAndGroundImmunity(t *testing.T) {
 	}
 	electric := createMonster(1, 50, 5)
 	ground := createMonster(2, 51, 5)
-	require.Zero(t, Damage(electric, ground, Moves[50], 100, false))
-	before := ground.HP
-	line, _ := strike(&electric, &ground, 1, 0)
-	require.Contains(t, line, "It has no effect.")
-	require.Equal(t, before, ground.HP)
+	require.Greater(t, Damage(electric, ground, Moves[50], 100, false), 0)
 }
 
 func TestCollectionAndPendingMoveHighBits(t *testing.T) {

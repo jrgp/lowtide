@@ -384,6 +384,64 @@ func riderColumns(r image.Rectangle, y, details int, wide bool) (info, side imag
 	return box(r.Min.X, y, r.Dx(), details), box(r.Min.X, y+details, r.Dx(), r.Max.Y-y-details)
 }
 
+func atlasInfoGeometry(r, chart image.Rectangle, wide, flying bool) (info, travel image.Rectangle) {
+	info = box(r.Min.X, chart.Max.Y+4, r.Dx(), 68)
+	if wide {
+		info = box(chart.Max.X+5, chart.Min.Y, r.Max.X-chart.Max.X-5, chart.Dy()-56)
+	}
+	if flying {
+		if wide {
+			travel = box(info.Min.X, info.Max.Y-16, info.Dx(), 21)
+			info.Max.Y = travel.Min.Y - 2
+		} else {
+			travel = box(r.Max.X-79, r.Max.Y-28, 79, 24)
+		}
+	}
+	return
+}
+
+func atlasTools(r, info image.Rectangle, wide, flying bool) [4]image.Rectangle {
+	x, y := info.Min.X, r.Max.Y-28
+	if flying && !wide {
+		return [4]image.Rectangle{
+			box(x, y, 52, 24), box(x+55, y, 20, 24),
+			box(x+78, y, 20, 24), box(x+101, y, 33, 24),
+		}
+	}
+	lx, ly := x+117, y
+	if wide {
+		y -= 26
+		lx = x
+	}
+	return [4]image.Rectangle{
+		box(x, y, 57, 24), box(x+60, y, 25, 24),
+		box(x+88, y, 25, 24), box(lx, ly, 71, 24),
+	}
+}
+
+func atlasChart(l layout) image.Rectangle {
+	r := l.menu.Inset(6)
+	if l.wide {
+		return box(r.Min.X, r.Min.Y+27, r.Dx()-164, r.Dy()-29)
+	}
+	return box(r.Min.X, r.Min.Y+27, r.Dx(), r.Dy()-134)
+}
+
+const onlineRowHeight = 59
+
+func onlineRiderGeometry(r image.Rectangle, y, i int, wide bool) (row, travel image.Rectangle) {
+	columns, width := 1, r.Dx()
+	if wide {
+		columns, width = 2, (width-6)/2
+	}
+	x, y := r.Min.X+i%columns*(width+6), y+i/columns*onlineRowHeight
+	return box(x, y, width, 34), box(x+44, y+34, width-44, 21)
+}
+
+func profileTravel(side image.Rectangle) image.Rectangle {
+	return box(side.Min.X, side.Min.Y, side.Dx(), 24)
+}
+
 // Directory pages keep a fixed number of riders when turned between orientations.
 const directoryPageSize = 4
 
@@ -415,8 +473,9 @@ func directoryGeometry(r image.Rectangle, y, bottom int, wide bool) directoryLay
 
 // Rider menu heights: the rider's name and badges, and the profile's collection and record.
 const (
-	riderHeader  = 40
-	profileStats = 81
+	riderHeader   = 40
+	profileHeader = riderHeader + 9
+	profileStats  = 65
 )
 
 // Menus have a title on the left and Back on the right of their first row.

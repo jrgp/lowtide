@@ -45,7 +45,7 @@ func Decode(raw []byte) (Intent, error) {
 		}
 		fields[i] = int(value)
 	}
-	if _, err := dec.PeekCode(); err != io.EOF || fields[0] < game.ActMove || fields[0] > game.ActDirectoryProfile {
+	if _, err := dec.PeekCode(); err != io.EOF || fields[0] < game.ActMove || fields[0] > game.ActTravelPlayer {
 		return Intent{}, bad
 	}
 	i := Intent{Op: fields[0], Arg: fields[1], Turn: fields[2]}

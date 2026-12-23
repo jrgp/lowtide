@@ -70,7 +70,7 @@ var doorways = []doorway{
 }
 
 var World = buildWorld([]Map{
-	0: {Name: "Del Mar", Subtitle: "The coast is clear", Region: &RegionPoint{112, 184},
+	0: {Name: "Del Mar", Subtitle: "The coast is clear", Region: &RegionPoint{112, 184}, Landing: &RegionPoint{6, 12},
 		NPCs: []NPC{
 			{7, 10, 6, "Nurse Jo", "heal", "Your party and moves are fully restored."},
 			{14, 10, 7, "Clerk Sol", "shop", "Grab supplies before you hit the road."},
@@ -102,7 +102,7 @@ var World = buildWorld([]Map{
 #~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~#
 ################################
 `},
-	1: {Name: "Sunline", Subtitle: "Dunes & beach grass", Theme: 1, Region: &RegionPoint{38, 164},
+	1: {Name: "Sunline", Subtitle: "Dunes & beach grass", Theme: 1, Region: &RegionPoint{38, 164}, Landing: &RegionPoint{16, 11},
 		NPCs: []NPC{
 			{17, 9, 9, "Dale", "trainer", "Up for a practice match?"},
 		},
@@ -132,7 +132,7 @@ var World = buildWorld([]Map{
 #~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~#
 ################################
 `},
-	2: {Name: "Key Largo", Subtitle: "Harbor of the Water Gym", Theme: 2, Region: &RegionPoint{186, 132},
+	2: {Name: "Key Largo", Subtitle: "Harbor of the Water Gym", Theme: 2, Region: &RegionPoint{186, 132}, Landing: &RegionPoint{16, 12},
 		NPCs: []NPC{
 			{7, 10, 6, "Nurse Jo", "heal", "Your party and moves are fully restored."},
 			{14, 10, 7, "Clerk Sol", "shop", "Grab supplies before you hit the road."},
@@ -164,7 +164,7 @@ var World = buildWorld([]Map{
 #~~~~~~~~~~~~~==~~~~~~~~~~~~~~~#
 ##############==################
 `},
-	3: {Name: "Sawgrass", Subtitle: "The inland wetlands", Theme: 3, Backdrop: 2, Region: &RegionPoint{149, 132},
+	3: {Name: "Sawgrass", Subtitle: "The inland wetlands", Theme: 3, Backdrop: 2, Region: &RegionPoint{149, 132}, Landing: &RegionPoint{16, 11},
 		NPCs: []NPC{
 			{17, 9, 10, "Marsh", "trainer", "Up for a practice match?"},
 		},
@@ -194,7 +194,7 @@ var World = buildWorld([]Map{
 #..............................#
 ################################
 `},
-	4: {Name: "Palmetto", Subtitle: "Home of the Grass Gym", Theme: 4, Region: &RegionPoint{112, 132},
+	4: {Name: "Palmetto", Subtitle: "Home of the Grass Gym", Theme: 4, Region: &RegionPoint{112, 132}, Landing: &RegionPoint{16, 12},
 		NPCs: []NPC{
 			{7, 10, 6, "Nurse Jo", "heal", "Your party and moves are fully restored."},
 			{14, 10, 7, "Clerk Sol", "shop", "Grab supplies before you hit the road."},
@@ -226,7 +226,7 @@ var World = buildWorld([]Map{
 #.............==...............#
 ##############==################
 `},
-	5: {Name: "Red Grade", Subtitle: "A climb through red rock", Theme: 5, Backdrop: 3, Region: &RegionPoint{38, 102},
+	5: {Name: "Red Grade", Subtitle: "A climb through red rock", Theme: 5, Backdrop: 3, Region: &RegionPoint{38, 102}, Landing: &RegionPoint{12, 16},
 		NPCs: []NPC{
 			{12, 10, 11, "June", "trainer", "Up for a practice match?"},
 		},
@@ -264,7 +264,7 @@ var World = buildWorld([]Map{
 #.*..==.T.........T..*.#
 #####==#################
 `},
-	6: {Name: "Mesa Vista", Subtitle: "Home of the Fire Gym", Theme: 6, Region: &RegionPoint{38, 72},
+	6: {Name: "Mesa Vista", Subtitle: "Home of the Fire Gym", Theme: 6, Region: &RegionPoint{38, 72}, Landing: &RegionPoint{16, 12},
 		NPCs: []NPC{
 			{7, 10, 6, "Nurse Jo", "heal", "Your party and moves are fully restored."},
 			{14, 10, 7, "Clerk Sol", "shop", "Grab supplies before you hit the road."},
@@ -362,7 +362,7 @@ var World = buildWorld([]Map{
 #_______________#
 ########D########
 `},
-	10: {Name: "Carmel", Subtitle: "Cypress, cottages and white sand", Theme: 7, Region: &RegionPoint{38, 132},
+	10: {Name: "Carmel", Subtitle: "Cypress, cottages and white sand", Theme: 7, Region: &RegionPoint{38, 132}, Landing: &RegionPoint{16, 12},
 		NPCs: []NPC{
 			{7, 10, 6, "Nurse Jo", "heal", "Your party and moves are fully restored."},
 			{14, 10, 7, "Clerk Sol", "shop", "Grab supplies before you hit the road."},
@@ -395,7 +395,7 @@ var World = buildWorld([]Map{
 #~,,..*.P..*..==...........P...#
 ##############==################
 `},
-	11: {Name: "Sierra Vista", Subtitle: "Foothill town of the canyons and quarries", Theme: 5, Backdrop: 3, Region: &RegionPoint{112, 72},
+	11: {Name: "Sierra Vista", Subtitle: "Foothill town beneath the Flying Gym", Theme: 5, Backdrop: 3, Region: &RegionPoint{112, 72}, Landing: &RegionPoint{16, 12},
 		NPCs: []NPC{
 			{7, 10, 6, "Nurse Jo", "heal", "Your party and moves are fully restored."},
 			{14, 10, 7, "Clerk Sol", "shop", "Grab supplies before you hit the road."},
@@ -428,7 +428,7 @@ var World = buildWorld([]Map{
 #T....*.......==.........T.....#
 ##############==################
 `},
-	12: {Name: "St. Augustine", Subtitle: "Marshes and the old coastal stone fort", Theme: 3, Backdrop: 2, Region: &RegionPoint{186, 72},
+	12: {Name: "St. Augustine", Subtitle: "Marshes and the old coastal stone fort", Theme: 3, Backdrop: 2, Region: &RegionPoint{186, 72}, Landing: &RegionPoint{16, 12},
 		NPCs: []NPC{
 			{7, 10, 6, "Nurse Jo", "heal", "Your party and moves are fully restored."},
 			{14, 10, 7, "Clerk Sol", "shop", "Grab supplies before you hit the road."},
@@ -461,7 +461,7 @@ var World = buildWorld([]Map{
 #.......T.....==.T........T*,~~#
 ##############==################
 `},
-	13: {Name: "Tahoe", Subtitle: "Alpine lake, snow country and the high pines", Theme: 8, Backdrop: 3, Region: &RegionPoint{112, 20},
+	13: {Name: "Tahoe", Subtitle: "Alpine lake, snow country and the high pines", Theme: 8, Backdrop: 3, Region: &RegionPoint{112, 20}, Landing: &RegionPoint{16, 12},
 		NPCs: []NPC{
 			{7, 10, 6, "Nurse Jo", "heal", "Your party and moves are fully restored."},
 			{14, 10, 7, "Clerk Sol", "shop", "Grab supplies before you hit the road."},
@@ -494,7 +494,7 @@ var World = buildWorld([]Map{
 #.......T.....==.T....T...TT...#
 ##############==################
 `},
-	14: {Name: "Overseas Road", Subtitle: "A causeway across the keys", Theme: 2, Backdrop: 1, Region: &RegionPoint{186, 164},
+	14: {Name: "Overseas Road", Subtitle: "A causeway across the keys", Theme: 2, Backdrop: 1, Region: &RegionPoint{186, 164}, Landing: &RegionPoint{16, 11},
 		layout: `
 #######################==#######
 #~~~~~~~~~~~~~~~~~~~~~~==~~~~~~#
@@ -521,7 +521,7 @@ var World = buildWorld([]Map{
 #~~~~~,,==,,~~~~~~~~~~~~~~~~~~~#
 ########==######################
 `},
-	15: {Name: "Orange Grove", Subtitle: "Orchards along the old road", Theme: 4, Region: &RegionPoint{112, 158},
+	15: {Name: "Orange Grove", Subtitle: "Orchards along the old road", Theme: 4, Region: &RegionPoint{112, 158}, Landing: &RegionPoint{10, 17},
 		layout: `
 ##########==############
 #......*..==...........#
@@ -556,7 +556,7 @@ var World = buildWorld([]Map{
 #.....*.**.*...==......#
 ###############==#######
 `},
-	16: {Name: "Mission Road", Subtitle: "A lane past the old mission", Region: &RegionPoint{75, 132},
+	16: {Name: "Mission Road", Subtitle: "A lane past the old mission", Region: &RegionPoint{75, 132}, Landing: &RegionPoint{12, 11},
 		layout: `
 ################################
 #..*.....P...........T..T...T..#
@@ -583,7 +583,7 @@ var World = buildWorld([]Map{
 #......T..............*.P......#
 ################################
 `},
-	17: {Name: "Ridge Trail", Subtitle: "Rocky ledges into the hills", Theme: 5, Backdrop: 3, Region: &RegionPoint{112, 102},
+	17: {Name: "Ridge Trail", Subtitle: "Rocky ledges into the hills", Theme: 5, Backdrop: 3, Region: &RegionPoint{112, 102}, Landing: &RegionPoint{12, 18},
 		layout: `
 ##############==########
 #..........T..==.......#
@@ -618,7 +618,7 @@ var World = buildWorld([]Map{
 #...T.*...........==...#
 ##################==####
 `},
-	18: {Name: "Cypress Trail", Subtitle: "A boardwalk through the swamp", Theme: 3, Backdrop: 2, Region: &RegionPoint{186, 102},
+	18: {Name: "Cypress Trail", Subtitle: "A boardwalk through the swamp", Theme: 3, Backdrop: 2, Region: &RegionPoint{186, 102}, Landing: &RegionPoint{18, 17},
 		layout: `
 ##############==########
 #...*.........==.T.....#
@@ -653,7 +653,7 @@ var World = buildWorld([]Map{
 #........T........==...#
 ##################==####
 `},
-	19: {Name: "Old Spanish Trail", Subtitle: "The old wagon road east", Theme: 5, Backdrop: 3, Region: &RegionPoint{149, 72},
+	19: {Name: "Old Spanish Trail", Subtitle: "The old wagon road east", Theme: 5, Backdrop: 3, Region: &RegionPoint{149, 72}, Landing: &RegionPoint{20, 11},
 		layout: `
 ################################
 #....T.........................#
@@ -680,7 +680,7 @@ var World = buildWorld([]Map{
 #.........T....T.....*.......T.#
 ################################
 `},
-	20: {Name: "Alpine Pass", Subtitle: "A climb through snow above the tree line", Theme: 8, Backdrop: 3, Region: &RegionPoint{112, 46},
+	20: {Name: "Alpine Pass", Subtitle: "A climb through snow above the tree line", Theme: 8, Backdrop: 3, Region: &RegionPoint{112, 46}, Landing: &RegionPoint{12, 14},
 		layout: `
 ##############==########
 #...TT*...T...==.......#
@@ -715,7 +715,7 @@ var World = buildWorld([]Map{
 #...TT..==.............#
 ########==##############
 `},
-	21: {Name: "Lantern Cove", Subtitle: "A hidden beach below the causeway", Theme: 1, Backdrop: 1, Region: &RegionPoint{206, 190},
+	21: {Name: "Lantern Cove", Subtitle: "A hidden beach below the causeway", Theme: 1, Backdrop: 1, Region: &RegionPoint{206, 190}, Landing: &RegionPoint{12, 8},
 		NPCs: []NPC{
 			{16, 10, 8, "Beachcomber Wren", "guide", "Hardly anyone finds this cove. Wild monsters hide in the beach grass."},
 		},
@@ -761,10 +761,10 @@ var World = buildWorld([]Map{
 #_______________#
 ########D########
 `},
-	23: {Name: "Ground Gym", Subtitle: "Sierra Vista's quarry floor", Theme: 5, Backdrop: 3,
+	23: {Name: "Flying Gym", Subtitle: "Sierra Vista's highland aerie", Theme: 5, Backdrop: 3,
 		NPCs: []NPC{
-			{7, 8, 13, "Quarry Guide", "trainer", "The ground shifts underfoot. Stay sharp."},
-			{8, 4, 19, "Rafe Calder", "trainer", "Every stone tells a story. Let's see what your team can do."},
+			{7, 8, 13, "Aerie Guide", "trainer", "Watch the wind! Our birds know every current in these canyons."},
+			{8, 4, 19, "Rafe Calder", "trainer", "The thermals are rising. Show me how high your team can soar!"},
 		},
 		layout: `
 #################

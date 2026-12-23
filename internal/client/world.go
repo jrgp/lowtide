@@ -136,7 +136,8 @@ func (c *client) drawOverworld(dst *ebiten.Image, p *game.Player, now time.Time)
 	w, h := dst.Bounds().Dx(), dst.Bounds().Dy()
 	x, y := float64(pos.X), float64(pos.Y)
 	local := c.move.local
-	if local.Pos.Map != pos.Map {
+	transition, animating := c.view.current()
+	if local.Pos.Map != pos.Map || animating && transition.kind == fadeOut && local.Pos != pos {
 		local = actor{}
 		local.Pos, local.Dir = pos, p.Dir
 	}
