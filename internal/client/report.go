@@ -21,6 +21,8 @@ func LayoutReport(cssW, cssH int) map[string]any {
 		tabs[labels[i]] = r
 	}
 	streak, _, streakClose, _ := streakGeometry(l)
+	logo := logoSpec.metrics()
+	header := headerGeometry(l, &logo, &small)
 	chart := atlasChart(l)
 	_, atlasTravel := atlasInfoGeometry(l.menu.Inset(6), chart, l.wide, true)
 	menu := l.menu.Inset(7)
@@ -44,7 +46,7 @@ func LayoutReport(cssW, cssH int) map[string]any {
 		"streak": streak, "streakClose": streakClose,
 		"shopBuy":   buys,
 		"atlasView": chart.Inset(7), "atlasTravel": atlasTravel, "profileTravel": profileTravel(profileSide),
-		"onlineRows": onlineRows, "riderTravel": riderTravel, "onlineTop": image.Pt(onlineStatusX(l)+17, 12),
+		"onlineRows": onlineRows, "riderTravel": riderTravel, "onlineTop": header.online.Min.Add(header.online.Size().Div(2)), "settings": header.settings, "sound": header.sound,
 		"directions": []string{"down", "left", "right", "up"},
 	}
 }

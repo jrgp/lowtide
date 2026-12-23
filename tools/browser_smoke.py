@@ -23,6 +23,8 @@ from playwright.sync_api import sync_playwright
 GOLD = (245, 188, 121)
 LEAF = (135, 205, 151)
 DISABLED = (23, 41, 50)
+INK = (16, 29, 38)
+PLATE = (37, 58, 65)
 
 
 CLIENT_ID = "1234567890"
@@ -320,6 +322,7 @@ def multiplayer(browser, url):
     b.message(lambda m: m.get("Pos", {}).get("X", 0) >= 8, "continuous keyboard movement")
     b.page.keyboard.up("ArrowRight")
     b.shot("town-desktop")
+    header_tooltip(b)
     # The LPC overworld is far richer than a flat fill; also check the rider's walk-cycle sheets loaded.
     scene = a.shot().crop((*a.xy(10, 40), *a.xy(230, a.h - 200)))
     assert len(scene.getcolors(1 << 16) or range(1 << 16)) > 300, "overworld artwork missing"
@@ -639,6 +642,23 @@ def battles(browser, url, db):
                 assert final["Result"]["Text"].endswith("brought you back to Key Largo."), final["Result"]["Text"]
         assert not a.errors, a.errors
         a.page.context.close()
+
+
+def header_tooltip(g):
+    """Hovering the top bar's gear with a mouse shows its tooltip; clicking it opens Account."""
+    w, h = g.page.viewport_size.values()
+    l = layout_report([(w, h)])[f"{w}x{h}"]
+    x, y = center(l["settings"])
+    g.page.mouse.move(*g.xy(x, y))
+    # The tooltip flips left of the pointer at the right edge; check its dark fill.
+    g.color(x - 7, y + 14, INK, "gear tooltip on mouse hover")
+    g.page.mouse.click(*g.xy(x, y))
+    menu = l["menu"]
+    g.color(menu["Min"]["X"] + 4, menu["Max"]["Y"] - 4, PLATE, "gear opens the Account panel")
+    g.page.mouse.move(*g.xy(x, h // 2))
+    g.page.keyboard.press("Escape")  # Back to Guide
+    g.page.keyboard.press("Escape")  # Back to the overworld
+    button_color(g, l["talk"], GOLD, "overworld controls after Account")
 
 
 def accounts(browser, url):

@@ -162,18 +162,62 @@ func TestScreenLayoutSeparatesPanels(t *testing.T) {
 func TestStreakLayout(t *testing.T) {
 	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
 		badge, details, close, notice := streakGeometry(l)
-		w := l.bounds.Dx()
-		logo := logoSpec.metrics()
-		separate(t, box(0, 0, w, 24), map[string]image.Rectangle{
-			"logo":   box(8, 0, logo.width("LOWTIDE"), 24),
-			"streak": badge, "online": box(onlineStatusX(l)-4, 2, f.small.width("Online: 128")+16, 20),
-			"sound": box(w-52, 2, 48, 20),
-		})
 		target(t, "streak", badge)
 		target(t, "close", close)
 		assert.True(t, details.In(l.menu))
 		assert.True(t, close.In(details))
 		assert.True(t, notice.In(l.scene))
+	})
+}
+
+func TestHeaderLayout(t *testing.T) {
+	logo := logoSpec.metrics()
+	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
+		g := headerGeometry(l, &logo, f.small)
+		assert.Equal(t, box(0, 0, l.bounds.Dx(), headerHeight-1), g.bar)
+		rects := map[string]image.Rectangle{"logo": g.logo, "streak": g.streak, "online": g.online, "settings": g.settings, "sound": g.sound}
+		if l.wide {
+			rects["area"] = g.area
+			assert.GreaterOrEqual(t, g.area.Dx(), f.small.width("The Coastal League"), "landscape has room for the area name")
+		} else {
+			assert.True(t, g.area.Empty(), "portrait has no room for the area name")
+		}
+		separate(t, g.bar, rects)
+		for name, r := range rects {
+			// Rectangles share the bar's vertical center; odd and even heights differ by half a pixel.
+			assert.InDelta(t, g.bar.Min.Y+g.bar.Max.Y, r.Min.Y+r.Max.Y, 1, "%s %v is off center", name, r)
+		}
+		for _, name := range []string{"streak", "online", "settings", "sound"} {
+			target(t, name, rects[name])
+		}
+		assert.Equal(t, g.settings.Size(), g.sound.Size())
+		assert.Equal(t, headerMargin, l.bounds.Max.X-g.sound.Max.X)
+		assert.True(t, g.dot.In(g.online) && g.label.In(g.online) && !g.dot.Overlaps(g.label))
+		assert.LessOrEqual(t, f.small.width(onlineLabel), g.label.Dx())
+		// Capital letters of the wordmark, online count and area name are centered in the bar.
+		for _, text := range []struct {
+			m *fontMetrics
+			r image.Rectangle
+		}{{&logo, g.logo}, {f.small, g.label}, {f.small, g.area}} {
+			if text.r.Empty() {
+				continue
+			}
+			capTop := text.m.capTop(text.r) + text.m.ascent - text.m.cap
+			assert.InDelta(t, g.bar.Min.Y+g.bar.Max.Y, 2*capTop+text.m.cap, 1, "text in %v is off center", text.r)
+		}
+		assert.InDelta(t, g.bar.Min.Y+g.bar.Max.Y, g.dot.Min.Y+g.dot.Max.Y, 1, "connection dot")
+	})
+}
+
+func TestTooltipStaysOnScreen(t *testing.T) {
+	small := smallSpec.metrics()
+	eachLayout(t, func(t *testing.T, l layout, _ fontSet) {
+		w := small.width("Account settings")
+		for _, at := range []image.Point{{0, 0}, {l.bounds.Max.X - 1, 12}, {l.bounds.Max.X - 1, l.bounds.Max.Y - 1}, {120, 120}} {
+			r := tooltipBox(l.bounds, at, w, small.cap)
+			assert.True(t, r.In(l.bounds), "tooltip at %v: %v", at, r)
+			assert.False(t, r.Overlaps(box(at.X, at.Y, 1, 1)), "tooltip at %v covers the pointer", at)
+		}
 	})
 }
 

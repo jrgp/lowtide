@@ -189,7 +189,7 @@ Start with the **[illustrated beginner guide](docs/how-to-play.md)**, or open
 | Menus | Tap | `Tab` to move, `Enter` to choose, `Esc` to go back |
 
 **Guide** also holds your collection, move lessons, online riders, account and a 2× battle
-speed toggle. Pinch or use `+`/`-` to zoom the map.
+speed toggle. The top bar's speaker mutes sound and its gear opens your account. Pinch or use `+`/`-` to zoom the map.
 
 The public server is [lowtide.jrgp.org](https://lowtide.jrgp.org/): open it on a phone or
 desktop browser and sign in with Discord. You can also run your own server, which is a

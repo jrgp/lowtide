@@ -20,6 +20,9 @@ Stand next to a person or sign and face it before using **Talk**. Nurses heal yo
 team, shopkeepers sell supplies, and trainers challenge you to battles. Try
 talking to someone in Del Mar before heading out.
 
+In the top bar, the **speaker** turns sound on or off and the **gear** opens your
+**Account** (also under **Guide → Account**). With a mouse, hover over either for its name.
+
 [![The Del Mar waterfront and the on-screen D-pad and Talk controls](screenshots/guide-del-mar.png)](screenshots/guide-del-mar.png)
 
 ## Stock up at the Supply Shop

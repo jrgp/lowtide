@@ -2,6 +2,7 @@ package client
 
 import (
 	"embed"
+	"image"
 	"math"
 
 	"golang.org/x/image/font"
@@ -75,6 +76,11 @@ func fixed[T ~int32](v T) float64 { return float64(v) / 64 }
 
 // line is the distance between baselines in compact game text boxes.
 func (m *fontMetrics) line() int { return m.ascent + m.descent }
+
+// capTop is the line-box top that optically centers capital letters vertically in r.
+func (m *fontMetrics) capTop(r image.Rectangle) int {
+	return r.Min.Y + (r.Dy()-m.cap+1)/2 - (m.ascent - m.cap)
+}
 
 func (m *fontMetrics) width(s string) int { return font.MeasureString(m.measure, s).Ceil() }
 

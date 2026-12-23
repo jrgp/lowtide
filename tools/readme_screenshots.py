@@ -106,7 +106,9 @@ def logo(out):
     gold = Image.new("RGB", bar.size, (245, 188, 121))
     left, top, right, bottom = ImageChops.difference(bar, gold).convert("L").point(lambda v: 255 * (v == 0)).getbbox()
     pad = 12
-    word = img.crop((left - pad, top - pad // 2 - 2, right + pad, bottom + pad // 2 + 2))
+    # Pad with the bar's own color so neighboring top-bar controls stay out of the logo.
+    word = Image.new("RGB", (right - left + 2 * pad, bottom - top + pad + 4), bar.getpixel((2, 2)))
+    word.paste(img.crop((left, top, right, bottom)), (pad, pad // 2 + 2))
     word.resize((word.width * 2, word.height * 2), Image.Resampling.NEAREST).save(out / "logo.png", optimize=True)
 
 

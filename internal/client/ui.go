@@ -134,40 +134,9 @@ func gauge(dst *ebiten.Image, r image.Rectangle, value, total int, tint color.RG
 func (c *client) interfaceAt(dst *ebiten.Image) {
 	l := c.layout
 	p := c.view.shown
-	w := l.bounds.Dx()
 	working := c.wire != nil && c.awaiting.IsZero() && c.ready(p)
 	s, movingScene := c.view.current()
-	rect(dst, box(0, 0, w, 24), plate)
-	rect(dst, box(0, 23, w, 1), rim)
-	logoFont.center(dst, box(8, 0, logoFont.width("LOWTIDE"), 24), "LOWTIDE", gold)
-	dot := ember
-	if c.wire != nil {
-		dot = leaf
-	}
-	status := onlineStatusX(l)
-	rect(dst, box(status, 10, 4, 4), dot)
-	connection := c.connection
-	if c.wire != nil {
-		connection = fmt.Sprintf("Online: %d", c.online)
-	}
-	if c.wire != nil && working && p != nil && len(p.Party) > 0 && p.Battle == nil && !movingScene && c.invite == nil && !c.npcDialogueActive() {
-		c.onlineStatus(dst, box(status-4, 2, smallFont.width(connection)+16, 20), connection)
-	} else {
-		smallFont.draw(dst, status+8, (24-smallFont.line())/2, connection, mist)
-	}
-	if c.wire != nil && l.wide {
-		area := "The Coastal League"
-		if p != nil && len(p.Party) > 0 {
-			area = p.Name
-		}
-		area = smallFont.fit(area, status-136)
-		smallFont.draw(dst, 132, (24-smallFont.line())/2, area, mist)
-	}
-	sound := "Sound"
-	if c.muted {
-		sound = "Muted"
-	}
-	c.button(dst, box(w-52, 2, 48, 20), sound, named("mute"), true, false)
+	c.header(dst, p, working, movingScene)
 	if c.streak != nil {
 		c.streakHUD(dst)
 		if c.streakOpen {
@@ -341,22 +310,145 @@ func (c *client) transitionUI(dst *ebiten.Image, s step) {
 	c.speedButton(dst, box(r.Min.X, r.Min.Y+63, r.Dx(), 24))
 }
 
-// onlineStatus is the top bar's online count, which opens the player directory like
-// Guide › Online. It looks like the status text until pressed or focused.
-func (c *client) onlineStatus(dst *ebiten.Image, r image.Rectangle, label string) {
-	b := button{r, action(game.ActOnline, 0)}
+// header draws the top bar and adds its buttons. The online count opens the player
+// directory like Guide › Online and looks like the status text until pressed or focused.
+func (c *client) header(dst *ebiten.Image, p *game.Player, working, movingScene bool) {
+	l := c.layout
+	g := headerGeometry(l, &logoFont.fontMetrics, &smallFont.fontMetrics)
+	rect(dst, g.bar, plate)
+	rect(dst, box(0, g.bar.Max.Y, g.bar.Dx(), headerHeight-g.bar.Dy()), rim)
+	logoFont.draw(dst, g.logo.Min.X, logoFont.capTop(g.logo), "LOWTIDE", gold)
+	menus := p != nil && len(p.Party) > 0 && p.Battle == nil && !movingScene && c.invite == nil && !c.npcDialogueActive()
+	connection, dot := c.connection, ember
+	if c.wire != nil {
+		connection, dot = fmt.Sprintf("Online: %d", c.online), leaf
+	}
+	b := button{g.online, action(game.ActOnline, 0)}
 	i := &c.input
+	fg := mist
+	if c.wire != nil && working && menus {
+		if dst == nil {
+			i.buttons = append(i.buttons, b)
+		} else if i.pressed(b) || c.focused(b) {
+			rect(dst, g.online, tile)
+			fg = paper
+		}
+	}
+	rect(dst, g.dot, dot)
+	smallFont.draw(dst, g.label.Min.X, smallFont.capTop(g.label), smallFont.fit(connection, g.label.Dx()), fg)
+	if c.wire != nil && !g.area.Empty() {
+		area := "The Coastal League"
+		if p != nil && len(p.Party) > 0 {
+			area = p.Name
+		}
+		smallFont.draw(dst, g.area.Min.X, smallFont.capTop(g.area), smallFont.fit(area, g.area.Dx()), mist)
+	}
+	sound, soundTip := speakerIcon, "Mute sound"
+	if c.muted {
+		sound, soundTip = mutedIcon, "Unmute sound"
+	}
+	c.iconButton(dst, g.settings, gearIcon, "Account settings", named("settings"), menus && !c.streakOpen)
+	c.iconButton(dst, g.sound, sound, soundTip, named("mute"), true)
+}
+
+func (c *client) focused(b button) bool {
+	i := &c.input
+	return i.focus >= 0 && i.focus < len(i.buttons) && i.buttons[i.focus] == b
+}
+
+// Pixel-art icons: '#' is drawn in the button's text color and 'x' in ember.
+var (
+	speakerIcon = []string{
+		".....#......",
+		"....##...#..",
+		"...###....#.",
+		"######.#...#",
+		"######..#..#",
+		"######..#..#",
+		"######..#..#",
+		"######.#...#",
+		"...###....#.",
+		"....##...#..",
+		".....#......",
+	}
+	mutedIcon = []string{
+		".....#......",
+		"....##......",
+		"...###......",
+		"######.x...x",
+		"######..x.x.",
+		"######...x..",
+		"######..x.x.",
+		"######.x...x",
+		"...###......",
+		"....##......",
+		".....#......",
+	}
+	gearIcon = []string{
+		"....###....",
+		".##.###.##.",
+		".#########.",
+		"..#######..",
+		"####...####",
+		"####...####",
+		"####...####",
+		"..#######..",
+		".#########.",
+		".##.###.##.",
+		"....###....",
+	}
+)
+
+// iconButton is a square button showing a pixel-art icon, with a tooltip on mouse hover
+// or keyboard focus.
+func (c *client) iconButton(dst *ebiten.Image, r image.Rectangle, icon []string, tip string, cmd command, enabled bool) {
+	c.button(dst, r, "", cmd, enabled, false)
 	if dst == nil {
-		i.buttons = append(i.buttons, b)
 		return
 	}
-	fg := mist
-	if i.pressed(b) || (i.focus >= 0 && i.focus < len(i.buttons) && i.buttons[i.focus] == b) {
-		rect(dst, r, tile)
-		fg = paper
+	b := button{r, cmd}
+	pressed := enabled && c.input.pressed(b)
+	fg := buttonText(enabled, false, pressed)
+	x, y := r.Min.X+(r.Dx()-len(icon[0]))/2, r.Min.Y+(r.Dy()-len(icon))/2
+	if pressed {
+		y++
 	}
-	rect(dst, box(r.Min.X+4, 10, 4, 4), leaf)
-	smallFont.draw(dst, r.Min.X+12, (24-smallFont.line())/2, label, fg)
+	for row, line := range icon {
+		for col, px := range line {
+			switch px {
+			case '#':
+				rect(dst, box(x+col, y+row, 1, 1), fg)
+			case 'x':
+				rect(dst, box(x+col, y+row, 1, 1), ember)
+			}
+		}
+	}
+	if !enabled || pressed {
+		return
+	}
+	if mx, my := cursor(); c.input.hover && image.Pt(mx, my).In(r) {
+		c.tooltip = tooltip{tip, image.Pt(mx, my)}
+	} else if c.focused(b) {
+		c.tooltip = tooltip{tip, image.Pt(r.Min.X, r.Max.Y-10)}
+	}
+}
+
+// tooltip is a label drawn last, above everything else, near the pointer.
+type tooltip struct {
+	text string
+	at   image.Point
+}
+
+func (c *client) drawTooltip(dst *ebiten.Image) {
+	t := c.tooltip
+	c.tooltip = tooltip{}
+	if t.text == "" {
+		return
+	}
+	r := tooltipBox(c.layout.bounds, t.at, smallFont.width(t.text), smallFont.cap)
+	rect(dst, r, rim)
+	rect(dst, r.Inset(1), ink)
+	smallFont.draw(dst, r.Min.X+4, smallFont.capTop(r), t.text, paper)
 }
 
 func (c *client) speedButton(dst *ebiten.Image, r image.Rectangle) {

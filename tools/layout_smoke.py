@@ -19,6 +19,7 @@ from browser_smoke import button_color, center
 VIEWPORTS = [(390, 844), (844, 390), (768, 1024), (1024, 768), (1280, 800), (1280, 720), (1920, 1080), (2560, 1080),
              (390, 844), (844, 390)]
 ACT_MOVE, ACT_SWITCH, ACT_BUY = 1, 5, 8
+EMBER = (231, 138, 108)
 
 
 def monster(i, species, moves):
@@ -60,6 +61,15 @@ def sent(g, op, since, name, arg=None):
     smoke.wait(g.page, lambda: any(i[0] == op and arg in (None, i[1]) for i in g.outgoing[since:]), name)
 
 
+def crossed(g, r):
+    """Whether the button at r shows the muted speaker's ember cross."""
+    img = g.shot()
+    k = img.width // g.page.viewport_size["width"]
+    x0, y0 = g.xy(r["Min"]["X"], r["Min"]["Y"])
+    x1, y1 = g.xy(r["Max"]["X"], r["Max"]["Y"])
+    return EMBER in {c for _, c in img.crop((x0 * k, y0 * k, x1 * k, y1 * k)).getcolors(1 << 16)}
+
+
 def overworld(browser, url, db, layouts):
     """Step left and right with the D-pad at every size."""
     # Del Mar's walkway, not the route's brush, so a random encounter can't interrupt the steps.
@@ -84,6 +94,19 @@ def overworld(browser, url, db, layouts):
             g.color(close["Min"]["X"] + 4, close["Min"]["Y"] + 4, smoke.GOLD, f"streak details at {w}x{h}")
             g.page.screenshot(path=f"build/layout-streak-{w}x{h}.png")
             g.tap(*center(close))
+            # The gear opens Account from the overworld; Escape returns through Guide.
+            g.tap(*center(l["settings"]))
+            menu = l["menu"]
+            g.color(menu["Min"]["X"] + 4, menu["Max"]["Y"] - 4, smoke.PLATE, f"gear opens Account at {w}x{h}")
+            g.page.keyboard.press("Escape")
+            g.page.keyboard.press("Escape")
+            button_color(g, l["talk"], smoke.GOLD, f"overworld after Account at {w}x{h}")
+        # The speaker icon shows a red cross while muted.
+        sound = l["sound"]
+        g.tap(*center(sound))
+        smoke.wait(g.page, lambda: crossed(g, sound), f"muted speaker at {w}x{h}")
+        g.tap(*center(sound))
+        smoke.wait(g.page, lambda: not crossed(g, sound), f"unmuted speaker at {w}x{h}")
     assert not g.errors, g.errors
     g.page.context.close()
 

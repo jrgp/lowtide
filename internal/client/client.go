@@ -76,6 +76,7 @@ type client struct {
 	awaiting, noticeAt           time.Time
 	panel, sub, sound            string
 	notice                       line
+	tooltip                      tooltip
 	connection, connectionDetail string
 	discord                      string
 	nicknameFeedback             string

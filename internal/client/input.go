@@ -43,6 +43,8 @@ type controls struct {
 	dir        int
 	focus      int
 	blockKeys  bool
+	// hover is whether a mouse, rather than touch or a pen, is over the canvas.
+	hover bool
 }
 
 func (i *controls) reset() {
@@ -90,6 +92,10 @@ func (c *client) bindBrowser(doc, canvas js.Value) {
 			}
 		})
 	}
+	for _, event := range []string{"pointermove", "pointerdown"} {
+		on(canvas, event, func(e js.Value) { i.hover = e.Get("pointerType").String() == "mouse" })
+	}
+	on(canvas, "pointerleave", func(js.Value) { i.hover = false })
 	for _, event := range []string{"pointerdown", "touchend", "keydown"} {
 		on(canvas, event, func(js.Value) { c.unlocked = true })
 	}
@@ -430,6 +436,8 @@ func (c *client) activate(cmd command) {
 	case "party", "storage", "bag", "guide", "account", "catalog", "lessons":
 		c.panel = cmd.name
 		c.page, c.selected = 0, -1
+	case "settings":
+		c.panel, c.page, c.selected = "account", 0, -1
 	case "records":
 		c.asking = c.panel
 		q := c.recordsQuery(0, 0)

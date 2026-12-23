@@ -151,7 +151,7 @@ func customizationGeometry(l layout) customizationLayout {
 }
 
 func streakGeometry(l layout) (indicator, details, close, notice image.Rectangle) {
-	indicator = box(84, 2, 32, 20)
+	indicator = box(84, headerControlY, 32, headerControlH)
 	m := l.menu
 	w, h := min(304, m.Dx()), 154
 	details = box(m.Min.X+(m.Dx()-w)/2, m.Min.Y+(m.Dy()-h)/2, w, h)
@@ -160,11 +160,60 @@ func streakGeometry(l layout) (indicator, details, close, notice image.Rectangle
 	return
 }
 
-func onlineStatusX(l layout) int {
-	if !l.wide {
-		return l.bounds.Dx() - 118
+// The top bar is headerHeight pixels tall including its 1-pixel rim; everything in it is
+// centered on the rows above the rim.
+const (
+	headerHeight   = 24
+	headerControlY = 1
+	headerControlH = headerHeight - 1 - 2*headerControlY
+	headerIcon     = 21
+	headerMargin   = 4
+)
+
+// onlineLabel is the widest online count the top bar makes room for.
+const onlineLabel = "Online: 999"
+
+type headerLayout struct {
+	// bar is the top bar above its rim.
+	bar, logo, streak, area, online, settings, sound image.Rectangle
+	// dot is the connection light; label is where the connection text goes.
+	dot, label image.Rectangle
+}
+
+// headerGeometry lays out the top bar: the wordmark and streak on the left, the area or
+// rider name (landscape only) in the middle, and the online count, account and sound
+// buttons on the right.
+func headerGeometry(l layout, logo, small *fontMetrics) headerLayout {
+	w := l.bounds.Dx()
+	g := headerLayout{bar: box(0, 0, w, headerHeight-1)}
+	g.logo = box(8, 0, logo.width("LOWTIDE"), g.bar.Dy())
+	g.streak, _, _, _ = streakGeometry(l)
+	g.sound = box(w-headerMargin-headerIcon, headerControlY, headerIcon, headerControlH)
+	g.settings = g.sound.Sub(image.Pt(headerIcon+2, 0))
+	const pad, dot, gap = 3, 5, 3
+	online := pad + dot + gap + small.width(onlineLabel) + pad
+	g.online = box(g.settings.Min.X-2-online, headerControlY, online, headerControlH)
+	g.dot = box(g.online.Min.X+pad, (g.bar.Dy()-dot)/2, dot, dot)
+	g.label = image.Rect(g.dot.Max.X+gap, g.online.Min.Y, g.online.Max.X-pad, g.online.Max.Y)
+	if l.wide {
+		g.area = image.Rect(g.streak.Max.X+8, 0, g.online.Min.X-8, g.bar.Dy())
 	}
-	return l.bounds.Dx() - 132
+	return g
+}
+
+// tooltipBox places a one-line tooltip of the given text size just below and right of
+// the pointer at at, flipping above or left of it to stay inside bounds.
+func tooltipBox(bounds image.Rectangle, at image.Point, textW, textH int) image.Rectangle {
+	const pad, offset = 4, 12
+	w, h := textW+2*pad, textH+2*pad-2
+	x, y := at.X+4, at.Y+offset
+	if x+w > bounds.Max.X {
+		x = at.X - 4 - w
+	}
+	if y+h > bounds.Max.Y {
+		y = at.Y - 4 - h
+	}
+	return box(min(max(bounds.Min.X, x), bounds.Max.X-w), max(bounds.Min.Y, y), w, h)
 }
 
 // controlWidth is the narrowest landscape control column whose battle moves, party

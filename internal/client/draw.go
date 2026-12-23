@@ -89,6 +89,7 @@ func (c *client) Draw(screen *ebiten.Image) {
 	if c.panel == "" {
 		c.diag.draw(ui, c.layout.scene)
 	}
+	c.drawTooltip(ui)
 	draw(screen, ui, 0, 0, uiScale, uiScale)
 }
 

@@ -40,7 +40,7 @@ func (t *typeface) draw(dst *ebiten.Image, x, y int, s string, tint color.Color)
 
 // center optically centers capital letters inside r.
 func (t *typeface) center(dst *ebiten.Image, r image.Rectangle, s string, tint color.Color) {
-	t.draw(dst, r.Min.X+(r.Dx()-t.width(s))/2, r.Min.Y+(r.Dy()-t.cap+1)/2-(t.ascent-t.cap), s, tint)
+	t.draw(dst, r.Min.X+(r.Dx()-t.width(s))/2, t.capTop(r), s, tint)
 }
 
 // paragraph wraps s into r, revealing at most letters runes for typewriter text.

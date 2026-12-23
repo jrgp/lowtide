@@ -24,8 +24,9 @@ func (c *client) streakHUD(dst *ebiten.Image) {
 	if c.streakOpen {
 		text = ink
 	}
-	x, y := r.Min.X+4, r.Min.Y+4
-	for row, span := range [][2]int{{4, 1}, {4, 2}, {3, 3}, {1, 6}, {1, 7}, {0, 8}, {0, 8}, {0, 9}, {0, 9}, {1, 7}, {2, 5}} {
+	rows := [][2]int{{4, 1}, {4, 2}, {3, 3}, {1, 6}, {1, 7}, {0, 8}, {0, 8}, {0, 9}, {0, 9}, {1, 7}, {2, 5}}
+	x, y := r.Min.X+4, r.Min.Y+(r.Dy()-len(rows))/2
+	for row, span := range rows {
 		rect(dst, box(x+span[0], y+row, span[1], 1), flame)
 	}
 	rect(dst, box(x+4, y+6, 1, 2), core)
