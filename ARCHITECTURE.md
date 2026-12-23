@@ -830,9 +830,11 @@ The production image is `ghcr.io/jrgp/lowtide`, built from `Containerfile` for
   with `GOARCH=$TARGETARCH`, so arm64 builds need no emulation.
 - **Runtime** (`gcr.io/distroless/static-debian13:nonroot`) holds only the server binary,
   CA certificates for Discord, time zone data and the license notices in
-  `/usr/share/doc/lowtide` (Lowtide's MIT license, `art/CREDITS.md`, the artwork licenses
-  and the font licenses; the game also serves them at `/credits`). It has no shell, package
-  manager, Go toolchain or source. The image is about 49 MB.
+  `/usr/share/doc/lowtide`: Lowtide's MIT license, `art/CREDITS.md`, the artwork licenses
+  and the font licenses, which the game also serves at `/credits`, plus `go/`, the license
+  and notice files of Go and of each module compiled into the server or WASM client. The
+  build lists those modules with `go list -deps` and fails if one has no license file. It
+  has no shell, package manager, Go toolchain or source. The image is about 49 MB.
 
 The image runs `lowtide -addr :8080 -db /data/lowtide.db` as user and group 65532
 (`nonroot`), exposes port 8080 and stops on `SIGTERM`. On `SIGTERM` the server stops

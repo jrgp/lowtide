@@ -32,6 +32,21 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 	&& cp LICENSE /out/licenses/ \
 	&& cp art/CREDITS.md /out/licenses/art/ && cp art/licenses/*.txt /out/licenses/art/ \
 	&& cp internal/client/fonts/OFL-*.txt /out/licenses/fonts/
+# The license and notice files of Go and of every module compiled into the server or the
+# WASM client it serves. A module without a license file fails the build.
+RUN --mount=type=cache,target=/go/pkg/mod \
+	set -e; \
+	mkdir -p /out/licenses/go/go; \
+	cp "$(go env GOROOT)/LICENSE" "$(go env GOROOT)/PATENTS" /out/licenses/go/go/; \
+	{ \
+		GOOS=$TARGETOS GOARCH=$TARGETARCH go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}}@{{.Version}} {{.Dir}}{{end}}{{end}}' ./cmd/server; \
+		GOOS=js GOARCH=wasm go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}}@{{.Version}} {{.Dir}}{{end}}{{end}}' ./cmd/client; \
+	} | sort -u | while read -r module dir; do \
+		mkdir -p "/out/licenses/go/$module"; \
+		found=$(find "$dir" -maxdepth 1 -type f \( -iname 'LICEN[CS]E*' -o -iname 'COPYING*' -o -iname 'NOTICE*' -o -name PATENTS \) \
+			-exec cp {} "/out/licenses/go/$module/" \; -print); \
+		[ -n "$found" ] || { echo "no license file for $module" >&2; exit 1; }; \
+	done
 
 # Distroless static: CA certificates for Discord, tzdata and a nonroot user, and no shell
 # or package manager.
@@ -41,8 +56,9 @@ LABEL org.opencontainers.image.title="Lowtide" \
 	org.opencontainers.image.licenses="MIT AND CC-BY-SA-4.0 AND CC-BY-SA-3.0 AND CC-BY-3.0 AND OGA-BY-3.0 AND CC0-1.0 AND OFL-1.1" \
 	org.opencontainers.image.source="https://github.com/jrgp/lowtide"
 COPY --from=build /out/lowtide /usr/local/bin/lowtide
-# Lowtide's MIT license, the artwork credits and licenses, and the font licenses. The
-# game also serves the credits and licenses at /credits.
+# Lowtide's MIT license, the artwork credits and licenses, the font licenses, and in go/
+# the licenses of Go and the Go modules compiled into the game. The game also serves the
+# credits and its own and the fonts' licenses at /credits.
 COPY --from=build /out/licenses /usr/share/doc/lowtide
 # Everything Lowtide writes, the SQLite database and its WAL and shared-memory files, is
 # in /data. Mount a host directory owned by 65532:65532 there.
