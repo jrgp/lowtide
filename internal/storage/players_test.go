@@ -49,6 +49,7 @@ func TestSplitPlayerStateKeepsEverySave(t *testing.T) {
 	assert.Equal(t, want, got)
 	assert.Equal(t, [7]bool{true, false, true}, got.Badges, "legacy badge indexes remain Water, Grass, Fire")
 	assert.EqualValues(t, 1|1<<1|1<<2|1<<6, got.Caught, "the collection is filled in from the party and storage")
+	assert.Empty(t, got.GymRecords, "legacy battles are not backfilled as gym records")
 	assert.Equal(t, []int{4}, ids(got.Party[1].Pending))
 
 	empty, err := db.Load(9)
@@ -70,6 +71,46 @@ func TestSplitPlayerStateKeepsEverySave(t *testing.T) {
 	assert.Zero(t, columns, "the JSON column is gone")
 	_, err = db.sql.Exec("INSERT INTO player_badges VALUES (99, 0)")
 	assert.ErrorContains(t, err, "FOREIGN KEY", "foreign keys are enforced after migrating")
+}
+
+func TestGymRecordsAndRematchBattlesPersistAcrossRestart(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "gyms.db")
+	db, err := Open(path)
+	require.NoError(t, err)
+	id := login(t, db, Identity{ID: "gym-records", Name: "rider", DisplayName: "Rider"})
+	p, err := db.Load(id)
+	require.NoError(t, err)
+	p.Party = []game.Monster{game.NewRematchMonster(64, 45)}
+	p.Badges = [7]bool{true, true, true, true, true, true, true}
+	p.GymRecords[0] = game.GymRecord{
+		Wins: 2, Losses: 1, CurrentStreak: 1, LongestStreak: 2,
+		Recent: []string{"W", "L", "W"},
+	}
+	p.Pos = game.Pos{Map: 7, X: 8, Y: 5}
+	p.Battle = &game.Battle{
+		Title: "Captain Rio", Trainer: 1, Badge: 1, Prize: 2_500, Rematch: true,
+		Foes: []game.Monster{
+			game.NewRematchMonster(64, 45),
+			game.NewRematchMonster(68, 46),
+		},
+	}
+	p.Battle.Foes[0].HP--
+	p.Battle.Foes[0].PP[0]--
+	require.NoError(t, db.Save(p))
+	require.NoError(t, db.Close())
+
+	db, err = Open(path)
+	require.NoError(t, err)
+	defer db.Close()
+	got, err := db.Load(id)
+	require.NoError(t, err)
+	assert.Equal(t, p.GymRecords, got.GymRecords)
+	require.NotNil(t, got.Battle)
+	assert.True(t, got.Battle.Rematch)
+	assert.Equal(t, p.Battle.Foes, got.Battle.Foes, "opponent moves, damage and PP resume exactly")
+	before := changes(t, db)
+	require.NoError(t, db.Save(got))
+	assert.Equal(t, before, changes(t, db), "an unchanged record row is not rewritten")
 }
 
 func changes(t *testing.T, db *DB) int {

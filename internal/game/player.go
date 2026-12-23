@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -119,6 +120,7 @@ func (m *Monster) Earn(xp int) bool {
 type Battle struct {
 	Wild                  bool
 	Duel, Waiting         bool
+	Rematch               bool `json:",omitempty" msgpack:",omitempty"`
 	Title                 string
 	Trainer, Badge, Prize int
 	Active, Enemy         int
@@ -141,6 +143,7 @@ type Player struct {
 	NextID, Money  int
 	Bag            [3]int
 	Badges         [7]bool
+	GymRecords     [7]GymRecord
 	Visits         uint64
 	Seen, Caught   uint64
 	SeenHigh       uint64 `json:"SeenHigh,omitempty" msgpack:"SeenHigh,omitempty"`
@@ -156,6 +159,44 @@ type Player struct {
 	// UnseenDuel is a recorded duel that ended while the rider was away. Its results
 	// screen is shown, and this cleared, when they next connect.
 	UnseenDuel int64 `json:"-" msgpack:"-"`
+}
+
+const recentGymBattles = 10
+
+type GymRecord struct {
+	Wins, Losses, CurrentStreak, LongestStreak int
+	Recent                                     []string
+}
+
+func (r GymRecord) summary() string {
+	total := r.Wins + r.Losses
+	percent := 0.0
+	if total > 0 {
+		percent = 100 * float64(r.Wins) / float64(total)
+	}
+	recent := "—"
+	if len(r.Recent) > 0 {
+		recent = strings.Join(r.Recent, " ")
+	}
+	return fmt.Sprintf("Gym record: %dW–%dL (%.1f%%), streak %d, best %d. Recent: %s",
+		r.Wins, r.Losses, percent, r.CurrentStreak, r.LongestStreak, recent)
+}
+
+func (r *GymRecord) add(win bool) {
+	outcome := "L"
+	if win {
+		outcome = "W"
+		r.Wins++
+		r.CurrentStreak++
+		r.LongestStreak = max(r.LongestStreak, r.CurrentStreak)
+	} else {
+		r.Losses++
+		r.CurrentStreak = 0
+	}
+	r.Recent = append([]string{outcome}, r.Recent...)
+	if len(r.Recent) > recentGymBattles {
+		r.Recent = r.Recent[:recentGymBattles]
+	}
 }
 
 func NewPlayer() Player {
@@ -183,6 +224,9 @@ func (p *Player) MarkCurrentVisit() {
 func (p Player) Clone() Player {
 	p.Party = slices.Clone(p.Party)
 	p.Storage = slices.Clone(p.Storage)
+	for i := range p.GymRecords {
+		p.GymRecords[i].Recent = slices.Clone(p.GymRecords[i].Recent)
+	}
 	if p.Battle != nil {
 		b := *p.Battle
 		b.Foes = slices.Clone(b.Foes)
@@ -293,7 +337,20 @@ func (p *Player) Act(op, a, turn int, now time.Time) (Result, error) {
 		case "trainer":
 			t := Trainers[p.Pos.Map][n]
 			if t.Badge > 0 && p.Badges[t.Badge-1] {
-				return Result{}, Speech{npc.Name, "You've already earned my badge."}
+				if !p.allBadges() {
+					text := "Rematches unlock after completing the gym campaign. " + p.GymRecords[t.Badge-1].summary()
+					return Result{}, Speech{npc.Name, text}
+				}
+				rematch, ok := GymRematches[p.Pos.Map]
+				if !ok || rematch.Badge != t.Badge {
+					return reject("This gym has no rematch team.")
+				}
+				p.startBattle(npc.Name, false, n, rematch)
+				p.Battle.Rematch = true
+				for i, species := range rematch.Team {
+					p.Battle.Foes[i] = NewRematchMonster(species, rematch.Level+i)
+				}
+				return Result{Speaker: npc.Name, Text: npc.Text + " " + p.GymRecords[t.Badge-1].summary(), Sound: "encounter"}, nil
 			}
 			if now.Unix() < p.ReadyAt[p.Pos.Map][n] {
 				return Result{}, Speech{npc.Name, "I'm taking a breather. Try again shortly."}
@@ -407,6 +464,52 @@ func (p *Player) startBattle(title string, wild bool, index int, t Trainer) {
 	}
 	p.recordSeen(t.Team[0])
 	p.Battle = b
+}
+
+func (p Player) allBadges() bool {
+	for _, earned := range p.Badges {
+		if !earned {
+			return false
+		}
+	}
+	return true
+}
+
+// RematchMoves returns the four latest distinct moves a species has learned by level.
+// Rematch opponents start with their more advanced lessons without changing ordinary
+// wild encounters or existing player move progression.
+func RematchMoves(species, level int) []int {
+	if species < 0 || species >= len(Dex) {
+		return nil
+	}
+	var available []int
+	for _, lesson := range Dex[species].Lessons {
+		if lesson.Level <= level && !slices.Contains(available, lesson.Move) {
+			available = append(available, lesson.Move)
+		}
+	}
+	if len(available) > len(Monster{}.PP) {
+		available = available[len(available)-len(Monster{}.PP):]
+	}
+	return available
+}
+
+func NewRematchMonster(species, level int) Monster {
+	m := Monster{Species: species, Level: level}
+	for slot, move := range RematchMoves(species, level) {
+		m.Learned[slot] = move + 1
+	}
+	m.Heal()
+	return m
+}
+
+func (p *Player) recordGymBattle(b *Battle, win bool) string {
+	if b == nil || b.Badge < 1 || b.Badge > len(p.GymRecords) {
+		return ""
+	}
+	record := &p.GymRecords[b.Badge-1]
+	record.add(win)
+	return record.summary()
 }
 
 func tonic(m *Monster) bool {
@@ -687,14 +790,17 @@ func (p *Player) battleAction(op, a int, now time.Time) (Result, error) {
 			prize := b.Prize
 			if b.Wild {
 				prize = 8 + enemy.Level*3
-			} else {
+			} else if b.Badge == 0 {
 				p.ReadyAt[p.Pos.Map][b.Trainer] = now.Add(45 * time.Second).Unix()
 			}
 			p.Money += prize
 			text := fmt.Sprintf("Victory! +$%d. %s", prize, b.Log[len(b.Log)-1])
-			if b.Badge > 0 {
+			if b.Badge > 0 && !p.Badges[b.Badge-1] {
 				p.Badges[b.Badge-1] = true
 				text += " You earned the " + BadgeNames[b.Badge-1] + " badge!"
+			}
+			if summary := p.recordGymBattle(b, true); summary != "" {
+				text += " " + summary
 			}
 			if _, _, pending := p.NextLesson(); pending {
 				text += " A move is ready to learn in Guide."
@@ -712,6 +818,7 @@ func (p *Player) battleAction(op, a int, now time.Time) (Result, error) {
 	if m.HP == 0 {
 		beats = append(beats, faintBeat(*m, 0))
 		if p.firstHealthy(-1) < 0 {
+			summary := p.recordGymBattle(b, false)
 			p.Battle = nil
 			if p.Respawn != nil {
 				p.Enter(*p.Respawn)
@@ -721,6 +828,9 @@ func (p *Player) battleAction(op, a int, now time.Time) (Result, error) {
 			}
 			p.heal()
 			text := "Nurse Jo healed your party and brought you back to " + World[districtID(p.Pos.Map)].Name + "."
+			if summary != "" {
+				text += " " + summary
+			}
 			return Result{Text: text, Sound: "damage", Outcome: OutcomeDefeat, Beats: beats}, nil
 		}
 		b.Log = append(b.Log, "Your monster fainted. Choose a replacement.")

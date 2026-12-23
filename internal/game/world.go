@@ -59,6 +59,18 @@ type Trainer struct {
 
 var BadgeNames = [...]string{"Water", "Grass", "Fire", "Electric", "Ground", "Poison", "Ice"}
 
+// GymRematches are fixed endgame teams; the level is the first monster's level and
+// subsequent opponents are one level higher, matching the ordinary trainer format.
+var GymRematches = map[int]Trainer{
+	7:  {Team: []int{64, 68, 14, 24, 76, 66}, Level: 45, Badge: 1, Prize: 2_500},
+	8:  {Team: []int{65, 69, 77, 29, 32, 73}, Level: 47, Badge: 2, Prize: 2_750},
+	9:  {Team: []int{63, 67, 75, 18, 41, 33}, Level: 49, Badge: 3, Prize: 3_000},
+	22: {Team: []int{50, 54, 58, 70, 79, 62}, Level: 51, Badge: 4, Prize: 3_250},
+	23: {Team: []int{51, 55, 59, 71, 43, 66}, Level: 53, Badge: 5, Prize: 3_500},
+	24: {Team: []int{53, 57, 61, 73, 33, 77}, Level: 55, Badge: 6, Prize: 3_750},
+	25: {Team: []int{52, 56, 60, 72, 18, 74}, Level: 57, Badge: 7, Prize: 4_000},
+}
+
 var (
 	Start    = Pos{0, 6, 12}
 	Trainers = map[int]map[int]Trainer{

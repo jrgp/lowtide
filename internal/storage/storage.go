@@ -113,6 +113,17 @@ var migrations = []migration{
 	DROP TABLE duel_results;`),
 	// Player state moves from one JSON document per player into tables; see migrate.go.
 	splitPlayerState,
+	script(`ALTER TABLE players ADD COLUMN battle_rematch INTEGER NOT NULL DEFAULT 0 CHECK (battle_rematch IN (0, 1));
+	CREATE TABLE player_gym_records (
+		player_id INTEGER NOT NULL REFERENCES players(id),
+		gym_id INTEGER NOT NULL CHECK (gym_id BETWEEN 0 AND 6),
+		wins INTEGER NOT NULL CHECK (wins >= 0),
+		losses INTEGER NOT NULL CHECK (losses >= 0),
+		current_streak INTEGER NOT NULL CHECK (current_streak >= 0 AND current_streak <= wins),
+		longest_streak INTEGER NOT NULL CHECK (longest_streak >= current_streak AND longest_streak <= wins),
+		recent_history TEXT NOT NULL DEFAULT '[]',
+		PRIMARY KEY (player_id, gym_id)
+	) WITHOUT ROWID;`),
 }
 
 func setup(db *sqlx.DB) error {

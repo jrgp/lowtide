@@ -31,7 +31,8 @@ func TestDialogueCarriesTheSpeaker(t *testing.T) {
 	send(t, c, game.ActTalk, 0, 0)
 	refusal := next(t, c, protocol.Error)
 	assert.Equal(t, "Gardener Lee", refusal.Speaker)
-	assert.Equal(t, "You've already earned my badge.", refusal.Error)
+	assert.Contains(t, refusal.Error, "Rematches unlock after completing the gym campaign.")
+	assert.Contains(t, refusal.Error, "Gym record:")
 
 	face(2, game.World[2].NPCs[0])
 	send(t, c, game.ActTalk, 0, 0)

@@ -240,7 +240,10 @@ func TestAllGymsAwardDistinctBadges(t *testing.T) {
 		p.heal()
 	}
 	_, err := p.Act(ActTalk, 0, 0, now)
-	assert.Error(t, err, "leader cannot pay out twice")
+	require.NoError(t, err, "completed campaign unlocks leader rematches")
+	require.NotNil(t, p.Battle)
+	assert.True(t, p.Battle.Rematch)
+	assert.True(t, p.Badges[6], "rematches do not remove or re-award badges")
 }
 
 func TestGymLeaderTeamsAndProgression(t *testing.T) {
@@ -289,6 +292,165 @@ func TestThreeBadgePlayerCanChallengeNewGyms(t *testing.T) {
 	require.NotNil(t, p.Battle)
 	assert.Equal(t, 4, p.Battle.Badge)
 	assert.False(t, p.Badges[3], "new badge is awarded only after winning")
+}
+
+func TestGymRematchesRequireCampaignAndUseFixedTeams(t *testing.T) {
+	tests := []struct {
+		mapID, level, badge int
+		element             Element
+	}{
+		{7, 45, 1, Water},
+		{8, 47, 2, Grass},
+		{9, 49, 3, Fire},
+		{22, 51, 4, Electric},
+		{23, 53, 5, Ground},
+		{24, 55, 6, Poison},
+		{25, 57, 7, Ice},
+	}
+	now := time.Now()
+	for _, test := range tests {
+		t.Run(World[test.mapID].Name, func(t *testing.T) {
+			rematch := GymRematches[test.mapID]
+			require.Len(t, rematch.Team, 6)
+			assert.Equal(t, test.badge, rematch.Badge)
+			matchingTypes := 0
+			for i, species := range rematch.Team {
+				level := rematch.Level + i
+				if Dex[species].Type == test.element {
+					matchingTypes++
+				}
+				assert.NotEmpty(t, RematchMoves(species, level), "team slot %d", i)
+			}
+			assert.GreaterOrEqual(t, matchingTypes, 4, "rematch should be type-oriented")
+
+			p := NewPlayer()
+			p.Party = []Monster{createMonster(1, 9, MaxLevel)}
+			p.Pos = Pos{Map: test.mapID, X: 8, Y: 5}
+			for i := range p.Badges {
+				p.Badges[i] = true
+			}
+			missingBadge := 6
+			if test.badge == 7 {
+				missingBadge = 0
+			}
+			p.Badges[missingBadge] = false
+			_, err := p.Act(ActTalk, 0, 0, now)
+			var speech Speech
+			require.ErrorAs(t, err, &speech)
+			assert.Contains(t, speech.Text, "Rematches unlock")
+			assert.Contains(t, speech.Text, "Gym record: 0W–0L")
+			assert.Nil(t, p.Battle)
+
+			p.Badges[missingBadge] = true
+			p.ReadyAt[test.mapID][1] = now.Add(time.Hour).Unix()
+			result, err := p.Act(ActTalk, 0, 0, now)
+			require.NoError(t, err)
+			require.NotNil(t, p.Battle)
+			assert.True(t, p.Battle.Rematch)
+			assert.Equal(t, test.badge, p.Battle.Badge)
+			assert.Equal(t, rematch.Prize, p.Battle.Prize)
+			require.Len(t, p.Battle.Foes, 6)
+			for i, foe := range p.Battle.Foes {
+				assert.Equal(t, rematch.Team[i], foe.Species)
+				assert.Equal(t, test.level+i, foe.Level)
+				assert.Equal(t, RematchMoves(foe.Species, foe.Level), foe.Moves())
+			}
+			assert.Contains(t, result.Text, "Gym record: 0W–0L (0.0%)")
+			assert.Empty(t, p.GymRecords[test.badge-1].Recent, "starting a rematch is not a result")
+		})
+	}
+}
+
+func TestGymRecordStreaksAndRecentHistory(t *testing.T) {
+	p := NewPlayer()
+	battle := &Battle{Badge: 1}
+	for range 8 {
+		p.recordGymBattle(battle, true)
+	}
+	p.recordGymBattle(battle, false)
+	for range 3 {
+		p.recordGymBattle(battle, true)
+	}
+	record := p.GymRecords[0]
+	assert.Equal(t, 11, record.Wins)
+	assert.Equal(t, 1, record.Losses)
+	assert.Equal(t, 3, record.CurrentStreak)
+	assert.Equal(t, 8, record.LongestStreak)
+	assert.Equal(t, []string{"W", "W", "W", "L", "W", "W", "W", "W", "W", "W"}, record.Recent)
+	assert.Contains(t, record.summary(), "11W–1L (91.7%)")
+}
+
+func TestGymRematchesCanBeRepeatedWithoutCooldown(t *testing.T) {
+	now := time.Now()
+	p := NewPlayer()
+	p.Party = make([]Monster, PartyMax)
+	for i := range p.Party {
+		p.Party[i] = createMonster(i+1, 9, MaxLevel)
+		p.Party[i].Learned = [4]int{1, 1, 1, 1}
+		p.Party[i].PP = [4]int{Moves[0].PP, Moves[0].PP, Moves[0].PP, Moves[0].PP}
+		p.Party[i].Combat.Speed = 1_000
+	}
+	p.Badges = [7]bool{true, true, true, true, true, true, true}
+	p.Pos = Pos{Map: 7, X: 8, Y: 5}
+	p.ReadyAt[7][1] = now.Add(time.Hour).Unix()
+
+	for attempt := 0; attempt < 2; attempt++ {
+		result, err := p.Act(ActTalk, 0, 0, now)
+		require.NoError(t, err, "attempt %d starts despite a future cooldown", attempt+1)
+		require.NotNil(t, p.Battle)
+		assert.True(t, p.Battle.Rematch)
+		if attempt == 1 {
+			assert.Contains(t, result.Text, "Gym record: 1W–0L")
+		}
+		var victory Result
+		for p.Battle != nil {
+			if p.Party[p.Battle.Active].HP == 0 {
+				replacement := p.firstHealthy(p.Battle.Active)
+				require.GreaterOrEqual(t, replacement, 0)
+				_, err = p.Act(ActSwitch, p.Party[replacement].ID, p.Turn, now)
+				require.NoError(t, err)
+				continue
+			}
+			p.Battle.Foes[p.Battle.Enemy].HP = 1
+			victory, err = p.Act(ActAttack, 0, p.Turn, now)
+			require.NoError(t, err)
+		}
+		assert.NotContains(t, victory.Text, "earned the Water badge")
+	}
+	assert.Equal(t, 2, p.GymRecords[0].Wins)
+	assert.Equal(t, []string{"W", "W"}, p.GymRecords[0].Recent)
+	assert.True(t, p.Badges[0], "rematches keep the earned badge")
+	assert.Equal(t, 140+2*GymRematches[7].Prize, p.Money, "both rematches award their normal prize")
+}
+
+func TestGymBattleLossIsRecordedOnlyAtTerminalResult(t *testing.T) {
+	now := time.Now()
+	p := NewPlayer()
+	p.Party = []Monster{createMonster(1, 0, 1)}
+	p.Party[0].HP = 1
+	p.Party[0].PP = [4]int{}
+	p.Pos = Pos{Map: 7, X: 8, Y: 5}
+	_, err := p.Act(ActTalk, 0, 0, now)
+	require.NoError(t, err)
+	require.NotNil(t, p.Battle)
+	assert.Zero(t, p.GymRecords[0].Losses, "an ongoing battle is not recorded")
+
+	foe := NewRematchMonster(9, 62)
+	foe.Learned, foe.PP = [4]int{1, 1, 1, 1}, [4]int{25, 25, 25, 25}
+	foe.HP = foe.MaxHP()
+	foe.Combat.Speed = 1_000
+	p.Battle.Foes[0] = foe
+	result, err := p.Act(ActAttack, 4, p.Turn, now)
+	require.NoError(t, err)
+	require.Nil(t, p.Battle)
+	assert.Equal(t, OutcomeDefeat, result.Outcome)
+	assert.Equal(t, 1, p.GymRecords[0].Losses)
+	assert.Equal(t, []string{"L"}, p.GymRecords[0].Recent)
+	assert.False(t, p.Badges[0], "losing the first challenge does not award its badge")
+
+	_, err = p.Act(ActAttack, 4, p.Turn, now)
+	assert.Error(t, err, "a completed battle cannot be settled a second time")
+	assert.Equal(t, 1, p.GymRecords[0].Losses)
 }
 
 func TestResolvedBattleBeats(t *testing.T) {
@@ -454,7 +616,9 @@ func TestTalkingNamesTheSpeaker(t *testing.T) {
 	_, err := p.Act(ActTalk, 0, 0, now)
 	var speech Speech
 	require.ErrorAs(t, err, &speech)
-	assert.Equal(t, Speech{"Gardener Lee", "You've already earned my badge."}, speech)
+	assert.Equal(t, "Gardener Lee", speech.Speaker)
+	assert.Contains(t, speech.Text, "Rematches unlock after completing the gym campaign.")
+	assert.Contains(t, speech.Text, "Gym record:")
 
 	route := slices.IndexFunc(World, func(m Map) bool { return len(m.NPCs) == 1 && m.NPCs[0].Role == "trainer" })
 	trainer := World[route].NPCs[0]

@@ -21,7 +21,7 @@ func prepare(db *sqlx.DB) (statements, error) {
 	reads, writes := []string{loadPlayer, loadPosition}, []string{updatePlayer, upsertPosition}
 	for _, queries := range [][2][]string{
 		pair(monsters.queries()), pair(foes.queries()), pair(moves.queries()), pair(inventory.queries()),
-		pair(badges.queries()), pair(collection.queries()), pair(discoveries.queries()), pair(rematches.queries()),
+		pair(badges.queries()), pair(collection.queries()), pair(discoveries.queries()), pair(rematches.queries()), pair(gymRecords.queries()),
 	} {
 		reads, writes = append(reads, queries[0]...), append(writes, queries[1]...)
 	}
@@ -63,9 +63,14 @@ func (s statements) close() error {
 type txn struct {
 	*sqlx.Tx
 	stmts statements
+	// splitPlayerState saves through the pre-version-6 schema before its migration runs.
+	legacyPlayerSchema bool
 }
 
 func (tx txn) get(dest any, query string, args ...any) error {
+	if tx.legacyPlayerSchema && query == loadPlayer {
+		query = loadPlayerBeforeRematches
+	}
 	if stmt := tx.stmts.reads[query]; stmt != nil {
 		return tx.Stmtx(stmt).Get(dest, args...)
 	}
@@ -80,6 +85,9 @@ func (tx txn) selectRows(dest any, query string, args ...any) error {
 }
 
 func (tx txn) exec(query string, arg any) (sql.Result, error) {
+	if tx.legacyPlayerSchema && query == updatePlayer {
+		query = updatePlayerBeforeRematches
+	}
 	if stmt := tx.stmts.writes[query]; stmt != nil {
 		return tx.NamedStmt(stmt).Exec(arg)
 	}

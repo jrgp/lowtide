@@ -33,6 +33,7 @@ type (
 		BattleWild       bool           `db:"battle_wild"`
 		BattleTrainer    sql.NullInt64  `db:"battle_trainer"`
 		BattleBadge      int            `db:"battle_badge"`
+		BattleRematch    bool           `db:"battle_rematch"`
 		BattlePrize      int            `db:"battle_prize"`
 		BattleActive     int            `db:"battle_active"`
 		BattleEnemy      int            `db:"battle_enemy"`
@@ -110,6 +111,15 @@ type (
 		Map      int   `db:"map"`
 		Trainer  int   `db:"trainer"`
 		ReadyAt  int64 `db:"ready_at"`
+	}
+	gymRecordRow struct {
+		PlayerID      int64  `db:"player_id"`
+		GymID         int    `db:"gym_id"`
+		Wins          int    `db:"wins"`
+		Losses        int    `db:"losses"`
+		CurrentStreak int    `db:"current_streak"`
+		LongestStreak int    `db:"longest_streak"`
+		RecentHistory string `db:"recent_history"`
 	}
 )
 
@@ -191,6 +201,16 @@ var (
 		delete: `DELETE FROM player_trainer_rematches WHERE player_id=:player_id AND map=:map AND trainer=:trainer`,
 		key:    func(r rematchRow) any { return [2]int{r.Map, r.Trainer} },
 	}
+	gymRecords = table[gymRecordRow]{
+		load: `SELECT player_id, gym_id, wins, losses, current_streak, longest_streak, recent_history
+			FROM player_gym_records WHERE player_id=? ORDER BY gym_id`,
+		insert: `INSERT INTO player_gym_records(player_id, gym_id, wins, losses, current_streak, longest_streak, recent_history)
+			VALUES (:player_id, :gym_id, :wins, :losses, :current_streak, :longest_streak, :recent_history)`,
+		update: `UPDATE player_gym_records SET wins=:wins, losses=:losses, current_streak=:current_streak,
+			longest_streak=:longest_streak, recent_history=:recent_history WHERE player_id=:player_id AND gym_id=:gym_id`,
+		delete: `DELETE FROM player_gym_records WHERE player_id=:player_id AND gym_id=:gym_id`,
+		key:    func(r gymRecordRow) any { return r.GymID },
+	}
 )
 
 // queries lists the table's reads and writes, for preparing.
@@ -248,6 +268,7 @@ type record struct {
 	collection  []collectionRow
 	discoveries []discoveryRow
 	rematches   []rematchRow
+	gymRecords  []gymRecordRow
 }
 
 func toRecord(p game.Player) (record, error) {
@@ -270,6 +291,7 @@ func toRecord(p game.Player) (record, error) {
 		}
 		r.player.BattleTitle = sql.NullString{String: b.Title, Valid: true}
 		r.player.BattleWild, r.player.BattleBadge, r.player.BattlePrize = b.Wild, b.Badge, b.Prize
+		r.player.BattleRematch = b.Rematch
 		if !b.Wild {
 			// Wild battles have no trainer; the game marks that with -1.
 			r.player.BattleTrainer = sql.NullInt64{Int64: int64(b.Trainer), Valid: true}
@@ -286,7 +308,7 @@ func toRecord(p game.Player) (record, error) {
 		}
 		for i, m := range b.Foes {
 			// Opponents are built from species and level, so their moves need no rows.
-			if m.ID != 0 || m.XP != 0 || m.Pending != 0 || m.PendingHigh != 0 || !slices.Equal(m.Moves(), foeMoves(m)) {
+			if m.ID != 0 || m.XP != 0 || m.Pending != 0 || m.PendingHigh != 0 || !slices.Equal(m.Moves(), foeMoves(m, b.Rematch)) {
 				return r, fmt.Errorf("opposing monster %d isn't a plain level %d %d", i, m.Level, m.Species)
 			}
 			r.foes = append(r.foes, foeRow{PlayerID: id, Slot: i, Species: m.Species, Level: m.Level, HP: m.HP,
@@ -350,11 +372,25 @@ func toRecord(p game.Player) (record, error) {
 			}
 		}
 	}
+	for gymID, record := range p.GymRecords {
+		if record.Wins+record.Losses == 0 {
+			continue
+		}
+		history, err := json.Marshal(record.Recent)
+		if err != nil {
+			return r, err
+		}
+		r.gymRecords = append(r.gymRecords, gymRecordRow{PlayerID: id, GymID: gymID, Wins: record.Wins, Losses: record.Losses,
+			CurrentStreak: record.CurrentStreak, LongestStreak: record.LongestStreak, RecentHistory: string(history)})
+	}
 	return r, nil
 }
 
 // foeMoves is the moves of a fresh monster of m's species and level.
-func foeMoves(m game.Monster) []int {
+func foeMoves(m game.Monster, rematch bool) []int {
+	if rematch {
+		return game.RematchMoves(m.Species, m.Level)
+	}
 	return game.Monster{Species: m.Species, Level: m.Level}.Moves()
 }
 
@@ -397,7 +433,7 @@ func (r record) toPlayer() (game.Player, error) {
 	}
 	if row.BattleTitle.Valid {
 		b := &game.Battle{Title: row.BattleTitle.String, Wild: row.BattleWild, Trainer: -1, Badge: row.BattleBadge,
-			Prize: row.BattlePrize, Active: row.BattleActive, Enemy: row.BattleEnemy}
+			Prize: row.BattlePrize, Active: row.BattleActive, Enemy: row.BattleEnemy, Rematch: row.BattleRematch}
 		if row.BattleTrainer.Valid {
 			b.Trainer = int(row.BattleTrainer.Int64)
 		}
@@ -412,7 +448,7 @@ func (r record) toPlayer() (game.Player, error) {
 				return p, fmt.Errorf("opposing monster has unknown species %d", f.Species)
 			}
 			m := game.Monster{Species: f.Species, Level: f.Level, HP: f.HP, PP: [4]int{f.PP0, f.PP1, f.PP2, f.PP3}}
-			for slot, move := range foeMoves(m) {
+			for slot, move := range foeMoves(m, b.Rematch) {
 				m.Learned[slot] = move + 1
 			}
 			m.Combat.Attack, m.Combat.Defense, m.Combat.Speed, m.Combat.Aim = f.AttackStage, f.DefenseStage, f.SpeedStage, f.AimStage
@@ -518,6 +554,25 @@ func (r record) toPlayer() (game.Player, error) {
 		}
 		p.ReadyAt[t.Map][t.Trainer] = t.ReadyAt
 	}
+	for _, row := range r.gymRecords {
+		if row.GymID < 0 || row.GymID >= len(p.GymRecords) {
+			return p, fmt.Errorf("unknown gym record %d", row.GymID)
+		}
+		var recent []string
+		if err := json.Unmarshal([]byte(row.RecentHistory), &recent); err != nil {
+			return p, fmt.Errorf("gym %d recent history: %w", row.GymID, err)
+		}
+		if len(recent) > 10 {
+			return p, fmt.Errorf("gym %d has %d recent results", row.GymID, len(recent))
+		}
+		for _, outcome := range recent {
+			if outcome != "W" && outcome != "L" {
+				return p, fmt.Errorf("gym %d has unknown recent result %q", row.GymID, outcome)
+			}
+		}
+		p.GymRecords[row.GymID] = game.GymRecord{Wins: row.Wins, Losses: row.Losses,
+			CurrentStreak: row.CurrentStreak, LongestStreak: row.LongestStreak, Recent: recent}
+	}
 	return p, nil
 }
 
@@ -531,7 +586,7 @@ func load(tx txn, id int64) (record, error) {
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return r, err
 	}
-	for _, read := range []func() error{
+	reads := []func() error{
 		func() (err error) { r.monsters, err = monsters.read(tx, id); return },
 		func() (err error) { r.foes, err = foes.read(tx, id); return },
 		func() (err error) { r.moves, err = moves.read(tx, id); return },
@@ -540,7 +595,11 @@ func load(tx txn, id int64) (record, error) {
 		func() (err error) { r.collection, err = collection.read(tx, id); return },
 		func() (err error) { r.discoveries, err = discoveries.read(tx, id); return },
 		func() (err error) { r.rematches, err = rematches.read(tx, id); return },
-	} {
+	}
+	if !tx.legacyPlayerSchema {
+		reads = append(reads, func() (err error) { r.gymRecords, err = gymRecords.read(tx, id); return })
+	}
+	for _, read := range reads {
 		if err := read(); err != nil {
 			return r, err
 		}
@@ -550,9 +609,19 @@ func load(tx txn, id int64) (record, error) {
 
 const (
 	loadPlayer = `SELECT id, name, appearance, money, next_monster_id, turn, respawn_map, respawn_x, respawn_y, respawn_dir,
+		earlier_duel_wins, earlier_duel_losses, earlier_duel_completed, battle_title, battle_wild, battle_trainer, battle_badge, battle_rematch,
+		battle_prize, battle_active, battle_enemy, battle_log, unseen_duel_id FROM players WHERE id=?`
+	loadPlayerBeforeRematches = `SELECT id, name, appearance, money, next_monster_id, turn, respawn_map, respawn_x, respawn_y, respawn_dir,
 		earlier_duel_wins, earlier_duel_losses, earlier_duel_completed, battle_title, battle_wild, battle_trainer, battle_badge,
 		battle_prize, battle_active, battle_enemy, battle_log, unseen_duel_id FROM players WHERE id=?`
 	updatePlayer = `UPDATE players SET name=:name, appearance=:appearance, money=:money,
+		next_monster_id=:next_monster_id, turn=:turn, respawn_map=:respawn_map, respawn_x=:respawn_x, respawn_y=:respawn_y,
+		respawn_dir=:respawn_dir, earlier_duel_wins=:earlier_duel_wins, earlier_duel_losses=:earlier_duel_losses,
+		earlier_duel_completed=:earlier_duel_completed, battle_title=:battle_title, battle_wild=:battle_wild,
+		battle_trainer=:battle_trainer, battle_badge=:battle_badge, battle_rematch=:battle_rematch,
+		battle_prize=:battle_prize, battle_active=:battle_active,
+		battle_enemy=:battle_enemy, battle_log=:battle_log, unseen_duel_id=:unseen_duel_id WHERE id=:id`
+	updatePlayerBeforeRematches = `UPDATE players SET name=:name, appearance=:appearance, money=:money,
 		next_monster_id=:next_monster_id, turn=:turn, respawn_map=:respawn_map, respawn_x=:respawn_x, respawn_y=:respawn_y,
 		respawn_dir=:respawn_dir, earlier_duel_wins=:earlier_duel_wins, earlier_duel_losses=:earlier_duel_losses,
 		earlier_duel_completed=:earlier_duel_completed, battle_title=:battle_title, battle_wild=:battle_wild,
@@ -579,7 +648,7 @@ func write(tx txn, old, new record) error {
 			return err
 		}
 	}
-	for _, sync := range []func() error{
+	syncs := []func() error{
 		func() error { return moves.sync(tx, old.moves, new.moves) },
 		func() error { return monsters.sync(tx, old.monsters, new.monsters) },
 		func() error { return foes.sync(tx, old.foes, new.foes) },
@@ -588,7 +657,11 @@ func write(tx txn, old, new record) error {
 		func() error { return collection.sync(tx, old.collection, new.collection) },
 		func() error { return discoveries.sync(tx, old.discoveries, new.discoveries) },
 		func() error { return rematches.sync(tx, old.rematches, new.rematches) },
-	} {
+	}
+	if !tx.legacyPlayerSchema {
+		syncs = append(syncs, func() error { return gymRecords.sync(tx, old.gymRecords, new.gymRecords) })
+	}
+	for _, sync := range syncs {
 		if err := sync(); err != nil {
 			return err
 		}
@@ -608,7 +681,7 @@ func (db *DB) Load(id int64) (game.Player, error) {
 		return game.Player{}, err
 	}
 	defer tx.Rollback()
-	r, err := load(txn{tx, db.stmts}, id)
+	r, err := load(txn{Tx: tx, stmts: db.stmts}, id)
 	if err != nil {
 		return game.Player{}, err
 	}
@@ -673,7 +746,7 @@ func (db *DB) transact(f func(txn) error) error {
 		return err
 	}
 	defer tx.Rollback()
-	if err := f(txn{tx, db.stmts}); err != nil {
+	if err := f(txn{Tx: tx, stmts: db.stmts}); err != nil {
 		return err
 	}
 	return tx.Commit()

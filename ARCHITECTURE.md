@@ -285,7 +285,7 @@ stays in the game definitions; tables store their IDs.
 
 | Table | Key | Holds | Why it is separate |
 |---|---|---|---|
-| `players` | `id` | Discord ID (unique) and name, in-game name, look, money, next monster ID, action turn, respawn point and facing, earlier duel totals, `unseen_duel_id`, and the battle in progress as `battle_*` columns (title, wild, trainer, badge, prize, active monster, current opponent, log) | One row per rider. `battle_title` is null outside battles. |
+| `players` | `id` | Discord ID (unique) and name, in-game name, look, money, next monster ID, action turn, respawn point and facing, earlier duel totals, `unseen_duel_id`, and the battle in progress as `battle_*` columns (title, wild, trainer, badge, rematch marker, prize, active monster, current opponent, log) | One row per rider. `battle_title` is null outside battles. |
 | `player_positions` | `player_id` (rowid) | Map, x, y, facing | Walking changes it constantly. Small rowid-keyed rows are batched and don't rewrite the wider `players` row. |
 | `player_monsters` | `(player_id, id)` | Species, level, XP, HP, battle stages and condition; `party_slot` or `storage_slot`; `battle_hit_order` | One-to-many. Exactly one slot is set; partial unique indexes keep slots unique. `battle_hit_order` marks party monsters that damaged the current opponent, in order, since they share its XP. |
 | `battle_foes` | `(player_id, slot)` | The battle's opponents in send-out order: species, level, HP, PP of move slots 0–3 (`pp_0`–`pp_3`), battle stages and condition | One-to-many, and changed every turn. Opponents' moves follow from species and level, so only their PP is stored; saving refuses an opponent whose moves differ. |
@@ -295,12 +295,14 @@ stays in the game definitions; tables store their IDs.
 | `player_collection` | `(player_id, species)` | Seen, and whether caught | |
 | `player_discoveries` | `(player_id, map)` | Districts visited, for the Pocket Atlas | |
 | `player_trainer_rematches` | `(player_id, map, trainer)` | When a beaten trainer can be fought again (Unix seconds) | |
+| `player_gym_records` | `(player_id, gym_id)` | Wins, losses, current and longest winning streaks, and the newest ten outcomes as JSON | One-to-many: a rider can have an independent persistent record for each gym. |
 | `sessions` | `token_hash` | `player_id`, `expires` | Hashed session tokens; indexed by player and expiry |
 | `duels` | `id`; `match_key` unique | `started`, `finished` (Unix ms), `turns`, `reason` | One immutable row per completed duel |
 | `duel_sides` | `(player_id, duel_id)` | `opponent_id`, `result` (1 win, 0 draw, −1 loss), `defeated`, `xp`, `team` | Each rider's view of a duel |
 
 Child tables are `WITHOUT ROWID`, clustered by player, so loading a rider reads a few
-contiguous ranges. The only JSON is `duel_sides.team`, an immutable snapshot.
+contiguous ranges. JSON is used only for the immutable `duel_sides.team` snapshot and the
+bounded `player_gym_records.recent_history` outcomes.
 
 The battle in progress is ordinary columns and rows too. Its scalars sit on `players`
 because every action already updates that row (`turn`), so they cost no extra write; its
@@ -362,6 +364,7 @@ foreign_key_check` must pass before it commits. Released migrations are never ed
 | 3 | `duel_results` |
 | 4 | `duels` and `duel_sides`, index `duel_sides_rival(player_id, opponent_id, duel_id)`; drops `duel_results` |
 | 5 | Player tables (`migrate.go`): every JSON save, including any battle in progress, is decoded and written through the same code as a normal save, then the `state` column is gone |
+| 6 | Adds the persisted rematch marker for battles in progress and an initially empty `player_gym_records` table; no historical battles are fabricated |
 
 Version 5 keeps every player ID, so sessions and duel records stay valid. It fills in what
 old saves lacked: the current district as visited and party and storage species as caught.
@@ -604,7 +607,11 @@ battles and duels use the same `strike`, turn-order and technique code.
   item. With a full party, catches go to storage (120 slots).
 - Nurses restore HP and PP for free and become the respawn point. A wipe returns the
   player, healed, to the last nurse who healed them, or to Del Mar. Ordinary trainers can
-  be fought again after 45 seconds. Each gym leader awards a one-time badge.
+  be fought again after 45 seconds. Each gym leader awards a one-time badge; defeated
+  leaders explain that rematches unlock after the campaign. With all seven badges, the gym
+  interaction shows that gym's record and starts its fixed stronger six-monster rematch
+  team, repeatable without cooldown. Wins, losses, streaks and a ten-result recent history
+  are recorded per player and gym when each battle ends.
 - Private wild and trainer battles are part of the saved player and survive reconnects and
   restarts.
 

@@ -169,7 +169,7 @@ func splitPlayerState(tx *sqlx.Tx) error {
 			return err
 		}
 		// Migrations run before statements are prepared, so this save prepares its own.
-		if err := save(txn{Tx: tx}, p); err != nil {
+		if err := save(txn{Tx: tx, legacyPlayerSchema: true}, p); err != nil {
 			return fmt.Errorf("player %d: %w", row.ID, err)
 		}
 	}
