@@ -37,7 +37,8 @@ func TestFastTravelLandings(t *testing.T) {
 
 func TestFlyingRosterRetainsSerializedIDs(t *testing.T) {
 	assert.EqualValues(t, 5, Flying)
-	want := map[int]string{43: "Ridget", 51: "Sails", 55: "Suncup", 59: "Vesper", 71: "Reedtip"}
+	want := map[int]string{43: "Ridget", 51: "Sails", 55: "Suncup", 59: "Vesper", 71: "Reedtip",
+		11: "Pip", 46: "Prick", 47: "Kite", 66: "Knack", 76: "Mottle"}
 	for id, species := range Dex {
 		if name, ok := want[id]; ok {
 			assert.Equal(t, name, species.Name)
@@ -51,4 +52,11 @@ func TestFlyingRosterRetainsSerializedIDs(t *testing.T) {
 		assert.Equal(t, Flying, Moves[id].Type, "move %d", id)
 		assert.Equal(t, pp, Moves[id].PP, "move %d", id)
 	}
+}
+
+// Catching a bird such as Kite unlocks fast travel.
+func TestKiteUnlocksFastTravel(t *testing.T) {
+	p := NewPlayer()
+	p.Party = []Monster{createMonster(1, 47, 5)}
+	assert.True(t, p.CanFly())
 }

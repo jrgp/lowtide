@@ -23,11 +23,11 @@ Damage percentages: 200 is super effective, 50 is resisted, 0 has no effect, and
 | Element | Species | Share |
 |---|---:|---:|
 | Fire | 15 | 19% |
-| Water | 17 | 21% |
-| Grass | 15 | 19% |
-| Normal | 13 | 16% |
+| Water | 16 | 20% |
+| Grass | 14 | 18% |
+| Normal | 10 | 12% |
 | Electric | 6 | 8% |
-| Flying | 5 | 6% |
+| Flying | 10 | 12% |
 | Ice | 4 | 5% |
 | Poison | 5 | 6% |
 
@@ -49,7 +49,7 @@ encounters on each route that are that species; rarity is for the route where it
 | 8 | <img src="assets/monsters/beast-8.png" width="64" height="56" alt="Knap"> | **Knap** | Grass | 39 | 13 | 19 | 7 | 78 | uncommon | Sawgrass 4.2% |
 | 9 | <img src="assets/monsters/beast-9.png" width="64" height="56" alt="Pogo"> | **Pogo** | Normal | 27 | 14 | 10 | 20 | 71 | common | Sunline 9.4%, Red Grade 6.8%, Overseas Road 6.5%, Orange Grove 14.3% |
 | 10 | <img src="assets/monsters/beast-10.png" width="64" height="56" alt="Chips"> | **Chips** | Normal | 29 | 13 | 10 | 19 | 71 | common | Sunline 6.9% |
-| 11 | <img src="assets/monsters/beast-11.png" width="64" height="56" alt="Pip"> | **Pip** | Normal | 25 | 11 | 11 | 24 | 71 | common | Sunline 6.9% |
+| 11 | <img src="assets/monsters/beast-11.png" width="64" height="56" alt="Pip"> | **Pip** | Flying | 25 | 11 | 11 | 24 | 71 | common | Sunline 6.9% |
 | 12 | <img src="assets/monsters/beast-12.png" width="64" height="56" alt="Crimp"> | **Crimp** | Water | 27 | 15 | 17 | 9 | 68 | common | Sunline 6.4%, Overseas Road 10.8% |
 | 13 | <img src="assets/monsters/beast-13.png" width="64" height="56" alt="Foam"> | **Foam** | Water | 32 | 12 | 12 | 16 | 72 | common | Sunline 6.4%, Overseas Road 10.8%, Lantern Cove 9.9% |
 | 14 | <img src="assets/monsters/beast-14.png" width="64" height="56" alt="Taffy"> | **Taffy** | Water | 36 | 10 | 16 | 8 | 70 | common | Sunline 5.9%, Lantern Cove 14.8% |
@@ -84,8 +84,8 @@ encounters on each route that are that species; rarity is for the route where it
 | 43 | <img src="assets/monsters/beast-43.png" width="64" height="56" alt="Ridget"> | **Ridget** | Flying | 39 | 17 | 17 | 8 | 81 | common | Red Grade 8.1%, Ridge Trail 14.6%, Alpine Pass 15.2% |
 | 44 | <img src="assets/monsters/beast-44.png" width="64" height="56" alt="Kindle"> | **Kindle** | Fire | 33 | 17 | 12 | 17 | 79 | common | Red Grade 7.4%, Ridge Trail 7.3% |
 | 45 | <img src="assets/monsters/beast-45.png" width="64" height="56" alt="Pumice"> | **Pumice** | Fire | 44 | 12 | 17 | 6 | 79 | uncommon | Red Grade 6.8%, Old Spanish Trail 9.8% |
-| 46 | <img src="assets/monsters/beast-46.png" width="64" height="56" alt="Prick"> | **Prick** | Grass | 28 | 15 | 14 | 17 | 74 | common | Red Grade 6.1%, Old Spanish Trail 14.6% |
-| 47 | <img src="assets/monsters/beast-47.png" width="64" height="56" alt="Kite"> | **Kite** | Normal | 35 | 15 | 13 | 18 | 81 | common | Red Grade 5.4%, Mission Road 7.3%, Alpine Pass 18.2% |
+| 46 | <img src="assets/monsters/beast-46.png" width="64" height="56" alt="Prick"> | **Prick** | Flying | 28 | 15 | 14 | 17 | 74 | common | Red Grade 6.1%, Old Spanish Trail 14.6% |
+| 47 | <img src="assets/monsters/beast-47.png" width="64" height="56" alt="Kite"> | **Kite** | Flying | 35 | 15 | 13 | 18 | 81 | common | Red Grade 5.4%, Mission Road 7.3%, Alpine Pass 18.2% |
 | 48 | <img src="assets/monsters/beast-48.png" width="64" height="56" alt="Hush"> | **Hush** | Fire | 29 | 16 | 13 | 17 | 75 | uncommon | Red Grade 4.1%, Old Spanish Trail 12.2% |
 | 49 | <img src="assets/monsters/beast-49.png" width="64" height="56" alt="Tumble"> | **Tumble** | Grass | 30 | 14 | 12 | 21 | 77 | uncommon | Red Grade 2.7%, Old Spanish Trail 12.2% |
 | 50 | <img src="assets/monsters/beast-50.png" width="64" height="56" alt="Jolt"> | **Jolt** | Electric | 27 | 15 | 10 | 21 | 73 | common | Overseas Road 12.9% |
@@ -104,7 +104,7 @@ encounters on each route that are that species; rarity is for the route where it
 | 63 | <img src="assets/monsters/beast-63.png" width="64" height="56" alt="Toastie"> | **Toastie** | Fire | 30 | 16 | 12 | 18 | 76 | uncommon | Mission Road 12.2% |
 | 64 | <img src="assets/monsters/beast-64.png" width="64" height="56" alt="Ripple"> | **Ripple** | Water | 39 | 11 | 18 | 7 | 75 | uncommon | Mission Road 9.8% |
 | 65 | <img src="assets/monsters/beast-65.png" width="64" height="56" alt="Tendril"> | **Tendril** | Grass | 34 | 14 | 16 | 10 | 74 | rare | Mission Road 7.3% |
-| 66 | <img src="assets/monsters/beast-66.png" width="64" height="56" alt="Knack"> | **Knack** | Normal | 29 | 15 | 12 | 21 | 77 | common | Ridge Trail 14.6% |
+| 66 | <img src="assets/monsters/beast-66.png" width="64" height="56" alt="Knack"> | **Knack** | Flying | 29 | 15 | 12 | 21 | 77 | common | Ridge Trail 14.6% |
 | 67 | <img src="assets/monsters/beast-67.png" width="64" height="56" alt="Emberly"> | **Emberly** | Fire | 32 | 16 | 11 | 19 | 78 | uncommon | Ridge Trail 12.2% |
 | 68 | <img src="assets/monsters/beast-68.png" width="64" height="56" alt="Shoal"> | **Shoal** | Water | 35 | 15 | 14 | 15 | 79 | uncommon | Ridge Trail 9.8% |
 | 69 | <img src="assets/monsters/beast-69.png" width="64" height="56" alt="Sprig"> | **Sprig** | Grass | 28 | 14 | 12 | 20 | 74 | rare | Ridge Trail 7.3% |
@@ -114,7 +114,7 @@ encounters on each route that are that species; rarity is for the route where it
 | 73 | <img src="assets/monsters/beast-73.png" width="64" height="56" alt="Gloam"> | **Gloam** | Poison | 31 | 15 | 16 | 13 | 75 | rare | Cypress Trail 6.5% |
 | 74 | <img src="assets/monsters/beast-74.png" width="64" height="56" alt="Patter"> | **Patter** | Normal | 30 | 13 | 10 | 24 | 77 | common | Old Spanish Trail 14.6% |
 | 75 | <img src="assets/monsters/beast-75.png" width="64" height="56" alt="Sear"> | **Sear** | Fire | 36 | 16 | 17 | 8 | 77 | uncommon | Old Spanish Trail 12.2% |
-| 76 | <img src="assets/monsters/beast-76.png" width="64" height="56" alt="Mottle"> | **Mottle** | Water | 40 | 15 | 16 | 9 | 80 | uncommon | Old Spanish Trail 9.8% |
+| 76 | <img src="assets/monsters/beast-76.png" width="64" height="56" alt="Mottle"> | **Mottle** | Flying | 40 | 15 | 16 | 9 | 80 | uncommon | Old Spanish Trail 9.8% |
 | 77 | <img src="assets/monsters/beast-77.png" width="64" height="56" alt="Tangle"> | **Tangle** | Grass | 42 | 12 | 20 | 5 | 79 | rare | Old Spanish Trail 7.3% |
 | 78 | <img src="assets/monsters/beast-78.png" width="64" height="56" alt="Merrit"> | **Merrit** | Normal | 35 | 17 | 12 | 18 | 82 | common | Alpine Pass 18.2% |
 | 79 | <img src="assets/monsters/beast-79.png" width="64" height="56" alt="Glimmer"> | **Glimmer** | Electric | 29 | 15 | 10 | 23 | 77 | uncommon | Alpine Pass 12.1% |
