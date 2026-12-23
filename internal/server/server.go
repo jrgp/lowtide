@@ -112,10 +112,13 @@ func (s *Server) Handler() http.Handler {
 	r.Get("/auth/discord/callback", s.discordCallback)
 	r.Post("/auth/logout", s.logout)
 	if s.static != nil {
-		// The sign-in page's fonts, the artwork credits and the player guide with its monster
-		// sprites are the only game files served before signing in.
+		// The sign-in page's fonts and icons, the artwork credits and the player guide with its
+		// monster sprites are the only game files served before signing in.
 		r.Get("/fonts/*", s.static.ServeHTTP)
 		r.Get("/assets/{sprite:beast-[0-9]+\\.png}", s.static.ServeHTTP)
+		for _, icon := range []string{"/favicon.ico", "/icon-192.png", "/apple-touch-icon.png"} {
+			r.Get(icon, s.static.ServeHTTP)
+		}
 		for page, file := range map[string]string{"/credits": "/credits.html", "/docs": "/docs.html"} {
 			r.Get(page, func(w http.ResponseWriter, r *http.Request) {
 				r = r.Clone(r.Context())

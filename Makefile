@@ -38,7 +38,8 @@ $(DIST)/fonts/%.ttf: internal/client/fonts/%.ttf
 # The player guide at /docs, from README.md and the monster catalog.
 $(DIST)/docs.html: README.md $(CONTENT) $(wildcard internal/game/*.go) $(wildcard tools/docgen/*.go) $(MONSTER_SPRITES) go.mod go.sum
 	mkdir -p $(DIST)
-	$(GO) run ./tools/docgen -page $@
+	# docgen runs here, so build it for this machine even when cross-compiling the server.
+	GOOS= GOARCH= $(GO) run ./tools/docgen -page $@
 
 $(DIST)/%: web/%
 	mkdir -p $(DIST)

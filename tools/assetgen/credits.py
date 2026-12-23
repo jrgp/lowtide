@@ -100,6 +100,7 @@ def page():
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lowtide · Artwork credits</title>
+<link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <style>
 body{{margin:0;background:#101d26;color:#f7ead2;font:15px/1.5 system-ui,sans-serif}}
 main{{max-width:760px;margin:auto;padding:24px 18px 48px}}

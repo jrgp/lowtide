@@ -15,6 +15,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 import credits
+import favicon
 import lpc
 from beasts import draw_beasts
 
@@ -229,6 +230,7 @@ lpc.water(save)
 lpc.towns(save)
 lpc.battle_scenes(save, terrain_atlas, prop_atlas)
 (ROOT.parent / "credits.html").write_text(credits.page())
+favicon.write(ROOT.parent)
 for sprite in sorted(MONSTERS.glob("beast-*.png")):
     shutil.copyfile(sprite, ROOT / sprite.name)
 details()

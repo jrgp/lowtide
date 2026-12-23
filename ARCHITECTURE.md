@@ -244,7 +244,8 @@ sequenceDiagram
   are removed hourly, and any connection using an expired session is closed. Starting a
   sign-in is rate-limited per client address (one every 3 seconds, burst of 10).
 - Without a session, `/` serves the sign-in page. Only `/credits`, the `/docs` player
-  guide with its monster sprites (`/assets/beast-N.png`) and the sign-in fonts are public. The WASM client, art, maps, `/auth/session` and `/play` return 401.
+  guide with its monster sprites (`/assets/beast-N.png`), the sign-in fonts and the site
+  icons (`/favicon.ico`, `/icon-192.png`, `/apple-touch-icon.png`) are public. The WASM client, art, maps, `/auth/session` and `/play` return 401.
 - **Guide → Account → Log out** posts to `/auth/logout` (Origin-checked). That revokes the
   session, saves and closes that browser's connection, and clears the cookie. The rider is
   never deleted.
@@ -703,6 +704,10 @@ into `internal/web/dist/assets`:
   (`beasts.py` and `beasts()` in `generate.py`), but the results are committed in
   `assets/monsters` so `MONSTERS.md` can show them on GitHub; the build copies them in.
   After changing a drawing, run `make monster-sprites`, then `make docs`.
+- **Site icons:** `favicon.py` draws the favicon as 16×16 pixel art in the interface
+  palette (the wordmark's gold L on a panel above low water) and scales it by whole
+  numbers into `favicon.ico` (16/32/48 px), `icon-192.png` and `apple-touch-icon.png`
+  beside `credits.html`.
 - **LPC art:** `lpc.py` cuts and composes the vendored Liberated Pixel Cup files in
   `art/upstream` into terrain, water, prop, town and battle-scene sheets. `people.py`
   composes Universal LPC character layers into rider, NPC and appearance sheets.
