@@ -122,12 +122,58 @@ Opening the game on a new device takes over from the old one.
 speed toggle. Pinch or use `+`/`-` to zoom the map.
 
 Lowtide isn't a hosted service: someone runs the server, and everyone else opens its
-address in a browser. See [ARCHITECTURE.md](ARCHITECTURE.md) to build and host your own.
+address in a browser. See [Self-hosting](#self-hosting) to run your own.
+
+## Self-hosting
+
+Lowtide is published as a container image, `ghcr.io/jrgp/lowtide`, for `linux/amd64` and
+`linux/arm64`. Everything the game saves lives in one SQLite database in a `data/`
+directory next to the Compose file.
+
+1. Make a directory and fetch the example Compose file and settings:
+
+   ```sh
+   mkdir lowtide && cd lowtide
+   curl -fsSL -o compose.yaml https://raw.githubusercontent.com/jrgp/lowtide/master/compose.example.yaml
+   curl -fsSL -o .env https://raw.githubusercontent.com/jrgp/lowtide/master/.env.example
+   ```
+
+2. Create a Discord application at <https://discord.com/developers/applications>. Under
+   **OAuth2**, copy the client ID and secret into `.env`.
+3. Set `PUBLIC_URL` in `.env` to the exact address players will open, such as
+   `http://192.168.1.20:8080`. In Discord, add the redirect
+   `PUBLIC_URL/auth/discord/callback`, for example `http://192.168.1.20:8080/auth/discord/callback`.
+4. Create the data directory. The server runs as user and group 65532, not root:
+
+   ```sh
+   mkdir data
+   sudo chown 65532:65532 data
+   sudo chmod 750 data
+   ```
+
+   With rootless Podman, run `podman unshare chown 65532:65532 data` instead. On SELinux
+   hosts such as Fedora or AlmaLinux, change the volume to `./data:/data:Z` in `compose.yaml`.
+5. Start it, then open `PUBLIC_URL`:
+
+   ```sh
+   docker compose up -d
+   ```
+
+To upgrade, back up `data/`, change the image tag in `compose.yaml` to the new release, and run:
+
+```sh
+docker compose pull
+docker compose up -d
+```
+
+The database upgrades itself on start. Plain HTTP is fine on a home network; anything
+public needs HTTPS through a reverse proxy. Backups, restores, Podman, permissions and
+proxies are covered in [ARCHITECTURE.md](ARCHITECTURE.md#containers).
 
 ## More
 
 - [MONSTERS.md](MONSTERS.md): every species with its sprite, stats, habitats and learnset.
-- [ARCHITECTURE.md](ARCHITECTURE.md): how Lowtide works, plus building, development and self-hosting.
+- [ARCHITECTURE.md](ARCHITECTURE.md): how Lowtide works, plus building, development and hosting details.
 - [Artwork credits](art/CREDITS.md): every artist and source for the overworld and character art.
   The running game shows the same credits at `/credits` and under **Guide → Account → Artwork credits**.
 

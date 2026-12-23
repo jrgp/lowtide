@@ -3,5 +3,7 @@
 /internal/web/dist/
 /.venv/
 /.env
+/data/
+/compose.yaml
 /backups/
 __pycache__/

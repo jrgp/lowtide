@@ -1,0 +1,18 @@
+# The build context is an allowlist: only what the image build needs. Everything else,
+# including .env files, databases, backups, data/, Git metadata and build output, stays out.
+*
+!Makefile
+!go.mod
+!go.sum
+!LICENSE
+!cmd/
+!internal/
+!web/
+!art/
+!assets/
+!tools/assetgen/
+internal/web/dist/
+**/__pycache__/
+**/*.db
+**/*.db-*
+**/.env

@@ -80,6 +80,9 @@ feels immediate, and reconciles against the server's acknowledgments.
 | `MONSTERS.md` | Generated monster catalog. Don't edit by hand. |
 | `assets/monsters` | Lowtide's original monster sprites, shipped by the game and shown in `MONSTERS.md` |
 | `docs/screenshots` | README screenshots |
+| `Containerfile`, `.dockerignore` | Production container image ([Containers](#containers)) |
+| `compose.example.yaml` | Example deployment of the published image |
+| `.github/workflows/container.yml` | Tests, builds and publishes the image to GHCR for version tags |
 
 ## Dependencies
 
@@ -807,6 +810,164 @@ With `TRUSTED_PROXY` set to the proxy's IP address, sign-in rate limits use the 
 address the proxy appended to `X-Forwarded-For`. Earlier entries can be forged and are
 ignored. Without it, every player behind the proxy shares one limit. The proxy should
 pass `Host`, `Origin`, `Upgrade` and `Connection` unchanged.
+
+## Containers
+
+The production image is `ghcr.io/jrgp/lowtide`, built from `Containerfile` for
+`linux/amd64` and `linux/arm64`. `compose.example.yaml` deploys it; the README's
+[Self-hosting](README.md#self-hosting) section is the short version of this one.
+
+### Image
+
+`Containerfile` has two stages and builds with Docker Buildx or Podman:
+
+- **Build** (`golang:1.26-trixie`, the Go version in `go.mod`) installs Python and Pillow from
+  `tools/assetgen/requirements.txt`, downloads modules into a cache mount and runs
+  `make build/lowtide`. That generates the assets, builds the WASM client and embeds all of
+  it in the server, exactly as a local build does. The server uses `modernc.org/sqlite`, a
+  pure-Go SQLite, so it builds with `CGO_ENABLED=0` into a static binary. The stage runs
+  on the build machine's architecture (`--platform=$BUILDPLATFORM`) and cross-compiles
+  with `GOARCH=$TARGETARCH`, so arm64 builds need no emulation.
+- **Runtime** (`gcr.io/distroless/static-debian13:nonroot`) holds only the server binary,
+  CA certificates for Discord, time zone data and the license notices in
+  `/usr/share/doc/lowtide` (Lowtide's MIT license, `art/CREDITS.md`, the artwork licenses
+  and the font licenses; the game also serves them at `/credits`). It has no shell, package
+  manager, Go toolchain or source. The image is about 49 MB.
+
+The image runs `lowtide -addr :8080 -db /data/lowtide.db` as user and group 65532
+(`nonroot`), exposes port 8080 and stops on `SIGTERM`. On `SIGTERM` the server stops
+accepting connections, saves every online rider's position and closes the database
+cleanly, normally in well under a second. Compose's `stop_grace_period: 30s` leaves room.
+Configuration comes only from the environment ([Environment variables](#environment-variables));
+the image reads no `.env` file. The entry point is the `lowtide` binary, so its other
+commands run the same way, for example `docker compose run --rm lowtide players -db /data/lowtide.db`.
+
+`.dockerignore` is an allowlist: only the Makefile, Go module files, `LICENSE`, `cmd/`,
+`internal/` (without `internal/web/dist`), `web/`, `art/`, `assets/` and `tools/assetgen/`
+reach the build. `.env` files, databases, `data/`, backups, Git metadata and build output
+never do. Podman reads `.dockerignore` too.
+
+### Data directory
+
+Everything Lowtide writes is in `/data`, bind-mounted from `./data` beside the Compose file:
+
+```text
+lowtide/
+├── compose.yaml
+├── .env              PUBLIC_URL and the Discord client ID and secret
+└── data/             owned by 65532:65532, mode 750
+    ├── lowtide.db
+    ├── lowtide.db-wal   while the server runs
+    └── lowtide.db-shm   while the server runs
+```
+
+The container's writable layer holds nothing of value, so containers can be removed,
+replaced or upgraded freely. Moving a deployment means stopping it and copying the
+directory. Run exactly one server per database: each server keeps online riders in
+memory, so a second replica on the same `data/` would overwrite the first's saves. Keep
+`data/` on a local disk, not a network file system.
+
+**Permissions.** The server runs as 65532:65532, never root, so `data/` must belong to it:
+
+- Docker, or rootful Podman: `sudo chown 65532:65532 data && sudo chmod 750 data`.
+  World-writable permissions aren't needed.
+- Rootless Podman maps container users to your subordinate UIDs (`/etc/subuid`), so
+  container user 65532 is a different host UID. Use `podman unshare chown 65532:65532 data`;
+  the files then appear owned by a high UID on the host, and `podman unshare` reads or
+  copies them. Alternatively, add `userns_mode: "keep-id:uid=65532,gid=65532"` to the
+  service, which maps your own user to 65532 so `data/` stays owned by you (Podman only;
+  Docker rejects it).
+- On SELinux-enforcing hosts (Fedora, RHEL, AlmaLinux, Rocky), mount `./data:/data:Z` so
+  the directory is relabeled for the container. Without it, the server can't open the
+  database.
+
+If the server exits with `unable to open database file (14)`, it can't write to `data/`:
+check the owner, the mode and, on SELinux hosts, the `:Z` label.
+
+### Backups and restores
+
+The database is in WAL mode, so a copy of `lowtide.db` alone while the server runs can be
+missing recent saves or be inconsistent. Use one of these.
+
+**Online backup** with SQLite's backup API, which is consistent while the server runs:
+
+```sh
+sudo sqlite3 data/lowtide.db ".backup 'lowtide-$(date +%Y%m%d-%H%M%S).db'"
+```
+
+With rootless Podman, use `podman unshare sqlite3 …` instead of `sudo`. The backup is a
+single self-contained file.
+
+**Offline copy:** `docker compose stop`, copy `data/` (all of `lowtide.db*`), then
+`docker compose start`. A clean stop leaves the database checkpointed.
+
+**Restore:**
+
+```sh
+docker compose stop
+sudo rm -f data/lowtide.db-wal data/lowtide.db-shm
+sudo cp lowtide-20270101-120000.db data/lowtide.db
+sudo chown 65532:65532 data/lowtide.db
+docker compose start
+```
+
+To look inside without risk, open a backup, or open the live file read-only:
+`sudo sqlite3 -readonly data/lowtide.db 'SELECT id, name FROM players'`. Commands that
+change saves, such as `link`, need the server stopped:
+`docker compose stop && docker compose run --rm lowtide link -player 7 -discord 123… -db /data/lowtide.db`.
+
+**Upgrades.** Pin a version tag in `compose.yaml`. To upgrade, back up, change the tag, and
+run `docker compose pull && docker compose up -d`. Migrations run on start. A database
+that a newer release has migrated can't be opened by an older one, which refuses it with
+`unsupported database schema version`, so keep the backup if you might roll back.
+
+### Releases
+
+`.github/workflows/container.yml` runs for version tags and by hand:
+
+1. **test**: `make test` on Ubuntu with the Go version from `go.mod` and Pillow.
+2. **image**: Buildx builds both platforms from `Containerfile` with the GitHub Actions
+   cache. For tag pushes it logs in to GHCR with the workflow's `GITHUB_TOKEN` and pushes;
+   manual runs build both platforms and push nothing. The workflow asks only for
+   `contents: read` and `packages: write`.
+
+Tags come from `docker/metadata-action`, and the image name is `ghcr.io/` plus the
+repository name in lowercase:
+
+| Git tag | Image tags |
+|---|---|
+| `v1.2.3` | `v1.2.3`, `v1.2`, `v1`, `latest` |
+| `v1.3.0-rc.1` (prerelease) | `v1.3.0-rc.1` only |
+| `v0.4.0` | `v0.4.0`, `v0.4`, `latest` (no `v0` alias) |
+
+Prereleases never move `latest` or the version aliases. Images carry OCI labels and
+annotations for the source repository, revision, version, creation time, description and
+licenses. Pushing a stable tag for an older line, such as `v1.0.9` after `v1.1.0`, moves
+`latest` back to it, so tag releases in order.
+
+To publish a release:
+
+```sh
+git tag -a v0.1.0 -m "Lowtide v0.1.0"
+git push origin v0.1.0
+```
+
+One-time GitHub settings the workflow can't make:
+
+- **Package visibility.** The first release creates the `lowtide` package, linked to this
+  repository through its `org.opencontainers.image.source` label. A package from a private
+  repository starts private, so anonymous `docker pull` fails. Make it public once under
+  **Your profile → Packages → lowtide → Package settings → Change visibility**. GitHub
+  doesn't let a public package become private again.
+- **The example files.** The README fetches `compose.example.yaml` and `.env.example` from
+  `raw.githubusercontent.com`, which works without signing in only for a public repository.
+  For a private repository, attach those two files to a GitHub release or share them
+  another way.
+- If a `lowtide` package already exists without a link to this repository, grant the
+  repository's Actions **Write** access under the package's **Manage Actions access**.
+
+After the first release, check from a signed-out machine:
+`docker pull ghcr.io/jrgp/lowtide:v0.1.0`.
 
 ## Security
 

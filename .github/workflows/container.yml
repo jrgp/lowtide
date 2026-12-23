@@ -1,0 +1,96 @@
+# Builds Lowtide's container image for linux/amd64 and linux/arm64 and publishes it to
+# GitHub Container Registry when a version tag such as v1.2.3 is pushed. Running the
+# workflow by hand builds both architectures without publishing anything.
+name: Container image
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+-*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: container-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Install asset generator dependencies
+        run: python -m pip install -r tools/assetgen/requirements.txt
+      - name: Build and test
+        run: make test
+
+  image:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Image name
+        # GHCR needs lowercase names; github.repository keeps the owner's capitalization.
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+
+      - id: meta
+        uses: docker/metadata-action@v6
+        env:
+          DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest,index
+        with:
+          images: ${{ env.IMAGE }}
+          # v1.2.3 is tagged v1.2.3, v1.2, v1 and latest. A prerelease such as v1.3.0-rc.1
+          # gets only its own tag, so it never moves the aliases or latest. v0 releases get
+          # no v0 alias. Manual runs build an untagged image that is never pushed.
+          flavor: |
+            latest=auto
+          tags: |
+            type=semver,pattern={{raw}}
+            type=semver,pattern=v{{major}}.{{minor}},enable=${{ !contains(github.ref_name, '-') }}
+            type=semver,pattern=v{{major}},enable=${{ !contains(github.ref_name, '-') && !startsWith(github.ref_name, 'v0.') }}
+            type=sha,enable=${{ github.event_name == 'workflow_dispatch' }}
+          labels: |
+            org.opencontainers.image.title=Lowtide
+            org.opencontainers.image.description=A multiplayer monster-collecting RPG played in the browser
+            org.opencontainers.image.licenses=MIT AND CC-BY-SA-4.0 AND CC-BY-SA-3.0 AND CC-BY-3.0 AND OGA-BY-3.0 AND CC0-1.0 AND OFL-1.1
+          annotations: |
+            org.opencontainers.image.title=Lowtide
+            org.opencontainers.image.description=A multiplayer monster-collecting RPG played in the browser
+            org.opencontainers.image.licenses=MIT AND CC-BY-SA-4.0 AND CC-BY-SA-3.0 AND CC-BY-3.0 AND OGA-BY-3.0 AND CC0-1.0 AND OFL-1.1
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GHCR
+        if: github.event_name == 'push'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # The build stage cross-compiles on the runner's own architecture (the server is
+      # pure Go with CGO disabled), so arm64 needs no QEMU.
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: Containerfile
+          platforms: linux/amd64,linux/arm64
+          push: ${{ github.event_name == 'push' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
