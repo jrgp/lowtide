@@ -3,6 +3,7 @@ package storage
 import (
 	"database/sql"
 	"fmt"
+	"os"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -191,4 +192,25 @@ func TestMigrateAnonymousRidersAndLink(t *testing.T) {
 	var version int
 	require.NoError(t, db.sql.QueryRow("PRAGMA user_version").Scan(&version))
 	assert.Equal(t, len(migrations), version)
+}
+
+func TestOpenExplainsAnUnwritableDirectory(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root can write to any directory")
+	}
+	dir := t.TempDir()
+	require.NoError(t, os.Chmod(dir, 0o500))
+	t.Cleanup(func() { os.Chmod(dir, 0o700) })
+	_, err := Open(filepath.Join(dir, "lowtide.db"))
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "can't write to "+dir)
+	assert.Contains(t, err.Error(), "-wal and -shm")
+
+	require.NoError(t, os.Chmod(dir, 0o700))
+	db, err := Open(filepath.Join(dir, "lowtide.db"))
+	require.NoError(t, err, "a missing database is created")
+	defer db.Close()
+	players, err := db.Players()
+	require.NoError(t, err)
+	assert.Empty(t, players)
 }

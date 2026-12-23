@@ -149,16 +149,16 @@ directory next to the Compose file.
 3. Set `PUBLIC_URL` in `.env` to the exact address players will open, such as
    `http://192.168.1.20:8080`. In Discord, add the redirect
    `PUBLIC_URL/auth/discord/callback`, for example `http://192.168.1.20:8080/auth/discord/callback`.
-4. Create the data directory. The server runs as user and group 65532, not root:
+4. Create the data directory with `mkdir data`. The server runs as user and group 65532,
+   not root, so the directory must be writable by that user:
 
-   ```sh
-   mkdir data
-   sudo chown 65532:65532 data
-   sudo chmod 750 data
-   ```
+   - **Podman** (rootless or not): change the volume in `compose.yaml` to
+     `./data:/data:Z,U`. `U` has Podman give the directory to the container's user, and `Z`
+     labels it for SELinux on hosts such as Fedora or AlmaLinux.
+   - **Docker:** run `sudo chown 65532:65532 data && sudo chmod 750 data`. Docker doesn't
+     support `U`. On SELinux hosts, also change the volume to `./data:/data:Z`.
 
-   With rootless Podman, run `podman unshare chown 65532:65532 data` instead. On SELinux
-   hosts such as Fedora or AlmaLinux, change the volume to `./data:/data:Z` in `compose.yaml`.
+   Lowtide creates a new, empty database on its first start.
 5. Start it, then open `PUBLIC_URL`:
 
    ```sh

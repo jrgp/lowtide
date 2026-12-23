@@ -4,6 +4,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/jmoiron/sqlx"
@@ -25,13 +27,29 @@ func Open(path string) (*DB, error) {
 	}
 	db.SetMaxOpenConns(1)
 	if err = setup(db); err != nil {
-		return nil, errors.Join(err, db.Close())
+		return nil, errors.Join(openError(path, err), db.Close())
 	}
 	stmts, err := prepare(db)
 	if err != nil {
 		return nil, errors.Join(err, db.Close())
 	}
 	return &DB{sql: db, stmts: stmts}, nil
+}
+
+// openError explains the most common reason a database won't open: SQLite creates the
+// database, and its -wal and -shm files, beside it, so it needs to write to the directory.
+// SQLite itself only reports "unable to open database file".
+func openError(path string, err error) error {
+	dir := filepath.Dir(path)
+	probe, perr := os.CreateTemp(dir, ".lowtide-write-check-*")
+	if perr == nil {
+		probe.Close()
+		os.Remove(probe.Name())
+		return fmt.Errorf("open database %s: %w", path, err)
+	}
+	return fmt.Errorf("open database %s: %w\nLowtide (user %d, group %d) can't write to %s: %v\n"+
+		"SQLite creates the database and its -wal and -shm files there, so the directory must be writable by this user. "+
+		"In a container, see \"Data directory\" in ARCHITECTURE.md", path, err, os.Getuid(), os.Getgid(), dir, perr)
 }
 
 type migration func(*sqlx.Tx) error

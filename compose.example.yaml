@@ -3,14 +3,14 @@
 #   lowtide/
 #   ├── compose.yaml    this file
 #   ├── .env            from .env.example
-#   └── data/           the SQLite database; create it owned by 65532:65532
+#   └── data/           the SQLite database, created on first start
 #
 # See "Self-hosting" in README.md and "Containers" in ARCHITECTURE.md.
 services:
   lowtide:
     # Pin a release. To upgrade, change the tag, then run
     # `docker compose pull && docker compose up -d`.
-    image: ghcr.io/jrgp/lowtide:v0.1.0
+    image: ghcr.io/jrgp/lowtide:v0.0.4
     restart: unless-stopped
     ports:
       # Players open PUBLIC_URL, so it must match this port unless a reverse proxy is in front.
@@ -18,8 +18,9 @@ services:
     env_file:
       - .env
     volumes:
-      # The database and its WAL files. On SELinux hosts such as Fedora or AlmaLinux, use
-      # ./data:/data:Z so the container may use the directory.
+      # The database and its WAL files, written as user 65532. With Docker, first run
+      # `sudo chown 65532:65532 data`; on SELinux hosts such as Fedora or AlmaLinux, add :Z.
+      # With Podman, use ./data:/data:Z,U instead: U gives the directory to the container's user.
       - ./data:/data
     # Lowtide saves every rider and closes the database on SIGTERM; give it time.
     stop_grace_period: 30s

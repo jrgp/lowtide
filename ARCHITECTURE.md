@@ -878,9 +878,9 @@ Configuration comes only from the environment ([Environment variables](#environm
 the image reads no `.env` file. The entry point is the `lowtide` binary, so its other
 commands run the same way, for example `docker compose run --rm lowtide players -db /data/lowtide.db`.
 
-`.dockerignore` is an allowlist: only the Makefile, Go module files, `LICENSE`, `cmd/`,
-`internal/` (without `internal/web/dist`), `web/`, `art/`, `assets/` and `tools/assetgen/`
-reach the build. `.env` files, databases, `data/`, backups, Git metadata and build output
+`.dockerignore` is an allowlist: only the Makefile, Go module files, `LICENSE`, `README.md`,
+`cmd/`, `internal/` (without `internal/web/dist`), `web/`, `art/`, `assets/`,
+`tools/assetgen/` and `tools/docgen/` reach the build. `.env` files, databases, `data/`, backups, Git metadata and build output
 never do. Podman reads `.dockerignore` too.
 
 ### Data directory
@@ -891,7 +891,7 @@ Everything Lowtide writes is in `/data`, bind-mounted from `./data` beside the C
 lowtide/
 ├── compose.yaml
 ├── .env              PUBLIC_URL and the Discord client ID and secret
-└── data/             owned by 65532:65532, mode 750
+└── data/             writable by the container's user 65532:65532
     ├── lowtide.db
     ├── lowtide.db-wal   while the server runs
     └── lowtide.db-shm   while the server runs
@@ -903,22 +903,22 @@ directory. Run exactly one server per database: each server keeps online riders 
 memory, so a second replica on the same `data/` would overwrite the first's saves. Keep
 `data/` on a local disk, not a network file system.
 
-**Permissions.** The server runs as 65532:65532, never root, so `data/` must belong to it:
+**Permissions.** The server runs as 65532:65532, never root, so `data/` must be writable
+by that user. SQLite creates `lowtide.db` on the first start, and its `-wal` and `-shm`
+files beside it, so the directory needs write access, not just the database file.
 
-- Docker, or rootful Podman: `sudo chown 65532:65532 data && sudo chmod 750 data`.
-  World-writable permissions aren't needed.
-- Rootless Podman maps container users to your subordinate UIDs (`/etc/subuid`), so
-  container user 65532 is a different host UID. Use `podman unshare chown 65532:65532 data`;
-  the files then appear owned by a high UID on the host, and `podman unshare` reads or
-  copies them. Alternatively, add `userns_mode: "keep-id:uid=65532,gid=65532"` to the
-  service, which maps your own user to 65532 so `data/` stays owned by you (Podman only;
-  Docker rejects it).
-- On SELinux-enforcing hosts (Fedora, RHEL, AlmaLinux, Rocky), mount `./data:/data:Z` so
-  the directory is relabeled for the container. Without it, the server can't open the
-  database.
+- **Podman**, rootless or rootful: mount `./data:/data:Z,U`. On every start, `U` changes
+  the owner of `data/` and its files to the container's user. That's 65532 inside the
+  container. With rootless Podman it is one of your subordinate UIDs (`/etc/subuid`) on the
+  host, so use `podman unshare` to read or copy the files as yourself.
+- **Docker:** `sudo chown 65532:65532 data && sudo chmod 750 data`. Docker has no `U`
+  option. World-writable permissions aren't needed.
+- On SELinux-enforcing hosts (Fedora, RHEL, AlmaLinux, Rocky), the `Z` option relabels the
+  directory for the container. Without it, the server can't open the database.
 
-If the server exits with `unable to open database file (14)`, it can't write to `data/`:
-check the owner, the mode and, on SELinux hosts, the `:Z` label.
+If the directory isn't writable, the server exits with SQLite's `unable to open database
+file (14)`, followed by which user can't write to which directory. Check the owner, the
+mode and, on SELinux hosts, the `Z` label.
 
 ### Backups and restores
 
@@ -946,6 +946,9 @@ sudo cp lowtide-20270101-120000.db data/lowtide.db
 sudo chown 65532:65532 data/lowtide.db
 docker compose start
 ```
+
+With Podman and `U`, use `podman unshare` instead of `sudo` and skip the `chown`. Podman
+sets the owner again when the container starts.
 
 To look inside without risk, open a backup, or open the live file read-only:
 `sudo sqlite3 -readonly data/lowtide.db 'SELECT id, name FROM players'`. Commands that
