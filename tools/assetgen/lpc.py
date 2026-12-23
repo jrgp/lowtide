@@ -296,6 +296,7 @@ def quarters(src, x0, y0, mask):
 
 # ground.png: 32px pieces painted under props; indices match internal/scenery.
 G_ASPHALT, G_LANE, G_WALK, G_MAT, G_FLOOR, G_WALL, G_TRIM, G_RUG = 0, 1, 2, 18, 66, 69, 72, 86
+G_ARROW = 87  # road arrows pointing off the map, by game side: south, west, east, north
 MATS = [(3, 7), (3, 12), (3, 2)]  # 3x3 carpets in floors.png for the water, grass and fire gyms
 GYM_FLOORS = [(6, 35), (6, 37), (0, 37)]
 GYM_WALLS = [(29, 21), (25, 21), (17, 21)]
@@ -311,7 +312,15 @@ def ground(save):
         atlas.alpha_composite(im, (i % 16 * T, i // 16 * T))
 
     put(G_ASPHALT, sheet("lpc-modern-streets/base_road_tile.png"))
-    put(G_LANE, crop(sheet("lpc-modern-streets/traffic_markings.png"), 64, 96, T, T))
+    markings = sheet("lpc-modern-streets/traffic_markings.png")
+    put(G_LANE, crop(markings, 64, 96, T, T))
+    down = crop(markings, 262, 32, 20, 10)
+    down.putalpha(down.getchannel("A").point(lambda a: a * 3 // 4))
+    for side, turn in enumerate((None, Image.Transpose.ROTATE_270, Image.Transpose.ROTATE_90, Image.Transpose.ROTATE_180)):
+        arrow = down.transpose(turn) if turn else down
+        tile = Image.new("RGBA", (T, T))
+        tile.alpha_composite(arrow, ((T - arrow.width) // 2, (T - arrow.height) // 2))
+        put(G_ARROW + side, tile)
     for mask in range(16):
         put(G_WALK + mask, quarters(streets, 16, 16, mask))
         for k, (cx, cy) in enumerate(MATS):

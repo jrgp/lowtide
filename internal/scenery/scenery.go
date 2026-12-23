@@ -87,6 +87,7 @@ const (
 // Pieces in ground.png and decals.png.
 const (
 	gAsphalt, gLane, gWalk, gMat, gFloor, gWall, gTrim, gRug = 0, 1, 2, 18, 66, 69, 72, 86
+	gArrow                                                   = 87 // by game side: south, west, east, north
 	mounds, lilies, shells, pebbles                          = 9, 11, 14, 16
 )
 
@@ -214,6 +215,13 @@ func Build(id int, m game.Map) Scene {
 				v = th.brush
 			case game.Sand:
 				v = th.sand
+			case game.SignTile:
+				// A signpost stands on the beach when there is sand beside it.
+				for dir := range game.DX {
+					if m.Tile(x+game.DX[dir], y+game.DY[dir]) == game.Sand {
+						v = th.sand
+					}
+				}
 			case game.Surf:
 				v = th.water
 			case game.Stone:
@@ -306,19 +314,27 @@ func (s *Scene) paint(id, w, h int, at func(x, y int) int) {
 	}
 }
 
-// overlay paints streets and sidewalks over the terrain in towns.
+// overlay paints streets and sidewalks over the terrain in towns. Where a side street meets
+// the main street, its asphalt runs straight through the sidewalk, which stops at a curb on
+// either side, and the center line breaks for the crossing. Exits off the map edge get an
+// arrow painted on the last road tile.
 func (s *Scene) overlay(id int, m game.Map, urban bool) {
 	if !urban {
 		return
 	}
-	walk := func(x, y int) bool { t := m.Tile(x, y); return t == game.Walk || t == game.SignTile }
+	// A sign set into the sidewalk is paved around; one on the lawn stands on grass.
+	walk := func(x, y int) bool {
+		t := m.Tile(x, y)
+		return t == game.Walk || t == game.SignTile && (m.Tile(x-1, y) == game.Walk || m.Tile(x+1, y) == game.Walk)
+	}
+	road := func(x, y int) bool { t := m.Tile(x, y); return t == game.Road || t == game.RoadLower }
 	for y := range m.H {
 		for x := range m.W {
 			px, py := x*Tile, y*Tile
 			switch t := m.Tile(x, y); {
-			case t == game.Road || t == game.RoadLower:
+			case road(x, y):
 				s.Ground = append(s.Ground, piece(GroundSheet, gAsphalt, px, py))
-				if t == game.RoadLower && m.Tile(x, y-1) == game.Road && x%2 == 0 {
+				if t == game.RoadLower && m.Tile(x, y-1) == game.Road && x%2 == 0 && !crossing(m, x, y) && !crossing(m, x+1, y) {
 					s.Ground = append(s.Ground, piece(GroundSheet, gLane, px, py-Tile/2), piece(GroundSheet, gLane, px+Tile, py-Tile/2))
 				}
 			case walk(x, y):
@@ -328,10 +344,50 @@ func (s *Scene) overlay(id int, m game.Map, urban bool) {
 						mask |= 1 << bit
 					}
 				}
+				// The curb's rounded edge shows the street beneath, not the lawn.
+				if road(x, y-1) || road(x+1, y) || road(x, y+1) || road(x-1, y) {
+					s.Ground = append(s.Ground, piece(GroundSheet, gAsphalt, px, py))
+				}
 				s.Ground = append(s.Ground, piece(GroundSheet, gWalk+mask, px, py))
+			case t == game.Door || doorway(m, x, y):
+				s.Ground = append(s.Ground, piece(GroundSheet, gWalk+5, px, py))
 			}
 		}
 	}
+	for _, e := range m.Exits {
+		if side := edgeSide(m, e.X, e.Y); side >= 0 && road(e.X, e.Y) && road(e.X-game.DX[side], e.Y-game.DY[side]) {
+			s.Ground = append(s.Ground, piece(GroundSheet, gArrow+side, (e.X-game.DX[side])*Tile, (e.Y-game.DY[side])*Tile))
+		}
+	}
+}
+
+// doorway reports whether (x, y) is the rock between an outdoor door tile and the wall above
+// it, which is paved so the path visibly leads to the building's drawn door. Stepping onto
+// the door tile below already goes inside, so the paving can never be walked on.
+func doorway(m game.Map, x, y int) bool {
+	return m.Tile(x, y) == game.Stone && m.Tile(x, y+1) == game.Door && m.Tile(x, y-1) == game.Wall
+}
+
+// crossing reports whether (x, y), on the lower lane of a two-lane street, lies where a side
+// street meets it from the north or south.
+func crossing(m game.Map, x, y int) bool {
+	road := func(x, y int) bool { t := m.Tile(x, y); return t == game.Road || t == game.RoadLower }
+	return m.Tile(x, y) == game.RoadLower && m.Tile(x, y-1) == game.Road && (road(x, y-2) || road(x, y+1))
+}
+
+// edgeSide returns the side of the map whose border holds (x, y), or -1 inside the map.
+func edgeSide(m game.Map, x, y int) int {
+	switch {
+	case y == 0:
+		return game.North
+	case y == m.H-1:
+		return game.South
+	case x == 0:
+		return game.West
+	case x == m.W-1:
+		return game.East
+	}
+	return -1
 }
 
 func (s *Scene) decorate(id int, m game.Map, th theme, urban bool, at func(x, y int) int) {
@@ -365,6 +421,9 @@ func (s *Scene) decorate(id int, m game.Map, th theme, urban bool, at func(x, y 
 			case game.SignTile:
 				s.Objects = append(s.Objects, prop(Signpost, px+Tile/2, foot, depth))
 			case game.Stone:
+				if doorway(m, x, y) {
+					continue
+				}
 				s.Objects = append(s.Objects, prop(pick(th.rocks, id, x, y, 4), px+Tile/2, foot, depth))
 			case game.Edge:
 				if terrain := at(x, y); terrain == Water || terrain == WaterGreen {

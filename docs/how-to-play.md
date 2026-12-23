@@ -44,6 +44,19 @@ away. Phones and tablets start with the D-pad shown. Your browser remembers your
 
 [![A desktop window with the D-pad hidden, a wider map and the compact toolbar](screenshots/guide-controls.png)](screenshots/guide-controls.png)
 
+## Find your way
+
+Walk in any of four directions: up, down, left or right. Every road or path that runs
+off the edge of the map, whether **north, south, east or west**, continues into the next
+town or route. Keep walking off the edge to cross over. In towns, side streets run
+straight through the sidewalks where they cross the main street, and a painted arrow
+marks the end of each road out of town. Signposts at junctions name the towns and
+routes each road leads to: face one and use **Talk**. To see how places connect, open
+the [Pocket Atlas](#read-the-maps): the regional map shows the whole coast, and
+**Local** shows the exits from where you stand.
+
+[![A Palmetto junction where the side street crosses the sidewalk, with a signpost and the road heading south out of town](screenshots/guide-intersection.png)](screenshots/guide-intersection.png)
+
 ## Stock up at the Supply Shop
 
 Face a town shopkeeper and use **Talk**. The shop shows your cash, how many of

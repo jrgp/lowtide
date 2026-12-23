@@ -37,6 +37,7 @@ func TestIndicesMatchAssetPipeline(t *testing.T) {
 	assert.Equal(t, "Water", terrains[Water][1])
 	assert.Equal(t, "Grass_Dead", terrains[GrassDead][1])
 	assert.Contains(t, src, "G_ASPHALT, G_LANE, G_WALK, G_MAT, G_FLOOR, G_WALL, G_TRIM, G_RUG = 0, 1, 2, 18, 66, 69, 72, 86")
+	assert.Contains(t, src, fmt.Sprintf("G_ARROW = %d", gArrow))
 }
 
 func TestScenesAreStableAndOnlyDecorate(t *testing.T) {
@@ -92,5 +93,132 @@ func TestBuildingsCoverTheirFootprints(t *testing.T) {
 			}
 		}
 		assert.Equal(t, 3, n, "town %d", id)
+	}
+}
+
+func groundIndex(sp Sprite) int {
+	return sp.Src.Min.Y/Tile*16 + sp.Src.Min.X/Tile
+}
+
+func isRoad(t int) bool { return t == game.Road || t == game.RoadLower }
+
+func TestSideStreetsRunThroughSidewalksAtIntersections(t *testing.T) {
+	crossings := 0
+	for id, m := range game.World {
+		if m.Region == nil {
+			continue
+		}
+		for y := range m.H {
+			for x := range m.W {
+				// A sidewalk strip across a street would draw a curb straight through it.
+				if m.Tile(x, y) == game.Walk {
+					assert.False(t, isRoad(m.Tile(x, y-1)) && isRoad(m.Tile(x, y+1)), "%s: sidewalk cuts the street at %d,%d", m.Name, x, y)
+					assert.False(t, isRoad(m.Tile(x-1, y)) && isRoad(m.Tile(x+1, y)), "%s: sidewalk cuts the street at %d,%d", m.Name, x, y)
+				}
+			}
+		}
+		if !town(m) {
+			continue
+		}
+		s := Build(id, m)
+		for _, sp := range s.Ground {
+			if sp.Sheet != GroundSheet {
+				continue
+			}
+			x, y, i := sp.X/Tile, sp.Y/Tile, groundIndex(sp)
+			if i >= gWalk && i < gWalk+16 {
+				assert.False(t, isRoad(m.Tile(x, y)), "%s: sidewalk drawn over the street at %d,%d", m.Name, x, y)
+			}
+			if i == gLane {
+				// Lane dashes straddle the two lanes, half a tile above the lower lane.
+				lower := (sp.Y + Tile/2) / Tile
+				assert.False(t, crossing(m, x, lower), "%s: center line runs through the crossing at %d,%d", m.Name, x, lower)
+			}
+		}
+		for y := range m.H {
+			for x := range m.W {
+				if !crossing(m, x, y) {
+					continue
+				}
+				crossings++
+				sign := false
+				for dy := -4; dy <= 4; dy++ {
+					for dx := -4; dx <= 4; dx++ {
+						sign = sign || m.Tile(x+dx, y+dy) == game.SignTile
+					}
+				}
+				assert.True(t, sign, "%s: the side street at %d,%d needs a signpost naming where it leads", m.Name, x, y)
+			}
+		}
+	}
+	assert.GreaterOrEqual(t, crossings, 24, "towns' side streets meet the main street")
+}
+
+// Every way off an outdoor map is a visible path joined to the rest of the map's paths, and
+// anything painted as pavement can be walked on.
+func TestEdgeExitsFollowVisiblePaths(t *testing.T) {
+	for id, m := range game.World {
+		if m.Region == nil {
+			continue
+		}
+		path := func(x, y int) bool {
+			switch m.Tile(x, y) {
+			case game.Road, game.RoadLower, game.Walk, game.Door:
+				return true
+			}
+			return false
+		}
+		var exits []game.Pos
+		for _, e := range m.Exits {
+			if edgeSide(m, e.X, e.Y) >= 0 {
+				exits = append(exits, game.Pos{Map: id, X: e.X, Y: e.Y})
+			}
+		}
+		require.NotEmpty(t, exits, m.Name)
+		seen := map[game.Pos]bool{exits[0]: true}
+		for queue := []game.Pos{exits[0]}; len(queue) > 0; queue = queue[1:] {
+			for dir := range game.DX {
+				n := game.Pos{Map: id, X: queue[0].X + game.DX[dir], Y: queue[0].Y + game.DY[dir]}
+				if path(n.X, n.Y) && !seen[n] {
+					seen[n] = true
+					queue = append(queue, n)
+				}
+			}
+		}
+		for _, e := range exits {
+			assert.True(t, path(e.X, e.Y), "%s: exit at %d,%d is not on a road", m.Name, e.X, e.Y)
+			assert.True(t, seen[e], "%s: exit at %d,%d is cut off from the other roads", m.Name, e.X, e.Y)
+		}
+		for _, n := range m.NPCs {
+			if n.Role == "heal" {
+				assert.True(t, seen[game.Pos{Map: id, X: n.X, Y: n.Y + 1}], "%s: the road out does not pass the nurse", m.Name)
+			}
+		}
+
+		s := Build(id, m)
+		arrows := map[game.Pos]int{}
+		for _, sp := range s.Ground {
+			if sp.Sheet != GroundSheet || sp.Src.Dx() != Tile || sp.X%Tile != 0 || sp.Y%Tile != 0 {
+				continue
+			}
+			x, y, i := sp.X/Tile, sp.Y/Tile, groundIndex(sp)
+			if i == gAsphalt || i >= gWalk && i < gWalk+16 || i >= gArrow && i < gArrow+4 {
+				bare := m
+				bare.NPCs = nil
+				assert.True(t, bare.Passable(x, y) || m.Tile(x, y) == game.SignTile || doorway(m, x, y), "%s: pavement drawn on a blocked tile at %d,%d", m.Name, x, y)
+			}
+			if i >= gArrow && i < gArrow+4 {
+				arrows[game.Pos{Map: id, X: x, Y: y}] = i - gArrow
+			}
+		}
+		if !town(m) {
+			continue
+		}
+		for _, e := range exits {
+			side := edgeSide(m, e.X, e.Y)
+			in := game.Pos{Map: id, X: e.X - game.DX[side], Y: e.Y - game.DY[side]}
+			dir, ok := arrows[in]
+			assert.True(t, ok && dir == side, "%s: exit at %d,%d needs an arrow pointing off the map", m.Name, e.X, e.Y)
+		}
 	}
 }

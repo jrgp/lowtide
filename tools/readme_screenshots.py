@@ -121,6 +121,12 @@ def guide(browser, url, db, out):
             # Optimize without resampling or losing any of the original canvas pixels.
             img.convert("RGB").save(out / f"guide-{name}.png", optimize=True)
 
+    g = rider(browser, url, db, save("Marisol", 32, (4, 15, 14, 3)))  # Palmetto's south side street
+    g.can_talk()
+    g.page.wait_for_timeout(500)
+    keep(g, out, "guide-intersection")
+    g.page.context.close()
+
     g = rider(browser, url, db, save("Marisol", 32, (0, 10, 11, 2)))
     g.can_talk()
     g.tap(141, g.h - 54)  # Party
@@ -130,7 +136,7 @@ def guide(browser, url, db, out):
     g.color(20, 92, smoke.GOLD, "selected lead in landscape")
     keep(g, out, "guide-party")
     g.page.context.close()
-    print(f"Wrote {len(GUIDE_SHOTS) + 1} guide screenshots to {out}")
+    print(f"Wrote {len(GUIDE_SHOTS) + 2} guide screenshots to {out}")
 
 
 def main():
