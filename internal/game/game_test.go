@@ -309,7 +309,7 @@ func TestXPIsSharedBetweenMonstersThatDamagedTheFoe(t *testing.T) {
 func TestDuelBeatsUseEachRidersPerspective(t *testing.T) {
 	a := []Monster{createMonster(1, 0, 8)}
 	b := []Monster{createMonster(1, 2, 5)}
-	d := NewDuel(a, b)
+	d := NewDuel(a, b, .5)
 	d.Parties[1][0].HP = 1
 	winner, updated, err := d.Choose(0, ActAttack, 0)
 	require.NoError(t, err)
@@ -339,7 +339,7 @@ func TestDuelRequiresReplacementBeforeNextTurn(t *testing.T) {
 	lead.HP = 1
 	// Force a guaranteed hit on a slower foe.
 	a.Learned[0] = 1
-	d := NewDuel([]Monster{a}, []Monster{lead, backup})
+	d := NewDuel([]Monster{a}, []Monster{lead, backup}, .5)
 	_, updated, err := d.Choose(0, ActAttack, 0)
 	require.NoError(t, err)
 	require.False(t, updated)

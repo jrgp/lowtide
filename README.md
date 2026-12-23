@@ -86,10 +86,11 @@ The top bar shows how many riders are online, and **Guide → Online** lists whe
 Tap a nearby rider, or press **Talk** next to them, to view their trainer profile (badges,
 collection progress and duel record) or challenge them to a **friendly duel**. They have
 to accept. Each turn, you both choose a move or a switch without seeing the other's
-choice, with 30 seconds per turn. Duels use your real teams as they are. Nothing is
-healed, used up or won: after the duel your monsters are exactly as before. Only the wins
-and losses on your profile change. If someone drops out, the duel waits briefly for them
-to reconnect.
+choice, with 30 seconds per turn. Duels use your real teams as they are. Every monster
+you knock out earns your team half the XP it would be worth in the wild, whether you win
+or lose, so an evening of duels with friends trains your team too. Levels and new moves
+stick; everything else is put back as it was, so nobody loses HP, PP or items. If someone
+drops out, the duel waits briefly for them to reconnect.
 
 ## Saving and devices
 

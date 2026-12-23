@@ -514,7 +514,7 @@ func (c *client) menu(dst *ebiten.Image, p *game.Player, working bool) {
 	r := c.layout.menu
 	panel(dst, r)
 	i := r.Inset(7)
-	title := map[string]string{"party": "Party", "storage": "Storage", "bag": "Bag", "shop": "Supply Shop", "guide": "Guide", "account": "Account", "catalog": "Collection", "lessons": "Learn moves", "online": "Online riders", "rider": "Nearby rider", "profile": "Trainer profile"}[c.panel]
+	title := map[string]string{"party": "Party", "storage": "Storage", "bag": "Bag", "shop": "Supply Shop", "guide": "Guide", "account": "Account", "catalog": "Collection", "lessons": "Learn moves", "online": "Online riders", "rider": "Nearby rider", "profile": "Trainer profile", "duel-result": "Duel results"}[c.panel]
 	titleFont.center(dst, box(i.Min.X, i.Min.Y, titleFont.width(title), 23), title, gold)
 	c.button(dst, box(i.Max.X-49, i.Min.Y, 49, 23), "Back", named("back"), true, false)
 	y := i.Min.Y + 29
@@ -549,6 +549,8 @@ func (c *client) menu(dst *ebiten.Image, p *game.Player, working bool) {
 		c.onlineMenu(dst, i, y, working)
 	case "rider", "profile":
 		c.riderMenu(dst, i, y, working)
+	case "duel-result":
+		c.duelResultMenu(dst, p, i, y, working)
 	}
 }
 

@@ -17,6 +17,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -43,21 +44,36 @@ type Config struct {
 	// TrustedProxy is the address of a reverse proxy whose X-Forwarded-For header
 	// identifies clients for rate limiting. Empty means clients connect directly.
 	TrustedProxy string
+	// PvPXPMultiplier scales the XP for defeating a monster in a casual duel relative to
+	// a wild or trainer battle. Zero disables duel XP.
+	PvPXPMultiplier float64
 	// Endpoint and UserURL default to Discord's; tests point them at a fake Discord.
 	Endpoint oauth2.Endpoint
 	UserURL  string
 }
 
-// ConfigFromEnv reads PUBLIC_URL, DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET.
+// DefaultPvPXPMultiplier gives half the XP of an equivalent wild or trainer battle.
+const DefaultPvPXPMultiplier = 0.5
+
+// ConfigFromEnv reads PUBLIC_URL, DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET, and
+// optionally TRUSTED_PROXY and PVP_XP_MULTIPLIER.
 // DISCORD_URL optionally replaces https://discord.com for end-to-end tests with a fake Discord.
 func ConfigFromEnv(getenv func(string) string) (Config, error) {
 	c := Config{
-		PublicURL:    strings.TrimSuffix(strings.TrimSpace(getenv("PUBLIC_URL")), "/"),
-		ClientID:     strings.TrimSpace(getenv("DISCORD_CLIENT_ID")),
-		ClientSecret: strings.TrimSpace(getenv("DISCORD_CLIENT_SECRET")),
-		TrustedProxy: strings.TrimSpace(getenv("TRUSTED_PROXY")),
+		PublicURL:       strings.TrimSuffix(strings.TrimSpace(getenv("PUBLIC_URL")), "/"),
+		ClientID:        strings.TrimSpace(getenv("DISCORD_CLIENT_ID")),
+		ClientSecret:    strings.TrimSpace(getenv("DISCORD_CLIENT_SECRET")),
+		TrustedProxy:    strings.TrimSpace(getenv("TRUSTED_PROXY")),
+		PvPXPMultiplier: DefaultPvPXPMultiplier,
 	}
 	var problems []error
+	if raw := strings.TrimSpace(getenv("PVP_XP_MULTIPLIER")); raw != "" {
+		n, err := strconv.ParseFloat(raw, 64)
+		if err != nil || !(n >= 0 && n <= 1) {
+			problems = append(problems, fmt.Errorf("PVP_XP_MULTIPLIER %q must be a number from 0 (no duel XP) to 1 (same as other battles)", raw))
+		}
+		c.PvPXPMultiplier = n
+	}
 	if c.TrustedProxy != "" && net.ParseIP(c.TrustedProxy) == nil {
 		problems = append(problems, fmt.Errorf("TRUSTED_PROXY %q must be the reverse proxy's IP address", c.TrustedProxy))
 	}

@@ -134,7 +134,7 @@ func startWorld(t *testing.T, path string, discord *fakeDiscord) *world {
 	discord.redirect = w.url + "/auth/discord/callback"
 	w.s = New(db, gameFiles, Config{PublicURL: w.url, ClientID: testClientID, ClientSecret: testSecret,
 		Endpoint: oauth2.Endpoint{AuthURL: discord.URL + "/oauth2/authorize", TokenURL: discord.URL + "/api/oauth2/token"},
-		UserURL:  discord.URL + "/api/users/@me"})
+		UserURL:  discord.URL + "/api/users/@me", PvPXPMultiplier: DefaultPvPXPMultiplier})
 	w.s.authRate = rate.Inf
 	ts.Config.Handler = w.s.Handler()
 	ts.Start()
@@ -464,6 +464,20 @@ func TestConfigFromEnv(t *testing.T) {
 	assert.Equal(t, "1234567890", c.ClientID)
 	assert.Equal(t, c.RedirectURL(), newOAuth(c).RedirectURL)
 	assert.Equal(t, "https://discord.com/oauth2/authorize", newOAuth(c).Endpoint.AuthURL)
+	assert.Equal(t, DefaultPvPXPMultiplier, c.PvPXPMultiplier)
+
+	valid := map[string]string{"PUBLIC_URL": "https://a.example", "DISCORD_CLIENT_ID": "1", "DISCORD_CLIENT_SECRET": "s"}
+	for raw, want := range map[string]float64{"0": 0, " 0.25 ": .25, "1": 1} {
+		valid["PVP_XP_MULTIPLIER"] = raw
+		c, err := ConfigFromEnv(env(valid))
+		require.NoError(t, err)
+		assert.Equal(t, want, c.PvPXPMultiplier)
+	}
+	for _, raw := range []string{"-0.1", "1.5", "half", "NaN", "Inf"} {
+		valid["PVP_XP_MULTIPLIER"] = raw
+		_, err := ConfigFromEnv(env(valid))
+		assert.ErrorContains(t, err, "PVP_XP_MULTIPLIER", raw)
+	}
 }
 
 func TestDisplayName(t *testing.T) {

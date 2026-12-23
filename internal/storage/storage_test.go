@@ -105,7 +105,7 @@ func TestDuelResultIsAtomicAndIdempotent(t *testing.T) {
 	require.NoError(t, db.SaveDuel("match", a, b), "the failed transaction must leave no ledger row")
 	a.Duels.Wins++
 	b.Duels.Losses++
-	require.NoError(t, db.SaveDuel("match", a, b))
+	require.ErrorIs(t, db.SaveDuel("match", a, b), ErrDuelRecorded, "a retried result is never applied twice")
 	reloaded, err = db.Load(a.ID)
 	require.NoError(t, err)
 	assert.Equal(t, game.DuelStats{Wins: 1, Completed: 1}, reloaded.Duels)

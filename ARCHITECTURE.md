@@ -140,6 +140,7 @@ Real environment variables win over the file. Copy `.env.example` to `.env`, whi
 | `DISCORD_CLIENT_ID` | yes | OAuth2 client ID from the Discord developer portal |
 | `DISCORD_CLIENT_SECRET` | yes | OAuth2 client secret |
 | `TRUSTED_PROXY` | no | IP address of a reverse proxy whose `X-Forwarded-For` should be trusted |
+| `PVP_XP_MULTIPLIER` | no | Duel XP as a fraction of the same knockout in a wild or trainer battle, from `0` (off) to `1`. Default `0.5`. |
 | `DISCORD_URL` | tests only | Replaces `https://discord.com` so tests can use a fake Discord |
 
 The server refuses to start, explaining what is missing, if any required value is absent or
@@ -291,8 +292,10 @@ When saves happen:
   the player sees an error.
 - Movement only marks the player dirty. Dirty players are saved every 5 seconds, on
   disconnect and on graceful shutdown. First visits to a location are saved when entering it.
-- A finished duel updates both players' stats in one transaction that also inserts the
-  match key into `duel_results`. A retried save of the same match is a no-op.
+- A finished duel saves both players, including the XP their monsters earned, in one
+  transaction that also inserts the match key into `duel_results`. If a retry finds the
+  key already there, `SaveDuel` returns `ErrDuelRecorded` and the server reloads both
+  players instead of applying the result twice.
 
 Back up the database with SQLite's backup tooling, or copy it after stopping the server
 cleanly.
@@ -422,7 +425,7 @@ stateDiagram-v2
     Paused --> Turn: rider reconnects (any device)
     Paused --> Finished: reconnect grace used up
     Turn --> Finished: knockout / forfeit / 30 s turn timer
-    Finished --> [*]: stats saved once, parties untouched
+    Finished --> [*]: XP and stats saved once, parties otherwise restored
 ```
 
 - Invitations have unique IDs, last 22 seconds, and can be declined or canceled. A rider
@@ -431,8 +434,22 @@ stateDiagram-v2
   not battling, and have a conscious monster. Self-duels are rejected.
 - A duel copies both parties as they are, including damage, used PP and fainted monsters.
   Battle-only stat changes are cleared, and each side's first conscious monster leads.
-  The original parties are never modified, so duels award no experience, money, items or
-  badges.
+  Duels award no money, items, captures or badges.
+- **Experience:** knocking out an opposing monster earns `PVP_XP_MULTIPLIER` (default 0.5)
+  times its wild or trainer value, `game.DefeatXP` (14 + 8 × level), rounded to the nearest
+  whole point. It is split exactly like battle XP: evenly, rounding up, between the active
+  monster and the side's other conscious monsters that damaged the foe. Both sides earn
+  XP for their own knockouts whoever wins. There is no bonus for winning, and forfeits,
+  disconnects and timeouts earn nothing beyond knockouts already made.
+- XP accumulates in `game.Duel.Earned` and doesn't touch the duel copies, so no monster
+  levels up mid-duel. When the duel ends, `Duel.Settle` applies it to a clone of each
+  rider's own party, which still holds the pre-duel HP, PP and status. Levels, the usual
+  level-up HP, and moves are kept; a move that needs a free slot waits in **Learn moves**.
+  The settled riders are saved in the duel's transaction before the in-memory riders are
+  replaced, so a failed save changes nothing and its retry can't double the XP.
+- The final state carries a `game.DuelSummary` (outcome, reason and each monster's XP,
+  levels and moves). The client plays the normal XP beats, then shows **Duel results**
+  with a **Rematch** button that sends an ordinary challenge.
 - Each side submits a move or switch. Choices are held on the server and not revealed
   until both are in. Actions must carry the right duel ID and turn number. Items and
   captures aren't available.
@@ -442,7 +459,8 @@ stateDiagram-v2
   12 seconds of reconnect grace per duel, used cumulatively. Reconnecting, including from
   another device, resumes the same duel with any submitted choice intact. If grace runs out
   the absent rider forfeits; if both are absent, it's a draw.
-- Duels live in memory only. A server restart cancels them without changing either party.
+- Duels live in memory only. A server restart cancels them without changing either party
+  or awarding XP.
 - The duel result is saved as described in [Persistence](#persistence). If the save fails,
   the server keeps retrying every second rather than reporting an unsaved result.
 
@@ -601,6 +619,9 @@ keep the manifests complete.
 - Malformed and oversized packets, and origin rejection.
 - Reconnects and device replacement.
 - Presence, duel invitations, hidden choices, timeouts and reconnect grace.
+- Duel XP: the multiplier (including zero), sharing between monsters, XP for both sides,
+  level-ups and move lessons, restored parties, forfeits, disconnects, reconnects,
+  exactly-once settlement and persistence across restarts.
 - A 12-socket movement load test.
 
 Discord sign-in tests use a fake Discord that checks client credentials, the redirect URI,
@@ -632,6 +653,7 @@ python tools/browser_smoke.py      # gameplay, touch and keyboard, atlas, shop, 
 python tools/movement_smoke.py     # held movement at 0/50/100/200 ms simulated RTT and jitter, collision, reconnection
 python tools/appearance_smoke.py   # appearance picker and persistence
 python tools/content_smoke.py      # collection and move-lesson screens
+python tools/pvp_smoke.py          # duels between two phones: XP, level-ups and results screens
 ```
 
 `tools/browser_smoke.py` writes screenshots to `build/`. Set `LOWTIDE_SMOKE_HOST` to bind the

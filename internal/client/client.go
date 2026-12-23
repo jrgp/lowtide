@@ -55,6 +55,7 @@ type client struct {
 	online                       int
 	riders                       []protocol.Presence
 	profile                      *protocol.Profile
+	duelResult                   *game.DuelSummary
 	remoteTick                   int64
 	remoteAt                     time.Time
 	revision                     string
@@ -417,6 +418,10 @@ func (c *client) message(m protocol.Message) {
 		} else if c.p.Battle != nil && old.Battle.Active != c.p.Battle.Active {
 			// A new monster is out, so offer its moves rather than the swap list.
 			c.sub = "moves"
+		}
+		if m.Result != nil && m.Result.Duel != nil {
+			// The results screen follows the battle's closing animation.
+			c.duelResult, c.panel = m.Result.Duel, "duel-result"
 		}
 		c.preload(c.p)
 		animate := c.view.plan(old, c.p, m.Result)

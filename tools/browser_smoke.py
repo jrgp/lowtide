@@ -319,6 +319,13 @@ def multiplayer(browser, url):
     a.page.bring_to_front()
     a.can_attack()
     a.tap(144, a.h-17)  # Forfeit via the battle menu
+    a.message(lambda m: m.get("Result", {}).get("Duel", {}).get("Result") == -1, "forfeit summary")
+    a.color(17, a.h-20, GOLD, "duel results screen with Rematch")
+    b.message(lambda m: m.get("Result", {}).get("Duel", {}).get("Result") == 1, "winner summary")
+    a.tap(193, a.h-28)  # Done
+    b.page.bring_to_front()
+    b.page.keyboard.press("Escape")
+    a.page.bring_to_front()
     a.can_talk()
 
     a.down(*a.pad("right"))

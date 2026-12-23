@@ -186,6 +186,7 @@ type Result struct {
 	Text, Panel, Sound string
 	Outcome            int          `msgpack:",omitempty"`
 	Beats              []BattleBeat `msgpack:",omitempty"`
+	Duel               *DuelSummary `msgpack:",omitempty"`
 }
 
 func reject(msg string) (Result, error) { return Result{}, errors.New(msg) }
@@ -524,6 +525,9 @@ func strike(m, target *Monster, slot, side int) (line string, beat BattleBeat) {
 	return result, beat
 }
 
+// DefeatXP is the experience for defeating m in a wild or trainer battle.
+func DefeatXP(m Monster) int { return 14 + m.Level*8 }
+
 // shareXP splits a defeated foe's XP evenly, rounding up, between the conscious party
 // monsters that damaged it, starting with the active one.
 func (p *Player) shareXP(xp int, cue *string) []BattleBeat {
@@ -643,7 +647,7 @@ func (p *Player) battleAction(op, a int, now time.Time) (Result, error) {
 	}
 	if enemy.HP == 0 {
 		beats = append(beats, faintBeat(*enemy, 1))
-		beats = append(beats, p.shareXP(14+enemy.Level*8, &cue)...)
+		beats = append(beats, p.shareXP(DefeatXP(*enemy), &cue)...)
 		b.Hitters = nil
 		b.Enemy++
 		if b.Enemy == len(b.Foes) {

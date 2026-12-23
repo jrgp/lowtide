@@ -189,6 +189,10 @@ func save(writer playerWriter, p game.Player) error {
 	return err
 }
 
+// ErrDuelRecorded reports a duel whose result was already saved. The saved players are
+// authoritative; reload them rather than applying the result again.
+var ErrDuelRecorded = errors.New("duel result already recorded")
+
 // SaveDuel updates both players atomically; the match key makes completion retryable.
 func (db *DB) SaveDuel(key string, a, b game.Player) error {
 	tx, err := db.sql.Begin()
@@ -201,8 +205,11 @@ func (db *DB) SaveDuel(key string, a, b game.Player) error {
 		return err
 	}
 	n, err := inserted.RowsAffected()
-	if err != nil || n == 0 {
+	if err != nil {
 		return err
+	}
+	if n == 0 {
+		return ErrDuelRecorded
 	}
 	if err := save(tx, a); err != nil {
 		return err

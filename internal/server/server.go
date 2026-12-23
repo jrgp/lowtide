@@ -79,6 +79,7 @@ type Server struct {
 	// authRate limits sign-in requests per address, with a burst of 10.
 	authRate     rate.Limit
 	trustedProxy net.IP
+	pvpXP        float64
 }
 
 // New expects a Config validated by ConfigFromEnv or built by tests.
@@ -89,7 +90,7 @@ func New(db *storage.DB, static http.Handler, c Config) *Server {
 	}
 	return &Server{db: db, static: static, origin: c.PublicURL, secure: strings.HasPrefix(c.PublicURL, "https://"),
 		oauth: newOAuth(c), userURL: userURL, client: &http.Client{Timeout: 10 * time.Second},
-		peers: make(map[int64]*peer), duels: make(map[int64]*match), attempts: make(map[string]attempt), limits: make(map[string]*rate.Limiter), authRate: rate.Every(3 * time.Second), trustedProxy: net.ParseIP(c.TrustedProxy)}
+		peers: make(map[int64]*peer), duels: make(map[int64]*match), attempts: make(map[string]attempt), limits: make(map[string]*rate.Limiter), authRate: rate.Every(3 * time.Second), trustedProxy: net.ParseIP(c.TrustedProxy), pvpXP: c.PvPXPMultiplier}
 }
 
 func (s *Server) Handler() http.Handler {

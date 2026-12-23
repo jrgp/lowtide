@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"math"
 	"slices"
 )
 
@@ -15,13 +16,25 @@ type Duel struct {
 	Parties [2][]Monster
 	Active  [2]int
 	Log     []string
+	// Earned is the XP each side's monsters have earned, by monster ID. It is applied to
+	// the real parties only when the duel ends, so levels never change mid-duel.
+	Earned [2]map[int]int
+	// Defeated counts the opposing monsters each side knocked out.
+	Defeated [2]int
+	xpRate   float64
+	// hitters[side] maps an opposing monster's ID to the IDs of side's monsters that damaged it.
+	hitters [2]map[int][]int
 	beats   []BattleBeat
 	choices [2]duelChoice
 }
 
-func NewDuel(a, b []Monster) *Duel {
-	d := &Duel{Parties: [2][]Monster{slices.Clone(a), slices.Clone(b)}, Log: []string{"Friendly duel. No progress or items are at stake."}}
+// NewDuel copies both parties. Defeating an opposing monster earns xpRate times the
+// experience it would be worth in a wild or trainer battle.
+func NewDuel(a, b []Monster, xpRate float64) *Duel {
+	d := &Duel{Parties: [2][]Monster{slices.Clone(a), slices.Clone(b)}, xpRate: xpRate,
+		Log: []string{"Friendly duel. Monsters earn some XP; parties are restored afterwards."}}
 	for i := range d.Parties {
+		d.Earned[i], d.hitters[i] = map[int]int{}, map[int][]int{}
 		for j := range d.Parties[i] {
 			d.Parties[i][j].Combat = combatStats{}
 		}
@@ -106,12 +119,17 @@ func (d *Duel) Choose(side, op, arg int) (winner int, updated bool, err error) {
 	for _, i := range order {
 		m, target := &d.Parties[i][d.Active[i]], &d.Parties[1-i][d.Active[1-i]]
 		if d.choices[i].op == ActAttack && m.HP > 0 {
+			before := target.HP
 			line, beat := strike(m, target, d.choices[i].arg, 1-i)
 			d.Log = append(d.Log, line)
 			d.beats = append(d.beats, beat)
+			if target.HP < before && !slices.Contains(d.hitters[i][target.ID], m.ID) {
+				d.hitters[i][target.ID] = append(d.hitters[i][target.ID], m.ID)
+			}
 			if target.HP == 0 {
 				d.beats = append(d.beats, faintBeat(*target, 1-i))
 				d.Log = append(d.Log, Dex[target.Species].Name+" fainted.")
+				d.defeat(i, *target)
 				if !slices.ContainsFunc(d.Parties[1-i], func(m Monster) bool { return m.HP > 0 }) {
 					return i, true, nil
 				}
@@ -129,4 +147,94 @@ func (d *Duel) Beats(side int) []BattleBeat {
 		out[i].Side ^= side
 	}
 	return out
+}
+
+// defeat records that side knocked out foe. Like shareXP, the XP is split evenly, rounding
+// up, between the active monster and the side's other conscious monsters that damaged foe.
+func (d *Duel) defeat(side int, foe Monster) {
+	d.Defeated[side]++
+	xp := int(math.Round(float64(DefeatXP(foe)) * d.xpRate))
+	if xp <= 0 {
+		return
+	}
+	party := d.Parties[side]
+	earners := []int{party[d.Active[side]].ID}
+	for _, id := range d.hitters[side][foe.ID] {
+		if i := find(party, id); i >= 0 && i != d.Active[side] && party[i].HP > 0 {
+			earners = append(earners, id)
+		}
+	}
+	share := (xp + len(earners) - 1) / len(earners)
+	for _, id := range earners {
+		d.Earned[side][id] += share
+	}
+}
+
+// Duel results, from one player's perspective.
+const (
+	DuelLost  = -1
+	DuelDrawn = 0
+	DuelWon   = 1
+)
+
+// DuelSummary is one player's view of a finished duel, shown on the results screen.
+type DuelSummary struct {
+	Opponent   string
+	OpponentID int64
+	Result     int
+	Reason     string       `msgpack:",omitempty"`
+	Rewards    []DuelReward `msgpack:",omitempty"`
+}
+
+// DuelReward is one monster's progression from a duel.
+type DuelReward struct {
+	Species, XP int
+	// Level is the monster's level before the duel; Reached is its level afterwards.
+	Level, Reached int
+	// Learned lists moves added to an empty slot; Pending is set when a move waits in Learn moves.
+	Learned []int `msgpack:",omitempty"`
+	Pending bool  `msgpack:",omitempty"`
+}
+
+// Settle applies side's earned XP to p's own party, which is otherwise left exactly as it
+// was before the duel, and returns the rewards in party order.
+func (d *Duel) Settle(side int, p *Player) []DuelReward {
+	var rewards []DuelReward
+	for i := range p.Party {
+		m := &p.Party[i]
+		xp := d.Earned[side][m.ID]
+		if xp == 0 {
+			continue
+		}
+		m.materializeMoves()
+		before := *m
+		m.Earn(xp)
+		r := DuelReward{Species: m.Species, XP: xp, Level: before.Level, Reached: m.Level, Pending: m.Pending&^before.Pending != 0}
+		for _, id := range m.Learned {
+			if id != 0 && !slices.Contains(before.Learned[:], id) {
+				r.Learned = append(r.Learned, id-1)
+			}
+		}
+		rewards = append(rewards, r)
+	}
+	return rewards
+}
+
+// RewardBeats presents side's rewards with the battle's usual XP animation, applied to
+// the monster as it stands at the end of the duel.
+func (d *Duel) RewardBeats(side int) []BattleBeat {
+	var beats []BattleBeat
+	for _, m := range d.Parties[side] {
+		xp := d.Earned[side][m.ID]
+		if xp == 0 {
+			continue
+		}
+		b := BattleBeat{Kind: BeatXP, Text: fmt.Sprintf("%s earned %d XP!", Dex[m.Species].Name, xp), Value: xp}
+		if m.Earn(xp) {
+			b.Detail = fmt.Sprintf("%s reached level %d!", Dex[m.Species].Name, m.Level)
+		}
+		b.Monster = m
+		beats = append(beats, b)
+	}
+	return beats
 }
