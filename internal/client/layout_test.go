@@ -216,6 +216,11 @@ func TestAccountMenuDoesNotOverlap(t *testing.T) {
 func TestMenuButtonRowsFitTheirLabels(t *testing.T) {
 	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
 		r := l.menu.Inset(7)
+		help := guideHelp(r, f)
+		fits(t, f, help, helpLabel)
+		target(t, helpLabel, help)
+		separate(t, r, map[string]image.Rectangle{"title": box(r.Min.X, r.Min.Y, f.title.width("Guide"), 23), helpLabel: help, "Back": backButton(r)})
+
 		links, actions := guideButtons(r, f)
 		rects := map[string]image.Rectangle{}
 		for i, link := range links {

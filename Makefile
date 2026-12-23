@@ -35,11 +35,16 @@ $(DIST)/fonts/%.ttf: internal/client/fonts/%.ttf
 	mkdir -p $(DIST)/fonts
 	cp $< $@
 
+# The player guide at /docs, from README.md and the monster catalog.
+$(DIST)/docs.html: README.md $(CONTENT) $(wildcard internal/game/*.go) $(wildcard tools/docgen/*.go) $(MONSTER_SPRITES) go.mod go.sum
+	mkdir -p $(DIST)
+	$(GO) run ./tools/docgen -page $@
+
 $(DIST)/%: web/%
 	mkdir -p $(DIST)
 	cp $< $@
 
-build/lowtide: $(DIST)/assets/.ready $(DIST)/wasm_exec.js $(DIST)/game.wasm.gz $(DIST)/index.html $(DIST)/style.css $(DIST)/boot.js $(LOGIN_FONTS) $(SERVER) $(CONTENT) go.mod go.sum
+build/lowtide: $(DIST)/assets/.ready $(DIST)/docs.html $(DIST)/wasm_exec.js $(DIST)/game.wasm.gz $(DIST)/index.html $(DIST)/style.css $(DIST)/boot.js $(LOGIN_FONTS) $(SERVER) $(CONTENT) go.mod go.sum
 	mkdir -p build
 	$(GO) build -trimpath -o $@ ./cmd/server
 

@@ -2,6 +2,7 @@
 //
 //	go run ./tools/docgen         # write files
 //	go run ./tools/docgen -check  # report stale files without writing
+//	go run ./tools/docgen -page internal/web/dist/docs.html  # write the /docs player guide
 //
 // Each document adds its contents to a set keyed by repository path. Documents link to
 // committed artwork, such as the monster sprites in assets/monsters, rather than copying it.
@@ -29,10 +30,17 @@ type files map[string][]byte
 
 func main() {
 	check := flag.Bool("check", false, "report out-of-date files without writing")
+	guide := flag.String("page", "", "write the player guide served at /docs to this path instead")
 	flag.Parse()
 	out := files{}
 	if err := monsters(out); err != nil {
 		fail(err)
+	}
+	if *guide != "" {
+		if err := writePage(*guide, out["MONSTERS.md"]); err != nil {
+			fail(err)
+		}
+		return
 	}
 	stale, err := sync(out, !*check)
 	if err != nil {

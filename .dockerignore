@@ -11,6 +11,8 @@
 !art/
 !assets/
 !tools/assetgen/
+!tools/docgen/
+!README.md
 internal/web/dist/
 **/__pycache__/
 **/*.db

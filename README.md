@@ -178,6 +178,8 @@ proxies are covered in [ARCHITECTURE.md](ARCHITECTURE.md#containers).
 
 ## More
 
+- [How to play](https://lowtide.jrgp.org/docs): this guide and the monster catalog as one
+  page, also under **Guide → How to play** in the game.
 - [MONSTERS.md](MONSTERS.md): every species with its sprite, stats, habitats and learnset.
 - [ARCHITECTURE.md](ARCHITECTURE.md): how Lowtide works, plus building, development and hosting details.
 - [Artwork credits](art/CREDITS.md): every artist and source for the overworld and character art.

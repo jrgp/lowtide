@@ -77,7 +77,7 @@ feels immediate, and reconciles against the server's acknowledgments.
 | `tools/*.py` | Browser smoke tests and screenshot capture (Playwright) |
 | `LICENSE` | MIT license for Lowtide's code |
 | `tools/contentreport`, `tools/scenepreview`, `tools/layoutreport` | Go tools that print the roster, render whole maps and print where controls are drawn |
-| `tools/docgen` | Go generator for `MONSTERS.md` |
+| `tools/docgen` | Go generator for `MONSTERS.md` and the `/docs` player guide |
 | `MONSTERS.md` | Generated monster catalog. Don't edit by hand. |
 | `assets/monsters` | Lowtide's original monster sprites, shipped by the game and shown in `MONSTERS.md` |
 | `docs/screenshots` | README screenshots |
@@ -243,8 +243,8 @@ sequenceDiagram
   `SameSite=Lax` cookie, and the database stores only its SHA-256 hash. Expired sessions
   are removed hourly, and any connection using an expired session is closed. Starting a
   sign-in is rate-limited per client address (one every 3 seconds, burst of 10).
-- Without a session, `/` serves the sign-in page. Only `/credits` and the sign-in fonts
-  are public. The WASM client, art, maps, `/auth/session` and `/play` return 401.
+- Without a session, `/` serves the sign-in page. Only `/credits`, the `/docs` player
+  guide with its monster sprites (`/assets/beast-N.png`) and the sign-in fonts are public. The WASM client, art, maps, `/auth/session` and `/play` return 401.
 - **Guide → Account → Log out** posts to `/auth/logout` (Origin-checked). That revokes the
   session, saves and closes that browser's connection, and clears the cookie. The rider is
   never deleted.
@@ -632,6 +632,12 @@ client.
   the catalog shows the same files the game ships without copying them. After changing species,
   moves or encounters, run `make docs` and commit the result. `make docs-check` compares in
   memory and lists stale files; it needs no server, database, browser or network.
+- **Player guide (`/docs`):** `go run ./tools/docgen -page` renders README's player
+  sections (The coast through How to play, controls first, without the self-hosting
+  pointer) and the monster catalog into `internal/web/dist/docs.html` with goldmark, in the
+  credits page's style. It is build output, rebuilt by `make` whenever README.md, the game
+  content or the sprites change, so it can't drift from the README. The game links to it
+  from **Guide → How to play**, and the sign-in page links to it too.
   Output has no timestamps, so unchanged content gives no diff. The generator fails on a
   missing or wrongly sized sprite, an unknown element or an unknown move. To add another
   generated document, such as `MOVES.md`, write a function like `monsters` that adds its

@@ -345,9 +345,9 @@ func (c *client) activate(cmd command) {
 	case "read":
 		c.revealNotice()
 		return
-	case "credits":
+	case "credits", "docs":
 		// Navigating (rather than opening a window) works outside Safari's tap handlers.
-		js.Global().Get("location").Call("assign", "/credits")
+		js.Global().Get("location").Call("assign", "/"+cmd.name)
 		return
 	case "diagnostics":
 		c.toggleDiagnostics()

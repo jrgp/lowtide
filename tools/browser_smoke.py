@@ -642,15 +642,40 @@ def accounts(browser, url):
     assert "Artwork credits" in text and "bluecarrot16" in text and "CC-BY-SA" in text, text[:200]
     c.page.get_by_role("link", name="Back to Lowtide").click()
     c.page.locator("canvas").wait_for(timeout=20_000)
+    c.message(lambda m: m.get("Player") is not None, "rider after the credits")
+    c.can_talk()
+    c.tap(175, c.h-25)  # Guide
+    c.tap(168, 46)  # How to play
+    c.page.wait_for_url(url + "/docs", timeout=10_000)
+    docs(c.page)
+    c.page.screenshot(path="build/docs-mobile.png")
+    c.page.get_by_role("link", name="Back to Lowtide").click()
+    c.page.locator("canvas").wait_for(timeout=20_000)
     assert not c.errors, c.errors
     c.page.context.close()
-    # The credits page is public, and the sign-in page links to it.
+    # The credits and guide pages are public, and the sign-in page links to them.
     guest = browser.new_page()
     guest.goto(url + "/credits")
     assert "Universal LPC" in guest.locator("main").inner_text()
+    guest.goto(url + "/docs")
+    docs(guest)
     guest.goto(url)
     guest.get_by_role("link", name="Artwork credits").wait_for()
+    guest.get_by_role("link", name="How to play").click()
+    guest.wait_for_url(url + "/docs")
     guest.context.close()
+
+
+def docs(page):
+    """The player guide has the controls and every monster, with their sprites."""
+    text = page.locator("main").inner_text()
+    assert "How to play Lowtide" in text and "Arrow keys or WASD" in text and "Learnsets" in text, text[:200]
+    assert "Self-hosting" not in text and "The public server is" not in text, "the guide is for players"
+    sprites = page.locator("main img")
+    assert sprites.count() == 50, sprites.count()
+    for i in range(sprites.count()):
+        sprites.nth(i).scroll_into_view_if_needed()
+    wait(page, lambda: page.evaluate("[...document.images].every(i => i.complete && i.naturalWidth > 0)"), "monster sprites")
 
 
 def main():

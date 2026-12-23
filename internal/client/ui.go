@@ -514,7 +514,7 @@ func (c *client) menu(dst *ebiten.Image, p *game.Player, working bool) {
 		title = "Rivalry"
 	}
 	titleFont.center(dst, box(i.Min.X, i.Min.Y, titleFont.width(title), 23), title, gold)
-	c.button(dst, box(i.Max.X-49, i.Min.Y, 49, 23), "Back", named("back"), true, false)
+	c.button(dst, backButton(i), "Back", named("back"), true, false)
 	y := i.Min.Y + 29
 	switch c.panel {
 	case "party", "storage":
@@ -627,6 +627,7 @@ func (c *client) partyMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle,
 }
 
 func (c *client) guideMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle, y int, working bool) {
+	c.button(dst, guideHelp(r, uiFonts), helpLabel, named("docs"), true, false)
 	bodyFont.paragraph(dst, box(r.Min.X, y, r.Dx(), 2*bodyFont.line()), "Arrows/WASD move. E talks. Tab selects. Enter confirms or skips.", mist, 1000)
 	y += 2*bodyFont.line() + 4
 	titleFont.draw(dst, r.Min.X, y, "Badges", gold)
