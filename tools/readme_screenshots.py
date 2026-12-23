@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from PIL import Image
+from PIL import Image, ImageChops
 from playwright.sync_api import sync_playwright
 
 import browser_smoke as smoke
@@ -74,6 +74,17 @@ def keep(g, out, name):
     assert not g.errors, g.errors
 
 
+def logo(out):
+    """Cut the LOWTIDE wordmark, on its top-bar background, out of a game screenshot."""
+    img = Image.open(out / "key-largo.png").convert("RGB")
+    bar = img.crop((0, 0, img.width, 46))
+    gold = Image.new("RGB", bar.size, (245, 188, 121))
+    left, top, right, bottom = ImageChops.difference(bar, gold).convert("L").point(lambda v: 255 * (v == 0)).getbbox()
+    pad = 12
+    word = img.crop((left - pad, top - pad // 2 - 2, right + pad, bottom + pad // 2 + 2))
+    word.resize((word.width * 2, word.height * 2), Image.Resampling.NEAREST).save(out / "logo.png", optimize=True)
+
+
 def main():
     out = Path(sys.argv[1] if len(sys.argv) > 1 else ROOT / "docs/screenshots")
     out.mkdir(parents=True, exist_ok=True)
@@ -88,6 +99,7 @@ def main():
             g.can_talk()
             g.page.wait_for_timeout(900)
             keep(g, out, "key-largo")
+            logo(out)
             g.page.context.close()
 
             g = rider(browser, url, db, save("Marisol", 32, (3, 9, 8, 1)))

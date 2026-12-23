@@ -1,7 +1,8 @@
 # Lowtide architecture
 
 This document is for people who want to understand, change, build or host Lowtide. The game
-itself is described in [README.md](README.md).
+itself is described in [README.md](README.md), and a public server is running at
+[lowtide.jrgp.org](https://lowtide.jrgp.org/).
 
 - [Overview](#overview)
 - [Repository layout](#repository-layout)
@@ -804,7 +805,7 @@ menus. Set `LOWTIDE_SMOKE_HOST` to bind the movement test server to a LAN addres
 Other tools:
 
 - `python tools/screenshots.py DIR` captures every town, route and gym.
-- `python tools/readme_screenshots.py` regenerates `docs/screenshots`.
+- `python tools/readme_screenshots.py` regenerates `docs/screenshots`, including the README logo cut from the in-game top bar.
 - `go run ./tools/scenepreview -out build/scenes` renders whole maps.
 - `python tools/assetgen/generate.py internal/web/dist/assets build/contact.png` writes an
   art contact sheet after `make`.

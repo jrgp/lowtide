@@ -4,7 +4,7 @@
 # Lowtide monsters
 
 Every monster in Lowtide, in species order. There are **50 species** across 4 elements.
-Back to the [README](README.md).
+Back to the [README](README.md). Catch them yourself at [lowtide.jrgp.org](https://lowtide.jrgp.org/).
 
 | Element | Species | Share |
 |---|---:|---:|

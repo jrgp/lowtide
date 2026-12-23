@@ -1,10 +1,15 @@
-# Lowtide
+<h1 align="center"><a href="https://lowtide.jrgp.org/"><img src="docs/screenshots/logo.png" width="328" alt="Lowtide"></a></h1>
+<p align="center"><a href="https://lowtide.jrgp.org/"><b>▶ Play Here</b></a></p>
 
 Lowtide is a multiplayer monster-collecting RPG you play in a web browser, sharing one
-world with everyone else on your server. You see other players walking the same towns and
-routes in real time, and you can check their trainer profiles or challenge them to a
-friendly duel. There's a full single-player adventure alongside them: wild monsters to
-catch, a trainer waiting on each route, and three gyms whose leaders guard their badges.
+world with everyone else on your server. It's live and playable at
+**[lowtide.jrgp.org](https://lowtide.jrgp.org/)**: sign in with Discord and you're in, with
+nothing to install.
+
+You see other players walking the same towns and routes in real time, and you can check
+their trainer profiles or challenge them to a friendly duel. There's a full single-player
+adventure alongside them: wild monsters to catch, a trainer waiting on each route, and
+three gyms whose leaders guard their badges.
 
 The world is an invented stretch of coast that borrows from California and Florida: beach
 towns, dune routes, sawgrass wetlands and a dry climb up into red-rock country. You pick a
@@ -121,8 +126,9 @@ Opening the game on a new device takes over from the old one.
 **Guide** also holds your collection, move lessons, online riders, account and a 2× battle
 speed toggle. Pinch or use `+`/`-` to zoom the map.
 
-Lowtide isn't a hosted service: someone runs the server, and everyone else opens its
-address in a browser. See [Self-hosting](#self-hosting) to run your own.
+The public server is [lowtide.jrgp.org](https://lowtide.jrgp.org/): open it on a phone or
+desktop browser and sign in with Discord. You can also run your own server, which is a
+separate world with its own riders. See [Self-hosting](#self-hosting).
 
 ## Self-hosting
 
