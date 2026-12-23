@@ -25,6 +25,7 @@ VIEWPORT = {"width": 480, "height": 1040}
 ROOT = Path(__file__).resolve().parent.parent
 GUIDE_SHOTS = {
     "del-mar": "town-mobile",
+    "controls": "layout-compact-1280x800",
     "shop": "shop-mobile",
     "wild-battle": "wild-mobile",
     "snare": "snare-mobile",

@@ -658,7 +658,8 @@ def header_tooltip(g):
     g.page.mouse.move(*g.xy(x, h // 2))
     g.page.keyboard.press("Escape")  # Back to Guide
     g.page.keyboard.press("Escape")  # Back to the overworld
-    button_color(g, l["talk"], GOLD, "overworld controls after Account")
+    talk = l["talk"] if g.mobile else l["compact"]["talk"]  # Desktops hide the D-pad.
+    button_color(g, talk, GOLD, "overworld controls after Account")
 
 
 def accounts(browser, url):

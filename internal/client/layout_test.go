@@ -28,8 +28,22 @@ func eachLayout(t *testing.T, test func(t *testing.T, l layout, f fontSet)) {
 	for _, v := range viewports {
 		t.Run(fmt.Sprintf("%dx%d", v.X, v.Y), func(t *testing.T) {
 			w, h := uiSize(v.X, v.Y)
-			test(t, screenLayout(w, h, f), f)
+			test(t, screenLayout(w, h, f, false), f)
 		})
+	}
+}
+
+// eachOverworld is eachLayout with the D-pad both shown and hidden; only the overworld
+// uses the compact layout.
+func eachOverworld(t *testing.T, test func(t *testing.T, l layout, f fontSet)) {
+	f := testFonts()
+	for _, v := range viewports {
+		for _, compact := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%dx%d compact=%v", v.X, v.Y, compact), func(t *testing.T) {
+				w, h := uiSize(v.X, v.Y)
+				test(t, screenLayout(w, h, f, compact), f)
+			})
+		}
 	}
 }
 
@@ -151,7 +165,7 @@ func TestDirectoryLayout(t *testing.T) {
 }
 
 func TestScreenLayoutSeparatesPanels(t *testing.T) {
-	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
+	eachOverworld(t, func(t *testing.T, l layout, f fontSet) {
 		below := image.Rect(0, 24, l.bounds.Max.X, l.bounds.Max.Y)
 		separate(t, below, map[string]image.Rectangle{"scene": l.scene, "dialogue": l.dialogue, "controls": l.controls})
 		assert.True(t, l.menu.In(below))
@@ -160,7 +174,7 @@ func TestScreenLayoutSeparatesPanels(t *testing.T) {
 }
 
 func TestStreakLayout(t *testing.T) {
-	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
+	eachOverworld(t, func(t *testing.T, l layout, f fontSet) {
 		badge, details, close, notice := streakGeometry(l)
 		target(t, "streak", badge)
 		target(t, "close", close)
@@ -222,21 +236,84 @@ func TestTooltipStaysOnScreen(t *testing.T) {
 }
 
 func TestOverworldControlsDoNotOverlap(t *testing.T) {
-	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
-		p := overworldControls(l.controls, l.wide)
-		rects := map[string]image.Rectangle{"hub": p.hub, "Talk": p.talk, "Party": p.party, "Bag": p.bag, "Guide": p.guide}
-		for dir, r := range p.arrows {
-			rects[fmt.Sprintf("arrow %d", dir)] = r
-			target(t, "arrow", r)
+	eachOverworld(t, func(t *testing.T, l layout, f fontSet) {
+		p := overworldControls(l, f)
+		toggle := hidePadLabel
+		if l.compact {
+			toggle = showPadLabel
+		}
+		rects := map[string]image.Rectangle{"Talk": p.talk, "Party": p.party, "Bag": p.bag, "Guide": p.guide, toggle: p.toggle}
+		if l.compact {
+			assert.Equal(t, [4]image.Rectangle{}, p.arrows, "the compact toolbar has no D-pad")
+			assert.True(t, p.hub.Empty())
+		} else {
+			rects["hub"] = p.hub
+			for dir, r := range p.arrows {
+				rects[fmt.Sprintf("arrow %d", dir)] = r
+				target(t, "arrow", r)
+			}
 		}
 		separate(t, l.controls.Inset(2), rects)
-		for _, label := range []string{"Talk", "Party", "Bag", "Guide"} {
+		for _, label := range []string{"Talk", "Party", "Bag", "Guide", toggle} {
 			target(t, label, rects[label])
 			fits(t, f, rects[label], label)
 		}
 	})
 }
 
+func TestCompactLayoutShowsMoreOfTheMap(t *testing.T) {
+	f := testFonts()
+	logo := logoSpec.metrics()
+	for _, v := range viewports {
+		w, h := uiSize(v.X, v.Y)
+		pad, bar := screenLayout(w, h, f, false), screenLayout(w, h, f, true)
+		name := fmt.Sprintf("%dx%d", v.X, v.Y)
+		assert.Greater(t, bar.scene.Dx()*bar.scene.Dy(), pad.scene.Dx()*pad.scene.Dy()*6/5, "%s: hiding the D-pad shows at least a fifth more map", name)
+		assert.GreaterOrEqual(t, bar.scene.Dx(), pad.scene.Dx(), name)
+		assert.GreaterOrEqual(t, bar.scene.Dy(), pad.scene.Dy(), name)
+		assert.Equal(t, pad.scene.Min, bar.scene.Min, name)
+		assert.Equal(t, pad.menu, bar.menu, "%s: menus don't move", name)
+		assert.Equal(t, pad.bounds, bar.bounds, name)
+		assert.Equal(t, headerGeometry(pad, &logo, f.small), headerGeometry(bar, &logo, f.small), name)
+		// The dialogue gives way to the map: shorter in portrait, narrower in landscape.
+		if pad.wide {
+			assert.Less(t, bar.dialogue.Dx(), pad.dialogue.Dx(), name)
+		} else {
+			assert.Less(t, bar.dialogue.Dy(), pad.dialogue.Dy(), name)
+		}
+		assert.Less(t, bar.controls.Dx()*bar.controls.Dy(), pad.controls.Dx()*pad.controls.Dy(), name)
+	}
+}
+
+func TestDialogueFitsPlacesAndSpeakers(t *testing.T) {
+	eachOverworld(t, func(t *testing.T, l layout, f fontSet) {
+		box := l.dialogue.Inset(6)
+		for _, m := range game.World {
+			titles := []string{m.Name}
+			for _, npc := range m.NPCs {
+				titles = append(titles, npc.Name)
+			}
+			for _, title := range titles {
+				lines := dialogueTitle(l, title, f)
+				assert.LessOrEqual(t, len(lines), 2, "%q", title)
+				if l.compact {
+					assert.Equal(t, title, strings.Join(lines, " "), "compact titles are never shortened")
+				}
+				for _, line := range lines {
+					assert.LessOrEqual(t, f.title.width(line), box.Dx()-30, "%q runs into the page button", line)
+				}
+				text := dialogueText(l, len(lines), f)
+				assert.True(t, text.In(l.dialogue), "%q leaves the dialogue box", title)
+				assert.GreaterOrEqual(t, f.body.lines(text.Dy()), 2, "%q leaves room for two lines of speech", title)
+				assert.GreaterOrEqual(t, text.Dy(), 2*f.body.line())
+			}
+			lines := dialogueTitle(l, m.Name, f)
+			text := dialogueText(l, len(lines), f)
+			// The place's description is shown whole, without paging.
+			assert.LessOrEqual(t, len(f.body.wrap(m.Subtitle+".", text.Dx()))*f.body.line(), text.Dy(), m.Subtitle)
+		}
+	})
+}
 func TestBattleControlsFitTheLongestContent(t *testing.T) {
 	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
 		for _, kind := range []struct {
@@ -289,11 +366,23 @@ func cellFits(t *testing.T, f fontSet, r image.Rectangle, name, detail string) {
 }
 
 func TestTransitionHintFits(t *testing.T) {
-	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
-		lines := f.small.wrap(skipHint, l.controls.Inset(6).Dx()-1)
-		assert.LessOrEqual(t, len(lines), 2, lines)
-		for _, line := range lines {
-			assert.NotContains(t, line, ellipsis)
+	eachOverworld(t, func(t *testing.T, l layout, f fontSet) {
+		hint, skip, speed := transitionControls(l, f)
+		rects := map[string]image.Rectangle{continueLabel: skip, "Speed: 2x": speed}
+		if l.compact {
+			assert.True(t, hint.Empty())
+		} else {
+			rects["hint"] = hint
+			lines := f.small.wrap(skipHint, hint.Dx())
+			assert.LessOrEqual(t, len(lines), 2, lines)
+			for _, line := range lines {
+				assert.NotContains(t, line, ellipsis)
+			}
+		}
+		separate(t, l.controls.Inset(5), rects)
+		for _, label := range []string{continueLabel, "Speed: 2x"} {
+			target(t, label, rects[label])
+			fits(t, f, rects[label], label)
 		}
 	})
 }
@@ -302,18 +391,21 @@ func TestLandscapeColumnFitsMoves(t *testing.T) {
 	f := testFonts()
 	w := controlWidth(f)
 	assert.Greater(t, w, 156, "the longest move details need more than the old fixed column")
-	assert.Equal(t, w, screenLayout(425, 240, f).controls.Dx())
+	assert.Equal(t, w, screenLayout(425, 240, f, false).controls.Dx())
 }
 
 func TestPortraitLayoutIsUnchanged(t *testing.T) {
 	f := testFonts()
 	for _, h := range []int{340, 500, 600} {
+		l := screenLayout(240, h, f, false)
 		assert.Equal(t, layout{box(0, 0, 240, h), box(6, 28, 228, h-219), box(6, h-186, 228, 70), box(6, h-111, 228, 103),
-			box(6, 28, 228, h-36), false}, screenLayout(240, h, f))
-		p := overworldControls(box(6, h-111, 228, 103), false)
+			box(6, 28, 228, h-36), false, false}, l)
+		p := overworldControls(l, f)
 		assert.Equal(t, box(12+30, h-106, 29, 29), p.arrows[3])
 		assert.Equal(t, box(12+97, h-106+6, 228-6-97-6, 36), p.talk)
-		assert.Equal(t, box(12+97, h-106+74, 228-6-97-6, 22), p.guide)
+		// Guide keeps the right of its row, beside the button that hides the D-pad.
+		assert.Equal(t, box(12+158, h-106+74, 57, 22), p.guide)
+		assert.Equal(t, box(12+97, h-106+74, 57, 22), p.toggle)
 		// Battle cells are two columns and tabs are quarter-width slots from the left.
 		b := battleControls(box(6, h-111, 228, 103), 2, 3, battleTabLabels(true, false), f)
 		assert.Equal(t, box(11+107+3, h-106+2*(20+3), 107, 20), b.cells[5])

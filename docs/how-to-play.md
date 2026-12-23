@@ -11,6 +11,7 @@ continue on another device.
 | Action | Touch | Keyboard |
 |---|---|---|
 | Walk | Hold the on-screen D-pad | Arrow keys or WASD |
+| Show or hide the D-pad | **D-pad** or **Hide** | |
 | Talk or read a sign | **Talk** | `E` |
 | Open Party or Bag | **Party** or **Bag** | `P` or `B` |
 | Open the map | **Guide → Map** | `M` |
@@ -24,6 +25,13 @@ In the top bar, the **speaker** turns sound on or off and the **gear** opens you
 **Account** (also under **Guide → Account**). With a mouse, hover over either for its name.
 
 [![The Del Mar waterfront and the on-screen D-pad and Talk controls](screenshots/guide-del-mar.png)](screenshots/guide-del-mar.png)
+
+On a computer with a mouse or trackpad, the D-pad starts hidden so you can see more of
+the map. **Talk**, **Party**, **Bag** and **Guide** stay in a small toolbar, and the
+keyboard works as usual. Press **D-pad** to show the on-screen pad and **Hide** to put it
+away. Phones and tablets start with the D-pad shown. Your browser remembers your choice.
+
+[![A desktop window with the D-pad hidden, a wider map and the compact toolbar](screenshots/guide-controls.png)](screenshots/guide-controls.png)
 
 ## Stock up at the Supply Shop
 

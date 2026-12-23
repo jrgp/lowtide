@@ -105,6 +105,11 @@ type client struct {
 	layout                       layout
 	input                        controls
 	now                          time.Time
+	// padHidden is whether the overworld shows the compact toolbar instead of the D-pad;
+	// padChosen is whether that is the player's saved choice rather than the device default.
+	padHidden, padChosen bool
+	// screen is the UI size for the canvas, in UI pixels.
+	screen image.Point
 }
 
 func Run() error {
@@ -121,6 +126,7 @@ func Run() error {
 	}
 	c.revision = doc.Call("querySelector", `meta[name="assets-version"]`).Get("content").String()
 	c.bindBrowser(doc, canvas)
+	c.loadControls()
 	doc.Call("getElementById", "boot-status").Set("hidden", true)
 	canvas.Call("focus")
 	go c.connect()
@@ -662,6 +668,7 @@ func (c *client) Update() error {
 		c.awaiting = time.Time{}
 		c.say("", "No reply. Try again.")
 	}
+	c.relayout()
 	c.updateInput()
 	c.updateDiagnostics()
 	return nil

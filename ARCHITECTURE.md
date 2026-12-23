@@ -806,14 +806,25 @@ client.
     never cut. Button rows in menus use the same `labelRow` rule.
   - The battle party is two columns of three in portrait and three columns of two in
     landscape, each monster's name above or beside its HP. The landscape D-pad is centered
-    vertically with Talk, Party, Bag and Guide in a column beside it.
+    vertically with Talk, Party, Bag, Guide and Hide in a column beside it.
+  - The overworld has a compact mode (`screenLayout(..., compact)`) with the D-pad hidden:
+    a short toolbar (Talk, Party, Bag, Guide, D-pad) and a smaller location panel whose
+    title wraps instead of shortening. The scene keeps its origin and 2× scale and grows
+    into the freed space, so more tiles show; the camera centers or clamps as before.
+    Battles and duel invites always use the full layout. The D-pad starts hidden when the
+    CSS media query `(hover: hover) and (pointer: fine)` matches (a mouse or trackpad is
+    the primary pointer), and shown otherwise. The **D-pad**/**Hide** button saves the
+    choice to `localStorage` (`lowtide-controls`); without a saved choice, the first touch
+    on a compact overworld shows the D-pad. Keyboard input works in both modes.
   - Landscape menus that are too short to stack (Party, Account, a rider's profile) use two
     columns.
   - `layout_test.go` checks 13 viewports from 320×568 to ultrawide: controls stay inside
     their panels and don't overlap, the longest moves, monsters, HP, items and labels fit,
     tap targets are at least 20 px, and portrait geometry is unchanged.
     `tools/layout_smoke.py` resizes one live game through seven viewports and both
-    orientations and taps the D-pad and party where `tools/layoutreport` says they are.
+    orientations and taps the D-pad and party where `tools/layoutreport` says they are. It
+    also checks the desktop's compact toolbar at six window sizes, keyboard, mouse and
+    touch with the D-pad hidden and shown, and that the choice survives a reload.
 - The overworld is drawn in layers: ground, animated water, and objects, NPCs and riders
   sorted by their feet's Y position so people walk behind trees and buildings, with name
   tags and battle markers on top. `internal/scenery` maps gameplay tiles to sprites and

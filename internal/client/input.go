@@ -4,6 +4,7 @@ package client
 
 import (
 	"errors"
+	"fmt"
 	"image"
 	"lowtide/internal/protocol"
 	"strings"
@@ -101,6 +102,36 @@ func (c *client) bindBrowser(doc, canvas js.Value) {
 	}
 }
 
+// controlsKey is the localStorage key of the saved D-pad choice: "compact" or "dpad".
+const controlsKey = "lowtide-controls"
+
+// loadControls picks whether the overworld starts with the D-pad hidden: the player's saved
+// choice, or else hidden when the primary pointer is a precise one that can hover, which
+// is a mouse or trackpad on a desktop or laptop with a keyboard. Phones and tablets, whose
+// primary pointer is a coarse finger that can't hover, start with the D-pad.
+func (c *client) loadControls() {
+	switch saved := storage("getItem", controlsKey); saved {
+	case "compact", "dpad":
+		c.padHidden, c.padChosen = saved == "compact", true
+		return
+	}
+	c.padHidden = js.Global().Call("matchMedia", "(hover: hover) and (pointer: fine)").Get("matches").Bool()
+}
+
+// storage calls a localStorage method and returns its string result. Browsers can refuse
+// storage, for example for blocked third-party data; the preference then lasts for the visit.
+func storage(method string, args ...any) (value string) {
+	defer func() {
+		if err := recover(); err != nil {
+			js.Global().Get("console").Call("warn", fmt.Sprint("Lowtide couldn't use saved preferences: ", err))
+		}
+	}()
+	if v := js.Global().Get("localStorage").Call(method, args...); v.Type() == js.TypeString {
+		return v.String()
+	}
+	return ""
+}
+
 func (c *client) walkable() bool {
 	return c.p != nil && len(c.p.Party) > 0 && c.p.Battle == nil && c.panel == "" && !c.streakOpen && c.invite == nil && len(c.view.steps) == 0
 }
@@ -153,6 +184,12 @@ func (c *client) updateInput() {
 	i.pressedIDs = inpututil.AppendJustPressedTouchIDs(i.pressedIDs[:0])
 	i.pressedIDs = append(i.pressedIDs, i.restarted...)
 	i.restarted = i.restarted[:0]
+	if len(i.pressedIDs) > 0 && c.layout.compact && !c.padChosen && c.panel == "" && !c.streakOpen {
+		// A touch on a device that started without the D-pad, such as a touchscreen laptop,
+		// shows it unless the player chose otherwise. That first touch presses nothing.
+		c.padHidden = false
+		i.pressedIDs = i.pressedIDs[:0]
+	}
 	for _, id := range i.pressedIDs {
 		if _, exists := i.touches[id]; !exists && !i.canceled[id] && inpututil.TouchPressDuration(id) > 0 {
 			x, y := touchAt(id)
@@ -346,6 +383,15 @@ func (c *client) activate(cmd command) {
 		return
 	}
 	switch cmd.name {
+	case "controls":
+		c.padHidden, c.padChosen = !c.padHidden, true
+		value := "dpad"
+		if c.padHidden {
+			value = "compact"
+		}
+		storage("setItem", controlsKey, value)
+		c.cue("select")
+		return
 	case "nickname":
 		js.Global().Get("lowtideNickname").Call("open")
 		return

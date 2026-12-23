@@ -7,13 +7,16 @@ import (
 )
 
 // LayoutReport is where the client draws its main controls for a CSS viewport, in UI
-// pixels, so browser tests can tap them in any orientation.
+// pixels, so browser tests can tap them in any orientation. The overworld controls are
+// those with the D-pad shown; "compact" has them with it hidden.
 func LayoutReport(cssW, cssH int) map[string]any {
 	title, body, small := titleSpec.metrics(), bodySpec.metrics(), smallSpec.metrics()
 	f := fontSet{&title, &body, &small}
 	w, h := uiSize(cssW, cssH)
-	l := screenLayout(w, h, f)
-	pad := overworldControls(l.controls, l.wide)
+	l := screenLayout(w, h, f, false)
+	pad := overworldControls(l, f)
+	compact := screenLayout(w, h, f, true)
+	bar := overworldControls(compact, f)
 	columns, rows := switchGrid(l.wide)
 	labels := battleTabLabels(false, false)
 	tabs := map[string]image.Rectangle{}
@@ -39,7 +42,13 @@ func LayoutReport(cssW, cssH int) map[string]any {
 	}
 	return map[string]any{
 		"size": image.Pt(w, h), "wide": l.wide, "controls": l.controls, "menu": l.menu,
-		"arrows": pad.arrows, "talk": pad.talk, "party": pad.party, "bag": pad.bag, "guide": pad.guide,
+		"arrows": pad.arrows, "talk": pad.talk, "party": pad.party, "bag": pad.bag, "guide": pad.guide, "toggle": pad.toggle,
+		"scene": l.scene,
+		// The overworld with the D-pad hidden, as desktops start.
+		"compact": map[string]any{
+			"scene": compact.scene, "dialogue": compact.dialogue, "controls": compact.controls,
+			"talk": bar.talk, "party": bar.party, "bag": bar.bag, "guide": bar.guide, "toggle": bar.toggle,
+		},
 		"moves":  battleControls(l.controls, 2, 2, labels, f).cells,
 		"switch": battleControls(l.controls, columns, rows, labels, f).cells[:game.PartyMax],
 		"tabs":   tabs,

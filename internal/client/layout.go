@@ -3,6 +3,7 @@ package client
 import (
 	"fmt"
 	"image"
+	"strings"
 
 	"lowtide/internal/game"
 )
@@ -13,6 +14,9 @@ import (
 type layout struct {
 	bounds, scene, dialogue, controls, menu image.Rectangle
 	wide                                    bool
+	// compact hides the D-pad behind a toolbar of the overworld actions and gives the
+	// space to the scene, so more of the map is visible at the same pixel scale.
+	compact bool
 }
 
 func box(x, y, w, h int) image.Rectangle { return image.Rect(x, y, x+w, y+h) }
@@ -117,17 +121,71 @@ func uiSize(w, h int) (int, int) {
 
 // screenLayout places the scene, dialogue and controls. Portrait stacks them; landscape
 // keeps the playfield at handheld size and puts the dialogue and controls in a column to
-// its right, as wide as the controls' longest labels need.
-func screenLayout(w, h int, f fontSet) layout {
+// its right, as wide as the controls' longest labels need. A compact layout swaps the D-pad
+// for a toolbar and shortens the dialogue (portrait) or narrows the column (landscape), and
+// the scene takes the room; the menu area is the same in both.
+func screenLayout(w, h int, f fontSet, compact bool) layout {
 	if w <= h {
+		menu := box(6, 28, 228, h-36)
+		if compact {
+			controls := box(6, h-8-compactBar, 228, compactBar)
+			dialogue := box(6, controls.Min.Y-5-compactDialogue, 228, compactDialogue)
+			return layout{box(0, 0, w, h), box(6, 28, 228, dialogue.Min.Y-5-28), dialogue, controls, menu, false, true}
+		}
 		return layout{box(0, 0, w, h), box(6, 28, 228, h-219), box(6, h-186, 228, 70), box(6, h-111, 228, 103),
-			box(6, 28, 228, h-36), false}
+			menu, false, false}
 	}
 	column := controlWidth(f)
+	if compact {
+		column = compactWidth(f)
+	}
 	side := w - column - 8
-	return layout{box(0, 0, w, h), box(8, 29, side-14, 202), box(side, 29, column, 72), box(side, 106, column, 125),
-		box(8, 28, w-16, 204), true}
+	l := layout{box(0, 0, w, h), box(8, 29, side-14, 202), box(side, 29, column, 72), box(side, 106, column, 125),
+		box(8, 28, w-16, 204), true, compact}
+	if compact {
+		l.controls = box(side, 231-compactToolbar, column, compactToolbar)
+		l.dialogue.Max.Y = l.controls.Min.Y - 5
+	}
+	return l
 }
+
+const (
+	// compactBar is the height of portrait's one-row toolbar and compactDialogue that of its
+	// two-line dialogue box.
+	compactBar, compactDialogue = 34, 56
+	// compactToolbar is the height of landscape's three-row toolbar.
+	compactToolbar = 82
+	toolbarGap     = 3
+)
+
+// compactWidth is the width of the compact landscape column: room for the toolbar's labels
+// two to a row, and for every place and speaker name to wrap in the dialogue's title without
+// breaking a word.
+func compactWidth(f fontSet) int {
+	label := 0
+	for _, l := range []string{"Party", "Bag", "Guide", showPadLabel} {
+		label = max(label, f.body.width(l)+2*buttonPad+2)
+	}
+	word := 0
+	for _, m := range game.World {
+		names := []string{m.Name}
+		for _, npc := range m.NPCs {
+			names = append(names, npc.Name)
+		}
+		for _, name := range names {
+			for _, w := range strings.Fields(name) {
+				word = max(word, f.title.width(w))
+			}
+		}
+	}
+	return max(2*label+toolbarGap+10, word+30+12)
+}
+
+// Labels of the buttons that show and hide the D-pad.
+const (
+	showPadLabel = "D-pad"
+	hidePadLabel = "Hide"
+)
 
 type customizationLayout struct {
 	look, name, edit, reset, feedback image.Rectangle
@@ -390,45 +448,103 @@ func cellText(r image.Rectangle, name, detail string, f fontSet) (nameAt, detail
 }
 
 // padLayout is the overworld controls: arrows by direction (down, left, right, up), the
-// pad's center, and the action buttons.
+// pad's center, the action buttons and the button that shows or hides the D-pad. A compact
+// layout has no arrows or center.
 type padLayout struct {
-	arrows                  [4]image.Rectangle
-	hub                     image.Rectangle
-	talk, party, bag, guide image.Rectangle
+	arrows                          [4]image.Rectangle
+	hub                             image.Rectangle
+	talk, party, bag, guide, toggle image.Rectangle
 }
 
-func overworldControls(r image.Rectangle, wide bool) padLayout {
-	var l padLayout
+func overworldControls(l layout, f fontSet) padLayout {
+	var p padLayout
+	r := l.controls
+	if l.compact {
+		inside := r.Inset(5)
+		if !l.wide {
+			row := labelRow(inside, []string{"Talk", "Party", "Bag", "Guide", showPadLabel}, toolbarGap, f)
+			p.talk, p.party, p.bag, p.guide, p.toggle = row[0], row[1], row[2], row[3], row[4]
+			return p
+		}
+		h, half := (inside.Dy()-2*toolbarGap)/3, (inside.Dx()-toolbarGap)/2
+		p.talk = box(inside.Min.X, inside.Min.Y, inside.Dx(), h)
+		for i, b := range []*image.Rectangle{&p.party, &p.bag, &p.guide, &p.toggle} {
+			x := inside.Min.X + i%2*(inside.Dx()-half)
+			*b = box(x, inside.Min.Y+(1+i/2)*(h+toolbarGap), half, h)
+		}
+		return p
+	}
 	size, x, y := 30, r.Min.X+6, r.Min.Y+5
-	if wide {
+	if l.wide {
 		// The pad fills the panel's height; the actions take a column to its right.
 		size = min(34, (r.Dy()-10)/3)
 		y = r.Min.Y + (r.Dy()-3*size)/2
 	}
 	for _, d := range []struct{ x, y, dir int }{{1, 0, 3}, {0, 1, 1}, {2, 1, 2}, {1, 2, 0}} {
-		l.arrows[d.dir] = box(x+d.x*size, y+d.y*size, size-1, size-1)
+		p.arrows[d.dir] = box(x+d.x*size, y+d.y*size, size-1, size-1)
 	}
-	l.hub = box(x+size, y+size, size-1, size-1)
+	p.hub = box(x+size, y+size, size-1, size-1)
 	right := x + 3*size + 6
 	w := r.Max.X - 6 - right
-	if wide {
+	if l.wide {
 		inside := r.Inset(5)
-		gap := 3
-		h := min(24, (inside.Dy()-3*gap)/4)
-		talk := inside.Dy() - 3*gap - 3*h
-		l.talk = box(right, inside.Min.Y, w, talk)
-		for i, b := range []*image.Rectangle{&l.party, &l.bag, &l.guide} {
-			*b = box(right, inside.Min.Y+talk+gap+i*(h+gap), w, h)
+		h := min(24, (inside.Dy()-4*toolbarGap)/5)
+		talk := inside.Dy() - 4*toolbarGap - 4*h
+		p.talk = box(right, inside.Min.Y, w, talk)
+		for i, b := range []*image.Rectangle{&p.party, &p.bag, &p.guide, &p.toggle} {
+			*b = box(right, inside.Min.Y+talk+toolbarGap+i*(h+toolbarGap), w, h)
 		}
-		return l
+		return p
 	}
 	right++
 	w--
-	l.talk = box(right, y+6, w, 36)
-	l.party = box(right, y+46, (w-4)/2, 24)
-	l.bag = box(right+(w+4)/2, y+46, (w-4)/2, 24)
-	l.guide = box(right, y+74, w, 22)
-	return l
+	p.talk = box(right, y+6, w, 36)
+	p.party = box(right, y+46, (w-4)/2, 24)
+	p.bag = box(right+(w+4)/2, y+46, (w-4)/2, 24)
+	p.toggle = box(right, y+74, (w-4)/2, 22)
+	p.guide = box(right+(w+4)/2, y+74, (w-4)/2, 22)
+	return p
+}
+
+// transitionControls places the skip hint and the Continue and speed buttons shown in the
+// controls panel during a scene transition. Compact toolbars have no room for the hint.
+func transitionControls(l layout, f fontSet) (hint, skip, speed image.Rectangle) {
+	if l.compact {
+		inside := l.controls.Inset(5)
+		if !l.wide {
+			row := labelRow(inside, []string{continueLabel, "Speed: 2x"}, toolbarGap, f)
+			return image.Rectangle{}, row[0], row[1]
+		}
+		const h = 24
+		return image.Rectangle{}, box(inside.Min.X, inside.Min.Y, inside.Dx(), inside.Dy()-toolbarGap-h),
+			box(inside.Min.X, inside.Max.Y-h, inside.Dx(), h)
+	}
+	r := l.controls.Inset(6)
+	hint = box(r.Min.X+1, r.Min.Y+1, r.Dx()-1, 26)
+	if lines := f.small.wrap(skipHint, hint.Dx()); len(lines) == 1 {
+		hint.Min.Y += 7
+	}
+	return hint, box(r.Min.X, r.Min.Y+30, r.Dx(), 28), box(r.Min.X, r.Min.Y+63, r.Dx(), 24)
+}
+
+const continueLabel = "Continue  »"
+
+// dialogueTitle is the dialogue box's title as drawn, leaving room for the page button:
+// shortened to one line, or in the narrow compact column wrapped onto as many as it needs.
+func dialogueTitle(l layout, title string, f fontSet) []string {
+	room := l.dialogue.Inset(6).Dx() - 30
+	if l.compact {
+		return f.title.wrap(title, room)
+	}
+	return []string{f.title.fit(title, room)}
+}
+
+// dialogueText is the area below a dialogue title of titleLines lines.
+func dialogueText(l layout, titleLines int, f fontSet) image.Rectangle {
+	r := l.dialogue.Inset(6)
+	r.Min.Y += titleLines*f.title.line() + 1
+	r.Max.Y += 2 // The last line's descenders may overlap the inner padding.
+	return r
 }
 
 // listGrid lays out the rows of a paged list between top and bottom. Portrait stacks up to

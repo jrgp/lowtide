@@ -18,6 +18,8 @@ from browser_smoke import button_color, center
 # Phones, tablets and desktops, turned back and forth between portrait and landscape.
 VIEWPORTS = [(390, 844), (844, 390), (768, 1024), (1024, 768), (1280, 800), (1280, 720), (1920, 1080), (2560, 1080),
              (390, 844), (844, 390)]
+# A desktop browser window resized and turned, including to phone shapes.
+DESKTOP = [(1280, 800), (1920, 1080), (2560, 1080), (844, 390), (390, 844), (1366, 768)]
 ACT_MOVE, ACT_SWITCH, ACT_BUY = 1, 5, 8
 EMBER = (231, 138, 108)
 
@@ -33,8 +35,8 @@ def save(**extra):
             "Pos": {"Map": 3, "X": 9, "Y": 8}, "Dir": 1, "Visits": 0b11111} | extra
 
 
-def rider(browser, url, db, state, streak=False):
-    g = smoke.Game(browser)
+def rider(browser, url, db, state, streak=False, mobile=True):
+    g = smoke.Game(browser, mobile=mobile)
     smoke.DISCORD.user = g.user
     assert g.page.context.request.get(url + "/auth/discord/login").ok
     token = next(c["value"] for c in g.page.context.cookies() if c["name"] == "lowtide_session")
@@ -107,6 +109,120 @@ def overworld(browser, url, db, layouts):
         smoke.wait(g.page, lambda: crossed(g, sound), f"muted speaker at {w}x{h}")
         g.tap(*center(sound))
         smoke.wait(g.page, lambda: not crossed(g, sound), f"unmuted speaker at {w}x{h}")
+    assert not g.errors, g.errors
+    g.page.context.close()
+
+
+def stepped(g, op_dir, since, name, key=None):
+    """Hold a key, or wait for a held control, until the rider has stepped."""
+    before = len(g.outgoing)
+    if key:
+        g.page.keyboard.down(key)
+    try:
+        sent(g, ACT_MOVE, before, name, arg=op_dir)
+        g.message(lambda m: m.get("Pos"), f"{name} moves the rider", since=since)
+    finally:
+        if key:
+            g.page.keyboard.up(key)
+    g.page.wait_for_timeout(300)
+
+
+def saved_controls(g):
+    return g.page.evaluate("localStorage.getItem('lowtide-controls')")
+
+
+def compact_controls(browser, url, db, layouts):
+    """A desktop starts with the D-pad hidden behind a toolbar, which keeps every overworld
+    action; the D-pad can be shown and hidden again, and the choice survives a reload."""
+    g = rider(browser, url, db, save(Pos={"Map": 0, "X": 6, "Y": 12}), mobile=False)
+    g.page.wait_for_timeout(1200)
+    assert saved_controls(g) is None
+    for n, (w, h) in enumerate(DESKTOP):
+        resize(g, w, h)
+        l = layouts[f"{w}x{h}"]
+        bar = l["compact"]
+        button_color(g, bar["talk"], smoke.GOLD, f"compact toolbar at {w}x{h}")
+        talk = l["talk"]["Min"]
+        assert g.pixel(talk["X"] + 4, talk["Y"] + 4) != smoke.GOLD, f"no D-pad layout at {w}x{h}"
+        g.page.screenshot(path=f"build/layout-compact-{w}x{h}.png")
+        since = len(g.incoming)
+        stepped(g, 1 + n % 2, since, f"keyboard step with the D-pad hidden at {w}x{h}", key=("ArrowLeft", "ArrowRight")[n % 2])
+    l = layouts["1280x800"]
+    bar = l["compact"]
+    resize(g, 1280, 800)
+    # Guide and Party open from the toolbar; Escape returns to it.
+    for name in ("guide", "party"):
+        g.tap(*center(bar[name]))
+        menu = l["menu"]
+        g.color(menu["Min"]["X"] + 4, menu["Max"]["Y"] - 4, smoke.PLATE, f"toolbar {name} opens its menu")
+        g.page.keyboard.press("Escape")
+        button_color(g, bar["talk"], smoke.GOLD, f"back to the toolbar from {name}")
+    g.tap(*center(bar["toggle"]))
+    button_color(g, l["talk"], smoke.GOLD, "the D-pad shows again")
+    assert saved_controls(g) == "dpad"
+    since = len(g.incoming)
+    g.page.mouse.move(*g.xy(*center(l["arrows"][2])))
+    g.page.mouse.down()
+    try:
+        stepped(g, 2, since, "D-pad click on a desktop")
+    finally:
+        g.page.mouse.up()
+    g.page.reload()
+    g.page.locator("canvas").wait_for(timeout=20_000)
+    g.message(lambda m: m.get("Player") is not None, "rider after reload", since=len(g.incoming))
+    button_color(g, l["talk"], smoke.GOLD, "the shown D-pad survives a reload")
+    since = len(g.incoming)
+    stepped(g, 1, since, "keyboard step with the D-pad shown", key="a")
+    g.tap(*center(l["toggle"]))
+    button_color(g, bar["talk"], smoke.GOLD, "the D-pad hides again")
+    assert saved_controls(g) == "compact"
+    g.page.reload()
+    g.page.locator("canvas").wait_for(timeout=20_000)
+    button_color(g, bar["talk"], smoke.GOLD, "the hidden D-pad survives a reload")
+    assert not g.errors, g.errors
+    g.page.context.close()
+
+    # A desktop without a saved choice shows the D-pad as soon as its touchscreen is used.
+    g = rider(browser, url, db, save(Pos={"Map": 0, "X": 6, "Y": 12}), mobile=False)
+    g.page.wait_for_timeout(1200)
+    button_color(g, bar["talk"], smoke.GOLD, "a fresh desktop starts compact")
+    since = len(g.incoming)
+    stepped(g, 2, since, "keyboard before touching", key="ArrowRight")
+    g.cdp.send("Emulation.setTouchEmulationEnabled", {"enabled": True, "maxTouchPoints": 5})
+    g.down(*center(l["compact"]["scene"]))
+    g.up()
+    button_color(g, l["talk"], smoke.GOLD, "touch shows the D-pad")
+    assert saved_controls(g) is None, "showing the D-pad for touch isn't a saved choice"
+    since = len(g.incoming)
+    g.down(*center(l["arrows"][1]))
+    try:
+        stepped(g, 1, since, "touch D-pad after the keyboard")
+    finally:
+        g.up()
+    since = len(g.incoming)
+    stepped(g, 2, since, "keyboard after touching", key="ArrowRight")
+    assert not g.errors, g.errors
+    g.page.context.close()
+
+    # Touch-first devices start with the D-pad, and can hide it too.
+    g = rider(browser, url, db, save(Pos={"Map": 0, "X": 6, "Y": 12}))
+    g.page.wait_for_timeout(1200)
+    l = layouts["390x844"]
+    button_color(g, l["talk"], smoke.GOLD, "a phone starts with the D-pad")
+    g.tap(*center(l["toggle"]))
+    bar = l["compact"]
+    button_color(g, bar["talk"], smoke.GOLD, "the phone's D-pad hides")
+    assert saved_controls(g) == "compact"
+    g.down(*center(bar["scene"]))
+    g.up()
+    g.page.wait_for_timeout(200)
+    button_color(g, bar["talk"], smoke.GOLD, "a chosen hidden D-pad stays hidden on touch")
+    g.page.screenshot(path="build/layout-compact-touch-390x844.png")
+    since = len(g.incoming)
+    stepped(g, 2, since, "keyboard on a phone with the D-pad hidden", key="d")
+    g.tap(*center(bar["toggle"]))
+    button_color(g, l["talk"], smoke.GOLD, "the phone's D-pad shows again")
+    assert saved_controls(g) == "dpad"
     assert not g.errors, g.errors
     g.page.context.close()
 
@@ -186,7 +302,7 @@ def shop(browser, url, db, layouts):
 
 
 def main():
-    layouts = smoke.layout_report(VIEWPORTS)
+    layouts = smoke.layout_report(set(VIEWPORTS + DESKTOP))
     smoke.DISCORD = smoke.FakeDiscord()
     with TemporaryDirectory() as tmp, sync_playwright() as pw:
         db = Path(tmp) / "game.db"
@@ -194,12 +310,14 @@ def main():
         try:
             browser = pw.chromium.launch()
             overworld(browser, url, db, layouts)
+            compact_controls(browser, url, db, layouts)
             battle(browser, url, db, layouts)
             shop(browser, url, db, layouts)
         finally:
             smoke.stop(child)
     print(f"Passed: live relayout, daily streak details and tappable D-pad, tabs, party and shop at {len(set(VIEWPORTS))} viewports, "
-          "turning between portrait and landscape without reloading.")
+          "turning between portrait and landscape without reloading; the desktop's compact toolbar, keyboard and touch "
+          "input with the D-pad hidden or shown, and the saved choice across reloads.")
 
 
 if __name__ == "__main__":

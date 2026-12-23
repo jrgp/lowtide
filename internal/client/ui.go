@@ -35,11 +35,26 @@ var uiFonts = fontSet{&titleFont.fontMetrics, &bodyFont.fontMetrics, &smallFont.
 
 func (c *client) Layout(w, h int) (int, int) {
 	lenW, lenH := uiSize(w, h)
-	if c.layout.bounds.Size() != image.Pt(lenW, lenH) {
-		c.input.reset()
-		c.layout = screenLayout(lenW, lenH, uiFonts)
-	}
+	c.screen = image.Pt(lenW, lenH)
+	c.relayout()
 	return lenW * uiScale, lenH * uiScale
+}
+
+// relayout follows the canvas size and switches between the compact and D-pad layouts.
+// Only the plain overworld is compact: battles and duel invites keep their controls.
+func (c *client) relayout() {
+	p := c.view.shown
+	compact := c.padHidden && p != nil && len(p.Party) > 0 && p.Battle == nil && c.invite == nil
+	switch {
+	case c.layout.bounds.Size() != c.screen:
+		c.input.reset()
+	case c.layout.compact != compact:
+		// Buttons are rebuilt every frame, so held presses simply stop matching.
+		c.input.focus = -1
+	default:
+		return
+	}
+	c.layout = screenLayout(c.screen.X, c.screen.Y, uiFonts, compact)
 }
 
 func rect(dst *ebiten.Image, r image.Rectangle, tint color.Color) {
@@ -236,22 +251,18 @@ func (c *client) letters(elapsed time.Duration) int {
 }
 
 func (c *client) dialog(dst *ebiten.Image, title, s string, letters int) {
-	r := c.dialogueText()
-	titleFont.draw(dst, r.Min.X, r.Min.Y-titleFont.line()-1, titleFont.fit(title, r.Dx()-30), gold)
+	lines := dialogueTitle(c.layout, title, uiFonts)
+	r := dialogueText(c.layout, len(lines), uiFonts)
+	for i, line := range lines {
+		titleFont.draw(dst, r.Min.X, r.Min.Y-(len(lines)-i)*titleFont.line()-1, line, gold)
+	}
 	bodyFont.paragraph(dst, r, s, paper, letters)
 }
 
-// dialogueText is the area below the speaker's name in the dialogue box.
-func (c *client) dialogueText() image.Rectangle {
-	r := c.layout.dialogue.Inset(6)
-	r.Min.Y += titleFont.line() + 1
-	r.Max.Y += 2 // The last line's descenders may overlap the inner padding.
-	return r
-}
-
 func (c *client) noticeChunk() (string, bool) {
-	r := c.dialogueText()
-	lines := bodyFont.wrap(c.said().text, r.Dx())
+	said := c.said()
+	r := dialogueText(c.layout, len(dialogueTitle(c.layout, said.heading(""), uiFonts)), uiFonts)
+	lines := bodyFont.wrap(said.text, r.Dx())
 	pageSize := bodyFont.lines(r.Dy())
 	page := min(c.noticePage, max(0, (len(lines)-1)/pageSize))
 	from := page * pageSize
@@ -300,14 +311,10 @@ func (c *client) transitionUI(dst *ebiten.Image, s step) {
 		letters = 1000
 	}
 	c.dialog(dst, title, msg, letters)
-	r := c.layout.controls.Inset(6)
-	hint := box(r.Min.X+1, r.Min.Y+1, r.Dx()-1, 26)
-	if lines := smallFont.wrap(skipHint, hint.Dx()); len(lines) == 1 {
-		hint.Min.Y += 7
-	}
+	hint, skip, speed := transitionControls(c.layout, uiFonts)
 	smallFont.paragraph(dst, hint, skipHint, mist, 1000)
-	c.button(dst, box(r.Min.X, r.Min.Y+30, r.Dx(), 28), "Continue  »", named("skip"), !c.view.start.IsZero(), true)
-	c.speedButton(dst, box(r.Min.X, r.Min.Y+63, r.Dx(), 24))
+	c.button(dst, skip, continueLabel, named("skip"), !c.view.start.IsZero(), true)
+	c.speedButton(dst, speed)
 }
 
 // header draws the top bar and adds its buttons. The online count opens the player
@@ -423,7 +430,15 @@ func (c *client) iconButton(dst *ebiten.Image, r image.Rectangle, icon []string,
 			}
 		}
 	}
-	if !enabled || pressed {
+	if enabled && !pressed {
+		c.tip(dst, r, cmd, tip)
+	}
+}
+
+// tip shows a tooltip for the button at r on mouse hover or keyboard focus.
+func (c *client) tip(dst *ebiten.Image, r image.Rectangle, cmd command, tip string) {
+	b := button{r, cmd}
+	if dst == nil || c.input.pressed(b) {
 		return
 	}
 	if mx, my := cursor(); c.input.hover && image.Pt(mx, my).In(r) {
@@ -521,7 +536,14 @@ func elemental(e game.Element) color.RGBA {
 }
 
 func (c *client) overworldControls(dst *ebiten.Image, working bool) {
-	l := overworldControls(c.layout.controls, c.layout.wide)
+	l := overworldControls(c.layout, uiFonts)
+	if c.layout.compact {
+		c.button(dst, l.toggle, showPadLabel, named("controls"), true, false)
+		c.tip(dst, l.toggle, named("controls"), "Show the on-screen D-pad")
+	} else {
+		c.button(dst, l.toggle, hidePadLabel, named("controls"), true, false)
+		c.tip(dst, l.toggle, named("controls"), "Hide the on-screen D-pad")
+	}
 	for dir, button := range l.arrows {
 		c.button(dst, button, "", action(game.ActMove, dir), working, false)
 		at := button.Min.Add(image.Pt(button.Dx()/2, button.Dy()/2))
