@@ -11,10 +11,10 @@ their trainer profiles or challenge them to a friendly duel. There's a full sing
 adventure alongside them: wild monsters to catch, trainers to challenge, and seven gyms
 whose leaders guard their badges.
 
-The world is an invented stretch of coast that borrows from California and Florida: beach
-towns, dune routes, sawgrass wetlands, red-rock foothills, a historic stone fort and an
-alpine lake. You pick a partner monster in Del Mar, catch and train a team on the road, and
-work your way through the gyms.
+The world is an invented stretch of coast that borrows from California and Florida: eight
+towns and 28 connected maps across beach roads, dune routes, sawgrass wetlands, red-rock
+foothills, a historic stone fort and an alpine lake. You pick a partner monster in Del Mar,
+catch and train a team on the road, and work your way through the gyms.
 
 It plays like a late-90s handheld RPG: a top-down tile world, turn-based battles,
 and a handful of menus. It's built for a phone held upright, and it also plays with a
@@ -22,24 +22,24 @@ keyboard on a desktop.
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/key-largo.png" width="240" alt="Key Largo, a seaside town with a gym, a shop and palm trees"></td>
-    <td><img src="docs/screenshots/sawgrass.png" width="240" alt="The Sawgrass wetland route with tall grass, reeds and trees"></td>
-    <td><img src="docs/screenshots/battle.png" width="240" alt="A wild battle in Sawgrass between Burr and a wild Croak"></td>
+    <td><img src="docs/screenshots/atlas.png" width="240" alt="The expanded regional Pocket Atlas showing the interconnected coast and seven gyms"></td>
+    <td><img src="docs/screenshots/carmel.png" width="240" alt="Carmel's coastal cottages, cypress trees and sandy shore"></td>
+    <td><img src="docs/screenshots/st-augustine.png" width="240" alt="St. Augustine's coastal street and stone fortress"></td>
   </tr>
   <tr>
-    <td align="center">Key Largo, home of the Water Gym</td>
-    <td align="center">Sawgrass, the inland wetlands</td>
-    <td align="center">A wild battle</td>
+    <td align="center">The expanded regional map</td>
+    <td align="center">Carmel on the coast</td>
+    <td align="center">St. Augustine's fortress exterior</td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/atlas.png" width="240" alt="The regional map of the Pocket Atlas"></td>
-    <td><img src="docs/screenshots/appearance.png" width="240" alt="The appearance picker showing one of 24 looks"></td>
-    <td><img src="docs/screenshots/duel-challenge.png" width="240" alt="Another rider challenges you to a duel in Del Mar"></td>
+    <td><img src="docs/screenshots/fort-interior.png" width="240" alt="The explorable stone courtyard inside the St. Augustine fort"></td>
+    <td><img src="docs/screenshots/tahoe.png" width="240" alt="Tahoe's alpine town, snow-covered forest and lakeshore"></td>
+    <td><img src="docs/screenshots/electric-battle.png" width="240" alt="A turn-based battle showing the Electric element and new species"></td>
   </tr>
   <tr>
-    <td align="center">The Pocket Atlas</td>
-    <td align="center">Choosing a look</td>
-    <td align="center">A duel challenge from another rider</td>
+    <td align="center">Inside the Castillo-inspired fort</td>
+    <td align="center">Tahoe in the high country</td>
+    <td align="center">An Electric-element battle</td>
   </tr>
 </table>
 
@@ -62,6 +62,19 @@ Del Mar, but the roads are open to explore from the start.
 The **Pocket Atlas** has two views. The regional map shows the places you've visited and the
 badges you've earned, with facilities and recommended levels for each stop. The local map
 is drawn from the area you're standing in and marks nurses, shops, gyms and exits.
+
+The seven gyms offer a gradual route through the campaign. Levels are guides, not access
+requirements; every road stays open from the start.
+
+| Town | Gym | Suggested team levels |
+|---|---|---:|
+| Key Largo | Water | 8–12 |
+| Palmetto | Grass | 13–17 |
+| Mesa Vista | Fire | 18–22 |
+| Carmel | Electric | 24–28 |
+| Sierra Vista | Ground | 30–34 |
+| St. Augustine | Poison | 36–40 |
+| Tahoe | Ice | 42–46 |
 
 ## Monsters and battles
 
@@ -94,6 +107,12 @@ the new one.
 
 You can carry six monsters; the rest go into storage (up to 120). **Guide → Collection**
 tracks which species you've seen and caught, and reveals where each one lives once caught.
+
+After earning all seven badges, you can challenge any gym leader again as often as you like.
+Each rematch uses that leader's fixed, stronger six-monster team, awards normal
+battle experience and currency, and never awards another badge. Talk to a leader to see
+that gym's wins, losses, win rate, current and longest streaks, and recent results; records
+are saved separately for each gym.
 
 If your whole party faints, you wake up at the last nurse who healed you.
 

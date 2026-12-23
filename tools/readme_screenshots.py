@@ -34,14 +34,15 @@ def monster(ident, species, level, moves, hp=None):
 
 def save(name, look, where, **extra):
     m, x, y, facing = where
-    caught = [0, 1, 2, 13, 27, 15, 11]
+    caught = [0, 1, 2, 13, 27, 15, 11, 26]
     party = [monster(1, 2, 16, [6, 7, 0, 1]), monster(2, 13, 14, [0, 4, 5]), monster(3, 0, 13, [0, 2, 3, 1])]
     return {"Name": name, "Appearance": look, "Party": party, "NextID": 4, "Bag": [6, 2, 3], "Money": 860,
-            "Pos": {"Map": m, "X": x, "Y": y}, "Dir": facing, "Badges": [True, True, False], "Visits": 0b11111,
-            "Seen": sum(1 << s for s in caught + [7, 25, 26, 30]), "Caught": sum(1 << s for s in caught)} | extra
+            "Pos": {"Map": m, "X": x, "Y": y}, "Dir": facing, "Badges": [True] * 7,
+            "Visits": (1 << 28) - 1, "Seen": (1 << 64) - 1, "SeenHigh": (1 << 16) - 1,
+            "Caught": sum(1 << s for s in caught)} | extra
 
 
-def seed(game, url, db, state):
+def seed(game, url, db, state, records=()):
     ctx = game.page.context
     smoke.DISCORD.user = game.user
     assert ctx.request.get(url + "/auth/discord/login").ok
@@ -50,15 +51,23 @@ def seed(game, url, db, state):
     with sqlite3.connect(db) as conn:
         player = conn.execute("SELECT player_id FROM sessions WHERE token_hash=?", (digest,)).fetchone()[0]
     smoke.import_save(db, player, state)
+    if records:
+        with sqlite3.connect(db) as conn:
+            conn.executemany(
+                """INSERT INTO player_gym_records
+                   (player_id, gym_id, wins, losses, current_streak, longest_streak, recent_history)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                [(player, *record[:5], json.dumps(record[5])) for record in records],
+            )
 
 
-def rider(browser, url, db, state):
+def rider(browser, url, db, state, records=()):
     g = smoke.Game(browser)
     g.page.set_viewport_size(VIEWPORT)
     if state is None:
         g.launch(url)
     else:
-        seed(g, url, db, state)
+        seed(g, url, db, state, records)
         g.launch(url, signed_in=True)
     return g
 
@@ -97,24 +106,9 @@ def main():
 
             g = rider(browser, url, db, save("Marisol", 32, (2, 20, 12, 3)))
             g.can_talk()
-            g.page.wait_for_timeout(900)
+            g.page.wait_for_timeout(500)
             keep(g, out, "key-largo")
             logo(out)
-            g.page.context.close()
-
-            g = rider(browser, url, db, save("Marisol", 32, (3, 9, 8, 1)))
-            g.can_talk()
-            g.page.wait_for_timeout(900)
-            keep(g, out, "sawgrass")
-            g.page.context.close()
-
-            foe = monster(1, 27, 13, [0, 4], hp=41)
-            battle = {"Wild": True, "Title": "Wild Croak", "Trainer": -1, "Foes": [foe], "Log": ["Wild Croak challenges you!"]}
-            g = rider(browser, url, db, save("Marisol", 32, (3, 22, 6, 1), Battle=battle))
-            g.can_attack()
-            g.page.wait_for_timeout(1200)
-            keep(g, out, "battle")
-
             g.page.context.close()
 
             g = rider(browser, url, db, save("Marisol", 32, (4, 14, 12, 0)))
@@ -126,30 +120,56 @@ def main():
             keep(g, out, "atlas")
             g.page.context.close()
 
-            g = rider(browser, url, db, None)
-            g.tap(64, g.h - 26)  # Appearance, during onboarding
-            y = 30 + (g.h - 150) // 2
-            for _ in range(13):
-                g.tap(204, y + 52)  # Next look
-            g.color(74, y + 114, smoke.GOLD, "appearance preview ready")
-            # The preview turns every 720 ms (internal/client/appearance.go); capture it facing the camera.
-            g.page.wait_for_function("Date.now() % 2880 < 120", polling=10)
-            keep(g, out, "appearance")
+            g = rider(browser, url, db, save("Marisol", 32, (0, 10, 11, 2)))
+            g.can_talk()
+            g.tap(175, g.h - 25)  # Guide
+            g.page.wait_for_timeout(400)
+            keep(g, out, "badge-guide")
             g.page.context.close()
 
-            a = rider(browser, url, db, save("Marisol", 32, (0, 10, 11, 2)))
-            b = rider(browser, url, db, save("Theo", 34, (0, 12, 11, 1), Badges=[True, False, False]))
-            b.can_talk()
-            a.can_talk()
-            b.page.bring_to_front()
-            b.tap(175, b.h - 25)  # Guide
-            b.tap(100, 140)  # Nearby rider
-            b.message(lambda m: m["Kind"] == 8, "rider interaction")
-            b.tap(100, 147)  # Challenge to duel
-            a.message(lambda m: m.get("Challenge"), "duel challenge")
-            a.page.bring_to_front()
-            a.page.wait_for_timeout(900)
-            keep(a, out, "duel-challenge")
+            g = rider(browser, url, db, save("Marisol", 32, (0, 10, 11, 2)))
+            g.can_talk()
+            g.tap(175, g.h - 25)  # Guide
+            g.tap(60, g.h - 44)  # Collection
+            g.tap(202, 77)
+            g.tap(202, 77)  # Page to the entry for Buzz, an Electric species
+            g.tap(75, 126)  # Select Buzz
+            g.page.wait_for_timeout(300)
+            keep(g, out, "monster-guide")
+            g.page.context.close()
+
+            state = save("Marisol", 32, (22, 7, 9, 3))
+            state["Party"] = [monster(1, 50, 26, [50, 52, 54, 79])]
+            state["NextID"] = 2
+            state["Badges"] = [True, True, True, False, False, False, False]
+            g = rider(browser, url, db, state)
+            g.can_talk()
+            g.tap(175, g.h - 83)  # Challenge the Electric Gym's warm-up trainer
+            g.player(lambda p: p.get("Battle"), since=0)
+            g.can_attack()
+            g.page.wait_for_timeout(900)
+            keep(g, out, "electric-battle")
+            g.page.context.close()
+
+            record = (3, 7, 2, 3, 4, ["W", "W", "W", "L", "W", "L", "W", "W", "W"])
+            g = rider(browser, url, db, save("Marisol", 32, (22, 8, 5, 3)), [record])
+            g.can_talk()
+            g.tap(175, g.h - 83)  # Talk to the Electric Gym leader
+            g.player(lambda p: p.get("Battle"), since=0)
+            g.can_attack()
+            g.page.wait_for_timeout(1100)
+            keep(g, out, "gym-rematch")
+            g.page.context.close()
+
+            state = save("Marisol", 32, (22, 8, 5, 3), Badges=[True, True, True, True, False, False, False])
+            g = rider(browser, url, db, state, [record])
+            g.can_talk()
+            g.tap(175, g.h - 83)  # Hear the record and rematch requirement
+            g.page.wait_for_timeout(1200)
+            keep(g, out, "gym-record-summary")
+            g.tap(217, 347)  # Continue to the per-gym record details
+            g.page.wait_for_timeout(1200)
+            keep(g, out, "gym-record-details")
         finally:
             smoke.stop(child)
     print("Wrote", ", ".join(sorted(p.name for p in out.glob("*.png"))))

@@ -26,10 +26,10 @@ PLACES = [
     ("water-gym", 7, 8, 12, 3),
     ("grass-gym", 8, 8, 12, 3),
     ("fire-gym", 9, 8, 12, 3),
-    ("carmel", 10, 14, 12, 3),
+    ("carmel", 10, 3, 3, 1),
     ("sierra-vista", 11, 14, 12, 3),
     ("st-augustine", 12, 20, 14, 0),
-    ("tahoe", 13, 14, 12, 3),
+    ("tahoe", 13, 14, 4, 3),
     ("overseas-road", 14, 8, 12, 0),
     ("orange-grove", 15, 10, 16, 0),
     ("mission-road", 16, 12, 14, 0),
@@ -38,6 +38,12 @@ PLACES = [
     ("old-spanish-trail", 19, 14, 12, 3),
     ("alpine-pass", 20, 14, 2, 0),
     ("lantern-cove", 21, 11, 2, 0),
+    ("electric-gym", 22, 8, 10, 3),
+    ("ground-gym", 23, 8, 10, 3),
+    ("poison-gym", 24, 8, 10, 3),
+    ("ice-gym", 25, 8, 10, 3),
+    ("fort-interior", 26, 8, 6, 0),
+    ("ski-lodge-interior", 27, 8, 6, 0),
 ]
 
 
@@ -67,7 +73,8 @@ def main():
         try:
             browser = pw.chromium.launch()
             for where in PLACES:
-                g = smoke.Game(browser, scale=2)
+                g = smoke.Game(browser)
+                g.page.set_viewport_size({"width": 480, "height": 1040})
                 place(g, url, db, where)
                 g.launch(url, signed_in=True)
                 g.can_talk()

@@ -80,7 +80,7 @@ feels immediate, and reconciles against the server's acknowledgments.
 | `tools/docgen` | Go generator for `MONSTERS.md` and the `/docs` player guide |
 | `MONSTERS.md` | Generated monster catalog. Don't edit by hand. |
 | `assets/monsters` | Lowtide's original monster sprites, shipped by the game and shown in `MONSTERS.md` |
-| `docs/screenshots` | README screenshots |
+| `docs/screenshots` | README gallery and representative gameplay screenshots |
 | `Containerfile`, `.dockerignore` | Production container image ([Containers](#containers)) |
 | `compose.example.yaml` | Example deployment of the published image |
 | `.github/workflows/container.yml` | Tests, builds and publishes the image to GHCR for version tags |
@@ -295,7 +295,7 @@ stays in the game definitions; tables store their IDs.
 | `player_collection` | `(player_id, species)` | Seen, and whether caught | |
 | `player_discoveries` | `(player_id, map)` | Districts visited, for the Pocket Atlas | |
 | `player_trainer_rematches` | `(player_id, map, trainer)` | When a beaten trainer can be fought again (Unix seconds) | |
-| `player_gym_records` | `(player_id, gym_id)` | Wins, losses, current and longest winning streaks, and the newest ten outcomes as JSON | One-to-many: a rider can have an independent persistent record for each gym. |
+| `player_gym_records` | `(player_id, gym_id)` | Wins, losses, current and longest winning streaks, and the newest ten outcomes as JSON; win percentage is derived from wins and losses | One-to-many: a rider can have an independent persistent record for each gym. |
 | `sessions` | `token_hash` | `player_id`, `expires` | Hashed session tokens; indexed by player and expiry |
 | `duels` | `id`; `match_key` unique | `started`, `finished` (Unix ms), `turns`, `reason` | One immutable row per completed duel |
 | `duel_sides` | `(player_id, duel_id)` | `opponent_id`, `result` (1 win, 0 draw, −1 loss), `defeated`, `xp`, `team` | Each rider's view of a duel |
@@ -610,8 +610,11 @@ battles and duels use the same `strike`, turn-order and technique code.
   be fought again after 45 seconds. Each gym leader awards a one-time badge; defeated
   leaders explain that rematches unlock after the campaign. With all seven badges, the gym
   interaction shows that gym's record and starts its fixed stronger six-monster rematch
-  team, repeatable without cooldown. Wins, losses, streaks and a ten-result recent history
-  are recorded per player and gym when each battle ends.
+  team, repeatable without cooldown. Rematches use ordinary battle experience and currency
+  and cannot award another badge. At battle completion, wins and losses, derived win
+  percentage, current and longest winning streaks, and up to ten recent outcomes are saved
+  per player and gym. The version-6 migration starts these records empty rather than
+  inferring them from older battle history.
 - Private wild and trainer battles are part of the saved player and survive reconnects and
   restarts.
 
@@ -828,6 +831,7 @@ keep the manifests complete.
 `make test` builds everything and runs the race-checked Go tests. They cover:
 
 - Combat, capture, party ownership, item purchases, map connectivity and all seven badges.
+- Fixed gym rematch teams, campaign unlocking, ordinary rewards and persistent gym records.
 - Roster, move references and obtainability.
 - SQLite WAL reopen, migrations and atomic duel results.
 - Player tables: migrating every kind of JSON save, writing only changed rows, trading
@@ -887,8 +891,8 @@ menus. Set `LOWTIDE_SMOKE_HOST` to bind the movement test server to a LAN addres
 
 Other tools:
 
-- `python tools/screenshots.py DIR` captures every town, route and gym.
-- `python tools/readme_screenshots.py` regenerates `docs/screenshots`, including the README logo cut from the in-game top bar.
+- `python tools/screenshots.py DIR` captures every map ID: the 19 regional areas, seven gyms and two landmark interiors.
+- `python tools/readme_screenshots.py` captures README map, collection, badge and rematch screens from the compiled game using a temporary database and fake Discord; it also cuts the logo from the in-game top bar.
 - `go run ./tools/scenepreview -out build/scenes` renders whole maps.
 - `python tools/assetgen/generate.py internal/web/dist/assets build/contact.png` writes an
   art contact sheet after `make`.

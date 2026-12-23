@@ -3,7 +3,7 @@
 
 # Lowtide monsters
 
-Every monster in Lowtide, in species order. There are **80 species** across 8 elements.
+Every monster in Lowtide, in species order. There are **80 species**, 84 moves and 8 elements.
 Back to the [README](README.md). Catch them yourself at [lowtide.jrgp.org](https://lowtide.jrgp.org/).
 
 ## Type effectiveness

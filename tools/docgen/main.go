@@ -80,7 +80,7 @@ func monsters(out files) error {
 	var b strings.Builder
 	b.WriteString(notice)
 	b.WriteString("# Lowtide monsters\n\n")
-	fmt.Fprintf(&b, "Every monster in Lowtide, in species order. There are **%d species** across %d elements.\n", len(game.Dex), len(game.Elements))
+	fmt.Fprintf(&b, "Every monster in Lowtide, in species order. There are **%d species**, %d moves and %d elements.\n", len(game.Dex), len(game.Moves), len(game.Elements))
 	b.WriteString("Back to the [README](README.md). Catch them yourself at [lowtide.jrgp.org](https://lowtide.jrgp.org/).\n\n")
 
 	b.WriteString("## Type effectiveness\n\n")
