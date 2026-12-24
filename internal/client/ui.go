@@ -156,7 +156,12 @@ func gauge(dst *ebiten.Image, r image.Rectangle, value, total int, tint color.RG
 // hpBar is the battle HUD's health bar, shared by its status cards and the monster selection:
 // a gold HP label, then a gauge of hp out of total that turns from leaf to ember below a third.
 func hpBar(dst *ebiten.Image, r image.Rectangle, hp, total int) {
-	smallFont.draw(dst, r.Min.X, r.Max.Y-smallFont.ascent, "HP", gold)
+	hpBarLabeled(dst, r, hp, total, gold)
+}
+
+// hpBarLabeled is hpBar with its HP label in another color, for gold or pressed cards.
+func hpBarLabeled(dst *ebiten.Image, r image.Rectangle, hp, total int, label color.RGBA) {
+	smallFont.draw(dst, r.Min.X, r.Max.Y-smallFont.ascent, "HP", label)
 	tint := leaf
 	if hp*3 < total {
 		tint = ember
@@ -975,7 +980,8 @@ func (c *client) menu(dst *ebiten.Image, p *game.Player, working bool) {
 	r := c.layout.menu
 	panel(dst, r)
 	i := r.Inset(7)
-	title := map[string]string{"party": "Party", "storage": "Storage", "main": "Menu", "settings": "Settings", "guide": "Guide", "account": "Account", "catalog": "Collection", "lessons": "Learn moves", "online": "Player directory", "rider": "Nearby rider", "profile": "Trainer profile", "duel-result": "Duel results", "record": "Battle record", "history": "Battle history", "duel": "Duel details"}[c.panel]
+	// Party and Storage show their tabs instead of a title.
+	title := map[string]string{"main": "Menu", "settings": "Settings", "guide": "Guide", "account": "Account", "catalog": "Collection", "lessons": "Learn moves", "online": "Player directory", "rider": "Nearby rider", "profile": "Trainer profile", "duel-result": "Duel results", "record": "Battle record", "history": "Battle history", "duel": "Duel details"}[c.panel]
 	if c.panel == "history" && c.history != nil && c.history.Rival != nil {
 		title = "Rivalry"
 	}
@@ -984,7 +990,8 @@ func (c *client) menu(dst *ebiten.Image, p *game.Player, working bool) {
 	y := i.Min.Y + 29
 	switch c.panel {
 	case "party", "storage":
-		c.partyMenu(dst, p, i, y, c.menuNotice(dst, i), working)
+		c.menuNotice(dst, i)
+		c.partyMenu(dst, p, working)
 	case "main":
 		c.mainMenu(dst, p, i, y, working)
 	case "settings":
@@ -1059,61 +1066,104 @@ func (c *client) menuNotice(dst *ebiten.Image, r image.Rectangle) int {
 	return h
 }
 
-func (c *client) partyMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle, y, notice int, working bool) {
-	list, other := p.Party, "storage"
+// partyMenu draws Party or Storage: the two lists' tabs, a page of monster cards sized to
+// the screen, the page controls when the list needs more than one page, and the selected
+// monster's summary and actions.
+func (c *client) partyMenu(dst *ebiten.Image, p *game.Player, working bool) {
+	list := p.Party
 	if c.panel == "storage" {
-		list, other = p.Storage, "party"
+		list = p.Storage
 	}
-	label := fmt.Sprintf("Storage %d", len(p.Storage))
-	if other == "party" {
-		label = fmt.Sprintf("Party %d", len(p.Party))
+	g := rosterGeometry(c.layout, len(list), uiFonts)
+	for i, label := range rosterTabLabels(len(p.Party), len(p.Storage)) {
+		panel := [2]string{"party", "storage"}[i]
+		c.button(dst, g.tabs[i], label, named(panel), true, c.panel == panel)
 	}
-	c.button(dst, box(r.Max.X-94, y-2, 94, 23), label, named(other), true, false)
-	count := fmt.Sprintf("%d monsters", len(list))
-	bodyFont.center(dst, box(r.Min.X, y-2, bodyFont.width(count), 23), count, mist)
-	y += 25
-	// The selected monster's details sit above the menu notice; page buttons sit above those.
-	details := r.Max.Y - notice - 49
-	lines := listGrid(r, y, details-24, c.layout.wide)
-	rows := len(lines)
-	page := min(c.page, max(0, (len(list)-1)/rows))
-	first := page * rows
-	for j := first; j < min(first+rows, len(list)); j++ {
+	page := min(c.page, g.pages(len(list))-1)
+	first := page * g.perPage()
+	for j := first; j < min(first+g.perPage(), len(list)); j++ {
 		m := list[j]
-		c.listRow(dst, lines[j-first], choice("select", m.ID), m.ID == c.selected, game.Dex[m.Species], partyDetail(m))
+		c.rosterCard(dst, g.cards[j-first], m, choice("select", m.ID), m.ID == c.selected)
 	}
-	if len(list) == 0 {
-		bodyFont.draw(dst, r.Min.X, y+3, "No monsters here yet.", mist)
+	if len(list) == 0 && dst != nil {
+		empty := "No monsters in Storage yet."
+		if c.panel == "party" {
+			empty = "No monsters in your Party yet."
+		}
+		bodyFont.draw(dst, g.cards[0].card.Min.X, g.cards[0].card.Min.Y+4, empty, mist)
 	}
+	if !g.prev.Empty() {
+		c.button(dst, g.prev, prevLabel, choice("page", page-1), page > 0, false)
+		c.button(dst, g.next, nextLabel, choice("page", page+1), page+1 < g.pages(len(list)), false)
+		last := min(first+g.perPage(), len(list))
+		smallFont.center(dst, g.position, rosterPosition(first+1, last, len(list)), mist)
+	}
+	c.rosterPages = g.pages(len(list))
 	for _, m := range list {
 		if m.ID != c.selected {
 			continue
 		}
-		y := details
-		d := game.Dex[m.Species]
-		if dst != nil {
-			c.beast(dst, m.Species, float64(r.Min.X), float64(y-5), .43, 0, false)
-		}
-		titleFont.draw(dst, r.Min.X+29, y-1, d.Name, paper)
-		detail := fmt.Sprintf("%s  ·  XP %d/%d", game.Elements[d.Type], m.XP, m.NextXP())
-		c.typeLabel(dst, smallFont, r.Max.X-emblemWidth(&smallFont.fontMetrics, detail), y-1+titleFont.ascent-smallFont.ascent, d.Type, detail, mist)
-		gauge(dst, box(r.Min.X+29, y+15, r.Dx()-29, 5), m.XP, m.NextXP(), gold)
+		c.rosterSummary(dst, g.summary, m)
 		if c.panel == "storage" {
-			c.button(dst, box(r.Min.X, y+23, r.Dx(), 24), addLabel, action(game.ActWithdraw, m.ID), working && len(p.Party) < game.PartyMax, true)
+			c.button(dst, g.actions, addLabel, action(game.ActWithdraw, m.ID), working && len(p.Party) < game.PartyMax, true)
 		} else {
-			b := labelRow(box(r.Min.X, y+23, r.Dx(), 24), partyActions, 2, uiFonts)
+			b := labelRow(g.actions, partyActions, 2, uiFonts)
 			c.button(dst, b[0], "Lead", action(game.ActLead, m.ID), working && m.HP > 0 && m.ID != list[0].ID, false)
 			c.button(dst, b[1], moveLabel, action(game.ActDeposit, m.ID), working && len(list) > 1, false)
 			c.button(dst, b[2], "Tonic", action(game.ActUse, m.ID), working && p.Bag[2] > 0 && m.HP > 0 && m.HP < m.MaxHP(), false)
 		}
-		break
+		return
 	}
-	if page > 0 || first+rows < len(list) {
-		last := lines[len(lines)-1]
-		pos := last.Max.Y + 2
-		c.button(dst, box(r.Min.X, pos, 59, 22), "« Prev", choice("page", page-1), page > 0, false)
-		c.button(dst, box(r.Max.X-59, pos, 59, 22), "Next »", choice("page", page+1), first+rows < len(list), false)
+	if len(list) > 0 && dst != nil {
+		smallFont.draw(dst, g.summary.Min.X, smallFont.capTop(g.summary), "Select a monster to see its actions.", mist)
 	}
+}
+
+// rosterCard draws a monster's card in Party or Storage, like the battle's selection cards
+// with the collection's sprite in front. The selected card is gold.
+func (c *client) rosterCard(dst *ebiten.Image, k rosterCard, m game.Monster, cmd command, selected bool) {
+	c.button(dst, k.card, "", cmd, true, selected)
+	if dst == nil {
+		return
+	}
+	pressed := c.input.pressed(button{k.card, cmd})
+	if pressed {
+		k = rosterCardLines(k.card.Add(image.Pt(0, 1)), uiFonts)
+	}
+	fg, level, numbers, label := buttonText(true, selected, pressed), gold, mist, gold
+	if selected || pressed {
+		level, numbers, label = ink, ink, ink
+	}
+	s := game.Dex[m.Species]
+	c.beast(dst, m.Species, float64(k.sprite.Min.X), float64(k.sprite.Min.Y), rosterSpriteScale, 0, false)
+	c.emblem(dst, s.Type, k.emblem.Min.X, k.emblem.Min.Y)
+	titleFont.draw(dst, k.name.Min.X, k.name.Min.Y, titleFont.fit(s.Name, k.name.Dx()), fg)
+	lv := levelText(m.Level)
+	smallFont.draw(dst, k.level.Max.X-smallFont.width(lv), k.level.Min.Y, lv, level)
+	hpBarLabeled(dst, k.bar, m.HP, m.MaxHP(), label)
+	hp := hpNumbers(m.HP, m.MaxHP())
+	if m.HP == 0 {
+		hp = faintedLabel
+		if !selected && !pressed {
+			numbers = ember
+		}
+	}
+	smallFont.draw(dst, k.hp.Max.X-smallFont.width(hp), k.hp.Min.Y, hp, numbers)
+}
+
+// rosterSummary shows the selected monster's sprite, name, type and experience.
+func (c *client) rosterSummary(dst *ebiten.Image, r image.Rectangle, m game.Monster) {
+	if dst == nil {
+		return
+	}
+	d := game.Dex[m.Species]
+	c.beast(dst, m.Species, float64(r.Min.X), float64(r.Min.Y+(r.Dy()-rosterSpriteH+1)/2), rosterSpriteScale, 0, false)
+	x := r.Min.X + rosterSpriteW + 3
+	baseline := r.Min.Y + (r.Dy()-titleFont.cap-5)/2 + titleFont.cap
+	titleFont.draw(dst, x, baseline-titleFont.ascent, d.Name, paper)
+	xp := rosterXP(m)
+	smallFont.draw(dst, r.Max.X-smallFont.width(xp), baseline-smallFont.ascent, xp, mist)
+	gauge(dst, image.Rect(x, baseline+2, r.Max.X, baseline+7), m.XP, m.NextXP(), gold)
 }
 
 // mainMenu leads to the rider's collection, records, lessons, maps, the guide and
@@ -1237,21 +1287,3 @@ func (c *client) accountMenu(dst *ebiten.Image, p *game.Player, r image.Rectangl
 }
 
 // listRow is a selectable menu row with a name on the left and details on the right.
-func (c *client) listRow(dst *ebiten.Image, r image.Rectangle, cmd command, selected bool, s game.Species, detail string) {
-	c.button(dst, r, "", cmd, true, selected)
-	if dst == nil {
-		return
-	}
-	fg, dim := paper, mist
-	if selected {
-		fg, dim = ink, deep
-	}
-	if c.input.pressed(button{r, cmd}) {
-		fg, dim = ink, deep
-		r = r.Add(image.Pt(0, 1))
-	}
-	baseline := r.Min.Y + (r.Dy()-bodyFont.cap+1)/2 + bodyFont.cap
-	c.typeLabel(dst, bodyFont, r.Min.X+6, baseline-bodyFont.ascent, s.Type, s.Name, fg)
-	detail = smallFont.fit(detail, r.Dx()-emblemWidth(&bodyFont.fontMetrics, s.Name)-19)
-	smallFont.draw(dst, r.Max.X-7-smallFont.width(detail), baseline-smallFont.ascent, detail, dim)
-}

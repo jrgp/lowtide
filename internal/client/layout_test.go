@@ -446,33 +446,81 @@ func TestPortraitLayoutIsUnchanged(t *testing.T) {
 	}
 }
 
-func TestPartyListFitsTheMenu(t *testing.T) {
+func TestRosterFitsTheMenu(t *testing.T) {
 	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
 		r := l.menu.Inset(7)
-		top := r.Min.Y + 29 + 25
-		// The selected monster's details are 49 pixels tall; page buttons sit above them.
-		rows := listGrid(r, top, r.Max.Y-49-24, l.wide)
-		for i, b := range labelRow(box(r.Min.X, 0, r.Dx(), 24), partyActions, 2, f) {
-			assert.GreaterOrEqual(t, b.Dx(), f.body.width(partyActions[i])+2*buttonPad, "%q is never cut", partyActions[i])
-			assert.LessOrEqual(t, b.Max.X, r.Max.X)
-		}
-		assert.LessOrEqual(t, f.body.width(addLabel)+2*buttonPad, r.Dx())
-		if l.wide {
-			assert.GreaterOrEqual(t, len(rows), game.PartyMax, "the whole party fits one page")
-		}
-		named := map[string]image.Rectangle{}
-		for i, row := range rows {
-			named[fmt.Sprintf("row %d", i)] = row
-			target(t, "row", row)
-			for species, d := range game.Dex {
-				m := game.Monster{Species: species, Level: game.MaxLevel}
-				m.HP = m.MaxHP()
-				assert.True(t, listRowFits(row, d.Name, partyDetail(m), f), "%s in %v", d.Name, row)
+		for _, n := range []int{0, 1, game.PartyMax, 65, game.StorageMax} {
+			g := rosterGeometry(l, n, f)
+			named := map[string]image.Rectangle{"party": g.tabs[0], "storage": g.tabs[1], "back": g.back,
+				"summary": g.summary, "actions": g.actions, "notice": g.notice}
+			for i, k := range g.cards {
+				named[fmt.Sprintf("card %d", i)] = k.card
+				target(t, "card", k.card)
+				for part, r := range map[string]image.Rectangle{"sprite": k.sprite, "emblem": k.emblem, "name": k.name, "level": k.level, "bar": k.bar, "hp": k.hp} {
+					assert.True(t, r.In(k.card), "card %d's %s %v is outside %v", i, part, r, k.card)
+				}
+				separate(t, k.card, map[string]image.Rectangle{"sprite": k.sprite, "emblem": k.emblem, "name": k.name, "level": k.level})
+				assert.False(t, k.bar.Overlaps(k.hp), "the HP numbers sit beside the bar")
+				assert.False(t, k.name.Overlaps(k.bar), "the bar sits under the name")
+				assert.GreaterOrEqual(t, k.name.Dx(), rosterNameWidth(f), "every species name fits")
+				assert.GreaterOrEqual(t, k.level.Dx(), f.small.width(levelText(game.MaxLevel)))
+				assert.GreaterOrEqual(t, k.bar.Dx(), hpLabelWidth+rosterBarMin, "the HP bar has room to show")
+				assert.GreaterOrEqual(t, k.hp.Dx(), f.small.width(hpNumbers(maxHP(), maxHP())))
+			}
+			paged := !g.prev.Empty()
+			assert.Equal(t, n > g.perPage(), paged, "%d monsters: page controls only when one page can't hold them", n)
+			if paged {
+				named["prev"], named["next"], named["position"] = g.prev, g.next, g.position
+				target(t, "prev", g.prev)
+				target(t, "next", g.next)
+				fits(t, f, g.prev, prevLabel)
+				fits(t, f, g.next, nextLabel)
+				assert.GreaterOrEqual(t, g.position.Dx(), f.small.width(rosterPosition(game.StorageMax, game.StorageMax, game.StorageMax)))
+				assert.Equal(t, (n+g.perPage()-1)/g.perPage(), g.pages(n))
+			}
+			separate(t, r, named)
+			for i, label := range rosterTabLabels(game.PartyMax, game.StorageMax) {
+				fits(t, f, g.tabs[i], label)
+			}
+			for i, b := range labelRow(g.actions, partyActions, 2, f) {
+				assert.GreaterOrEqual(t, b.Dx(), f.body.width(partyActions[i])+2*buttonPad, "%q is never cut", partyActions[i])
+				assert.True(t, b.In(g.actions), "%q stays in its row", partyActions[i])
+			}
+			fits(t, f, g.actions, addLabel)
+			assert.GreaterOrEqual(t, g.summary.Dx(), rosterSummaryWidth(f), "the summary shows any name and its XP")
+			if n <= game.PartyMax {
+				assert.False(t, paged, "the whole party fits one page")
 			}
 		}
-		named["pager"] = box(r.Min.X, rows[len(rows)-1].Max.Y+2, 59, 22)
-		separate(t, image.Rect(r.Min.X, top, r.Max.X, r.Max.Y-49), named)
+		// The cards fill the menu: no room is left for another row or column.
+		g := rosterGeometry(l, game.StorageMax, f)
+		last := g.cards[len(g.cards)-1].card
+		assert.Less(t, r.Max.X-last.Max.X, rosterCardWidth(f)+rosterGap, "no room for another column")
+		below := g.summary.Min.Y
+		if g.prev.Min.Y > r.Min.Y {
+			below = g.prev.Min.Y
+		}
+		assert.Less(t, below-4-last.Max.Y, g.cardHeight+rosterGap, "no room for another row")
+		assert.GreaterOrEqual(t, g.cardHeight, rosterCardMin)
 	})
+}
+
+// The cards per page at the sizes playtesters use: a whole party everywhere and, on landscape
+// screens and desktops, more than twice the four the old two-row grid showed.
+func TestRosterEntriesPerViewport(t *testing.T) {
+	f := testFonts()
+	for _, c := range []struct {
+		w, h          int
+		columns, rows int
+	}{
+		{390, 844, 1, 10}, {844, 390, 3, 3}, {1280, 800, 3, 3}, {1920, 1080, 3, 3}, {768, 1024, 1, 5}, {2560, 1080, 3, 3},
+	} {
+		w, h := uiSize(c.w, c.h)
+		g := rosterGeometry(screenLayout(w, h, f, false), 65, f)
+		assert.Equal(t, [2]int{c.columns, c.rows}, [2]int{g.columns, g.rows}, "%dx%d with 65 stored", c.w, c.h)
+		party := rosterGeometry(screenLayout(w, h, f, false), game.PartyMax, f)
+		assert.True(t, party.prev.Empty(), "%dx%d shows the whole party without paging", c.w, c.h)
+	}
 }
 
 func TestAccountMenuDoesNotOverlap(t *testing.T) {

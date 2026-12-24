@@ -67,14 +67,30 @@ func (c *client) bindDialogueDebug() {
 // panelReport is the open panel as window.lowtidePanel() reports it.
 type panelReport struct {
 	Panel, Profile string
+	// Party or Storage's page, page count and the IDs of the monsters on that page.
+	Page, Pages int
+	Shown       []int
 }
 
-// bindPanelDebug lets browser tests check which panel is open and whose profile it shows.
+// bindPanelDebug lets browser tests check which panel is open, whose profile it shows and
+// which monsters Party or Storage shows.
 func (c *client) bindPanelDebug() {
 	js.Global().Set("lowtidePanel", js.FuncOf(func(js.Value, []js.Value) any {
 		r := panelReport{Panel: c.panel}
 		if c.panel == "profile" && c.profile != nil {
 			r.Profile = c.profile.Name
+		}
+		if p := c.view.shown; p != nil && (c.panel == "party" || c.panel == "storage") {
+			list := p.Party
+			if c.panel == "storage" {
+				list = p.Storage
+			}
+			g := rosterGeometry(c.layout, len(list), uiFonts)
+			r.Pages = g.pages(len(list))
+			r.Page = min(c.page, r.Pages-1)
+			for _, m := range list[min(len(list), r.Page*g.perPage()):min(len(list), (r.Page+1)*g.perPage())] {
+				r.Shown = append(r.Shown, m.ID)
+			}
 		}
 		raw, _ := json.Marshal(r)
 		return string(raw)

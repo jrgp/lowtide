@@ -135,7 +135,10 @@ difference in the final chance.
 - **Party** holds up to six monsters; the rest wait in **Storage** (up to 120). Select a
   monster in your Party and choose **Lead** to send it out first, or **Move to Storage**
   to take it out of your Party. In Storage, choose **Add to Party** to bring one back
-  while your Party has room. **Menu → Collection** tracks seen and caught species and reveals
+  while your Party has room. Each card shows the monster's sprite, type, level and HP, so
+  two of the same species are easy to tell apart. Your whole Party fits on one screen;
+  Storage shows as many monsters as your screen fits, and **Next** and **Prev** (or
+  Page Up/Down and the mouse wheel) turn its pages. **Menu → Collection** tracks seen and caught species and reveals
   habitats for the ones you've caught.
 - Step into a town's clinic, marked by a hospital sign, and talk to the
   **nurse** across the counter (look for the white shirt and pink uniform) to
@@ -147,7 +150,7 @@ difference in the final chance.
   helped damage the foe can share it. Monsters level up to 50. When all four
   move slots are full, use **Menu → Learn moves** to replace a move or skip the lesson.
 
-[![The Party screen with the lead monster's HP, XP and its Lead, Move to Storage and Tonic buttons](screenshots/guide-party.png)](screenshots/guide-party.png)
+[![The Party screen with monster cards, the selected lead's XP and its Lead, Move to Storage and Tonic buttons](screenshots/guide-party.png)](screenshots/guide-party.png)
 
 ## Match elements
 

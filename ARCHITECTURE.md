@@ -980,6 +980,21 @@ armed, the steps left and the pages read, for `tools/battle_dialogue_smoke.py`.
   which read like a shop. Server replies name the monster and the list ("Moved Pogo to
   Storage.", "Added Pogo to your Party.", "Your Party is full. Move a monster to Storage
   first."), and so do catches with a full Party.
+- **Party and Storage layout** (`rosterGeometry`, `partyMenu`): one responsive screen with
+  **Party N** and **Storage N** tabs in place of a title, a grid of monster cards, and the
+  selected monster's summary (sprite, name, XP gauge) beside or above its action row. Each
+  card reuses the battle selection's pattern: the collection's sprite at 3/8 scale, the
+  type emblem, name, level, the shared `hpBar` and current/max HP ("Fainted" at 0), so
+  monsters of the same species read apart by level and HP. Columns are as many ~129 px
+  cards as the width fits and rows as many 28 px cards as the height fits (shrinking to
+  24 px where that keeps a whole party of six on one page). That gives 3×3 = 9 per page
+  on landscape phones and desktops, 10 on a 390×844 phone and 5 on 768×1024 (where a
+  Party of six still fits one page and Storage gives a row to its page controls). When a list
+  needs more than a page, «Prev, "10–18 of 65" and Next» appear in the tab row if it has
+  room and under the cards otherwise; Page Up/Down and the mouse wheel page too
+  (`rosterKeys`). Paging, not scrolling, matches the other paged menus and keeps every
+  card a whole tap target. `window.lowtidePanel()` reports the page, page count and the
+  IDs shown for `tools/party_smoke.py`.
 - **Preferences** are client-only `localStorage` keys read at startup: `lowtide-controls`
   (D-pad), `lowtide-sound` (`on`/`off`), `lowtide-speed` (`1x`/`2x`) and
   `lowtide-battle-text` (`manual`/`auto`).
@@ -1057,8 +1072,8 @@ armed, the steps left and the pages read, for `tools/battle_dialogue_smoke.py`.
     the primary pointer), and shown otherwise. The **D-pad**/**Hide** button saves the
     choice to `localStorage` (`lowtide-controls`); without a saved choice, the first touch
     on a compact overworld shows the D-pad. Keyboard input works in both modes.
-  - Landscape menus that are too short to stack (Party, Menu, Settings, Account, a rider's
-    profile) use two columns.
+  - Landscape menus that are too short to stack (Menu, Settings, Account, a rider's
+    profile) use two columns; Party and Storage fill the width with card columns.
   - `layout_test.go` checks 13 viewports from 320×568 to ultrawide: controls stay inside
     their panels and don't overlap, the longest moves, monsters, HP, items and labels fit,
     tap targets are at least 20 px, and portrait geometry is unchanged. They also check
@@ -1293,6 +1308,7 @@ python tools/guide_smoke.py        # public guide links, images and layout at de
 python tools/emblem_smoke.py       # type emblems in every battle mode and size, switches, tap/hover tooltips, monster screens
 python tools/switch_smoke.py       # battle monster selection: forced and voluntary, wild/trainer/gym/rematch/PvP, 390x844, 844x390 and 1280x800
 python tools/challenge_smoke.py    # trainer, gym, rematch and unavailable battle prompts: touch, keyboard and mouse at 390x844, 844x390 and 1280x800
+python tools/party_smoke.py        # own profile from the top bar name and Menu; Party and Storage pages, Move to Storage and Add to Party at four sizes
 python tools/interior_smoke.py [dir] # into Del Mar's shop to buy and its clinic to heal beside a second rider, and out
 python tools/battle_dialogue_smoke.py # battle messages wait for one Continue each by touch, mouse and keyboard; held and action-picking input; run/win/capture/loss; Auto; a slow duel reader
 python tools/anim_smoke.py [dir]   # doors on entry and exit, NPC facing, local and remote grass, sway, foam, ripples and snow via ?fx; frame times at 390x844

@@ -87,8 +87,12 @@ type client struct {
 	nicknameFeedback              string
 	nicknameVisible, linksVisible bool
 	page, selected                int
-	noticePage                    int
-	muted, unlocked, fast         bool
+	// rosterPages is how many pages Party or Storage took when last drawn, and rosterWheel
+	// the mouse wheel's travel toward the next page, so the wheel and Page Up/Down can page.
+	rosterPages           int
+	rosterWheel           float64
+	noticePage            int
+	muted, unlocked, fast bool
 	// autoRead reads battle messages on by themselves instead of waiting for Continue.
 	autoRead         bool
 	soundPrefetched  bool

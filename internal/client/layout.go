@@ -859,30 +859,162 @@ func promptGeometry(l layout, p line, f fontSet) promptLayout {
 	return g
 }
 
-// listGrid lays out the rows of a paged list between top and bottom. Portrait stacks up to
-// eight full-width rows. Landscape is short but wide, so its rows are two columns, slightly
-// shorter, which shows a whole party on one page.
-func listGrid(r image.Rectangle, top, bottom int, wide bool) []image.Rectangle {
-	columns, step, height := 1, 24, 22
-	if wide {
-		columns, step, height = 2, 21, 20
-	}
-	rows := max(1, min(8, (bottom-top)/step))
-	w := (r.Dx() - cellGap*(columns-1)) / columns
-	var out []image.Rectangle
-	for i := range rows * columns {
-		out = append(out, box(r.Min.X+(w+cellGap)*(i/rows), top+step*(i%rows), w, height))
-	}
-	return out
+// rosterLayout is the Party and Storage panel: tabs for the two lists beside Back, a grid of
+// monster cards sized to the screen, the page controls when one page can't hold the list,
+// and, at the bottom, the selected monster's summary, its actions and the menu notice.
+type rosterLayout struct {
+	tabs                 [2]image.Rectangle
+	back                 image.Rectangle
+	cards                []rosterCard
+	columns, rows        int
+	cardHeight           int
+	prev, next, position image.Rectangle
+	summary, actions     image.Rectangle
+	notice               image.Rectangle
 }
 
-// listRowFits reports whether a list row shows its name and detail without shortening them.
-func listRowFits(r image.Rectangle, name, detail string, f fontSet) bool {
-	return f.body.width(name)+f.small.width(detail)+20 <= r.Dx()
+// rosterCard is one monster's card: a small sprite on the left, then the type emblem, name
+// and level on the first line, and the battle HUD's HP bar with the HP numbers below them.
+type rosterCard struct {
+	card, sprite, emblem, name, level, bar, hp image.Rectangle
 }
 
-func partyDetail(m game.Monster) string {
-	return fmt.Sprintf("Lv%d  ·  HP %d/%d", m.Level, m.HP, m.MaxHP())
+const (
+	rosterCardHeight = 28
+	// Cards shrink, down to rosterCardMin, where that fits the whole party on one page.
+	rosterCardMin = 24
+	// Monster sprites are 64×56; cards show them at 3/8 scale.
+	rosterSpriteScale            = .375
+	rosterSpriteW, rosterSpriteH = 24, 21
+	rosterGap                    = cellGap
+	rosterBarMin                 = 20
+)
+
+// The tabs keep the width of their longest count, so they don't shift as monsters move.
+func rosterTabLabels(party, storage int) [2]string {
+	return [2]string{fmt.Sprintf("Party %d", party), fmt.Sprintf("Storage %d", storage)}
+}
+
+func rosterPosition(first, last, n int) string { return fmt.Sprintf("%d–%d of %d", first, last, n) }
+
+const prevLabel, nextLabel = "« Prev", "Next »"
+
+// rosterNameWidth is the widest species name in the title font.
+func rosterNameWidth(f fontSet) int {
+	w := 0
+	for _, d := range game.Dex {
+		w = max(w, f.title.width(d.Name))
+	}
+	return w
+}
+
+// rosterCardWidth is the narrowest card that shows every species name with the highest
+// level beside it, and a usable HP bar beside the most HP.
+func rosterCardWidth(f fontSet) int {
+	line := max(emblemBox+2+rosterNameWidth(f)+4+f.small.width(levelText(game.MaxLevel)),
+		hpLabelWidth+rosterBarMin+4+f.small.width(hpNumbers(maxHP(), maxHP())))
+	return 3 + rosterSpriteW + 3 + line + buttonPad + 1
+}
+
+// rosterXP is the summary's experience text.
+func rosterXP(m game.Monster) string { return fmt.Sprintf("XP %d/%d", m.XP, m.NextXP()) }
+
+// rosterSummaryWidth is the narrowest summary that shows any name with a large XP count.
+func rosterSummaryWidth(f fontSet) int {
+	return rosterSpriteW + 3 + rosterNameWidth(f) + 6 + f.small.width("XP 99999/99999")
+}
+
+// rosterGeometry lays out the Party or Storage panel for a list of n monsters. Cards are a
+// fixed, touch-friendly height in as many columns and rows as the menu holds, so a larger
+// screen shows more at once; page controls appear only when the list needs them, beside the
+// tabs if the top row has room and otherwise in a row of their own under the cards. On the
+// shortest screens cards get a little shorter so the whole party still fits one page.
+func rosterGeometry(l layout, n int, f fontSet) rosterLayout {
+	r := l.menu.Inset(7)
+	var g rosterLayout
+	g.back = backButton(r)
+	longest := rosterTabLabels(game.PartyMax, game.StorageMax)
+	for i := range g.tabs {
+		w := f.body.width(longest[i]) + 2*buttonPad + 2
+		x := r.Min.X
+		if i > 0 {
+			x = g.tabs[i-1].Max.X + 2
+		}
+		g.tabs[i] = box(x, r.Min.Y, w, 23)
+	}
+	lines := 2
+	if l.wide {
+		lines = 1
+	}
+	g.notice = box(r.Min.X, r.Max.Y-lines*f.body.line(), r.Dx(), lines*f.body.line())
+	actions := rowWidth(partyActions, 2, f)
+	if r.Dx() >= rosterSummaryWidth(f)+6+actions {
+		// Wide menus put the summary and the actions on one row.
+		g.actions = box(r.Max.X-actions, g.notice.Min.Y-2-24, actions, 24)
+		g.summary = image.Rect(r.Min.X, g.actions.Min.Y, g.actions.Min.X-6, g.actions.Max.Y)
+	} else {
+		g.actions = box(r.Min.X, g.notice.Min.Y-2-24, r.Dx(), 24)
+		g.summary = box(r.Min.X, g.actions.Min.Y-2-22, r.Dx(), 22)
+	}
+	top, bottom := g.tabs[0].Max.Y+4, g.summary.Min.Y-4
+	cw := rosterCardWidth(f)
+	g.columns = max(1, (r.Dx()+rosterGap)/(cw+rosterGap))
+	g.cardHeight = rosterCardHeight
+	fit := func() int { return max(1, (bottom-top+rosterGap)/(g.cardHeight+rosterGap)) }
+	if party := (game.PartyMax + g.columns - 1) / g.columns; fit() < party {
+		g.cardHeight = max(rosterCardMin, (bottom-top+rosterGap)/party-rosterGap)
+	}
+	g.rows = fit()
+	if n > g.columns*g.rows {
+		prev := f.body.width(prevLabel) + 2*buttonPad + 2
+		next := f.body.width(nextLabel) + 2*buttonPad + 2
+		position := f.small.width(rosterPosition(game.StorageMax, game.StorageMax, game.StorageMax))
+		if free := g.back.Min.X - 4 - (g.tabs[1].Max.X + 4); free >= prev+next+position+8 {
+			g.next = box(g.back.Min.X-4-next, r.Min.Y, next, 23)
+			g.position = box(g.next.Min.X-4-position, r.Min.Y, position, 23)
+			g.prev = box(g.position.Min.X-4-prev, r.Min.Y, prev, 23)
+		} else {
+			y := bottom - 23
+			bottom = y - 4
+			g.prev = box(r.Min.X, y, prev, 23)
+			g.next = box(r.Max.X-next, y, next, 23)
+			g.position = image.Rect(g.prev.Max.X+4, y, g.next.Min.X-4, y+23)
+			g.rows = fit()
+		}
+	}
+	w := (r.Dx() - rosterGap*(g.columns-1)) / g.columns
+	for i := range g.columns * g.rows {
+		x, y := r.Min.X+(w+rosterGap)*(i%g.columns), top+(g.cardHeight+rosterGap)*(i/g.columns)
+		g.cards = append(g.cards, rosterCardLines(box(x, y, w, g.cardHeight), f))
+	}
+	return g
+}
+
+// perPage is how many cards one page shows.
+func (g rosterLayout) perPage() int { return len(g.cards) }
+
+// pages is how many pages a list of n monsters takes.
+func (g rosterLayout) pages(n int) int { return max(1, (n+g.perPage()-1)/g.perPage()) }
+
+// rosterCardLines centers a card's sprite and its two lines, spaced like the battle HUD's
+// status cards: the HP bar 4 pixels below the name's baseline, its numbers beside it.
+func rosterCardLines(card image.Rectangle, f fontSet) rosterCard {
+	const barGap = 4
+	k := rosterCard{card: card}
+	k.sprite = box(card.Min.X+3, card.Min.Y+(card.Dy()-rosterSpriteH+1)/2, rosterSpriteW, rosterSpriteH)
+	content := f.title.cap + barGap + hpBarHeight
+	baseline := card.Min.Y + (card.Dy()-content)/2 + f.title.cap
+	left, right := k.sprite.Max.X+3, card.Max.X-buttonPad-1
+	k.emblem = box(left, baseline+1-emblemBox, emblemBox, emblemBox)
+	level := f.small.width(levelText(game.MaxLevel))
+	k.level = image.Rect(right-level, baseline-f.small.ascent, right, baseline-f.small.ascent+f.small.line())
+	k.name = image.Rect(k.emblem.Max.X+2, baseline-f.title.ascent, k.level.Min.X-4, baseline-f.title.ascent+f.title.line())
+	hp := f.small.width(hpNumbers(maxHP(), maxHP()))
+	k.bar = image.Rect(left, baseline+barGap, right-hp-4, baseline+barGap+hpBarHeight)
+	// The numbers' capitals sit centered on the bar.
+	numbers := k.bar.Min.Y + (hpBarHeight-f.small.cap)/2 - (f.small.ascent - f.small.cap)
+	k.hp = image.Rect(right-hp, numbers, right, numbers+f.small.line())
+	return k
 }
 
 // accountRects are the account menu's controls. fields is where the rider and Discord

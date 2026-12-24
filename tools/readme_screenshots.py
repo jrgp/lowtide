@@ -149,9 +149,10 @@ def guide(browser, url, db, out):
     g.can_talk()
     g.tap(141, g.h - 54)  # Party
     g.color(9, 32, (37, 58, 65), "Party panel")
-    g.tap(100, 100)  # Select the lead monster to show its XP.
+    g.tap(*smoke.center(g.report()["roster"]["party"]["cards"][0]))  # Select the lead monster to show its XP.
     g.page.set_viewport_size({"width": 844, "height": 390})
-    g.color(20, 92, smoke.GOLD, "selected lead in landscape")
+    lead = g.report()["roster"]["party"]["cards"][0]
+    g.color(lead["Min"]["X"] + 2, lead["Min"]["Y"] + 2, smoke.GOLD, "selected lead in landscape")
     keep(g, out, "guide-party")
     g.page.context.close()
     print(f"Wrote {len(GUIDE_SHOTS) + 2} guide screenshots to {out}")

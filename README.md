@@ -124,7 +124,9 @@ the new one.
 
 Your **Party** holds six monsters; the rest go to **Storage** (up to 120). Open **Party**,
 select a monster and choose **Move to Storage**, or open **Storage** and choose
-**Add to Party** to bring one back. **Menu → Collection**
+**Add to Party** to bring one back. Each card shows the monster's sprite, type, level and
+HP, and the screen shows as many cards as fit: the whole Party at once, and pages of
+Storage you can turn with **Next**, **Prev**, Page Up/Down or the mouse wheel. **Menu → Collection**
 tracks which species you've seen and caught, and reveals where each one lives once caught.
 
 After earning all seven badges, you can challenge any gym leader again as often as you like.

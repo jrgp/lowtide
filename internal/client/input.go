@@ -344,6 +344,9 @@ func (c *client) keyboard() bool {
 	if !c.streakOpen && c.atlasKey(dir) {
 		return true
 	}
+	if c.rosterKeys() {
+		return true
+	}
 	switch {
 	case inpututil.IsKeyJustPressed(ebiten.KeyP) && c.walkable():
 		c.activate(command{name: "party"})
@@ -629,4 +632,30 @@ func (c *client) touchAt(id ebiten.TouchID) (int, int) {
 
 func (c *client) touchBefore(id ebiten.TouchID) (int, int) {
 	return c.fit.toUI(inpututil.TouchPositionInPreviousTick(id))
+}
+
+// rosterKeys pages through Party or Storage with Page Up/Down or the mouse wheel.
+func (c *client) rosterKeys() bool {
+	if c.panel != "party" && c.panel != "storage" || c.p == nil || c.p.Battle != nil {
+		c.rosterWheel = 0
+		return false
+	}
+	_, scroll := ebiten.Wheel()
+	c.rosterWheel += scroll
+	step := 0
+	switch {
+	case inpututil.IsKeyJustPressed(ebiten.KeyPageDown) || c.rosterWheel <= -1:
+		step = 1
+	case inpututil.IsKeyJustPressed(ebiten.KeyPageUp) || c.rosterWheel >= 1:
+		step = -1
+	}
+	if step == 0 {
+		return false
+	}
+	c.rosterWheel = 0
+	page := min(c.page, c.rosterPages-1) + step
+	if page >= 0 && page < c.rosterPages {
+		c.activate(choice("page", page))
+	}
+	return true
 }

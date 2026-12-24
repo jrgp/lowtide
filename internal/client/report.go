@@ -103,5 +103,22 @@ func LayoutReport(cssW, cssH int) map[string]any {
 		// The main menu, settings and guide, with the Back button they share.
 		"mainMenu": mainMenu, "nearbyRows": nearby, "settingsRows": settings, "guideHelp": guideHelp(menu, f), "back": backButton(menu),
 		"accountCredits": account.credits, "accountDiagnostics": account.diagnostics,
+		// Party and Storage: a full Party of six, and Storage holding 65, which pages.
+		"roster": map[string]any{"party": rosterReport(l, game.PartyMax, f), "storage": rosterReport(l, 65, f)},
+	}
+}
+
+// rosterReport is Party or Storage's geometry for n monsters: its tabs, the cards on a
+// page, the page controls (empty when one page holds them all) and the action row.
+func rosterReport(l layout, n int, f fontSet) map[string]any {
+	g := rosterGeometry(l, n, f)
+	cards := make([]image.Rectangle, len(g.cards))
+	for i, k := range g.cards {
+		cards[i] = k.card
+	}
+	return map[string]any{
+		"tabs": g.tabs, "back": g.back, "cards": cards, "perPage": g.perPage(), "columns": g.columns, "rows": g.rows,
+		"prev": g.prev, "next": g.next, "position": g.position, "summary": g.summary,
+		"actions": labelRow(g.actions, partyActions, 2, f), "add": g.actions,
 	}
 }

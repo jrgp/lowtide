@@ -221,7 +221,7 @@ class Run:
         g.can_talk()
         g.tap(141, g.h - 54)  # Party
         g.color(9, 32, smoke.PLATE, "party panel")
-        g.tap(100, 100)  # Select the lead
+        g.tap(*smoke.center(g.report()["roster"]["party"]["cards"][0]))  # Select the lead
         g.page.wait_for_timeout(300)
         self.shot(g, "party-390x844")
         self.turned(g, "party-844x390")
