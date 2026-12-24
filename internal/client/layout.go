@@ -428,6 +428,21 @@ func headerGeometry(l layout, logo, small *fontMetrics, online int) headerLayout
 	return g
 }
 
+// headerNamePad is the room the top bar's name button leaves around the name.
+const headerNamePad = 4
+
+// headerName is the top bar's button for the rider's own trainer profile: the name in the
+// area (landscape only) with a few pixels around it, at least as wide as two header icons
+// and never past the area. Portrait has no room for the name, so it has no button; Menu's
+// My profile opens the same profile there.
+func headerName(g headerLayout, textW int) image.Rectangle {
+	if g.area.Empty() {
+		return image.Rectangle{}
+	}
+	w := min(max(textW, 2*headerIcon)+2*headerNamePad, g.area.Dx()+headerNamePad)
+	return box(g.area.Min.X-headerNamePad, headerControlY, w, headerControlH)
+}
+
 // tooltipBox places a one-line tooltip of the given text size just below and right of
 // the pointer at at, flipping above or left of it to stay inside bounds.
 func tooltipBox(bounds image.Rectangle, at image.Point, textW, textH int) image.Rectangle {
@@ -901,25 +916,32 @@ const accountText = "Your rider, monsters and badges are saved to this Discord a
 // The overworld's Menu button opens the main menu, whose destinations are these.
 const menuLabel = "Menu"
 
-var mainMenuLabels = []string{"Collection", "Records", "Learn moves", "Map", "Guide", "Settings"}
+var mainMenuLabels = []string{"Collection", "Records", "Learn moves", "Map", "Guide", "Settings", "My profile"}
 
 var rivalOrders = []string{"Recent", "Most", "Win %"}
 
 // mainMenuLayout places the main menu's destinations in a grid of two columns, with the
-// nearby riders below. Landscape puts the riders in a column to the right instead.
+// nearby riders below. Landscape puts the riders in a column to the right instead. A last
+// destination without a partner spans both columns.
 func mainMenuLayout(r image.Rectangle, y int, wide bool) (buttons []image.Rectangle, riders image.Rectangle) {
 	const gap = 4
-	area, h := box(r.Min.X, y, r.Dx(), 3*28+2*gap), 28
+	n := len(mainMenuLabels)
+	rows := (n + 1) / 2
+	area, h := box(r.Min.X, y, r.Dx(), rows*28+(rows-1)*gap), 28
 	riders = box(r.Min.X, area.Max.Y+8, r.Dx(), r.Max.Y-area.Max.Y-8)
 	if wide {
 		half := (r.Dx() - 10) / 2
-		h = min(36, (r.Max.Y-y-2*gap)/3)
-		area = box(r.Min.X, y, half, 3*h+2*gap)
+		h = min(36, (r.Max.Y-y-(rows-1)*gap)/rows)
+		area = box(r.Min.X, y, half, rows*h+(rows-1)*gap)
 		riders = box(r.Max.X-half, y, half, r.Max.Y-y)
 	}
 	w := (area.Dx() - gap) / 2
-	for i := range mainMenuLabels {
-		buttons = append(buttons, box(area.Min.X+i%2*(area.Dx()-w), area.Min.Y+i/2*(h+gap), w, h))
+	for i := range n {
+		b := box(area.Min.X+i%2*(area.Dx()-w), area.Min.Y+i/2*(h+gap), w, h)
+		if i == n-1 && n%2 == 1 {
+			b.Max.X = area.Max.X
+		}
+		buttons = append(buttons, b)
 	}
 	return buttons, riders
 }
@@ -962,7 +984,7 @@ func settingsLayout(r image.Rectangle, y int, wide bool) []image.Rectangle {
 // Guide reference text: the keyboard, then touch controls and where things are.
 const (
 	keyboardHelp = "Keyboard: arrows or WASD move, E talks, Enter confirms or reads on, Tab picks a button, Esc goes back. M opens the map, P the party and B the bag."
-	touchHelp    = "Touch: the D-pad moves and Talk speaks to whoever you face. The top bar's map button opens the map. Menu holds Collection, Records and Learn moves. The gear opens Settings for sound, battle speed, battle text and the D-pad."
+	touchHelp    = "Touch: the D-pad moves and Talk speaks to whoever you face. The top bar's map button opens the map. Menu holds Collection, Records, Learn moves and My profile. The gear opens Settings for sound, battle speed, battle text and the D-pad."
 )
 
 // guideLayout places the guide's controls reference and, below it, the badge grid: a

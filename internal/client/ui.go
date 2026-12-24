@@ -505,11 +505,11 @@ func (c *client) header(dst *ebiten.Image, p *game.Player, working, movingScene 
 	rect(dst, g.dot, dot)
 	smallFont.draw(dst, g.label.Min.X, smallFont.capTop(g.label), smallFont.fit(connection, g.label.Dx()), fg)
 	if c.wire != nil && !g.area.Empty() {
-		area := "The Coastal League"
 		if p != nil && len(p.Party) > 0 {
-			area = p.Name
+			c.headerName(dst, g, p, working && menus)
+		} else {
+			smallFont.draw(dst, g.area.Min.X, smallFont.capTop(g.area), smallFont.fit("The Coastal League", g.area.Dx()), mist)
 		}
-		smallFont.draw(dst, g.area.Min.X, smallFont.capTop(g.area), smallFont.fit(area, g.area.Dx()), mist)
 	}
 	sound, soundTip := speakerIcon, "Mute sound"
 	if c.muted {
@@ -518,6 +518,30 @@ func (c *client) header(dst *ebiten.Image, p *game.Player, working, movingScene 
 	c.iconButton(dst, g.atlas, mapIcon, "Map", named("atlas"), menus && !c.streakOpen)
 	c.iconButton(dst, g.settings, gearIcon, "Settings", named("settings"), menus && !c.streakOpen)
 	c.iconButton(dst, g.sound, sound, soundTip, named("mute"), true)
+}
+
+// headerName draws the rider's name in the top bar as a button that opens their own trainer
+// profile. Like the online count, it looks like status text until hovered, pressed or focused.
+func (c *client) headerName(dst *ebiten.Image, g headerLayout, p *game.Player, enabled bool) {
+	r := headerName(g, smallFont.width(p.Name))
+	b := button{r, action(game.ActDirectoryProfile, int(p.ID))}
+	fg := mist
+	if enabled {
+		if dst == nil {
+			c.input.buttons = append(c.input.buttons, b)
+			return
+		}
+		mx, my := c.cursor()
+		if c.input.pressed(b) || c.focused(b) {
+			rect(dst, r, tile)
+			fg = paper
+		} else if c.input.hover && image.Pt(mx, my).In(r) {
+			fg = paper
+		}
+		c.tip(dst, r, b.command, "Your trainer profile")
+	}
+	text := r.Inset(headerNamePad)
+	smallFont.draw(dst, text.Min.X, smallFont.capTop(g.area), smallFont.fit(p.Name, text.Dx()), fg)
 }
 
 func (c *client) focused(b button) bool {
@@ -1102,6 +1126,8 @@ func (c *client) mainMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle, 
 		switch label {
 		case "Records":
 			enabled = working
+		case "My profile":
+			cmd, enabled = action(game.ActDirectoryProfile, int(p.ID)), working
 		case "Learn moves":
 			enabled, primary = lesson, lesson
 		case "Map":

@@ -49,7 +49,7 @@ def challenge(a, b, b_id):
     a.can_talk()
     a.open_menu()
     a.color(60, 78, smoke.BUTTON, "main menu")
-    a.tap(120, 192)  # The nearby rider
+    a.tap(*smoke.center(a.report()["nearbyRows"][0]))  # The nearby rider
     a.message(lambda m: m["Kind"] == 8 and m["Profile"]["ID"] == b_id, "rider interaction")
     a.tap(100, 147)  # Challenge to duel
     b.message(lambda m: m.get("Challenge"), "challenge")
@@ -117,7 +117,7 @@ def records(a, b, b_id):
     b.can_talk()
     b.open_menu()
     b.color(60, 78, smoke.BUTTON, "main menu")
-    b.tap(120, 192)  # The nearby rider
+    b.tap(*smoke.center(b.report()["nearbyRows"][0]))  # The nearby rider
     b.message(lambda m: m.get("Profile", {}).get("Name") == "Ana", "rider interaction")
     b.tap(100, 116)  # View trainer profile
     profile = b.message(lambda m: (m.get("Profile") or {}).get("Rivalry"), "profile with rivalry")["Profile"]

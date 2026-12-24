@@ -237,6 +237,30 @@ func TestHeaderLayout(t *testing.T) {
 	})
 }
 
+func TestHeaderNameOpensTheProfile(t *testing.T) {
+	logo := logoSpec.metrics()
+	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
+		g := headerGeometry(l, &logo, f.small, 99)
+		if !l.wide {
+			assert.True(t, headerName(g, f.small.width("Rider 1")).Empty(), "portrait has no room for the name; Menu opens the profile")
+			return
+		}
+		for _, name := range []string{"Al", "Rider 1", "Marisol", strings.Repeat("W", 48)} {
+			r := headerName(g, f.small.width(name))
+			target(t, name, r)
+			assert.GreaterOrEqual(t, r.Dx(), 2*headerIcon, "%q is at least as wide as two header icons", name)
+			assert.Equal(t, g.streak.Min.Y, r.Min.Y, "%q is as tall as the header buttons", name)
+			assert.Equal(t, g.streak.Max.Y, r.Max.Y)
+			assert.Equal(t, g.area.Min.X, r.Min.X+headerNamePad, "the name stays where the area text was")
+			separate(t, g.bar, map[string]image.Rectangle{"name": r, "streak": g.streak, "online": g.online, "atlas": g.atlas})
+			if text := f.small.width(name); text <= g.area.Dx() {
+				assert.GreaterOrEqual(t, r.Inset(headerNamePad).Dx(), text, "%q is shown whole", name)
+				assert.LessOrEqual(t, r.Dx(), max(text, 2*headerIcon)+2*headerNamePad, "%q's button hugs the name", name)
+			}
+		}
+	})
+}
+
 func TestTooltipStaysOnScreen(t *testing.T) {
 	small := smallSpec.metrics()
 	eachLayout(t, func(t *testing.T, l layout, _ fontSet) {

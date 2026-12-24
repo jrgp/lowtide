@@ -430,7 +430,7 @@ def multiplayer(browser, url):
     a.can_talk()
     a.open_menu()
     a.color(60, 78, BUTTON, "main menu")
-    a.tap(120, 192)  # The main menu's first nearby rider
+    a.tap(*center(a.report()["nearbyRows"][0]))  # The main menu's first nearby rider
     a.message(lambda m: m["Kind"] == 8 and m["Profile"]["ID"] == two["ID"], "rider interaction")
     a.tap(100, 116)  # View trainer profile
     a.message(lambda m: m["Kind"] == 9 and m["Profile"]["Caught"] == 1, "trainer profile")

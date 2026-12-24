@@ -958,15 +958,22 @@ armed, the steps left and the pages read, for `tools/battle_dialogue_smoke.py`.
 - `index.html` and `boot.js` load `wasm_exec.js` and stream `game.wasm`. Everything after
   that, including sign-in status, menus and the atlas, is drawn in one Ebitengine canvas.
 - **Navigation:** the toolbar's **Menu** is the gameplay hub: Collection, Records, Learn
-  moves, Map, Guide and Settings, with nearby riders below. **Guide** holds only the How to
+  moves, Map, Guide, Settings and My profile, with nearby riders below. **Guide** holds only the How to
   play link, keyboard and touch help and a badge summary. The top bar's map button toggles the
   atlas like `M`; it sits left of the gear. The count reads "N online" and keeps the width of
   "99 online" up to 99 riders; only a longer count that leaves no room drops the LOWTIDE
   wordmark (`headerGeometry` in `layout.go`). The gear opens
   **Settings** (sound, battle speed, battle text, on-screen D-pad, Appearance, Account), and the online count
-  opens the directory. Back (`Esc`) goes to the parent (`parentPanel` in `input.go`):
+  opens the directory. In landscape the rider's name sits between the streak and the online
+  count; it is a button (`headerName`, the name plus 4 px each side, at least two header
+  icons wide and as tall as them) that opens the rider's own trainer profile. Like Menu's
+  **My profile**, which portrait relies on because its bar has no room for the name, it
+  sends `ActDirectoryProfile` with the rider's own ID, so the server answers with the same
+  `TrainerProfile` other riders get (without a rivalry) and the client shows it in the
+  usual profile panel. Back (`Esc`) goes to the parent (`parentPanel` in `input.go`):
   Guide, Collection, Learn moves and Records return to Menu; Account and Appearance to
-  Settings; the directory, rider and profile panels to wherever they were opened from.
+  Settings; the directory, rider and profile panels to wherever they were opened from (the
+  rider's own profile, like the directory, to Menu if it was open and otherwise the map).
 - **Preferences** are client-only `localStorage` keys read at startup: `lowtide-controls`
   (D-pad), `lowtide-sound` (`on`/`off`), `lowtide-speed` (`1x`/`2x`) and
   `lowtide-battle-text` (`manual`/`auto`).

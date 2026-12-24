@@ -22,8 +22,9 @@ team, shopkeepers sell supplies, and trainers offer battles you can accept or de
 talking to someone in Del Mar before heading out.
 
 The toolbar's **Menu** leads to **Collection**, **Records**, **Learn moves**, **Map**,
-**Guide** and **Settings**, and lists the riders nearby. **Guide** keeps this help: a
-**How to play** link, the controls and your badges.
+**Guide**, **Settings** and **My profile**, and lists the riders nearby. **Guide** keeps this help: a
+**How to play** link, the controls and your badges. **My profile** opens your own trainer
+profile, as other riders see it; on wider screens, tapping your **name** in the top bar opens it too.
 
 In the top bar, the folded **map** opens the Pocket Atlas, the **speaker** turns sound on
 or off and the **gear** opens **Settings**: sound, 2× battle speed, battle text, the on-screen D-pad,
@@ -32,7 +33,7 @@ credits and Log out). Your browser remembers these choices. With a mouse, hover 
 map, speaker or gear for its name. Links in the game, such as **How to play** and
 **Artwork credits**, open in a new tab so your game stays connected.
 
-[![The Menu with Collection, Records, Learn moves, Map, Guide and Settings above the nearby riders](screenshots/guide-menu.png)](screenshots/guide-menu.png)
+[![The Menu with Collection, Records, Learn moves, Map, Guide, Settings and My profile above the nearby riders](screenshots/guide-menu.png)](screenshots/guide-menu.png)
 [![Settings with Sound, Battle speed, Battle text, On-screen D-pad, Appearance and Account](screenshots/guide-settings.png)](screenshots/guide-settings.png)
 
 [![The Del Mar waterfront and the on-screen D-pad and Talk controls](screenshots/guide-del-mar.png)](screenshots/guide-del-mar.png)

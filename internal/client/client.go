@@ -148,6 +148,7 @@ func Run() error {
 	c.loadPreferences()
 	c.bindFXDebug()
 	c.bindDialogueDebug()
+	c.bindPanelDebug()
 	doc.Call("getElementById", "boot-status").Set("hidden", true)
 	canvas.Call("focus")
 	go c.connect()
@@ -632,10 +633,22 @@ func (c *client) message(m protocol.Message) {
 		c.profile, c.panel = m.Profile, "rider"
 	case protocol.TrainerProfile:
 		c.awaiting = time.Time{}
-		if c.asking == c.panel && (c.panel == "online" || c.panel == "rider") {
-			c.notice = line{}
-			c.profile, c.profileFrom, c.panel = m.Profile, c.panel, "profile"
+		// A rider's own profile opens from the top bar or Menu, wherever they asked from.
+		own := m.Profile != nil && c.p != nil && m.Profile.ID == c.p.ID
+		if c.asking != c.panel {
+			return
 		}
+		switch {
+		case c.panel == "online" || c.panel == "rider":
+			c.profileFrom = c.panel
+		case own:
+			// Like the online count, Back leads to Menu if it was open, or else to the map.
+			c.profileFrom = mainOr(c.panel)
+		default:
+			return
+		}
+		c.notice = line{}
+		c.profile, c.panel = m.Profile, "profile"
 	case protocol.BattleRecord, protocol.DuelHistory, protocol.DuelDetail:
 		c.awaiting = time.Time{}
 		// A reply only opens its screen if the rider is still where they asked from.

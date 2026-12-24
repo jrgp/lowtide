@@ -70,3 +70,21 @@ func TestDirectoryReconnectAndActivity(t *testing.T) {
 	assert.Equal(t, seen(rider), offline.LastSeen)
 	assert.Equal(t, 1, offline.Caught)
 }
+
+// The top bar's name and Menu's My profile ask for the rider's own directory profile.
+func TestOwnProfile(t *testing.T) {
+	w := newWorld(t)
+	a := w.dial(w.login(ana))
+	defer a.CloseNow()
+	me := next(t, a, protocol.State).Player
+	send(t, a, game.ActStarter, 0, 0)
+	next(t, a, protocol.State)
+	send(t, a, game.ActDirectoryProfile, int(me.ID), 0)
+	own := next(t, a, protocol.TrainerProfile).Profile
+	require.NotNil(t, own)
+	assert.Equal(t, me.ID, own.ID)
+	assert.Equal(t, me.Name, own.Name)
+	assert.True(t, own.Online)
+	assert.Equal(t, 1, own.Caught)
+	assert.Nil(t, own.Rivalry, "nobody has a record against themselves")
+}

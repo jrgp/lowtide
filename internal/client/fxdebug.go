@@ -63,3 +63,20 @@ func (c *client) bindDialogueDebug() {
 		return string(raw)
 	}))
 }
+
+// panelReport is the open panel as window.lowtidePanel() reports it.
+type panelReport struct {
+	Panel, Profile string
+}
+
+// bindPanelDebug lets browser tests check which panel is open and whose profile it shows.
+func (c *client) bindPanelDebug() {
+	js.Global().Set("lowtidePanel", js.FuncOf(func(js.Value, []js.Value) any {
+		r := panelReport{Panel: c.panel}
+		if c.panel == "profile" && c.profile != nil {
+			r.Profile = c.profile.Name
+		}
+		raw, _ := json.Marshal(r)
+		return string(raw)
+	}))
+}
