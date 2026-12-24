@@ -29,10 +29,16 @@ func TestDialogueCarriesTheSpeaker(t *testing.T) {
 	}
 	face(8, game.World[8].NPCs[1])
 	send(t, c, game.ActTalk, 0, 0)
-	refusal := next(t, c, protocol.Error)
+	refusal := next(t, c, protocol.State).Result
+	require.NotNil(t, refusal)
+	require.NotNil(t, refusal.Offer)
 	assert.Equal(t, "Gardener Lee", refusal.Speaker)
-	assert.Contains(t, refusal.Error, "Rematches unlock after completing the gym campaign.")
-	assert.Contains(t, refusal.Error, "Gym record:")
+	assert.Contains(t, refusal.Text, "Rematches unlock after completing the gym campaign.")
+	assert.Contains(t, refusal.Text, "Gym record:")
+	send(t, c, game.ActBattle, refusal.Offer.Arg(), 0)
+	refused := next(t, c, protocol.Error)
+	assert.Equal(t, "Gardener Lee", refused.Speaker)
+	assert.Equal(t, refusal.Text, refused.Error)
 
 	face(2, game.World[2].NPCs[0])
 	send(t, c, game.ActTalk, 0, 0)

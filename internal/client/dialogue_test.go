@@ -2,8 +2,12 @@ package client
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"lowtide/internal/game"
 )
 
 func TestDialogueHeadingNamesTheSpeaker(t *testing.T) {
@@ -26,4 +30,64 @@ func TestDialogueEndsWhenTheRiderLeavesTheMap(t *testing.T) {
 	assert.Equal(t, said, said.on(8))
 	assert.Equal(t, line{}, said.on(2), "a stale speaker never follows the rider to another map")
 	assert.Equal(t, "Seabreeze Route", said.on(3).heading("Seabreeze Route"))
+}
+
+func TestChallengePromptDefaultsToNotNow(t *testing.T) {
+	now := time.Unix(1000, 0)
+	offer := game.BattleOffer{Map: 8, NPC: 1, Name: "Gardener Lee", Role: "Grass Gym Leader",
+		Greeting: "Welcome!", Monsters: 3, MinLevel: 13, MaxLevel: 17}
+	l := challengeLine(offer, 8, now, false)
+	require.True(t, l.prompt())
+	assert.Equal(t, []string{"Challenge", "Not Now"}, l.labels())
+	assert.Equal(t, "Not Now", l.responses[l.focus].label, "a stray confirm does nothing")
+	assert.Equal(t, response{label: "Challenge", op: game.ActBattle, arg: offer.Arg()}, l.responses[0])
+	assert.Equal(t, "Team: 3 monsters, levels 13–17", l.facts)
+	assert.Equal(t, "Welcome!", l.text)
+
+	offer.Rematch = true
+	assert.Equal(t, []string{"Rematch", "Not Now"}, challengeLine(offer, 8, now, false).labels())
+
+	assert.Equal(t, "Team: 1 monster, level 5", teamFacts(game.BattleOffer{Monsters: 1, MinLevel: 5, MaxLevel: 5}))
+}
+
+func TestUnavailableChallengeOnlyCloses(t *testing.T) {
+	now := time.Unix(1000, 0)
+	l := challengeLine(game.BattleOffer{Name: "Gardener Lee", Reason: "Come back later."}, 8, now, false)
+	assert.Equal(t, []string{"OK"}, l.labels())
+	assert.Equal(t, "Come back later.", l.text)
+	assert.Empty(t, l.facts, "an unavailable team isn't described")
+	r, ok := l.choose(0, now.Add(promptArming))
+	assert.True(t, ok)
+	assert.Zero(t, r.op, "OK sends nothing")
+}
+
+func TestChallengeIgnoresTheInteractPress(t *testing.T) {
+	now := time.Unix(1000, 0)
+	l := challengeLine(game.BattleOffer{Name: "Ace Kai", Monsters: 2, MinLevel: 4, MaxLevel: 5}, 2, now, true)
+
+	_, ok := l.choose(0, now.Add(time.Second))
+	assert.False(t, ok, "the key that asked is still held")
+	l.release(true)
+	_, ok = l.choose(0, now.Add(2*time.Second))
+	assert.False(t, ok, "key repeat keeps it held")
+	l.release(false)
+	_, ok = l.choose(0, now.Add(promptArming-time.Millisecond))
+	assert.False(t, ok, "a quick double press is too soon")
+	l.release(true)
+	_, ok = l.choose(0, now.Add(promptArming))
+	assert.True(t, ok, "a new press after release and the arming delay answers")
+	_, ok = l.choose(2, now.Add(time.Hour))
+	assert.False(t, ok)
+
+	l.cycle(1)
+	assert.Equal(t, 0, l.focus, "focus wraps from Not Now to Challenge")
+	l.cycle(-1)
+	assert.Equal(t, 1, l.focus)
+	l.cycle(1)
+	l.cycle(1)
+	assert.Equal(t, 1, l.focus)
+}
+
+func TestOrdinaryLinesAreNotPrompts(t *testing.T) {
+	assert.False(t, line{speaker: "Nurse Jo", text: "Rest well.", place: 2}.prompt())
 }

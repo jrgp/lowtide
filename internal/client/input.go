@@ -142,7 +142,44 @@ func storage(method string, args ...any) (value string) {
 }
 
 func (c *client) walkable() bool {
-	return c.p != nil && len(c.p.Party) > 0 && c.p.Battle == nil && c.panel == "" && !c.streakOpen && c.invite == nil && len(c.view.steps) == 0
+	return c.p != nil && len(c.p.Party) > 0 && c.p.Battle == nil && c.panel == "" && !c.streakOpen && c.invite == nil && len(c.view.steps) == 0 && !c.said().prompt()
+}
+
+// interactHeld is whether any key, button or touch that could answer a prompt is down.
+func interactHeld() bool {
+	for _, k := range []ebiten.Key{ebiten.KeyEnter, ebiten.KeyNumpadEnter, ebiten.KeySpace, ebiten.KeyE} {
+		if ebiten.IsKeyPressed(k) {
+			return true
+		}
+	}
+	return ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft) || len(ebiten.AppendTouchIDs(nil)) > 0
+}
+
+// promptKeys answers a prompt from the keyboard: arrows and Tab move the focus, Enter, Space
+// or E answer with the focused response, and Escape closes it without answering.
+func (c *client) promptKeys() {
+	l := &c.notice
+	switch {
+	case inpututil.IsKeyJustPressed(ebiten.KeyEscape):
+		c.notice = line{}
+		c.input.reset()
+		c.cue("select")
+	case inpututil.IsKeyJustPressed(ebiten.KeyTab):
+		if ebiten.IsKeyPressed(ebiten.KeyShift) {
+			l.cycle(-1)
+		} else {
+			l.cycle(1)
+		}
+	case inpututil.IsKeyJustPressed(ebiten.KeyArrowLeft), inpututil.IsKeyJustPressed(ebiten.KeyArrowUp),
+		inpututil.IsKeyJustPressed(ebiten.KeyA), inpututil.IsKeyJustPressed(ebiten.KeyW):
+		l.cycle(-1)
+	case inpututil.IsKeyJustPressed(ebiten.KeyArrowRight), inpututil.IsKeyJustPressed(ebiten.KeyArrowDown),
+		inpututil.IsKeyJustPressed(ebiten.KeyD), inpututil.IsKeyJustPressed(ebiten.KeyS):
+		l.cycle(1)
+	case inpututil.IsKeyJustPressed(ebiten.KeyEnter), inpututil.IsKeyJustPressed(ebiten.KeyNumpadEnter),
+		inpututil.IsKeyJustPressed(ebiten.KeySpace), inpututil.IsKeyJustPressed(ebiten.KeyE):
+		c.respond(l.focus)
+	}
 }
 
 func (i *controls) at(x, y int) button {
@@ -184,6 +221,7 @@ func (c *client) updateInput() {
 		i.reset()
 		return
 	}
+	c.notice.release(interactHeld())
 	i.buttons = i.buttons[:0]
 	c.interfaceAt(nil)
 	c.syncLinks()
@@ -286,6 +324,10 @@ func (c *client) keyboard() bool {
 	}
 	if dir == -1 {
 		i.blockKeys = false
+	}
+	if c.prompting() {
+		c.promptKeys()
+		return true
 	}
 	if !c.streakOpen && inpututil.IsKeyJustPressed(ebiten.KeyM) {
 		c.activate(named("atlas"))
@@ -393,6 +435,11 @@ func (c *client) activate(cmd command) {
 		return
 	}
 	switch cmd.name {
+	case "respond":
+		if c.prompting() {
+			c.respond(cmd.arg)
+		}
+		return
 	case "emblem":
 		c.tapped, c.tappedUntil = cmd.arg, c.now.Add(1600*time.Millisecond)
 		return

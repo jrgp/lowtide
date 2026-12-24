@@ -18,7 +18,7 @@ continue on another device.
 | Use menus | Tap a button | `Tab` to move, `Enter` to choose, `Esc` to go back |
 
 Stand next to a person or sign and face it before using **Talk**. Nurses heal your
-team, shopkeepers sell supplies, and trainers challenge you to battles. Try
+team, shopkeepers sell supplies, and trainers offer battles you can accept or decline. Try
 talking to someone in Del Mar before heading out.
 
 The toolbar's **Menu** leads to **Collection**, **Records**, **Learn moves**, **Map**,
@@ -167,9 +167,20 @@ are recommendations, not requirements; you can travel the roads from the start.
 | St. Augustine | Poison | 36–40 |
 | Tahoe | Ice | 42–46 |
 
-Once you have **all seven badges**, talk to any leader for repeatable rematches
-against a stronger, fixed six-monster team. Rematches pay XP and currency but
-not another badge. Talk to the leader to see your separate record for that gym.
+Talking to a trainer or gym leader never starts a battle by itself. They introduce
+themselves and their role, say a line, and show their team's size and level range
+(never which monsters). Choose **Challenge** to battle or **Not Now** to walk away
+with nothing lost. **Not Now** is selected first, so a stray **Talk** or `E` press
+can't start a fight: use the arrow keys or `Tab` to pick an answer, then `Enter`,
+`Space` or `E`, or press `Escape` to decline. When a battle isn't available yet, the
+trainer says why and offers only **OK**.
+
+[![A gym leader's challenge with their greeting, team size and levels, and the Challenge and Not Now buttons](screenshots/guide-challenge.png)](screenshots/guide-challenge.png)
+
+Once you have **all seven badges**, talk to any leader and choose **Rematch** for
+repeatable rematches against a stronger, fixed six-monster team. Rematches pay XP
+and currency but not another badge. Before then, the leader shows your separate
+record for that gym.
 
 [![Inside the Flying Gym at Sierra Vista](screenshots/guide-flying-gym.png)](screenshots/guide-flying-gym.png)
 

@@ -1,0 +1,210 @@
+"""Check that NPC trainer and gym battles wait for an explicit, deliberate confirmation.
+
+Runs the real server on a temporary database and drives the compiled WASM client in Chromium.
+Talks to a route trainer, a gym leader, an eligible gym rematch and an unavailable rematch at
+portrait (390x844) and landscape (844x390) phone sizes with touch and the keyboard, and at a
+1280x800 desktop with the keyboard and mouse. Talking only shows the prompt; the interact press,
+a held key, a quick second tap or Enter all fail to confirm; Not Now and Escape decline without
+sending anything; only a later, deliberate Challenge starts the battle with its usual intro.
+
+Usage: python3 tools/challenge_smoke.py [OUTPUT_DIR]   (screenshots npc-confirm-*.png; default build/)
+"""
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from playwright.sync_api import sync_playwright
+
+import browser_smoke as smoke
+from browser_smoke import GOLD, button_color, center
+from readme_screenshots import save, seed
+
+ROOT = Path(__file__).resolve().parent.parent
+ACT_BATTLE = 33
+PORTRAIT, LANDSCAPE, DESKTOP = (390, 844), (844, 390), (1280, 800)
+RECORD = (3, 7, 2, 3, 4, ["W", "W", "L", "W"])
+SCENES = {
+    # name: (save position and facing, extra save fields, gym records, expected answer)
+    "trainer": ((1, 17, 10, 3), {}, (), "Challenge"),
+    "gym-leader": ((22, 8, 5, 3), {"Badges": [True, True, True, False, False, False, False]}, (), "Challenge"),
+    "rematch": ((22, 8, 5, 3), {}, [RECORD], "Rematch"),
+    "unavailable": ((22, 8, 5, 3), {"Badges": [True, True, True, True, False, False, False]}, [RECORD], "OK"),
+}
+LAYOUTS = smoke.layout_report([PORTRAIT, LANDSCAPE, DESKTOP])
+
+
+def key(size):
+    return f"{size[0]}x{size[1]}"
+
+
+class Run:
+    def __init__(self, browser, url, db, out):
+        self.browser, self.url, self.db, self.out = browser, url, db, out
+
+    def open(self, scene, size):
+        where, extra, records, _ = SCENES[scene]
+        mobile = size != DESKTOP
+        g = smoke.Game(self.browser, mobile=mobile)
+        g.page.set_viewport_size({"width": size[0], "height": size[1]})
+        seed(g, self.url, self.db, save("Marisol", 32, where, **extra), records)
+        g.launch(self.url, signed_in=True)
+        talk = LAYOUTS[key(size)]["talk" if mobile else "compact"]
+        button_color(g, talk if mobile else talk["talk"], GOLD, f"{scene} overworld at {key(size)}")
+        return g
+
+    def talk(self, g, size, *, hold=False):
+        """Ask the trainer ahead, by tapping Talk on phones or pressing E on the desktop."""
+        since = len(g.incoming)
+        if size == DESKTOP or hold:
+            g.page.keyboard.down("e")
+            if not hold:
+                g.page.keyboard.up("e")
+        else:
+            g.tap(*center(LAYOUTS[key(size)]["talk"]))
+        offer = g.offer(since)
+        assert set(offer) <= {"Map", "NPC", "Name", "Role", "Greeting", "Monsters", "MinLevel", "MaxLevel", "Rematch", "Reason"}, \
+            f"the offer reveals only the team's size and levels: {offer}"
+        return offer, since
+
+    def no_battle(self, g, since, why):
+        g.page.wait_for_timeout(250)
+        assert not any((m.get("Player") or {}).get("Battle") for m in g.incoming[since:]), why
+
+    def unsent(self, g, before, why):
+        assert not any(i[0] == ACT_BATTLE for i in g.outgoing[before:]), why
+
+    def shown(self, g, label, what):
+        """Wait until the prompt shows with label focused, as the default is."""
+        button_color(g, g.prompt(label), GOLD, what)
+
+    def accepted(self, g, since, size, scene):
+        battle = g.message(lambda m: (m.get("Player") or {}).get("Battle"), f"{scene} battle at {key(size)}", since=since)
+        assert any(i[0] == ACT_BATTLE for i in g.outgoing), "the battle started without a confirm"
+        g.page.wait_for_timeout(350)
+        g.page.screenshot(path=str(self.out / f"npc-confirm-intro-{scene}-{key(size)}.png"))
+        return battle["Player"]["Battle"]
+
+    def touch(self, scene, size):
+        """Phones: the Talk tap shows the prompt; a quick second tap and Not Now do nothing."""
+        g = self.open(scene, size)
+        label = SCENES[scene][3]
+        offer, since = self.talk(g, size)
+        if label == "OK":
+            assert offer["Reason"] and "Monsters" not in offer, offer
+            self.shown(g, "OK", f"unavailable {scene} offers only OK at {key(size)}")
+            g.page.wait_for_timeout(300)
+            g.page.screenshot(path=str(self.out / f"npc-confirm-{scene}-{key(size)}.png"))
+            g.page.wait_for_timeout(300)
+            before = len(g.outgoing)
+            g.tap(*center(g.prompt("OK")))
+            button_color(g, LAYOUTS[key(size)]["talk"], GOLD, "OK returns to exploring")
+            self.unsent(g, before, "OK sent a battle")
+            self.no_battle(g, since, "an unavailable battle started")
+            g.page.context.close()
+            return
+        assert offer["Greeting"] and offer["Monsters"] > 0 and offer["MinLevel"] <= offer["MaxLevel"], offer
+        assert bool(offer.get("Rematch")) == (label == "Rematch"), offer
+        self.shown(g, "Not Now", f"{scene} prompt defaults to Not Now at {key(size)}")
+        before = len(g.outgoing)
+        g.tap(*center(g.prompt(label)))  # Straight after the Talk tap, like a double tap.
+        g.page.wait_for_timeout(100)
+        self.unsent(g, before, "a quick second tap confirmed")
+        self.shown(g, "Not Now", "the prompt survives a quick second tap")
+        g.page.wait_for_timeout(500)
+        g.page.screenshot(path=str(self.out / f"npc-confirm-{scene}-{key(size)}.png"))
+        g.tap(*center(g.prompt("Not Now")))
+        button_color(g, LAYOUTS[key(size)]["talk"], GOLD, "Not Now returns to exploring")
+        self.unsent(g, before, "Not Now sent a battle")
+        self.no_battle(g, since, "declining started a battle")
+
+        offer, since = self.talk(g, size)
+        self.shown(g, "Not Now", "the prompt opens again")
+        g.page.wait_for_timeout(500)
+        g.tap(*center(g.prompt(label)))
+        self.accepted(g, since, size, scene)
+        assert not g.errors, g.errors
+        g.page.context.close()
+
+    def keyboard(self, scene, size):
+        """Keyboard: the E press that talks, a held E and a quick Enter never confirm; Escape declines."""
+        g = self.open(scene, size)
+        kb = g.page.keyboard
+        label = SCENES[scene][3]
+        offer, since = self.talk(g, size, hold=True)
+        if label == "OK":
+            self.shown(g, "OK", f"unavailable {scene} at {key(size)}")
+            g.page.wait_for_timeout(600)
+            kb.press("Enter")  # E is still held, so this does nothing yet.
+            g.page.wait_for_timeout(150)
+            self.shown(g, "OK", "a held E keeps the prompt")
+            g.page.screenshot(path=str(self.out / f"npc-confirm-{scene}-{key(size)}.png"))
+            kb.up("e")
+            kb.press("Enter")
+            self.closed(g, size)
+            self.no_battle(g, since, "an unavailable battle started")
+            g.page.context.close()
+            return
+        self.shown(g, "Not Now", f"{scene} prompt defaults to Not Now at {key(size)}")
+        before = len(g.outgoing)
+        kb.press("ArrowLeft")
+        self.shown(g, label, "arrows move the focus")
+        g.page.wait_for_timeout(600)
+        kb.press("Enter")  # Armed by time, but E from the talk is still held.
+        g.page.wait_for_timeout(150)
+        self.unsent(g, before, "a held interact key confirmed")
+        kb.up("e")
+        kb.press("Tab")
+        self.shown(g, "Not Now", "Tab moves the focus")
+        kb.press("m")
+        g.page.wait_for_timeout(200)
+        self.shown(g, "Not Now", "the atlas and fast travel stay closed during a challenge")
+        g.page.screenshot(path=str(self.out / f"npc-confirm-{scene}-{key(size)}.png"))
+        kb.press("Escape")
+        self.closed(g, size)
+        self.unsent(g, before, "Escape sent a battle")
+        self.no_battle(g, since, "Escape started a battle")
+
+        offer, since = self.talk(g, size)
+        before = len(g.outgoing)
+        g.page.wait_for_timeout(60)  # One frame for the client to show the prompt.
+        kb.press("ArrowLeft")
+        kb.press("Enter")  # Too soon after the prompt appeared.
+        g.page.wait_for_timeout(100)
+        self.unsent(g, before, "a quick Enter confirmed")
+        self.shown(g, label, "the prompt survives a quick Enter")
+        g.page.wait_for_timeout(500)
+        if size == DESKTOP:
+            g.page.mouse.click(*g.xy(*center(g.prompt(label))))
+        else:
+            kb.press("Space")
+        self.accepted(g, since, size, scene)
+        assert sum(i[0] == ACT_BATTLE for i in g.outgoing[before:]) == 1, "one confirm per answer"
+        assert not g.errors, g.errors
+        g.page.context.close()
+
+    def closed(self, g, size):
+        talk = LAYOUTS[key(size)]["talk" if size != DESKTOP else "compact"]
+        button_color(g, talk if size != DESKTOP else talk["talk"], GOLD, "the prompt closed")
+
+
+def main():
+    out = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "build"
+    out.mkdir(parents=True, exist_ok=True)
+    smoke.DISCORD = smoke.FakeDiscord()
+    with TemporaryDirectory(dir=ROOT / "build") as tmp, sync_playwright() as pw:
+        db = Path(tmp) / "game.db"
+        child, url = smoke.start(db, smoke.free_addr())
+        try:
+            run = Run(pw.chromium.launch(), url, db, out)
+            for scene in SCENES:
+                run.touch(scene, PORTRAIT)
+                run.keyboard(scene, LANDSCAPE)
+                run.keyboard(scene, DESKTOP)
+        finally:
+            smoke.stop(child)
+    print("Passed: trainer, gym leader, rematch and unavailable prompts at 390x844 (touch), 844x390 and "
+          "1280x800 (keyboard and mouse) wait for a deliberate confirmation and decline without a battle.")
+
+
+if __name__ == "__main__":
+    main()

@@ -58,6 +58,9 @@ type Map struct {
 type Trainer struct {
 	Team                []int
 	Level, Badge, Prize int
+	// Greeting is the challenge the trainer offers when talked to, before the rider
+	// chooses to battle; the NPC's Text opens the battle itself.
+	Greeting string
 }
 
 var BadgeNames = [...]string{"Water", "Grass", "Fire", "Electric", "Flying", "Poison", "Ice"}
@@ -65,37 +68,37 @@ var BadgeNames = [...]string{"Water", "Grass", "Fire", "Electric", "Flying", "Po
 // GymRematches are fixed endgame teams; the level is the first monster's level and
 // subsequent opponents are one level higher, matching the ordinary trainer format.
 var GymRematches = map[int]Trainer{
-	7:  {Team: []int{64, 68, 14, 24, 76, 66}, Level: 45, Badge: 1, Prize: 2_500},
-	8:  {Team: []int{65, 69, 77, 29, 32, 73}, Level: 47, Badge: 2, Prize: 2_750},
-	9:  {Team: []int{63, 67, 75, 18, 41, 33}, Level: 49, Badge: 3, Prize: 3_000},
-	22: {Team: []int{50, 54, 58, 70, 79, 62}, Level: 51, Badge: 4, Prize: 3_250},
-	23: {Team: []int{51, 59, 66, 55, 71, 43}, Level: 53, Badge: 5, Prize: 3_500},
-	24: {Team: []int{53, 57, 61, 73, 33, 77}, Level: 55, Badge: 6, Prize: 3_750},
-	25: {Team: []int{52, 56, 60, 72, 18, 74}, Level: 57, Badge: 7, Prize: 4_000},
+	7:  {Team: []int{64, 68, 14, 24, 76, 66}, Level: 45, Badge: 1, Prize: 2_500, Greeting: "Back for another voyage? My full crew is on deck this time."},
+	8:  {Team: []int{65, 69, 77, 29, 32, 73}, Level: 47, Badge: 2, Prize: 2_750, Greeting: "The whole garden is in bloom now. Let's see if your team can weather all of it."},
+	9:  {Team: []int{63, 67, 75, 18, 41, 33}, Level: 49, Badge: 3, Prize: 3_000, Greeting: "The forge burns hottest for champions. Ready to face my strongest flames?"},
+	22: {Team: []int{50, 54, 58, 70, 79, 62}, Level: 51, Badge: 4, Prize: 3_250, Greeting: "A champion on my boardwalk! The storm's at full strength tonight. Ride it with me."},
+	23: {Team: []int{51, 59, 66, 55, 71, 43}, Level: 53, Badge: 5, Prize: 3_500, Greeting: "Back at the aerie, champion? My whole flock is flying today."},
+	24: {Team: []int{53, 57, 61, 73, 33, 77}, Level: 55, Badge: 6, Prize: 3_750, Greeting: "Champions make the finest test subjects. My complete collection is waiting."},
+	25: {Team: []int{52, 56, 60, 72, 18, 74}, Level: 57, Badge: 7, Prize: 4_000, Greeting: "The summit is never the same climb twice. Shall we see how far you've come?"},
 }
 
 var (
 	Start    = Pos{0, 6, 12}
 	Trainers = map[int]map[int]Trainer{
-		1:  {0: {[]int{9, 13}, 4, 0, 65}},
-		3:  {0: {[]int{2, 25}, 8, 0, 90}},
-		5:  {0: {[]int{40, 7}, 12, 0, 115}},
-		10: {3: {[]int{50, 58}, 21, 0, 260}},
-		11: {3: {[]int{51, 71}, 27, 0, 330}},
-		12: {3: {[]int{53, 73}, 33, 0, 390}},
-		13: {3: {[]int{52, 72}, 39, 0, 450}},
-		7:  {0: {[]int{1}, 6, 0, 70}, 1: {[]int{30, 6}, 8, 1, 210}},
-		8:  {0: {[]int{2, 28}, 10, 0, 95}, 1: {[]int{7, 29}, 12, 2, 290}},
-		9:  {0: {[]int{0, 42}, 14, 0, 130}, 1: {[]int{3, 45, 0}, 16, 3, 380}},
-		22: {0: {[]int{50, 58}, 23, 0, 300}, 1: {[]int{50, 58, 70}, 24, 4, 720}},
-		23: {0: {[]int{51, 66}, 29, 0, 380}, 1: {[]int{55, 71, 43}, 30, 5, 930}},
-		24: {0: {[]int{53, 57}, 35, 0, 480}, 1: {[]int{53, 57, 73}, 36, 6, 1_160}},
-		25: {0: {[]int{52, 56}, 41, 0, 600}, 1: {[]int{52, 56, 72}, 42, 7, 1_420}},
+		1:  {0: {[]int{9, 13}, 4, 0, 65, "Sunline's dunes make a perfect practice ring. Care to trade a few moves?"}},
+		3:  {0: {[]int{2, 25}, 8, 0, 90, "The wetlands toughen up every team. Want to see how yours holds up?"}},
+		5:  {0: {[]int{40, 7}, 12, 0, 115, "This red rock makes a fine arena. Fancy a match on the climb?"}},
+		10: {3: {[]int{50, 58}, 21, 0, 260, "Carmel's cliffs echo every hit. Let's make some noise!"}},
+		11: {3: {[]int{51, 71}, 27, 0, 330, "I haul stone all day, and my monsters are just as sturdy. Want to find out?"}},
+		12: {3: {[]int{53, 73}, 33, 0, 390, "I keep these marsh paths clear. Prove your team can handle them."}},
+		13: {3: {[]int{52, 72}, 39, 0, 450, "The next lift won't be along for a while. A quick battle to pass the time?"}},
+		7:  {0: {[]int{1}, 6, 0, 70, "Captain Rio's crew warms up here. Splash around with me first?"}, 1: {[]int{30, 6}, 8, 1, 210, "Welcome to the Key Largo Gym! Can your team weather my Water monsters?"}},
+		8:  {0: {[]int{2, 28}, 10, 0, 95, "Every gardener starts with the basics. Warm up against my sprouts?"}, 1: {[]int{7, 29}, 12, 2, 290, "Welcome to the Palmetto Gym! Think your team can handle my Grass monsters?"}},
+		9:  {0: {[]int{0, 42}, 14, 0, 130, "Feel that heat? That's just the warm-up. Ready?"}, 1: {[]int{3, 45, 0}, 16, 3, 380, "Welcome to the Mesa Vista Gym! Let's see if your team can stand my Fire monsters."}},
+		22: {0: {[]int{50, 58}, 23, 0, 300, "The boardwalk crackles before a storm. Race you to the first spark?"}, 1: {[]int{50, 58, 70}, 24, 4, 720, "Welcome to the Carmel Gym! My Electric monsters ride every storm. Can you keep up?"}},
+		23: {0: {[]int{51, 66}, 29, 0, 380, "Updrafts carry riders up to the leader. Test your wings with me first?"}, 1: {[]int{55, 71, 43}, 30, 5, 930, "Welcome to the Sierra Vista Gym! Can your team keep pace with my Flying monsters?"}},
+		24: {0: {[]int{53, 57}, 35, 0, 480, "These old halls test everyone who enters. Shall we begin?"}, 1: {[]int{53, 57, 73}, 36, 6, 1_160, "Welcome to the St. Augustine Gym. My Poison monsters are an education. Ready to learn?"}},
+		25: {0: {[]int{52, 56}, 41, 0, 600, "Stretch those legs! A practice run before the summit?"}, 1: {[]int{52, 56, 72}, 42, 7, 1_420, "Welcome to the Tahoe Gym. My Ice monsters reward patience. Do you have it?"}},
 		26: {
-			0: {[]int{51, 55}, 31, 0, 360},
-			1: {[]int{53, 57}, 33, 0, 400},
+			0: {[]int{51, 55}, 31, 0, 360, "Few riders make it this deep into the fort. A match in the courtyard?"},
+			1: {[]int{53, 57}, 33, 0, 400, "I watch for riders who think they're ready. Are you one of them?"},
 		},
-		27: {0: {[]int{52, 56}, 40, 0, 520}},
+		27: {0: {[]int{52, 56}, 40, 0, 520, "Patrol's quiet today. Fancy a practice run against my team?"}},
 	}
 )
 

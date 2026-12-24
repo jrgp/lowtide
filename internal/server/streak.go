@@ -17,14 +17,14 @@ func qualifies(op int, before, after game.Player) bool {
 	case game.ActMove:
 		return before.Pos != after.Pos
 	case game.ActTalk:
-		// Starting a battle or actually healing/setting a checkpoint is gameplay;
-		// opening a shop or reading dialogue is not.
-		return after.Battle != nil || !slices.Equal(before.Party, after.Party) ||
+		// Healing or setting a checkpoint is gameplay; opening a shop, reading dialogue
+		// or hearing a trainer's challenge is not.
+		return !slices.Equal(before.Party, after.Party) ||
 			after.Respawn != nil && (before.Respawn == nil || *before.Respawn != *after.Respawn)
 	case game.ActLead:
 		return before.Party[0].ID != after.Party[0].ID
 	case game.ActStarter, game.ActAttack, game.ActSwitch, game.ActItem, game.ActFlee,
-		game.ActBuy, game.ActUse, game.ActDeposit, game.ActWithdraw, game.ActLearn:
+		game.ActBuy, game.ActUse, game.ActDeposit, game.ActWithdraw, game.ActLearn, game.ActBattle:
 		return true
 	}
 	return false

@@ -49,6 +49,8 @@ const (
 	ActTravelPlayer
 	ActNickname
 	ActResetNickname
+	// ActBattle accepts an NPC trainer's challenge; see BattleOffer.
+	ActBattle
 )
 
 type Monster struct {
@@ -254,6 +256,8 @@ type Result struct {
 	Outcome int          `msgpack:",omitempty"`
 	Beats   []BattleBeat `msgpack:",omitempty"`
 	Duel    *DuelSummary `msgpack:",omitempty"`
+	// Offer is an NPC trainer's challenge, shown with Text as its greeting or refusal.
+	Offer *BattleOffer `msgpack:",omitempty"`
 }
 
 func reject(msg string) (Result, error) { return Result{}, errors.New(msg) }
@@ -348,31 +352,17 @@ func (p *Player) ActWithXP(op, a, turn int, now time.Time, xpMultiplier float64)
 		case "shop":
 			return Result{Speaker: npc.Name, Text: npc.Text, Panel: "shop", Sound: "select"}, nil
 		case "trainer":
-			t := Trainers[p.Pos.Map][n]
-			if t.Badge > 0 && p.Badges[t.Badge-1] {
-				if !p.allBadges() {
-					text := "Rematches unlock after completing the gym campaign. " + p.GymRecords[t.Badge-1].summary()
-					return Result{}, Speech{npc.Name, text}
-				}
-				rematch, ok := GymRematches[p.Pos.Map]
-				if !ok || rematch.Badge != t.Badge {
-					return reject("This gym has no rematch team.")
-				}
-				p.startBattle(npc.Name, false, n, rematch)
-				p.Battle.Rematch = true
-				for i, species := range rematch.Team {
-					p.Battle.Foes[i] = NewRematchMonster(species, rematch.Level+i)
-				}
-				return Result{Speaker: npc.Name, Text: npc.Text + " " + p.GymRecords[t.Badge-1].summary(), Sound: "encounter"}, nil
+			o, _ := p.offer(n, now)
+			text := o.Greeting
+			if o.Reason != "" {
+				text = o.Reason
 			}
-			if now.Unix() < p.ReadyAt[p.Pos.Map][n] {
-				return Result{}, Speech{npc.Name, "I'm taking a breather. Try again shortly."}
-			}
-			p.startBattle(npc.Name, false, n, t)
-			return Result{Speaker: npc.Name, Text: npc.Text, Sound: "encounter"}, nil
+			return Result{Speaker: npc.Name, Text: text, Offer: &o, Sound: "select"}, nil
 		default:
 			return Result{Speaker: npc.Name, Text: npc.Text, Sound: "select"}, nil
 		}
+	case ActBattle:
+		return p.acceptBattle(a, turn, now)
 	case ActBuy:
 		if _, npc := p.neighbor("shop"); npc == nil || a < 0 || a >= len(Items) {
 			return reject("Items can only be bought next to a shop clerk.")

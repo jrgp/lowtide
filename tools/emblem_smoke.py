@@ -160,7 +160,7 @@ class Run:
         g = self.rider(state, records=records)
         g.can_talk()
         since = len(g.incoming)
-        g.talk()
+        g.challenge(rematch)
         g.message(lambda m: (m.get("Player") or {}).get("Battle"), "gym battle", since=since)
         # The leader's challenge plays before the moves are available.
         smoke.wait(g.page, lambda: g.pixel(15, g.h - 102) == smoke.GOLD, "gym battle controls", timeout=20)

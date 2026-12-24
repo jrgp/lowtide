@@ -5,6 +5,7 @@ import (
 	"image"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -591,5 +592,46 @@ func TestBattleCardsFitEmblemNameAndLevel(t *testing.T) {
 			assert.True(t, hit.In(l.scene), "side %d emblem %v in scene %v", side, hit, l.scene)
 		}
 		assert.False(t, battleEmblem(l.scene, 0, f).Overlaps(battleEmblem(l.scene, 1, f)))
+	})
+}
+
+func TestChallengePromptsFitWithTouchSizedButtons(t *testing.T) {
+	now := time.Unix(0, 0)
+	var prompts []line
+	for m, trainers := range game.Trainers {
+		for n, tr := range trainers {
+			o := game.BattleOffer{Map: m, NPC: n, Name: game.World[m].NPCs[n].Name, Role: game.TrainerRole(m, n),
+				Greeting: tr.Greeting, Monsters: len(tr.Team), MinLevel: tr.Level, MaxLevel: tr.Level + len(tr.Team) - 1}
+			prompts = append(prompts, challengeLine(o, m, now, false))
+			if r, ok := game.GymRematches[m]; ok && tr.Badge > 0 {
+				o.Greeting, o.Rematch = r.Greeting, true
+				prompts = append(prompts, challengeLine(o, m, now, false))
+			}
+			o.Reason = "Rematches unlock after completing the gym campaign. Gym record: 12W–10L (54.5%), streak 3, best 4. Recent: W L W W L"
+			prompts = append(prompts, challengeLine(o, m, now, false))
+		}
+	}
+	require.NotEmpty(t, prompts)
+	eachOverworld(t, func(t *testing.T, l layout, f fontSet) {
+		for _, p := range prompts {
+			g := promptGeometry(l, p, f)
+			assert.True(t, g.panel.In(l.bounds), "%s's prompt %v leaves the screen", p.speaker, g.panel)
+			assert.GreaterOrEqual(t, g.panel.Min.Y, l.scene.Min.Y, "%s's prompt covers the header", p.speaker)
+			assert.Equal(t, p.speaker, g.name)
+			bottom := g.textY + len(g.text)*f.body.line()
+			if p.facts != "" {
+				bottom = g.facY + len(g.facts)*f.body.line()
+				for _, s := range g.facts {
+					assert.LessOrEqual(t, f.body.width(s), g.panel.Dx()-16, s)
+				}
+			}
+			rects := map[string]image.Rectangle{"text": image.Rect(g.panel.Min.X+8, g.nameY, g.panel.Max.X-8, bottom)}
+			for i, b := range g.buttons {
+				assert.GreaterOrEqual(t, b.Dy(), 28, "touch targets are about 44 CSS pixels")
+				assert.LessOrEqual(t, f.body.width(p.responses[i].label), labelRoom(b))
+				rects[p.responses[i].label] = b
+			}
+			separate(t, g.panel.Inset(2), rects)
+		}
 	})
 }

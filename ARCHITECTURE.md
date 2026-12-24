@@ -464,6 +464,14 @@ the wire format. `ActRecords`, `ActHistory` (arg: rival ID, or 0 for all) and
 `ActDuelDetail` (arg: duel ID) carry a `protocol.PageQuery` in place of the turn:
 `page<<8 | size<<2 | option`, with size clamped to 1–12 and option the rival order
 (recent, most duels, win rate) or result filter (all, wins, losses, draws). Opcode 17 is the diagnostics `Probe`, which the reader answers directly.
+`ActBattle` (33) accepts an NPC trainer's battle; its arg is `map<<8 | npc` from the
+`BattleOffer` that `ActTalk` returned, and its turn must match `Player.Turn`, so a repeated
+confirm is rejected once the battle has started. Talking to a trainer only returns the offer
+(name, role, greeting, team size and level range, whether it is a rematch, or why the battle
+is unavailable) and changes nothing. The server keeps no pending challenge: at confirm time
+it checks again that the rider is on that map beside that trainer, that the battle is still
+available (badges, rematch eligibility, cooldown), that no battle, duel or duel challenge is
+in progress, and only then starts it. Older clients ignore `Offer` and show its text.
 `ActTravelMap` (29) uses an outdoor map ID; `ActTravelPlayer` (30) uses an online
 rider ID. They use the normal intent queue and return a `State` result with `Travel`
 on success, including same-map flights.
@@ -474,7 +482,7 @@ connection.
 
 | Kind | Sent when | Contents |
 |---|---|---|
-| `State` | After actions, battle turns, resyncs | The player's own full state, and optional `Result` (text, speaker, sound, battle beats) |
+| `State` | After actions, battle turns, resyncs | The player's own full state, and optional `Result` (text, speaker, sound, battle beats, and a trainer's battle `Offer`) |
 | `World` | Replication, at most once per tick per client | Own position and facing, movement ack, other riders, online count |
 | `Error` | Rejected action | Message text, and the speaker when an NPC refuses |
 | `Invite` | Duel challenge sent, received, canceled or expired | Challenger summary, invitation ID, time left |
@@ -670,14 +678,19 @@ battles and duels use the same `strike`, turn-order and technique code.
   town's nurse. Each town's nurse, clerk and guide has their own name, look and line. Ordinary trainers can
   be fought again after 45 seconds. Each gym leader awards a one-time badge; defeated
   leaders explain that rematches unlock after the campaign. With all seven badges, the gym
-  interaction shows that gym's record and starts its fixed stronger six-monster rematch
-  team, repeatable without cooldown. Rematches use ordinary battle experience and currency
+  leader offers its fixed stronger six-monster rematch team, repeatable without cooldown. Rematches use ordinary battle experience and currency
   and cannot award another badge. At battle completion, wins and losses, derived win
   percentage, current and longest winning streaks, and up to ten recent outcomes are saved
   per player and gym. The version-6 migration starts these records empty rather than
   inferring them from older battle history.
 - Private wild and trainer battles are part of the saved player and survive reconnects and
   restarts.
+- Talking to a trainer never starts a battle. `ActTalk` returns a `game.BattleOffer`: the
+  trainer's name, role from `game.TrainerRole` ("Grass Gym Leader", "Poison Gym Trainer" or
+  "Trainer"), the `Greeting` stored with each `game.Trainers` and `game.GymRematches` entry,
+  and the team's size and level range, or the existing reason it is unavailable. Only
+  `ActBattle` starts the battle, after the server checks everything again (see the
+  protocol). The trainer's original `NPC.Text` still opens the battle's intro.
 
 **Presentation.** Each resolution produces `BattleBeat`s: strike, faint, send-out, heal,
 capture and XP events, from the receiving player's perspective (side 0 is always "you").
@@ -902,6 +915,15 @@ client.
   error, which the server forwards with its speaker. Signs are headed "Sign", messages
   nobody says (purchases, catches, server errors) "Notice", and an idle box shows the
   map's name. A trainer's challenge is headed by the trainer during its intro animation.
+- A line can carry selectable responses, which makes it a prompt (`line.responses` in
+  `dialogue.go`): a trainer's offer becomes name, role, quoted greeting, team summary and
+  **Challenge**/**Rematch** and **Not Now**, or **OK** alone when unavailable. A prompt
+  covers the dialogue box and controls (`promptGeometry`, growing over the scene when
+  needed, with 30-pixel buttons) and blocks movement, menus, the atlas and fast travel until
+  answered. Focus starts on **Not Now**. Answers are ignored for 450 ms after the prompt
+  appears and until every key, button and touch that could answer has been released, so the
+  Talk press, key repeat or a double tap can't confirm. Arrows or `Tab` move the focus,
+  `Enter`, `Space` or `E` answer, and `Escape` declines; declining sends nothing.
   Each line remembers the map it was said on (`internal/client/dialogue.go`), so a speaker
   never follows the rider to another map.
 - If the connection drops, the client reconnects with backoff. It returns to the sign-in
@@ -1025,6 +1047,7 @@ python tools/layout_smoke.py       # live resizing through phone, tablet, deskto
 python tools/travel_smoke.py       # atlas and online rider travel in portrait/landscape, gym artwork, replication and reconnect
 python tools/guide_smoke.py        # public guide links, images and layout at desktop and iPhone sizes
 python tools/emblem_smoke.py       # type emblems in every battle mode and size, switches, tap/hover tooltips, monster screens
+python tools/challenge_smoke.py    # trainer, gym, rematch and unavailable battle prompts: touch, keyboard and mouse at 390x844, 844x390 and 1280x800
 # Optional: install Playwright's WebKit browser and its host dependencies, then run:
 python tools/guide_smoke.py --engine webkit  # iPhone emulation, not real iOS Safari
 ```
@@ -1036,7 +1059,7 @@ Other tools:
 
 - `python tools/screenshots.py DIR` captures every map ID: the 19 regional areas, seven gyms and two landmark interiors.
 - `python tools/readme_screenshots.py` captures README map, collection, badge and rematch screens from the compiled game using a temporary database and fake Discord; it also cuts the logo from the in-game top bar.
-- After running the browser, appearance, travel, PvP, layout and emblem smokes above, run
+- After running the browser, appearance, travel, PvP, layout, emblem and challenge smokes above, run
   `python tools/readme_screenshots.py --guide` to optimize their selected gameplay
   captures into `docs/screenshots/guide-*.png`. Review the images before committing;
   the guide and README share the same source files.

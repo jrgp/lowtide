@@ -493,7 +493,11 @@ func (c *client) message(m protocol.Message) {
 			if r.Panel != "" {
 				c.panel = r.Panel
 			}
-			if r.Text != "" {
+			if r.Offer != nil && c.p.Battle == nil {
+				c.notice = challengeLine(*r.Offer, c.p.Pos.Map, c.now, interactHeld())
+				c.noticeAt, c.noticePage = c.now, 0
+				c.input.reset()
+			} else if r.Text != "" {
 				c.say(r.Speaker, r.Text)
 			}
 			c.cue(r.Sound)

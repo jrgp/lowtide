@@ -120,9 +120,15 @@ tracks which species you've seen and caught, and reveals where each one lives on
 
 After earning all seven badges, you can challenge any gym leader again as often as you like.
 Each rematch uses that leader's fixed, stronger six-monster team, awards normal
-battle experience and currency, and never awards another badge. Talk to a leader to see
-that gym's wins, losses, win rate, current and longest streaks, and recent results; records
-are saved separately for each gym.
+battle experience and currency, and never awards another badge. Before then, talking to a
+leader shows that gym's wins, losses, win rate, current and longest streaks, and recent
+results; records are saved separately for each gym.
+
+Talking to a trainer or gym leader never starts a battle on its own. They introduce
+themselves, say a line of their own, and show how many monsters they have and their level
+range, but not which ones. **Challenge** (or **Rematch**) starts the battle and **Not Now**
+walks away with no penalty; **Not Now** is selected first so a stray tap or key can't start
+a fight. When a battle isn't available, the trainer says why.
 
 If your whole party faints, you wake up at the last nurse who healed you.
 

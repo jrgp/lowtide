@@ -189,10 +189,6 @@ func TestRelocateMovesSavedPositionsOntoTheCurrentLayout(t *testing.T) {
 	}
 }
 
-func abs(n int) int {
-	return max(n, -n)
-}
-
 func TestTownStaffHaveDistinctIdentitiesAndRoleCues(t *testing.T) {
 	raw, err := os.ReadFile("../../art/characters.json")
 	require.NoError(t, err)

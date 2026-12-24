@@ -5,7 +5,7 @@ mid-game save, and drives the real WASM client in Chromium at a phone-shaped vie
 The 480x1040 viewport maps the portrait canvas 1:1, so no pixel is resampled.
 
 Usage: python3 tools/readme_screenshots.py [--guide] [OUTPUT_DIR]
-       (default docs/screenshots; --guide uses fresh browser, appearance, travel, PvP and layout smokes)
+       (default docs/screenshots; --guide uses fresh browser, appearance, travel, PvP, layout, emblem and challenge smokes)
 """
 import argparse
 import hashlib
@@ -31,6 +31,7 @@ GUIDE_SHOTS = {
     "shop": "shop-mobile",
     "wild-battle": "wild-mobile",
     "type-emblem": "emblems-after-tooltip-wild-foe",
+    "challenge": "npc-confirm-gym-leader-390x844",
     "snare": "snare-mobile",
     "atlas": "travel-atlas-portrait",
     "local-map": "atlas-local-mobile",
@@ -187,7 +188,7 @@ def main():
             state["Badges"] = [True, True, True, False, False, False, False]
             g = rider(browser, url, db, state)
             g.can_talk()
-            g.tap(175, g.h - 83)  # Challenge the Electric Gym's warm-up trainer
+            g.challenge()  # Challenge the Electric Gym's warm-up trainer
             g.player(lambda p: p.get("Battle"), since=0)
             g.can_attack()
             g.page.wait_for_timeout(900)
@@ -197,7 +198,7 @@ def main():
             record = (3, 7, 2, 3, 4, ["W", "W", "W", "L", "W", "L", "W", "W", "W"])
             g = rider(browser, url, db, save("Marisol", 32, (22, 8, 5, 3)), [record])
             g.can_talk()
-            g.tap(175, g.h - 83)  # Talk to the Electric Gym leader
+            g.challenge(rematch=True)  # Rematch the Electric Gym leader
             g.player(lambda p: p.get("Battle"), since=0)
             g.can_attack()
             g.page.wait_for_timeout(1100)
@@ -207,12 +208,11 @@ def main():
             state = save("Marisol", 32, (22, 8, 5, 3), Badges=[True, True, True, True, False, False, False])
             g = rider(browser, url, db, state, [record])
             g.can_talk()
-            g.tap(175, g.h - 83)  # Hear the record and rematch requirement
-            g.page.wait_for_timeout(1200)
+            g.talk()  # Hear the record and rematch requirement
+            assert g.offer()["Reason"]
+            smoke.button_color(g, g.prompt("OK"), smoke.GOLD, "only OK closes the unavailable rematch")
+            g.page.wait_for_timeout(300)
             keep(g, out, "gym-record-summary")
-            g.tap(217, 347)  # Continue to the per-gym record details
-            g.page.wait_for_timeout(1200)
-            keep(g, out, "gym-record-details")
         finally:
             smoke.stop(child)
     print("Wrote", ", ".join(sorted(p.name for p in out.glob("*.png"))))

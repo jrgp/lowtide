@@ -164,8 +164,7 @@ func TestBattleTurnsBadgesAndRecovery(t *testing.T) {
 	require.Len(t, p.Party, 1)
 	p.Party[0] = createMonster(1, 2, 30)
 	p.Pos = Pos{7, 8, 5}
-	_, err = p.Act(ActTalk, 0, 0, now)
-	require.NoError(t, err)
+	accept(t, &p, now)
 
 	turn := p.Turn
 	for _, bad := range []struct{ op, arg, turn int }{{ActAttack, 1, turn - 1}, {ActSwitch, 99, turn}, {ActItem, 0, turn}, {ActFlee, 0, turn}, {ActMove, 2, turn}} {
@@ -232,8 +231,7 @@ func TestAllGymsAwardDistinctBadges(t *testing.T) {
 	now := time.Now()
 	for _, id := range []int{7, 8, 9, 22, 23, 24, 25} {
 		p.Pos = Pos{Map: id, X: 8, Y: 5}
-		_, err := p.Act(ActTalk, 0, 0, now)
-		require.NoError(t, err)
+		accept(t, &p, now)
 		for p.Battle != nil {
 			for i := range p.Battle.Foes {
 				p.Battle.Foes[i].HP = 1
@@ -244,10 +242,8 @@ func TestAllGymsAwardDistinctBadges(t *testing.T) {
 		assert.True(t, p.Badges[Trainers[id][1].Badge-1], "%s awarded no badge", World[id].Name)
 		p.heal()
 	}
-	_, err := p.Act(ActTalk, 0, 0, now)
-	require.NoError(t, err, "completed campaign unlocks leader rematches")
-	require.NotNil(t, p.Battle)
-	assert.True(t, p.Battle.Rematch)
+	accept(t, &p, now)
+	assert.True(t, p.Battle.Rematch, "completed campaign unlocks leader rematches")
 	assert.True(t, p.Badges[6], "rematches do not remove or re-award badges")
 }
 
@@ -292,9 +288,7 @@ func TestThreeBadgePlayerCanChallengeNewGyms(t *testing.T) {
 	p.Party = []Monster{createMonster(1, 1, MaxLevel)}
 	p.Badges[0], p.Badges[1], p.Badges[2] = true, true, true
 	p.Pos = Pos{Map: 22, X: 8, Y: 5}
-	_, err := p.Act(ActTalk, 0, 0, time.Now())
-	require.NoError(t, err)
-	require.NotNil(t, p.Battle)
+	accept(t, &p, time.Now())
 	assert.Equal(t, 4, p.Battle.Badge)
 	assert.False(t, p.Badges[3], "new badge is awarded only after winning")
 }
@@ -339,18 +333,27 @@ func TestGymRematchesRequireCampaignAndUseFixedTeams(t *testing.T) {
 				missingBadge = 0
 			}
 			p.Badges[missingBadge] = false
-			_, err := p.Act(ActTalk, 0, 0, now)
+			talk, err := p.Act(ActTalk, 0, 0, now)
+			require.NoError(t, err)
+			require.NotNil(t, talk.Offer)
+			assert.Contains(t, talk.Offer.Reason, "Rematches unlock")
+			assert.Contains(t, talk.Text, "Gym record: 0W–0L")
+			assert.Zero(t, talk.Offer.Monsters, "an unavailable battle shows no team")
+			_, err = p.Act(ActBattle, talk.Offer.Arg(), p.Turn, now)
 			var speech Speech
-			require.ErrorAs(t, err, &speech)
+			require.ErrorAs(t, err, &speech, "an unavailable rematch can't be accepted")
 			assert.Contains(t, speech.Text, "Rematches unlock")
-			assert.Contains(t, speech.Text, "Gym record: 0W–0L")
 			assert.Nil(t, p.Battle)
 
 			p.Badges[missingBadge] = true
 			p.ReadyAt[test.mapID][1] = now.Add(time.Hour).Unix()
-			result, err := p.Act(ActTalk, 0, 0, now)
+			talk, err = p.Act(ActTalk, 0, 0, now)
 			require.NoError(t, err)
-			require.NotNil(t, p.Battle)
+			require.NotNil(t, talk.Offer)
+			assert.Equal(t, BattleOffer{Map: test.mapID, NPC: 1, Name: World[test.mapID].NPCs[1].Name,
+				Role: BadgeNames[test.badge-1] + " Gym Leader", Greeting: rematch.Greeting,
+				Monsters: 6, MinLevel: test.level, MaxLevel: test.level + 5, Rematch: true}, *talk.Offer)
+			result := accept(t, &p, now)
 			assert.True(t, p.Battle.Rematch)
 			assert.Equal(t, test.badge, p.Battle.Badge)
 			assert.Equal(t, rematch.Prize, p.Battle.Prize)
@@ -400,14 +403,13 @@ func TestGymRematchesCanBeRepeatedWithoutCooldown(t *testing.T) {
 	p.ReadyAt[7][1] = now.Add(time.Hour).Unix()
 
 	for attempt := 0; attempt < 2; attempt++ {
-		result, err := p.Act(ActTalk, 0, 0, now)
-		require.NoError(t, err, "attempt %d starts despite a future cooldown", attempt+1)
-		require.NotNil(t, p.Battle)
-		assert.True(t, p.Battle.Rematch)
+		result := accept(t, &p, now)
+		assert.True(t, p.Battle.Rematch, "attempt %d starts despite a future cooldown", attempt+1)
 		if attempt == 1 {
 			assert.Contains(t, result.Text, "Gym record: 1W–0L")
 		}
 		var victory Result
+		var err error
 		for p.Battle != nil {
 			if p.Party[p.Battle.Active].HP == 0 {
 				replacement := p.firstHealthy(p.Battle.Active)
@@ -435,9 +437,7 @@ func TestGymBattleLossIsRecordedOnlyAtTerminalResult(t *testing.T) {
 	p.Party[0].HP = 1
 	p.Party[0].PP = [4]int{}
 	p.Pos = Pos{Map: 7, X: 8, Y: 5}
-	_, err := p.Act(ActTalk, 0, 0, now)
-	require.NoError(t, err)
-	require.NotNil(t, p.Battle)
+	accept(t, &p, now)
 	assert.Zero(t, p.GymRecords[0].Losses, "an ongoing battle is not recorded")
 
 	foe := NewRematchMonster(9, 62)
@@ -597,7 +597,7 @@ func TestTalkingNamesTheSpeaker(t *testing.T) {
 	facing := func(p *Player, x, y int) { p.Pos.X, p.Pos.Y, p.Dir = x, y+1, 3 }
 	talked := map[string]bool{}
 	for id, m := range World {
-		for _, npc := range m.NPCs {
+		for i, npc := range m.NPCs {
 			p := NewPlayer()
 			p.Party = []Monster{createMonster(1, 9, MaxLevel)}
 			p.Pos.Map = id
@@ -605,7 +605,15 @@ func TestTalkingNamesTheSpeaker(t *testing.T) {
 			result, err := p.Act(ActTalk, 0, 0, now)
 			require.NoError(t, err, "%s in %s", npc.Name, m.Name)
 			assert.Equal(t, npc.Name, result.Speaker, "%s in %s", npc.Name, m.Name)
-			assert.Equal(t, npc.Text, result.Text, "the line is the NPC's own, without a name prefix")
+			want := npc.Text
+			if npc.Role == "trainer" {
+				want = Trainers[id][i].Greeting
+				require.NotNil(t, result.Offer, "%s in %s", npc.Name, m.Name)
+				assert.Nil(t, p.Battle, "talking to %s starts no battle", npc.Name)
+			} else {
+				assert.Nil(t, result.Offer, "%s offers no battle", npc.Name)
+			}
+			assert.Equal(t, want, result.Text, "the line is the NPC's own, without a name prefix")
 			talked[npc.Role] = true
 		}
 	}
@@ -618,21 +626,24 @@ func TestTalkingNamesTheSpeaker(t *testing.T) {
 	p.Pos.Map = 8
 	facing(&p, leader.X, leader.Y)
 	p.Badges[1] = true
-	_, err := p.Act(ActTalk, 0, 0, now)
-	var speech Speech
-	require.ErrorAs(t, err, &speech)
-	assert.Equal(t, "Gardener Lee", speech.Speaker)
-	assert.Contains(t, speech.Text, "Rematches unlock after completing the gym campaign.")
-	assert.Contains(t, speech.Text, "Gym record:")
+	refusal, err := p.Act(ActTalk, 0, 0, now)
+	require.NoError(t, err)
+	require.NotNil(t, refusal.Offer)
+	assert.Equal(t, "Gardener Lee", refusal.Speaker)
+	assert.Contains(t, refusal.Text, "Rematches unlock after completing the gym campaign.")
+	assert.Contains(t, refusal.Text, "Gym record:")
+	assert.Equal(t, refusal.Text, refusal.Offer.Reason)
 
 	route := slices.IndexFunc(World, func(m Map) bool { return len(m.NPCs) == 1 && m.NPCs[0].Role == "trainer" })
 	trainer := World[route].NPCs[0]
 	p.Pos.Map = route
 	facing(&p, trainer.X, trainer.Y)
 	p.ReadyAt[route][0] = now.Add(time.Minute).Unix()
-	_, err = p.Act(ActTalk, 0, 0, now)
-	require.ErrorAs(t, err, &speech)
-	assert.Equal(t, trainer.Name, speech.Speaker)
+	refusal, err = p.Act(ActTalk, 0, 0, now)
+	require.NoError(t, err)
+	require.NotNil(t, refusal.Offer)
+	assert.Equal(t, trainer.Name, refusal.Speaker)
+	assert.Equal(t, "I'm taking a breather. Try again shortly.", refusal.Offer.Reason)
 
 	// Reading a sign is headed "Sign"; a purchase is a system message with no speaker.
 	signs := 0

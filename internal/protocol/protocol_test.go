@@ -15,7 +15,7 @@ func TestIntent(t *testing.T) {
 	for _, want := range []Intent{{Op: game.ActSwitch, Arg: 128, Turn: 5000},
 		{Op: game.ActMove, Arg: 2, Turn: 5000}, {Op: game.ActMove, Arg: 2, Seq: 300},
 		{Op: game.ActTravelMap, Arg: 0}, {Op: game.ActTravelPlayer, Arg: 98765},
-		{Op: Probe, Arg: 6}} {
+		{Op: Probe, Arg: 6}, {Op: game.ActBattle, Arg: 25<<8 | 1, Turn: 7}} {
 		raw, err := Encode(want)
 		require.NoError(t, err)
 		got, err := Decode(raw)
@@ -25,7 +25,7 @@ func TestIntent(t *testing.T) {
 	raw, err := Encode(Intent{Op: game.ActSwitch, Arg: 128, Turn: 5000})
 	require.NoError(t, err)
 	for _, bad := range [][]byte{
-		nil, {0xdd, 0xff, 0xff, 0xff, 0xff}, {0x93, 1, 0xc0, 0}, {0x93, 44, 0, 0},
+		nil, {0xdd, 0xff, 0xff, 0xff, 0xff}, {0x93, 1, 0xc0, 0}, {0x93, 44, 0, 0}, {0x93, game.ActBattle + 1, 0, 0},
 		{0x94, byte(game.ActTalk), 0, 0, 1}, {0x94, byte(game.ActMove), 2, 0, 0},
 		{0x93, 1, 0, 0xff}, {0x93, 1, 0, 0xcf, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff},
 		append(bytes.Clone(raw), 0), append(bytes.Clone(raw), make([]byte, MaxIntent)...),

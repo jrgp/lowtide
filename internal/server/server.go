@@ -420,6 +420,11 @@ func (s *Server) process(c *peer, i protocol.Intent, now time.Time) (travelled b
 		if len(c.p.Party) != 0 && !c.battling() && s.talkRider(c, now) {
 			return
 		}
+	case game.ActBattle:
+		if c.invite != nil {
+			c.reject("Answer or cancel your duel challenge before battling a trainer.")
+			return
+		}
 	}
 	before, dirty := c.p, c.dirty
 	if i.Op != game.ActMove {

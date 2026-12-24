@@ -215,6 +215,10 @@ func (c *client) interfaceAt(dst *ebiten.Image) {
 		}
 		return
 	}
+	if said := c.said(); said.prompt() {
+		c.promptUI(dst, said, working)
+		return
+	}
 	message, place := "Tall grass hides wild monsters.", "Lowtide"
 	if m, ok := c.maps[p.Pos.Map]; ok {
 		message, place = m.Subtitle+".", m.Name
@@ -284,8 +288,58 @@ func (c *client) revealNotice() bool {
 	return false
 }
 
-// Ordinary NPC lines are client presentation, unlike battles and live invites.
+// promptUI shows a prompt, such as a trainer's challenge, in place of the dialogue box and
+// controls. The focused answer is highlighted; it starts on the one that does nothing.
+func (c *client) promptUI(dst *ebiten.Image, said line, working bool) {
+	g := promptGeometry(c.layout, said, uiFonts)
+	panel(dst, g.panel)
+	x := g.panel.Min.X + 8
+	titleFont.draw(dst, x, g.nameY, g.name, gold)
+	smallFont.draw(dst, x, g.roleY, said.role, mist)
+	for i, s := range g.text {
+		bodyFont.draw(dst, x, g.textY+i*bodyFont.line(), s, paper)
+	}
+	for i, s := range g.facts {
+		bodyFont.draw(dst, x, g.facY+i*bodyFont.line(), s, leaf)
+	}
+	for i, r := range said.responses {
+		c.button(dst, g.buttons[i], r.label, choice("respond", i), working, i == said.focus)
+	}
+}
+
+// prompting is whether a prompt is on screen and takes the rider's input.
+func (c *client) prompting() bool {
+	return c.p != nil && c.p.Battle == nil && c.invite == nil && c.panel == "" && !c.streakOpen &&
+		len(c.view.steps) == 0 && c.said().prompt()
+}
+
+// respond answers the prompt with response i once it is armed.
+func (c *client) respond(i int) {
+	said := c.said()
+	r, ok := said.choose(i, c.now)
+	if !ok {
+		return
+	}
+	if r.op != 0 {
+		if !c.awaiting.IsZero() {
+			return
+		}
+		c.send(r.op, r.arg)
+		if c.awaiting.IsZero() {
+			return // Not sent; the prompt stays to answer again.
+		}
+	}
+	c.notice = line{}
+	c.input.reset()
+	c.cue("select")
+}
+
+// Ordinary NPC lines are client presentation, unlike battles and live invites. A prompt
+// lasts until it is answered.
 func (c *client) npcDialogueActive() bool {
+	if c.said().prompt() {
+		return true
+	}
 	if c.said().speaker == "" {
 		return false
 	}

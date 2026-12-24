@@ -547,6 +547,74 @@ func dialogueText(l layout, titleLines int, f fontSet) image.Rectangle {
 	return r
 }
 
+// promptLayout places a prompt: who speaks and their role, what they say, any facts, and
+// the answers along the bottom. Line positions are line-box tops.
+type promptLayout struct {
+	panel                     image.Rectangle
+	name                      string
+	nameY, roleY, textY, facY int
+	text, facts               []string
+	buttons                   []image.Rectangle
+}
+
+// promptButton is a prompt answer's height: about 44 CSS pixels on a phone.
+const promptButton = 30
+
+// promptGeometry covers the dialogue box and controls with prompt p, growing up over the
+// scene when its text needs more room. Landscape's compact column is too narrow for it, so
+// there it is as wide as the column beside the D-pad.
+func promptGeometry(l layout, p line, f fontSet) promptLayout {
+	const pad, gap = 8, 4
+	left := l.dialogue.Min.X
+	if l.wide {
+		left = max(l.scene.Min.X, min(left, l.dialogue.Max.X-controlWidth(f)))
+	}
+	w := l.dialogue.Max.X - left - 2*pad
+	g := promptLayout{name: f.title.fit(p.speaker, w)}
+	text := p.text
+	if p.facts != "" {
+		text = `"` + text + `"`
+		g.facts = []string{p.facts}
+		if before, after, ok := strings.Cut(p.facts, ", "); ok && f.body.width(p.facts) > w {
+			g.facts = []string{before + ",", after}
+		}
+	}
+	g.text = f.body.wrap(text, w)
+	labels := p.labels()
+	n := len(labels)
+	rows := 1
+	if rowWidth(labels, cellGap, f) > w {
+		rows = n
+	}
+	buttons := rows*promptButton + (rows-1)*cellGap
+	h := pad + f.title.line() + gap + len(g.text)*f.body.line() + gap + buttons + pad
+	if p.role != "" {
+		h += f.small.line()
+	}
+	if len(g.facts) > 0 {
+		h += len(g.facts)*f.body.line() + gap
+	}
+	bottom := l.controls.Max.Y
+	top := max(l.scene.Min.Y, min(l.dialogue.Min.Y, bottom-h))
+	g.panel = image.Rect(left, top, l.dialogue.Max.X, bottom)
+	y := top + pad
+	g.nameY, y = y, y+f.title.line()
+	if p.role != "" {
+		g.roleY, y = y, y+f.small.line()
+	}
+	g.textY = y + gap
+	g.facY = g.textY + len(g.text)*f.body.line() + gap
+	row := box(g.panel.Min.X+pad, bottom-pad-buttons, w, promptButton)
+	if rows == 1 {
+		g.buttons = labelRow(row, labels, cellGap, f)
+	} else {
+		for i := range n {
+			g.buttons = append(g.buttons, row.Add(image.Pt(0, i*(promptButton+cellGap))))
+		}
+	}
+	return g
+}
+
 // listGrid lays out the rows of a paged list between top and bottom. Portrait stacks up to
 // eight full-width rows. Landscape is short but wide, so its rows are two columns, slightly
 // shorter, which shows a whole party on one page.

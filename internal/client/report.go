@@ -54,6 +54,13 @@ func LayoutReport(cssW, cssH int) map[string]any {
 		notice = body.line()
 	}
 	account := accountLayout(menu, menuY, notice, l.wide, f)
+	// A trainer's prompt answers sit at the bottom whatever the trainer says.
+	answers := func(l layout) map[string]image.Rectangle {
+		challenge := promptGeometry(l, line{speaker: "Trainer", text: "Battle?", facts: "Team: 1 monster, level 2",
+			responses: []response{{label: "Challenge", op: game.ActBattle}, {label: "Not Now"}}}, f)
+		ok := promptGeometry(l, line{speaker: "Trainer", text: "Later.", responses: []response{{label: "OK"}}}, f)
+		return map[string]image.Rectangle{"Challenge": challenge.buttons[0], "Not Now": challenge.buttons[1], "OK": ok.buttons[0]}
+	}
 	return map[string]any{
 		"size": image.Pt(w, h), "wide": l.wide, "controls": l.controls, "menu": l.menu,
 		"arrows": pad.arrows, "talk": pad.talk, "party": pad.party, "bag": pad.bag, "menuButton": pad.menu, "toggle": pad.toggle,
@@ -64,7 +71,10 @@ func LayoutReport(cssW, cssH int) map[string]any {
 		"compact": map[string]any{
 			"scene": compact.scene, "dialogue": compact.dialogue, "controls": compact.controls,
 			"talk": bar.talk, "party": bar.party, "bag": bar.bag, "menuButton": bar.menu, "toggle": bar.toggle,
+			"prompt": answers(compact),
 		},
+		// A trainer's challenge prompt: Challenge (or Rematch) and Not Now, or OK when unavailable.
+		"prompt": answers(l),
 		"moves":  battleControls(l.controls, 2, 2, labels, f).cells,
 		"switch": battleControls(l.controls, columns, rows, labels, f).cells[:game.PartyMax],
 		"tabs":   tabs,

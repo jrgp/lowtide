@@ -288,6 +288,31 @@ class Game:
     def talk(self):
         self.tap(175, self.h-83)
 
+    PROMPTS = {}
+
+    def prompt(self, label):
+        """A trainer prompt's answer button at the current viewport; see tools/layoutreport."""
+        key = "{width}x{height}".format(**self.page.viewport_size)
+        if key not in Game.PROMPTS:
+            Game.PROMPTS[key] = layout_report([tuple(map(int, key.split("x")))])[key]["prompt"]
+        return Game.PROMPTS[key]["Challenge" if label == "Rematch" else label]
+
+    def offer(self, since=0):
+        """The battle offer a trainer made when talked to."""
+        return self.message(lambda m: (m.get("Result") or {}).get("Offer"), "battle offer", since=since)["Result"]["Offer"]
+
+    def challenge(self, rematch=False):
+        """Talk to the trainer ahead, then accept the challenge once the prompt is armed."""
+        since = len(self.incoming)
+        self.talk()
+        offer = self.offer(since)
+        assert not offer.get("Reason") and bool(offer.get("Rematch")) == rematch, offer
+        button_color(self, self.prompt("Not Now"), GOLD, "challenge prompt focuses Not Now")
+        assert not any(m.get("Player", {}).get("Battle") for m in self.incoming[since:]), "talking started a battle"
+        self.page.wait_for_timeout(500)
+        self.tap(*center(self.prompt("Rematch" if rematch else "Challenge")))
+        return offer
+
     # Portrait (240-wide) Menu destinations and Settings rows; see tools/layoutreport.
     MENU = {"Collection": (65, 78), "Records": (174, 78), "Learn moves": (65, 110),
             "Map": (174, 110), "Guide": (65, 142), "Settings": (174, 142)}
@@ -602,7 +627,7 @@ def battles(browser, url, db):
         elif mode == "trainer":
             a.can_talk()
             since = len(a.incoming)
-            a.talk()
+            a.challenge()
             a.message(lambda m: m.get("Player", {}).get("Battle"), "trainer started", since=since)
             a.color(15, a.h-70, GOLD, "trainer introduction blocks battle controls")
             before = len(a.outgoing)

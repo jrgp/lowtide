@@ -69,7 +69,7 @@ func Decode(raw []byte) (Intent, error) {
 		fields[i] = int(value)
 	}
 	if _, err := dec.PeekCode(); err != io.EOF || fields[0] < game.ActMove ||
-		fields[0] > game.ActResetNickname || fields[0] == game.ActNickname ||
+		fields[0] > game.ActBattle || fields[0] == game.ActNickname ||
 		fields[0] == game.ActResetNickname && (fields[1] != 0 || fields[2] != 0) {
 		return Intent{}, bad
 	}
