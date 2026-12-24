@@ -577,7 +577,7 @@ func (c *client) message(m protocol.Message) {
 		c.awaiting = time.Time{}
 		c.notice = line{}
 		c.directory = nil
-		c.streak, c.streakOpen, c.streakNoticeAt = nil, false, time.Time{}
+		c.streakOpen, c.streakNoticeAt = false, time.Time{}
 		if c.panel != "online" {
 			c.onlineFrom = mainOr(c.panel)
 		}

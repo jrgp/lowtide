@@ -108,6 +108,15 @@ def overworld(browser, url, db, layouts):
             button_color(g, l["settingsRows"]["Account"], smoke.BUTTON, f"Account goes back to Settings at {w}x{h}")
             g.page.keyboard.press("Escape")
             button_color(g, l["talk"], smoke.GOLD, f"overworld after Settings at {w}x{h}")
+            # The online count opens the directory without losing the streak badge.
+            online = l["onlineTop"]
+            g.tap(online["X"], online["Y"])
+            smoke.wait(g.page, lambda: any(m.get("Riders") for m in g.incoming), f"online list at {w}x{h}")
+            g.page.wait_for_timeout(300)
+            button_color(g, l["streak"], smoke.BUTTON, f"streak badge stays with the online list at {w}x{h}")
+            g.page.keyboard.press("Escape")
+            button_color(g, l["talk"], smoke.GOLD, f"overworld after the online list at {w}x{h}")
+            button_color(g, l["streak"], smoke.BUTTON, f"streak badge after the online list at {w}x{h}")
         # The speaker icon shows a red cross while muted.
         sound = l["sound"]
         g.tap(*center(sound))
