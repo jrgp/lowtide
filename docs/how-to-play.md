@@ -132,9 +132,10 @@ difference in the final chance.
 
 ## Train and heal your party
 
-- **Party** holds up to six monsters. Select one and choose **Lead** to send it out
-  first, or **Store** to transfer it to Storage. Use **Withdraw** in Storage to bring
-  one back. **Menu → Collection** tracks seen and caught species and reveals
+- **Party** holds up to six monsters; the rest wait in **Storage** (up to 120). Select a
+  monster in your Party and choose **Lead** to send it out first, or **Move to Storage**
+  to take it out of your Party. In Storage, choose **Add to Party** to bring one back
+  while your Party has room. **Menu → Collection** tracks seen and caught species and reveals
   habitats for the ones you've caught.
 - Step into a town's clinic, marked by a hospital sign, and talk to the
   **nurse** across the counter (look for the white shirt and pink uniform) to
@@ -146,7 +147,7 @@ difference in the final chance.
   helped damage the foe can share it. Monsters level up to 50. When all four
   move slots are full, use **Menu → Learn moves** to replace a move or skip the lesson.
 
-[![The Party screen with the lead monster's HP, XP and Storage button](screenshots/guide-party.png)](screenshots/guide-party.png)
+[![The Party screen with the lead monster's HP, XP and its Lead, Move to Storage and Tonic buttons](screenshots/guide-party.png)](screenshots/guide-party.png)
 
 ## Match elements
 

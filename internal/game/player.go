@@ -383,26 +383,32 @@ func (p *Player) ActWithXP(op, a, turn int, now time.Time, xpMultiplier float64)
 	case ActLead, ActDeposit:
 		i := find(p.Party, a)
 		if i < 0 {
-			return reject("That monster isn't in your party.")
+			return reject("That monster isn't in your Party.")
 		}
 		if op == ActLead {
 			p.Party[0], p.Party[i] = p.Party[i], p.Party[0]
 		} else {
 			if len(p.Party) == 1 || len(p.Storage) >= StorageMax || p.firstHealthy(i) < 0 {
-				return reject("Keep a conscious monster in your party and room in storage.")
+				return reject("Keep a conscious monster in your Party and room in Storage.")
 			}
+			name := Dex[p.Party[i].Species].Name
 			p.Storage = append(p.Storage, p.Party[i])
 			p.Party = slices.Delete(p.Party, i, i+1)
+			return Result{Text: "Moved " + name + " to Storage.", Panel: "party", Sound: "select"}, nil
 		}
-		return Result{Text: "Party updated.", Panel: "party", Sound: "select"}, nil
+		return Result{Text: Dex[p.Party[0].Species].Name + " now leads your Party.", Panel: "party", Sound: "select"}, nil
 	case ActWithdraw:
 		i := find(p.Storage, a)
-		if i < 0 || len(p.Party) >= PartyMax {
-			return reject("That monster isn't available or your party is full.")
+		if i < 0 {
+			return reject("That monster isn't in Storage.")
 		}
+		if len(p.Party) >= PartyMax {
+			return reject("Your Party is full. Move a monster to Storage first.")
+		}
+		name := Dex[p.Storage[i].Species].Name
 		p.Party = append(p.Party, p.Storage[i])
 		p.Storage = slices.Delete(p.Storage, i, i+1)
-		return Result{Text: "Monster returned to your party.", Panel: "party", Sound: "select"}, nil
+		return Result{Text: "Added " + name + " to your Party.", Panel: "party", Sound: "select"}, nil
 	default:
 		return reject("That action is not available outside battle.")
 	}
@@ -553,15 +559,15 @@ func (p *Player) throwSnare(enemy Monster, item, roll int) (Result, bool) {
 	enemy.Combat = combatStats{}
 	p.recordCapture(enemy.Species)
 	p.NextID++
-	name := Dex[enemy.Species].Name
+	text := "Caught " + Dex[enemy.Species].Name + "!"
 	if len(p.Party) < PartyMax {
 		p.Party = append(p.Party, enemy)
 	} else {
 		p.Storage = append(p.Storage, enemy)
-		name += " (sent to storage)"
+		text += " Your Party is full, so it went to Storage."
 	}
 	p.Battle = nil
-	return Result{Text: "Caught " + name + "!", Sound: "capture"}, true
+	return Result{Text: text, Sound: "capture"}, true
 }
 
 func Damage(attacker, defender Monster, mv Move, variation int, crit bool) int {
@@ -778,7 +784,7 @@ func (p *Player) battleAction(op, a int, now time.Time, xpMultiplier float64) (R
 					return reject("Only wild monsters can be caught.")
 				}
 				if len(p.Party) >= PartyMax && len(p.Storage) >= StorageMax {
-					return reject("Your party and storage are full.")
+					return reject("Your Party and Storage are full.")
 				}
 				if res, caught := p.throwSnare(*enemy, a, rand.IntN(100)); caught {
 					res.Beats = []BattleBeat{{Kind: BeatCapture, Side: 1, Text: "You threw a " + Items[a].Name + ".", Detail: res.Text, Value: 1 + a}}

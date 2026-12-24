@@ -452,6 +452,11 @@ func TestPartyListFitsTheMenu(t *testing.T) {
 		top := r.Min.Y + 29 + 25
 		// The selected monster's details are 49 pixels tall; page buttons sit above them.
 		rows := listGrid(r, top, r.Max.Y-49-24, l.wide)
+		for i, b := range labelRow(box(r.Min.X, 0, r.Dx(), 24), partyActions, 2, f) {
+			assert.GreaterOrEqual(t, b.Dx(), f.body.width(partyActions[i])+2*buttonPad, "%q is never cut", partyActions[i])
+			assert.LessOrEqual(t, b.Max.X, r.Max.X)
+		}
+		assert.LessOrEqual(t, f.body.width(addLabel)+2*buttonPad, r.Dx())
 		if l.wide {
 			assert.GreaterOrEqual(t, len(rows), game.PartyMax, "the whole party fits one page")
 		}

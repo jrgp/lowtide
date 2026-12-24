@@ -76,7 +76,7 @@ With any **Flying** monster in your active party, select a town or route in the 
 atlas and choose **Fast Travel**, even if you haven't visited it. You can also choose
 **Fast Travel to Player** from the Online list or an online trainer's profile to land
 near them. It costs nothing and doesn't disturb the other rider. A fainted Flying
-monster still counts; a monster in storage doesn't. Look for Sails in Sunline's tall grass.
+monster still counts; a monster in Storage doesn't. Look for Sails in Sunline's tall grass.
 
 The seven gyms offer a gradual route through the campaign. Levels are guides, not access
 requirements; every road stays open from the start.
@@ -122,7 +122,9 @@ Every monster that damaged a foe shares the experience when it's knocked out. Mo
 level up to 50. When one learns a fifth move, you choose which move to replace, or skip
 the new one.
 
-You can carry six monsters; the rest go into storage (up to 120). **Menu → Collection**
+Your **Party** holds six monsters; the rest go to **Storage** (up to 120). Open **Party**,
+select a monster and choose **Move to Storage**, or open **Storage** and choose
+**Add to Party** to bring one back. **Menu → Collection**
 tracks which species you've seen and caught, and reveals where each one lives once caught.
 
 After earning all seven badges, you can challenge any gym leader again as often as you like.

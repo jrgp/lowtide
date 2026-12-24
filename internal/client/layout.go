@@ -616,6 +616,14 @@ func equalFits(labels []string, w int, f fontSet) bool {
 	return true
 }
 
+// The Party and Storage actions say where a monster goes, so Storage never reads as a shop.
+const (
+	moveLabel = "Move to Storage"
+	addLabel  = "Add to Party"
+)
+
+var partyActions = []string{"Lead", moveLabel, "Tonic"}
+
 // labelRow divides row into buttons that fit their labels: equal widths when every label
 // fits one, otherwise each label's width plus an even share of what's left, so short
 // labels such as Move and Swap are never cut.
@@ -983,7 +991,7 @@ func settingsLayout(r image.Rectangle, y int, wide bool) []image.Rectangle {
 
 // Guide reference text: the keyboard, then touch controls and where things are.
 const (
-	keyboardHelp = "Keyboard: arrows or WASD move, E talks, Enter confirms or reads on, Tab picks a button, Esc goes back. M opens the map, P the party and B the bag."
+	keyboardHelp = "Keyboard: arrows or WASD move, E talks, Enter confirms or reads on, Tab picks a button, Esc goes back. M opens the map, P your Party and B the bag."
 	touchHelp    = "Touch: the D-pad moves and Talk speaks to whoever you face. The top bar's map button opens the map. Menu holds Collection, Records, Learn moves and My profile. The gear opens Settings for sound, battle speed, battle text and the D-pad."
 )
 

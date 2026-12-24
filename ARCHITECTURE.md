@@ -674,7 +674,7 @@ battles and duels use the same `strike`, turn-order and technique code.
 - Capture chance is
   `clamp(5, 95, floor(catch score × (3 × max HP − 2 × current HP) × item modifier / (300 × max HP)))`
   percent. The modifier is 100 for a Snare and 150 for a Grip Snare. Every throw uses one
-  item. With a full party, catches go to storage (120 slots). The shop, overworld Bag,
+  item. With a full party, catches go to Storage (120 slots). The shop, overworld Bag,
   and battle Bag's **Item info** use descriptions from the same game item definitions.
 - Nurses restore HP and PP for free and become the respawn point. They stand behind the
   counter inside each town's clinic, and clerks behind the shop counter; Talk reaches them
@@ -974,6 +974,12 @@ armed, the steps left and the pages read, for `tools/battle_dialogue_smoke.py`.
   Guide, Collection, Learn moves and Records return to Menu; Account and Appearance to
   Settings; the directory, rider and profile panels to wherever they were opened from (the
   rider's own profile, like the directory, to Menu if it was open and otherwise the map).
+- **Party and Storage:** the two monster lists are always called **Party** and **Storage**.
+  A Party monster's actions are **Lead**, **Move to Storage** (`ActDeposit`) and **Tonic**;
+  a stored monster's is **Add to Party** (`ActWithdraw`). Never "Store" or "Withdraw",
+  which read like a shop. Server replies name the monster and the list ("Moved Pogo to
+  Storage.", "Added Pogo to your Party.", "Your Party is full. Move a monster to Storage
+  first."), and so do catches with a full Party.
 - **Preferences** are client-only `localStorage` keys read at startup: `lowtide-controls`
   (D-pad), `lowtide-sound` (`on`/`off`), `lowtide-speed` (`1x`/`2x`) and
   `lowtide-battle-text` (`manual`/`auto`).

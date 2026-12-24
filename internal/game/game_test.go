@@ -74,7 +74,7 @@ func TestCaptureConsumesItemAndStoresOverflow(t *testing.T) {
 	assert.Equal(t, 1, p.Bag[1])
 	assert.Nil(t, p.Battle)
 	assert.Len(t, p.Party, PartyMax)
-	assert.Contains(t, res.Text, "storage")
+	assert.Equal(t, "Caught Pogo! Your Party is full, so it went to Storage.", res.Text)
 	require.Len(t, p.Storage, 1)
 	assert.Equal(t, 7, p.Storage[0].ID)
 	assert.Equal(t, 9, p.Storage[0].Species)
@@ -153,17 +153,30 @@ func TestInventoryAndPartyOwnership(t *testing.T) {
 	assert.Equal(t, 2, p.Bag[2])
 	assert.Equal(t, p.Party[0].MaxHP(), p.Party[0].HP)
 	_, err = p.Act(ActDeposit, p.Party[0].ID, 0, now)
-	require.Error(t, err, "depositing the last monster")
+	assert.EqualError(t, err, "Keep a conscious monster in your Party and room in Storage.", "moving the last monster to Storage")
 	p.Party = append(p.Party, createMonster(2, 1, 5))
-	_, err = p.Act(ActDeposit, 2, 0, now)
+	res, err := p.Act(ActDeposit, 2, 0, now)
 	require.NoError(t, err)
+	assert.Equal(t, "Moved "+Dex[1].Name+" to Storage.", res.Text)
 	require.Len(t, p.Storage, 1)
 	_, err = p.Act(ActLead, 2, 0, now)
-	assert.Error(t, err, "stored monster cannot lead")
-	_, err = p.Act(ActWithdraw, 2, 0, now)
+	assert.EqualError(t, err, "That monster isn't in your Party.", "a monster in Storage cannot lead")
+	res, err = p.Act(ActWithdraw, 2, 0, now)
 	require.NoError(t, err)
+	assert.Equal(t, "Added "+Dex[1].Name+" to your Party.", res.Text)
 	assert.Len(t, p.Party, 2)
 	assert.Empty(t, p.Storage)
+	res, err = p.Act(ActLead, 2, 0, now)
+	require.NoError(t, err)
+	assert.Equal(t, Dex[1].Name+" now leads your Party.", res.Text)
+	_, err = p.Act(ActWithdraw, 2, 0, now)
+	assert.EqualError(t, err, "That monster isn't in Storage.")
+	p.Storage = []Monster{createMonster(3, 2, 5)}
+	for len(p.Party) < PartyMax {
+		p.Party = append(p.Party, createMonster(10+len(p.Party), 0, 5))
+	}
+	_, err = p.Act(ActWithdraw, 3, 0, now)
+	assert.EqualError(t, err, "Your Party is full. Move a monster to Storage first.")
 }
 
 func TestBattleTurnsBadgesAndRecovery(t *testing.T) {

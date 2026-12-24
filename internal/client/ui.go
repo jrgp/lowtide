@@ -1099,12 +1099,12 @@ func (c *client) partyMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle,
 		c.typeLabel(dst, smallFont, r.Max.X-emblemWidth(&smallFont.fontMetrics, detail), y-1+titleFont.ascent-smallFont.ascent, d.Type, detail, mist)
 		gauge(dst, box(r.Min.X+29, y+15, r.Dx()-29, 5), m.XP, m.NextXP(), gold)
 		if c.panel == "storage" {
-			c.button(dst, box(r.Min.X, y+23, r.Dx(), 24), "Withdraw", action(game.ActWithdraw, m.ID), working && len(p.Party) < game.PartyMax, true)
+			c.button(dst, box(r.Min.X, y+23, r.Dx(), 24), addLabel, action(game.ActWithdraw, m.ID), working && len(p.Party) < game.PartyMax, true)
 		} else {
-			w := (r.Dx() - 4) / 3
-			c.button(dst, box(r.Min.X, y+23, w, 24), "Lead", action(game.ActLead, m.ID), working && m.HP > 0 && m.ID != list[0].ID, false)
-			c.button(dst, box(r.Min.X+w+2, y+23, w, 24), "Store", action(game.ActDeposit, m.ID), working && len(list) > 1, false)
-			c.button(dst, box(r.Min.X+2*(w+2), y+23, w, 24), "Tonic", action(game.ActUse, m.ID), working && p.Bag[2] > 0 && m.HP > 0 && m.HP < m.MaxHP(), false)
+			b := labelRow(box(r.Min.X, y+23, r.Dx(), 24), partyActions, 2, uiFonts)
+			c.button(dst, b[0], "Lead", action(game.ActLead, m.ID), working && m.HP > 0 && m.ID != list[0].ID, false)
+			c.button(dst, b[1], moveLabel, action(game.ActDeposit, m.ID), working && len(list) > 1, false)
+			c.button(dst, b[2], "Tonic", action(game.ActUse, m.ID), working && p.Bag[2] > 0 && m.HP > 0 && m.HP < m.MaxHP(), false)
 		}
 		break
 	}
