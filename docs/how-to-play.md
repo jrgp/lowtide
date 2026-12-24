@@ -14,7 +14,7 @@ continue on another device.
 | Show or hide the D-pad | **D-pad** or **Hide** | |
 | Talk or read a sign | **Talk** | `E` |
 | Open Party or Bag | **Party** or **Bag** | `P` or `B` |
-| Open the map | **Menu → Map** | `M` |
+| Open the map | The **map** button in the top bar, or **Menu → Map** | `M` |
 | Use menus | Tap a button | `Tab` to move, `Enter` to choose, `Esc` to go back |
 
 Stand next to a person or sign and face it before using **Talk**. Nurses heal your
@@ -25,11 +25,12 @@ The toolbar's **Menu** leads to **Collection**, **Records**, **Learn moves**, **
 **Guide** and **Settings**, and lists the riders nearby. **Guide** keeps this help: a
 **How to play** link, the controls and your badges.
 
-In the top bar, the **speaker** turns sound on or off and the **gear** opens
-**Settings**: sound, 2× battle speed, the on-screen D-pad, **Appearance** (your look
-and nickname) and **Account** (sign-in, diagnostics, artwork credits and Log out).
-Your browser remembers these choices. With a mouse, hover over the speaker or gear for
-its name. Links in the game, such as **How to play** and **Artwork credits**, open in a
+In the top bar, the folded **map** opens the Pocket Atlas, the **speaker** turns sound on
+or off and the **gear** opens **Settings**: sound, 2× battle speed, the on-screen D-pad,
+**Appearance** (your look and nickname) and **Account** (sign-in, diagnostics, artwork
+credits and Log out). Your browser remembers these choices. With a mouse, hover over the
+map, speaker or gear for its name. Narrow portrait screens leave the LOWTIDE title out to
+make room. Links in the game, such as **How to play** and **Artwork credits**, open in a
 new tab so your game stays connected.
 
 [![The Menu with Collection, Records, Learn moves, Map, Guide and Settings above the nearby riders](screenshots/guide-menu.png)](screenshots/guide-menu.png)
@@ -149,7 +150,7 @@ See the [type chart](../MONSTERS.md#type-effectiveness) for every matchup and th
 
 ## Read the maps
 
-Open the **Pocket Atlas** with `M` or **Menu → Map**. The **regional map** shows
+Open the **Pocket Atlas** with `M`, the top bar's **map** button or **Menu → Map**. The **regional map** shows
 the whole coast, which places you've visited, and the badges you've earned.
 Select a pin to check facilities and suggested levels. Switch to **Local** to see
 your position and nearby exits, nurses, shops, and gyms. Pinch or use `+`/`-`

@@ -190,22 +190,29 @@ func TestHeaderLayout(t *testing.T) {
 	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
 		g := headerGeometry(l, &logo, f.small)
 		assert.Equal(t, box(0, 0, l.bounds.Dx(), headerHeight-1), g.bar)
-		rects := map[string]image.Rectangle{"logo": g.logo, "streak": g.streak, "online": g.online, "settings": g.settings, "sound": g.sound}
+		rects := map[string]image.Rectangle{"streak": g.streak, "online": g.online, "atlas": g.atlas, "settings": g.settings, "sound": g.sound}
 		if l.wide {
 			rects["area"] = g.area
 			assert.GreaterOrEqual(t, g.area.Dx(), f.small.width("The Coastal League"), "landscape has room for the area name")
 		} else {
 			assert.True(t, g.area.Empty(), "portrait has no room for the area name")
 		}
+		if l.bounds.Dx() > 240 {
+			rects["logo"] = g.logo
+		} else {
+			assert.True(t, g.logo.Empty(), "narrow portrait bars leave the wordmark out")
+			assert.Equal(t, headerMargin, g.streak.Min.X)
+		}
 		separate(t, g.bar, rects)
 		for name, r := range rects {
 			// Rectangles share the bar's vertical center; odd and even heights differ by half a pixel.
 			assert.InDelta(t, g.bar.Min.Y+g.bar.Max.Y, r.Min.Y+r.Max.Y, 1, "%s %v is off center", name, r)
 		}
-		for _, name := range []string{"streak", "online", "settings", "sound"} {
+		for _, name := range []string{"streak", "online", "atlas", "settings", "sound"} {
 			target(t, name, rects[name])
 		}
 		assert.Equal(t, g.settings.Size(), g.sound.Size())
+		assert.Equal(t, g.atlas.Size(), g.sound.Size())
 		assert.Equal(t, headerMargin, l.bounds.Max.X-g.sound.Max.X)
 		assert.True(t, g.dot.In(g.online) && g.label.In(g.online) && !g.dot.Overlaps(g.label))
 		assert.LessOrEqual(t, f.small.width(onlineLabel), g.label.Dx())

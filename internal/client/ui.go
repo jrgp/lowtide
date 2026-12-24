@@ -392,7 +392,9 @@ func (c *client) header(dst *ebiten.Image, p *game.Player, working, movingScene 
 	g := headerGeometry(l, &logoFont.fontMetrics, &smallFont.fontMetrics)
 	rect(dst, g.bar, plate)
 	rect(dst, box(0, g.bar.Max.Y, g.bar.Dx(), headerHeight-g.bar.Dy()), rim)
-	logoFont.draw(dst, g.logo.Min.X, logoFont.capTop(g.logo), "LOWTIDE", gold)
+	if !g.logo.Empty() {
+		logoFont.draw(dst, g.logo.Min.X, logoFont.capTop(g.logo), "LOWTIDE", gold)
+	}
 	menus := p != nil && len(p.Party) > 0 && p.Battle == nil && !movingScene && c.invite == nil && !c.npcDialogueActive()
 	connection, dot := c.connection, ember
 	if c.wire != nil {
@@ -422,6 +424,7 @@ func (c *client) header(dst *ebiten.Image, p *game.Player, working, movingScene 
 	if c.muted {
 		sound, soundTip = mutedIcon, "Unmute sound"
 	}
+	c.iconButton(dst, g.atlas, mapIcon, "Map", named("atlas"), menus && !c.streakOpen)
 	c.iconButton(dst, g.settings, gearIcon, "Settings", named("settings"), menus && !c.streakOpen)
 	c.iconButton(dst, g.sound, sound, soundTip, named("mute"), true)
 }
@@ -458,6 +461,19 @@ var (
 		"...###......",
 		"....##......",
 		".....#......",
+	}
+	mapIcon = []string{
+		"####...####",
+		"#..#####..#",
+		"#..#...#xx#",
+		"#..#...#xx#",
+		"#..#.###..#",
+		"#..##..#..#",
+		"#.##...#..#",
+		"##.#...#..#",
+		"#..#...#..#",
+		"####...####",
+		"...#####...",
 	}
 	gearIcon = []string{
 		"....###....",

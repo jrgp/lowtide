@@ -110,7 +110,12 @@ def logo(out):
     img = Image.open(out / "key-largo.png").convert("RGB")
     bar = img.crop((0, 0, img.width, 46))
     gold = Image.new("RGB", bar.size, (245, 188, 121))
-    left, top, right, bottom = ImageChops.difference(bar, gold).convert("L").point(lambda v: 255 * (v == 0)).getbbox()
+    found = ImageChops.difference(bar, gold).convert("L").point(lambda v: 255 * (v == 0)).getbbox()
+    if found is None:
+        # Narrow portrait top bars leave the wordmark out; keep the logo already cut.
+        assert (out / "logo.png").exists(), "no wordmark to cut the logo from"
+        return
+    left, top, right, bottom = found
     pad = 12
     # Pad with the bar's own color so neighboring top-bar controls stay out of the logo.
     word = Image.new("RGB", (right - left + 2 * pad, bottom - top + pad + 4), bar.getpixel((2, 2)))

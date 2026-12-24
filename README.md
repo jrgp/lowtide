@@ -202,7 +202,7 @@ Start with the **[illustrated beginner guide](docs/how-to-play.md)**, or open
 
 The toolbar's **Menu** opens your **Collection**, **Records**, **Learn moves**, the **Map**,
 the **Guide** (controls, badges and How to play) and **Settings**, and lists nearby riders.
-The top bar's speaker mutes sound and its gear opens **Settings**: sound, 2× battle speed,
+The top bar's map button opens the Pocket Atlas, its speaker mutes sound and its gear opens **Settings**: sound, 2× battle speed,
 the on-screen D-pad, **Appearance** and **Account**. The browser remembers these choices.
 Desktops start with the D-pad hidden for a wider map. Links in the game open in a new tab, so
 the game stays connected. Pinch or use `+`/`-` to zoom the map.

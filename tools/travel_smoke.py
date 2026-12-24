@@ -64,7 +64,12 @@ def travel(browser, url, db):
         l = layouts[key]
         a.page.set_viewport_size({"width": width, "height": height})
         shot_menu(a, l["talk"], "overworld controls")
-        a.page.keyboard.press("m")
+        if label == "portrait":
+            # The header's map button opens the atlas; landscape uses the M key.
+            r = l["mapButton"]
+            a.tap((r["Min"]["X"] + r["Max"]["X"]) // 2, (r["Min"]["Y"] + r["Max"]["Y"]) // 2)
+        else:
+            a.page.keyboard.press("m")
         current_pin = (112, 184) if label == "portrait" else (112, 72)
         a.color(*chart_point(l, *current_pin), smoke.GOLD, "regional atlas is ready")
         dest, x, y = district

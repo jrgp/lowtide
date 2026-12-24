@@ -86,7 +86,7 @@ func LayoutReport(cssW, cssH int) map[string]any {
 		"streak": streak, "streakClose": streakClose,
 		"shopBuy":   buys,
 		"atlasView": chart.Inset(7), "atlasTravel": atlasTravel, "profileTravel": profileTravel(profileSide),
-		"onlineRows": onlineRows, "riderTravel": riderTravel, "onlineTop": header.online.Min.Add(header.online.Size().Div(2)), "settings": header.settings, "sound": header.sound,
+		"onlineRows": onlineRows, "riderTravel": riderTravel, "onlineTop": header.online.Min.Add(header.online.Size().Div(2)), "settings": header.settings, "mapButton": header.atlas, "sound": header.sound,
 		"directions": []string{"down", "left", "right", "up"},
 		// The main menu, settings and guide, with the Back button they share.
 		"mainMenu": mainMenu, "nearbyRows": nearby, "settingsRows": settings, "guideHelp": guideHelp(menu, f), "back": backButton(menu),

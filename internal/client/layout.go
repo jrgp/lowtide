@@ -209,7 +209,11 @@ func customizationGeometry(l layout) customizationLayout {
 }
 
 func streakGeometry(l layout) (indicator, details, close, notice image.Rectangle) {
-	indicator = box(84, headerControlY, 32, headerControlH)
+	x := headerMargin
+	if wordmark(l) {
+		x = 84
+	}
+	indicator = box(x, headerControlY, 32, headerControlH)
 	m := l.menu
 	w, h := min(304, m.Dx()), 154
 	details = box(m.Min.X+(m.Dx()-w)/2, m.Min.Y+(m.Dy()-h)/2, w, h)
@@ -228,29 +232,36 @@ const (
 	headerMargin   = 4
 )
 
+// wordmark reports whether the top bar is wide enough for the LOWTIDE wordmark beside the
+// streak, online count and icon buttons. Narrow portrait bars leave it out.
+func wordmark(l layout) bool { return l.bounds.Dx() >= 262 }
+
 // onlineLabel is the widest online count the top bar makes room for.
 const onlineLabel = "Online: 999"
 
 type headerLayout struct {
 	// bar is the top bar above its rim.
-	bar, logo, streak, area, online, settings, sound image.Rectangle
+	bar, logo, streak, area, online, atlas, settings, sound image.Rectangle
 	// dot is the connection light; label is where the connection text goes.
 	dot, label image.Rectangle
 }
 
-// headerGeometry lays out the top bar: the wordmark and streak on the left, the area or
-// rider name (landscape only) in the middle, and the online count, account and sound
+// headerGeometry lays out the top bar: the wordmark, when it fits, and streak on the left, the area or
+// rider name (landscape only) in the middle, and the online count, map, settings and sound
 // buttons on the right.
 func headerGeometry(l layout, logo, small *fontMetrics) headerLayout {
 	w := l.bounds.Dx()
 	g := headerLayout{bar: box(0, 0, w, headerHeight-1)}
-	g.logo = box(8, 0, logo.width("LOWTIDE"), g.bar.Dy())
+	if wordmark(l) {
+		g.logo = box(8, 0, logo.width("LOWTIDE"), g.bar.Dy())
+	}
 	g.streak, _, _, _ = streakGeometry(l)
 	g.sound = box(w-headerMargin-headerIcon, headerControlY, headerIcon, headerControlH)
 	g.settings = g.sound.Sub(image.Pt(headerIcon+2, 0))
+	g.atlas = g.settings.Sub(image.Pt(headerIcon+2, 0))
 	const pad, dot, gap = 3, 5, 3
 	online := pad + dot + gap + small.width(onlineLabel) + pad
-	g.online = box(g.settings.Min.X-2-online, headerControlY, online, headerControlH)
+	g.online = box(g.atlas.Min.X-2-online, headerControlY, online, headerControlH)
 	g.dot = box(g.online.Min.X+pad, (g.bar.Dy()-dot)/2, dot, dot)
 	g.label = image.Rect(g.dot.Max.X+gap, g.online.Min.Y, g.online.Max.X-pad, g.online.Max.Y)
 	if l.wide {
@@ -793,7 +804,7 @@ func settingsLayout(r image.Rectangle, y int, wide bool) []image.Rectangle {
 // Guide reference text: the keyboard, then touch controls and where things are.
 const (
 	keyboardHelp = "Keyboard: arrows or WASD move, E talks, Enter confirms or skips, Tab picks a button, Esc goes back. M opens the map, P the party and B the bag."
-	touchHelp    = "Touch: the D-pad moves and Talk speaks to whoever you face. Menu holds Collection, Records, Learn moves and the map. The gear opens Settings for sound, battle speed and the D-pad."
+	touchHelp    = "Touch: the D-pad moves and Talk speaks to whoever you face. The top bar's map button opens the map. Menu holds Collection, Records and Learn moves. The gear opens Settings for sound, battle speed and the D-pad."
 )
 
 // guideLayout places the guide's controls reference and, below it, the badge grid: a
