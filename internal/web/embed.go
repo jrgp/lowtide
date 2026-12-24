@@ -36,7 +36,7 @@ func Handler() (http.Handler, error) {
 			return err
 		}
 		sum := sha256.Sum256(raw)
-		files[strings.TrimPrefix(name, "dist/")] = file{raw, fmt.Sprintf(`"%x"`, sum[:12])}
+		files[strings.TrimPrefix(name, "dist/")] = file{raw, etag(raw)}
 		if strings.HasPrefix(name, "dist/assets/") {
 			h.Write([]byte(name))
 			h.Write(sum[:])
@@ -47,13 +47,45 @@ func Handler() (http.Handler, error) {
 		return nil, err
 	}
 	revision := fmt.Sprintf("%x", h.Sum(nil)[:12])
+	// Long-cached URLs carry their version in the path, never in a query string, so a CDN
+	// that ignores query strings still can't serve an old build under a new URL. The page
+	// loads its script, stylesheet and game binary as name.<content hash>.ext, and the
+	// client loads artwork from /assets/<revision>/. boot.js names game.wasm, so it is
+	// versioned first.
+	hashed := map[string]string{}
+	versioned := func(into, name string) error {
+		sum := sha256.Sum256(files[name].data)
+		ext := path.Ext(name)
+		alias := fmt.Sprintf("%s.%x%s", strings.TrimSuffix(name, ext), sum[:8], ext)
+		hashed[alias] = name
+		quoted := []byte(`"/` + name + `"`)
+		data := files[into].data
+		if !bytes.Contains(data, quoted) {
+			return fmt.Errorf("%s doesn't load %s", into, quoted)
+		}
+		data = bytes.ReplaceAll(data, quoted, []byte(`"/`+alias+`"`))
+		files[into] = file{data, etag(data)}
+		return nil
+	}
 	index := bytes.ReplaceAll(files["index.html"].data, []byte("ASSETS_REVISION"), []byte(revision))
-	sum := sha256.Sum256(index)
-	files["index.html"] = file{index, fmt.Sprintf(`"%x"`, sum[:12])}
+	files["index.html"] = file{index, etag(index)}
+	for _, ref := range [][2]string{{"boot.js", "game.wasm"}, {"index.html", "style.css"}, {"index.html", "wasm_exec.js"}, {"index.html", "boot.js"}} {
+		if err := versioned(ref[0], ref[1]); err != nil {
+			return nil, err
+		}
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		name := strings.TrimPrefix(r.URL.Path, "/")
 		if name == "" {
 			name = "index.html"
+		}
+		// A versioned URL names exactly one file's content. Any other version is a 404, so no
+		// cache ever stores today's file under yesterday's URL.
+		forever := false
+		if base, ok := hashed[name]; ok {
+			name, forever = base, true
+		} else if rest, ok := strings.CutPrefix(name, "assets/"+revision+"/"); ok {
+			name, forever = "assets/"+rest, true
 		}
 		key := name
 		if name == "game.wasm" {
@@ -71,12 +103,17 @@ func Handler() (http.Handler, error) {
 		}
 		w.Header().Set("ETag", f.etag)
 		w.Header().Set("Cache-Control", "no-cache")
-		if strings.HasPrefix(name, "assets/") && r.URL.Query().Get("v") == revision {
+		if forever {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		}
 
 		http.ServeContent(w, r, path.Base(name), time.Time{}, bytes.NewReader(f.data))
 	}), nil
+}
+
+func etag(data []byte) string {
+	sum := sha256.Sum256(data)
+	return fmt.Sprintf(`"%x"`, sum[:12])
 }
 
 func acceptsGzip(header string) bool {

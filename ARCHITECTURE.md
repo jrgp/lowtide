@@ -987,10 +987,15 @@ keep the manifests complete.
 
 ### Loading and caching
 
-- The server embeds `internal/web/dist` (`internal/web/embed.go`). Asset URLs carry a
-  revision (`?v=` + a hash of all assets) written into `index.html`. Matching requests are
-  served `Cache-Control: public, max-age=31536000, immutable`. Everything else uses
-  `no-cache` with an ETag.
+- The server embeds `internal/web/dist` (`internal/web/embed.go`). Long-cached URLs carry
+  their version in the path, never a query string, so a CDN that ignores query strings can't
+  serve an old build after a deploy. `index.html` loads `style.css`, `wasm_exec.js` and
+  `boot.js` as `name.<content hash>.ext`, and `boot.js` loads `game.<content hash>.wasm`.
+  The client loads artwork from `/assets/<revision>/`, where the revision is a hash of all
+  assets written into `index.html`. Those URLs are served
+  `Cache-Control: public, max-age=31536000, immutable`, and any other version is a 404, so
+  no cache stores new content under an old URL. The page and unversioned URLs use
+  `no-cache` with an ETag, so a normal reload picks up a new build.
 - `game.wasm` is served pre-gzipped to browsers that accept gzip.
 - The client loads a map's sheets, character sheets, battle backgrounds, monster sprites and
   sounds only when they're first needed. Failed loads are retried after 3 seconds. The atlas

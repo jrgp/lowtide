@@ -1,4 +1,5 @@
 """Verify the collection and a pending learned move in the real mobile UI."""
+import re
 import sqlite3
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -27,7 +28,7 @@ def main():
             g.open_menu("Collection")
             g.tap(202, 77)  # Next page; Chips is first
             g.page.wait_for_timeout(250)
-            assert any("/assets/beast-10.png" in u for u in g.page.evaluate(
+            assert any(re.search(r"/assets/[0-9a-f]+/beast-10\.png", u) for u in g.page.evaluate(
                 "performance.getEntriesByType('resource').map(r => r.name)"))
             g.shot("collection-mobile")
             g.landscape_shot("collection-landscape")

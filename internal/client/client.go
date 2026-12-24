@@ -278,7 +278,14 @@ func (c *client) connected(wire *websocket.Conn) error {
 	}
 }
 
-func (c *client) assetPath(key string) string { return "/assets/" + key + "?v=" + c.revision }
+// assetPath is key's URL for this build's artwork; the revision is in the path so a CDN
+// that ignores query strings still fetches new artwork after a deploy.
+func (c *client) assetPath(key string) string {
+	if c.revision == "" {
+		return "/assets/" + key
+	}
+	return "/assets/" + c.revision + "/" + key
+}
 
 func (c *client) load(key string) {
 	if until, ok := c.pending[key]; ok && (until.IsZero() || time.Now().Before(until)) {

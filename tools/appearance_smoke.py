@@ -1,4 +1,5 @@
 """Verify appearance selection and native mobile/desktop trainer nickname editing."""
+import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -88,7 +89,7 @@ def main():
             browser = pw.chromium.launch()
             g = smoke.Game(browser)
             looks = []
-            g.page.on("request", lambda r: looks.append(r.url) if "/assets/look-" in r.url else None)
+            g.page.on("request", lambda r: looks.append(r.url) if re.search(r"/assets/[0-9a-f]+/look-", r.url) else None)
             g.launch(url)
             g.color(23, g.h - 30, (52, 79, 83), "onboarding appearance button")
             assert not looks

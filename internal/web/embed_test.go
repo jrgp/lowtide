@@ -96,16 +96,59 @@ func TestEmbeddedCacheAndCompression(t *testing.T) {
 	page := request(http.MethodGet, "/", "", "")
 	version := regexp.MustCompile(`name="assets-version" content="([a-f0-9]+)"`).FindStringSubmatch(page.Body.String())
 	require.Len(t, version, 2, "asset revision")
-	png := request(http.MethodGet, "/assets/terrain.png?v="+version[1], "", "")
+	png := request(http.MethodGet, "/assets/"+version[1]+"/terrain.png", "", "")
 	require.Equal(t, http.StatusOK, png.Code)
 	assert.Contains(t, png.Header().Get("Cache-Control"), "immutable")
 	cached := request(http.MethodGet, "/assets/terrain.png", "If-None-Match", png.Header().Get("ETag"))
 	assert.Equal(t, http.StatusNotModified, cached.Code)
+	assert.Equal(t, "no-cache", cached.Header().Get("Cache-Control"), "unversioned artwork is revalidated")
+	assert.Equal(t, http.StatusNotFound, request(http.MethodGet, "/assets/000000000000000000000000/terrain.png", "", "").Code,
+		"another revision's artwork is never served")
 	for _, tt := range []struct{ header, want string }{{"br, gzip", "gzip"}, {"gzip; q=0", ""}} {
 		wasm := request(http.MethodHead, "/game.wasm", "Accept-Encoding", tt.header)
 		assert.Equal(t, http.StatusOK, wasm.Code, "Accept-Encoding %q", tt.header)
 		assert.Equal(t, tt.want, wasm.Header().Get("Content-Encoding"), "Accept-Encoding %q", tt.header)
 		assert.Equal(t, "application/wasm", wasm.Header().Get("Content-Type"), "Accept-Encoding %q", tt.header)
+	}
+}
+
+func TestPageLoadsFilesByContentHash(t *testing.T) {
+	h, err := Handler()
+	require.NoError(t, err)
+	get := func(path string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+		return w
+	}
+	page := get("/")
+	assert.Equal(t, "no-cache", page.Header().Get("Cache-Control"), "the page is revalidated on every load")
+	assert.NotContains(t, page.Body.String(), "?v=", "versions are in paths, which CDNs never ignore")
+	ref := func(body, name, ext string) string {
+		m := regexp.MustCompile(`"/` + regexp.QuoteMeta(name) + `\.([a-f0-9]{16})` + regexp.QuoteMeta(ext) + `"`).FindStringSubmatch(body)
+		require.Len(t, m, 2, "%s%s is loaded by a versioned path", name, ext)
+		return "/" + name + "." + m[1] + ext
+	}
+	var boot string
+	for _, f := range [][2]string{{"style", ".css"}, {"wasm_exec", ".js"}, {"boot", ".js"}} {
+		url := ref(page.Body.String(), f[0], f[1])
+		w := get(url)
+		require.Equal(t, http.StatusOK, w.Code, url)
+		assert.Contains(t, w.Header().Get("Cache-Control"), "immutable", url)
+		assert.Equal(t, get("/"+f[0]+f[1]).Header().Get("Content-Type"), w.Header().Get("Content-Type"), url)
+		if f[0] == "boot" {
+			boot = w.Body.String()
+		}
+	}
+	wasm := ref(boot, "game", ".wasm")
+	binary := get(wasm)
+	require.Equal(t, http.StatusOK, binary.Code)
+	assert.Contains(t, binary.Header().Get("Cache-Control"), "immutable")
+	assert.Equal(t, "application/wasm", binary.Header().Get("Content-Type"))
+	sum := sha256.Sum256(binary.Body.Bytes())
+	assert.Equal(t, fmt.Sprintf("/game.%x.wasm", sum[:8]), wasm, "the version is the binary's own hash")
+	assert.Equal(t, http.StatusNotFound, get("/game.0000000000000000.wasm").Code, "another build's binary is never served")
+	for _, plain := range []string{"/game.wasm", "/boot.js"} {
+		assert.Equal(t, "no-cache", get(plain).Header().Get("Cache-Control"), "%s isn't cached for good", plain)
 	}
 }
 

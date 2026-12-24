@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import secrets
 import socket
 import sqlite3
@@ -385,7 +386,7 @@ def multiplayer(browser, url):
     # The LPC overworld is far richer than a flat fill; also check the rider's walk-cycle sheets loaded.
     scene = a.shot().crop((*a.xy(10, 40), *a.xy(230, a.h - 200)))
     assert len(scene.getcolors(1 << 16) or range(1 << 16)) > 300, "overworld artwork missing"
-    assert any("/assets/person-" in r for r in a.page.evaluate("performance.getEntriesByType('resource').map(r => r.name)"))
+    assert any(re.search(r"/assets/[0-9a-f]+/person-", r) for r in a.page.evaluate("performance.getEntriesByType('resource').map(r => r.name)"))
 
     a.page.bring_to_front()
     a.can_talk()
