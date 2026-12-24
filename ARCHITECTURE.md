@@ -726,8 +726,7 @@ client.
   comment above `tileRunes`.
 - **Buildings:** every `R…`/`W…`/`D` block in a town's layout is described by an entry in
   `internal/game/buildings.json`, keyed by map ID: footprint (`x`, `y`, `w`, `h`), roof rows
-  `r`, `kind` (`clinic`, `shop`, `gym`, `house`, `hall`, `fortress`, `lodge`, `cafe` or
-  `market`, which sets the sign), `roof` (`hip`, `flat`, `steep`, `gambrel` or the crenellated
+  `r`, `kind` (`clinic`, `shop`, `gym`, `fortress` or `lodge`, which sets the sign), `roof` (`hip`, `flat`, `steep`, `gambrel` or the crenellated
   `fort`), roof `color`, `wall` material (brick, colonial sidings, adobe, stucco, plaster,
   arches, red brick, timber, logs, dressed stone and more), the drawn `door` column and a gym
   sign `tint`. `Map.checkBuildings` (run by the tests) requires each footprint to match its
@@ -735,7 +734,11 @@ client.
   rises `BuildingRise` rows above the footprint: the two rows above are always covered, and
   the third only under hip and steep roofs. Those rows stay walkable (riders pass behind the
   roof), but keep main paths clear of them so players aren't hidden for long. The footprint
-  itself (roof and wall tiles) is solid apart from its `Door` tile.
+  itself (roof and wall tiles) is solid apart from its `Door` tile. Towns draw only their
+  gameplay buildings: a clinic, a shop and the building that leads to the town's gym (St.
+  Augustine's fort and Tahoe's ski lodge lead to theirs through an interior; Del Mar has no
+  gym). Open lawn, sand, snow or paving fills the rest, with a few scenic clusters beside the
+  paths rather than in them. Keep two to three clear tiles in front of every clinic and shop.
 - **Themes:** a map's `Theme` chooses its ground (lawn terrain, path surface, plaza paving,
   rail style) in `internal/scenery` and the procedural flora for `P`, `T`, `F`, `"`, `*` and
   borders in `game.Floras`. Themes 9 (Spanish colonial coast: pale stone lanes, terracotta
@@ -780,7 +783,11 @@ client.
   spawn, that prop bases and building footprints are solid while tiles only covered by
   canopies or roofs stay walkable (with sample tiles behind buildings in five towns), that
   each town has at least 15% more reachable ground than under the old rule that blocked
-  every tile art hid, that no visible walkable tile on an outdoor map is out of reach, that encounter maps have
+  every tile art hid, that no visible walkable tile on an outdoor map is out of reach, that
+  each town draws exactly its clinic, shop and gym entrance, that every primary route (from
+  each way into a town to the clinic and shop counters and the gym door) can be walked on
+  tiles with a fully open 3×3 square around them and is at most four steps longer than the
+  shortest walk, with three clear tiles in front of each counter, that encounter maps have
   tall grass, that trainers fit the per-map cooldown slots (`Player.ReadyAt`, 32 maps with eight
   trainer slots each) and that atlas points are distinct. `buildWorld` panics on malformed layouts or
   mismatched openings, so mistakes fail every test run. `internal/web` renders every map's
@@ -791,7 +798,9 @@ client.
   respawn point through `game.Relocate`. A position that is still valid is kept. One that
   is now out of bounds, inside scenery, on an exit or walled off moves to the nearest tile
   on the same map that a player can stand on and walk to from the map's entrances (a
-  breadth-first search). Only an unknown map ID falls back to `game.Start`. The database
+  breadth-first search). Only an unknown map ID falls back to `game.Start`. Towns have only
+  been compacted by trimming rows from their south edge, so no saved coordinate shifts and
+  anything saved below the new edge is relocated this way. The database
   isn't rewritten; the corrected position is saved with the next change. Discoveries are
   kept as they are.
 - **Wild encounters:** `routes` in `roster.go` lists each encounter map with its level

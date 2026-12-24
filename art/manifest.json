@@ -73,7 +73,7 @@
       "licenses": ["CC-BY-SA 3.0", "GPL 3.0"],
       "selected": "CC-BY-SA 3.0",
       "used_for": "town-*.png",
-      "modifications": "Assembled roofs and siding into clinic, shop, gym, house, hall, lodge and fortress sprites of any size from per-town building specs, using the tile arrangements from the pack's preview map."
+      "modifications": "Assembled roofs and siding into clinic, shop, gym, lodge and fortress sprites of any size from per-town building specs, using the tile arrangements from the pack's preview map."
     },
     {
       "id": "lpc-windows-doors",

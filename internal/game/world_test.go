@@ -183,8 +183,8 @@ func TestRelocateMovesSavedPositionsOntoTheCurrentLayout(t *testing.T) {
 	}
 	got = Relocate(Pos{5, 1, 12})
 	assert.Equal(t, Pos{5, 1, 13}, got, "moved off the rock's base to the nearest ground")
-	// Old town streets now under Carmel's cottages, Sierra Vista's terraces, St. Augustine's moat
-	// and Tahoe's meeting hall are among the samples.
+	// Old town streets now under Sierra Vista's rock ledges and St. Augustine's moat, and ground
+	// south of the compacted towns' new edges, are among the samples.
 	for _, p := range []Pos{{5, 30, 12}, {2, 31, 12}, {0, 0, 11}, {0, 7, 10}, {0, 9, 7}, {3, 500, -3}, {2, 25, 5}, {4, 25, 4}, {6, 1, 9}, {6, 7, 10}, {10, 5, 13}, {11, 9, 10}, {12, 21, 11}, {13, 27, 12}} {
 		got := Relocate(p)
 		assert.Equal(t, p.Map, got.Map, "%v", p)
@@ -359,7 +359,7 @@ func TestSceneryCollidesAtItsFootprint(t *testing.T) {
 		}
 	}
 	// Riders walk behind roofs and tree canopies.
-	for _, p := range []Pos{{2, 15, 3}, {4, 24, 2}, {10, 6, 1}, {12, 12, 1}, {13, 23, 4}} {
+	for _, p := range []Pos{{2, 15, 3}, {4, 24, 2}, {10, 15, 2}, {12, 8, 3}, {13, 23, 4}} {
 		m := World[p.Map]
 		assert.True(t, Standable(p.Map)(p.X, p.Y), "%s %d,%d", m.Name, p.X, p.Y)
 		assert.GreaterOrEqual(t, m.Overhang(p.Map)[p.Y*m.W+p.X], Hidden, "%s %d,%d is behind scenery", m.Name, p.X, p.Y)
@@ -428,7 +428,7 @@ func TestFootprintsTravelWithTheMap(t *testing.T) {
 	var m Map
 	require.NoError(t, json.Unmarshal(raw, &m))
 	assert.Equal(t, World[2].Footprint, m.Footprint)
-	assert.True(t, m.Passable(15, 3), "clients let riders behind Key Largo's houses too")
+	assert.True(t, m.Passable(15, 3), "clients let riders behind Key Largo's shop too")
 	assert.False(t, m.Passable(15, 4), "but not onto their roofs")
 }
 
@@ -525,6 +525,126 @@ func TestOutdoorDoorsOpenOntoTheStreet(t *testing.T) {
 				if m.Tile(x, y) == Door {
 					assert.True(t, exitAt(m, x, y), "%s door at %d,%d leads nowhere", m.Name, x, y)
 					assert.True(t, ok(x, y+1), "%s door at %d,%d is blocked in front", m.Name, x, y)
+				}
+			}
+		}
+	}
+}
+
+// TestTownsKeepOnlyTheirServices checks that every town draws exactly its gameplay buildings:
+// one clinic, one shop and, except in Del Mar, one building whose door leads to a gym.
+func TestTownsKeepOnlyTheirServices(t *testing.T) {
+	towns, gyms := 0, 0
+	for id, m := range World {
+		if !m.Outdoors() || !m.Town() {
+			continue
+		}
+		towns++
+		kinds, entrances := map[string]int{}, 0
+		for _, s := range buildingSpecs[id] {
+			kinds[s.Kind]++
+			if s.door() < 0 {
+				continue
+			}
+			badge := 0
+			for _, e := range m.Exits {
+				if e.X == s.X+s.door() && e.Y == s.Y+s.H-1 {
+					badge, _ = gymInFacility(e.To.Map, map[int]bool{})
+				}
+			}
+			assert.Positive(t, badge, "%s: the %s at %d,%d does not lead to a gym", m.Name, s.Kind, s.X, s.Y)
+			entrances++
+		}
+		assert.Equal(t, 1, kinds["clinic"], "%s clinics", m.Name)
+		assert.Equal(t, 1, kinds["shop"], "%s shops", m.Name)
+		want := 1
+		if id == Start.Map {
+			want = 0
+		}
+		assert.Equal(t, want, entrances, "%s gym entrances", m.Name)
+		assert.Len(t, buildingSpecs[id], 2+entrances, "%s has buildings with nothing inside", m.Name)
+		gyms += entrances
+	}
+	assert.Equal(t, 8, towns)
+	assert.Equal(t, len(BadgeNames), gyms)
+}
+
+// clearance marks the tiles of map id that lie inside some fully open k×k square, so a rider
+// keeping to them always has at least k tiles of room side to side. NPCs count as obstacles.
+func clearance(m Map, k int) []bool {
+	wide := make([]bool, m.W*m.H)
+	for y := 0; y+k <= m.H; y++ {
+		for x := 0; x+k <= m.W; x++ {
+			open := true
+			for i := 0; i < k*k && open; i++ {
+				open = m.Passable(x+i%k, y+i/k)
+			}
+			for i := 0; open && i < k*k; i++ {
+				wide[(y+i/k)*m.W+x+i%k] = true
+			}
+		}
+	}
+	return wide
+}
+
+// steps is the length of the shortest walk on map m from a to b keeping to allowed tiles, or -1.
+func steps(m Map, a, b Pos, allowed []bool) int {
+	dist := map[Pos]int{a: 0}
+	for queue := []Pos{a}; len(queue) > 0; queue = queue[1:] {
+		p := queue[0]
+		if p.X == b.X && p.Y == b.Y {
+			return dist[p]
+		}
+		for dir := range DX {
+			x, y := p.X+DX[dir], p.Y+DY[dir]
+			q := Pos{p.Map, x, y}
+			if x < 0 || y < 0 || x >= m.W || y >= m.H || !m.Passable(x, y) || exitAt(m, x, y) {
+				continue
+			}
+			if _, ok := dist[q]; ok || allowed != nil && !allowed[y*m.W+x] && (x != b.X || y != b.Y) {
+				continue
+			}
+			dist[q] = dist[p] + 1
+			queue = append(queue, q)
+		}
+	}
+	return -1
+}
+
+// TestPrimaryRoutesAreWide walks every town from each way in (map edges, gym doors and the
+// game start) to the tile a rider stands on to use the clinic, the shop and the gym door. Each
+// route must exist through tiles with 3×3 open room around them and be no more than a few
+// steps longer than the narrowest shortcut, so main streets are wide, direct and free of
+// props and people. The three tiles in front of each clinic and shop counter stay clear.
+func TestPrimaryRoutesAreWide(t *testing.T) {
+	for id, m := range World {
+		if !m.Outdoors() || !m.Town() {
+			continue
+		}
+		var goals []Pos
+		for _, n := range m.NPCs {
+			if n.Role == "heal" || n.Role == "shop" {
+				goals = append(goals, Pos{id, n.X, n.Y + 1})
+			}
+		}
+		for _, s := range buildingSpecs[id] {
+			if s.door() >= 0 {
+				goals = append(goals, Pos{id, s.X + s.door(), s.Y + s.H})
+			} else {
+				for dy := range 3 {
+					x, y := s.X+s.W/2, s.Y+s.H+dy
+					assert.True(t, walkable(m.Tile(x, y)) && !m.Footprint[y*m.W+x], "%s: %s front %d,%d is blocked", m.Name, s.Kind, x, y)
+				}
+			}
+		}
+		wide := clearance(m, 3)
+		for _, from := range Arrivals(id) {
+			assert.True(t, wide[from.Y*m.W+from.X], "%s: arrival %d,%d is cramped", m.Name, from.X, from.Y)
+			for _, to := range goals {
+				plain, roomy := steps(m, from, to, nil), steps(m, from, to, wide)
+				require.GreaterOrEqual(t, plain, 0, "%s: %v cannot reach %v", m.Name, from, to)
+				if assert.GreaterOrEqual(t, roomy, 0, "%s: no wide route from %d,%d to %d,%d", m.Name, from.X, from.Y, to.X, to.Y) {
+					assert.LessOrEqual(t, roomy, plain+4, "%s: the wide route from %d,%d to %d,%d detours", m.Name, from.X, from.Y, to.X, to.Y)
 				}
 			}
 		}

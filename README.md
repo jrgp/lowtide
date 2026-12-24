@@ -23,7 +23,7 @@ keyboard on a desktop.
 <table>
   <tr>
     <td><a href="docs/screenshots/guide-atlas.png"><img src="docs/screenshots/guide-atlas.png" width="240" alt="The Pocket Atlas with Fast Travel available to unvisited Sierra Vista"></a></td>
-    <td><img src="docs/screenshots/carmel.png" width="240" alt="Carmel's cottages, cypress trees and plaza above its white-sand beach"></td>
+    <td><img src="docs/screenshots/carmel.png" width="240" alt="Carmel's clinic, shop and plaza between cypress trees and its white-sand beach"></td>
     <td><img src="docs/screenshots/st-augustine.png" width="240" alt="St. Augustine's coquina streets, courtyards and moated Castillo"></td>
   </tr>
   <tr>
@@ -33,7 +33,7 @@ keyboard on a desktop.
   </tr>
   <tr>
     <td><img src="docs/screenshots/fort-interior.png" width="240" alt="The explorable stone courtyard inside the St. Augustine fort"></td>
-    <td><img src="docs/screenshots/tahoe.png" width="240" alt="Tahoe's log cabins, lakeside dock, snowy bushes and pines under falling snow"></td>
+    <td><img src="docs/screenshots/tahoe.png" width="240" alt="Tahoe's clinic, shop and ski lodge by the lakeside dock and pines under falling snow"></td>
     <td><a href="docs/screenshots/guide-flying-gym.png"><img src="docs/screenshots/guide-flying-gym.png" width="240" alt="Inside the Flying Gym at Sierra Vista"></a></td>
   </tr>
   <tr>
@@ -55,11 +55,12 @@ Towns have a nurse who heals your party for free and a shop that sells snares an
 Every town's nurse, clerk and local guide is someone different, from Nurse Coral by the
 Key Largo docks to Ranger Tess up at Tahoe.
 Key Largo, Palmetto and Mesa Vista keep their Water, Grass and Fire gyms. Carmel's
-Electric Gym stands among cottages, cypress trees and lanes that wind down to a white-sand
-beach; Sierra Vista climbs in terraces and overlooks to its Flying Gym aerie; St. Augustine's
-coquina streets and courtyards lead across a moat into the Castillo-inspired stone fort and
-its Poison Gym; and Tahoe's log cabins ring an alpine lake below the ski lodge that holds the
-Ice Gym. Every town has its own plan, plazas, landmarks and architecture, and the world moves
+Electric Gym stands on a boardwalk below cypress trees and sandy lanes that wind down to a
+white-sand beach; Sierra Vista's rock ledges and overlooks surround its Flying Gym aerie;
+St. Augustine's coquina streets lead across a moat into the Castillo-inspired stone fort and
+its Poison Gym; and Tahoe sits on an alpine lake beside the ski lodge that holds the Ice Gym.
+Towns are compact and easy to cross: each keeps just its clinic, shop and gym along wide, open
+streets, and has its own geography, plazas, landmarks and architecture. The world moves
 a little around you: doors swing open as riders come and go, tall grass rustles underfoot, surf
 laps the shore and snow drifts over the high country. The routes between towns have tall grass where wild
 monsters live, and trainers offer practice matches. Opponents grow stronger farther from

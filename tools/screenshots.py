@@ -28,7 +28,7 @@ PLACES = [
     ("del-mar-beach", 0, 14, 18, 0),
     ("sunline", 1, 17, 12, 3),
     ("key-largo", 2, 14, 10, 0),
-    ("key-largo-shore", 2, 7, 16, 0),
+    ("key-largo-shore", 2, 7, 15, 0),
     ("sawgrass", 3, 9, 8, 1),
     ("palmetto", 4, 14, 12, 3),
     ("red-grade", 5, 17, 12, 3),

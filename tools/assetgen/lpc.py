@@ -717,12 +717,12 @@ FIRE, LEAF, TIDE = (255, 176, 105, 255), (186, 240, 150, 255), (160, 226, 255, 2
 SPARK, SKY = (255, 228, 110, 255), (200, 205, 255, 255)
 CLINIC, SHOP = (255, 190, 205, 255), (255, 224, 140, 255)
 TINTS = {"fire": FIRE, "leaf": LEAF, "tide": TIDE, "spark": SPARK, "sky": SKY}
-LABELS = {"fortress": "FORT", "lodge": "LODGE", "hall": "HALL", "cafe": "CAFE", "market": "MARKET"}
+LABELS = {"lodge": "LODGE"}
 
 
 def town_building(spec):
     """Dress a building for its kind: clinics and shops face the street with a counter window,
-    and gyms and homes get a front door. Every door is drawn shut; the doors riders can enter
+    and gyms, the fort and the lodge get a front door. Every door is drawn shut; the doors riders can enter
     swing open over it with frames from doors.png (see motion.py)."""
     w, h, r = spec["w"], spec["h"], spec.get("r", 2)
     aw, ah = w * T, (h + RISE) * T
@@ -740,7 +740,7 @@ def town_building(spec):
     if kind == "fortress":
         return building(spec, door=(door, DOOR_WOOD) if door >= 0 else None,
                         windows=[(8, ah - 64, WIN_SMALL), (aw - 40, ah - 64, WIN_SMALL)], sign=("FORT", plain, 40))
-    # Homes, lodges and halls: curtained windows beside the door, small windows upstairs.
+    # Lodges: curtained windows beside the door, small windows upstairs.
     cols = [c for c in range(w) if c != door and (w <= 4 or 0 < c < w - 1)]
     wins = [(c * T, ah - 62, WIN_CURTAIN) for c in cols]
     if kind == "lodge" and w == 5:

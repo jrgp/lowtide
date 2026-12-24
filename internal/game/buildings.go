@@ -20,7 +20,7 @@ type BuildingSpec struct {
 	X, Y, W, H int
 	// Rows of the footprint drawn as roof; the rest are wall. Defaults to 2.
 	RoofRows int    `json:"r"`
-	Kind     string `json:"kind"`  // clinic, shop, gym, house, hall, fortress, lodge, ...
+	Kind     string `json:"kind"`  // clinic, shop, gym, fortress or lodge
 	Shape    string `json:"roof"`  // hip, flat, steep, gambrel or fort (battlements)
 	Color    string `json:"color"` // roof colour
 	Wall     string `json:"wall"`

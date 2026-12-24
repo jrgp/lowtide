@@ -111,7 +111,7 @@ func TestBuildingsCoverTheirFootprints(t *testing.T) {
 			want = append(want, (b.Y+b.H)*Tile)
 		}
 		assert.Equal(t, want, depths, "town %d", id)
-		assert.GreaterOrEqual(t, len(depths), 3, "town %d", id)
+		assert.GreaterOrEqual(t, len(depths), 2, "town %d", id)
 		assert.Len(t, m.Buildings(id), len(game.BuildingSpecs(id)), "town %d draws every building it describes", id)
 	}
 }
