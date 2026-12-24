@@ -254,6 +254,7 @@ func TestSignedOutVisitorsOnlyReachTheSignInPage(t *testing.T) {
 	assert.Equal(t, "game file /guide-images/guide-atlas.png", body(t, w.do(http.MethodGet, "/guide-images/guide-atlas.png")), "guide screenshots are public")
 	assert.Equal(t, http.StatusUnauthorized, w.do(http.MethodGet, "/guide-images/logo.png").StatusCode)
 	assert.Equal(t, "game file /assets/beast-12.png", body(t, w.do(http.MethodGet, "/assets/beast-12.png")), "the guide's monster sprites are public")
+	assert.Equal(t, "game file /assets/emblem-flying.png", body(t, w.do(http.MethodGet, "/assets/emblem-flying.png")), "the guide's type emblems are public")
 	assert.Contains(t, html, `href="/credits"`)
 	assert.Contains(t, html, `href="/docs"`)
 	assert.Contains(t, html, `href="https://github.com/jrgp/lowtide"`)

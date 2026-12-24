@@ -78,6 +78,13 @@ limited uses (**PP**). Use **Settings → Battle speed** outside battle to toggl
 
 [![A wild encounter showing the move choices and Bag and Swap buttons](screenshots/guide-wild-battle.png)](screenshots/guide-wild-battle.png)
 
+Each battle card shows the monster's **type emblem** beside its name, for your
+monster and the opponent, and it changes when either side swaps. Tap the emblem,
+or hover over it with a mouse, to see the type's name. Tapping it never uses a
+turn. Move buttons show the move's emblem too when there's room.
+
+[![A wild battle with the opponent's feather emblem tapped, showing Flying type](screenshots/guide-type-emblem.png)](screenshots/guide-type-emblem.png)
+
 ## Catch with Snares
 
 1. Lower a wild monster's HP without knocking it out.
@@ -115,9 +122,15 @@ difference in the final chance.
 
 ## Match elements
 
-Species and moves have one of eight elements: **Fire, Water, Grass, Normal,
-Electric, Flying, Ice, and Poison**. Match the move's element against the
-defender's: Water hits Fire for double damage, Fire hits Grass for double, and
+Species and moves have one of eight elements, each with its own emblem in battle,
+the Party, the Collection, and the guide's badges:
+
+| | | | |
+|---|---|---|---|
+| <img src="../assets/emblems/fire.png" width="22" height="22" alt=""> **Fire** (flame) | <img src="../assets/emblems/water.png" width="22" height="22" alt=""> **Water** (droplet) | <img src="../assets/emblems/grass.png" width="22" height="22" alt=""> **Grass** (leaf) | <img src="../assets/emblems/normal.png" width="22" height="22" alt=""> **Normal** (star) |
+| <img src="../assets/emblems/electric.png" width="22" height="22" alt=""> **Electric** (bolt) | <img src="../assets/emblems/flying.png" width="22" height="22" alt=""> **Flying** (feather) | <img src="../assets/emblems/ice.png" width="22" height="22" alt=""> **Ice** (snowflake) | <img src="../assets/emblems/poison.png" width="22" height="22" alt=""> **Poison** (skull) |
+
+Match the move's element against the defender's: Water hits Fire for double damage, Fire hits Grass for double, and
 Grass hits Water for double. Flying is strong against Grass and Poison, but
 Electric and Ice hit Flying hard.
 

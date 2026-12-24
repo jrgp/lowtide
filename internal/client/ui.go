@@ -315,6 +315,9 @@ func (c *client) transitionUI(dst *ebiten.Image, s step) {
 	smallFont.paragraph(dst, hint, skipHint, mist, 1000)
 	c.button(dst, skip, continueLabel, named("skip"), !c.view.start.IsZero(), true)
 	c.speedButton(dst, speed)
+	if p := c.view.shown; p.Battle != nil {
+		c.battleEmblems(dst)
+	}
 }
 
 // header draws the top bar and adds its buttons. The online count opens the player
@@ -515,24 +518,50 @@ func (c *client) starters(dst *ebiten.Image, p *game.Player, working bool) {
 		if dst != nil {
 			c.beast(dst, i, float64(x+w/2-29), float64(y+1), .9, 0, false)
 		}
-		smallFont.center(dst, box(x, y+47, w, 16), game.Elements[d.Type], elemental(d.Type))
+		element := game.Elements[d.Type]
+		width := emblemWidth(&smallFont.fontMetrics, element)
+		c.typeLabel(dst, smallFont, x+(w-width)/2, smallFont.capTop(box(x, y+47, w, 16)), d.Type, element, elemental(d.Type))
 		c.button(dst, box(x+3, y+64, w-6, 28), d.Name, action(game.ActStarter, i), working, true)
 	}
 	smallFont.center(dst, box(r.Min.X, min(r.Max.Y-21, y+109), r.Dx(), 16), "Del Mar · District 01", mist)
 	c.button(dst, box(r.Min.X+10, r.Max.Y-32, 110, 27), "Appearance", named("appearance"), working, false)
 }
 
-func elemental(e game.Element) color.RGBA {
-	return [...]color.RGBA{
-		ember,
-		{123, 197, 216, 255},
-		leaf,
-		mist,
-		{247, 211, 92, 255},
-		{162, 175, 253, 255},
-		{154, 218, 237, 255},
-		{186, 121, 177, 255},
-	}[e]
+func elemental(e game.Element) color.RGBA { return game.ElementColors[e] }
+
+// emblem draws element e's pixel-art type emblem, emblemBox pixels square, at (x, y).
+func (c *client) emblem(dst *ebiten.Image, e game.Element, x, y int) {
+	if dst == nil {
+		return
+	}
+	if c.emblems[e] == nil {
+		c.emblems[e] = ebiten.NewImageFromImage(game.EmblemImage(e, 1))
+	}
+	draw(dst, c.emblems[e], float64(x), float64(y), 1, 1)
+}
+
+// typeLabel draws element e's emblem and then s, on the baseline of a line whose top is y.
+func (c *client) typeLabel(dst *ebiten.Image, t *typeface, x, y int, e game.Element, s string, tint color.Color) {
+	c.emblem(dst, e, x, y+t.ascent+1-emblemBox)
+	t.draw(dst, x+emblemBox+emblemGap, y, s, tint)
+}
+
+// battleEmblems lets the battle cards' type emblems name their type: on mouse hover or
+// keyboard focus, and for a moment after a tap. They never send a battle action.
+func (c *client) battleEmblems(dst *ebiten.Image) {
+	for side, m := range c.view.posed(c.now) {
+		r := battleEmblem(c.layout.scene, side, uiFonts)
+		cmd := choice("emblem", side)
+		if dst == nil {
+			c.input.buttons = append(c.input.buttons, button{r, cmd})
+			continue
+		}
+		name := typeName(game.Dex[m.Species].Type)
+		if c.tapped == side && c.now.Before(c.tappedUntil) {
+			c.tooltip = tooltip{name, r.Min.Add(r.Size().Div(2))}
+		}
+		c.tip(dst, r, cmd, name)
+	}
 }
 
 func (c *client) overworldControls(dst *ebiten.Image, working bool) {
@@ -580,6 +609,7 @@ func (c *client) battleMenu(dst *ebiten.Image, p *game.Player, working bool) {
 		c.itemList(dst, p, "item-info", b.Wild, false)
 		return
 	}
+	defer c.battleEmblems(dst)
 	panel(dst, c.layout.dialogue)
 	panel(dst, c.layout.controls)
 	message := "Choose your move."
@@ -654,7 +684,12 @@ func (c *client) battleMenu(dst *ebiten.Image, p *game.Player, working bool) {
 					fg := buttonText(enabled, true, false)
 					name, detail := moveText(cellBox)
 					smallFont.center(dst, name, smallFont.fit(mv.Name, labelRoom(cellBox)), fg)
-					smallFont.center(dst, detail, smallFont.fit(moveDetail(mv, active.PP[i]), labelRoom(cellBox)), fg)
+					if text := moveDetail(mv, active.PP[i]); emblemWidth(&smallFont.fontMetrics, text) <= labelRoom(cellBox) {
+						x := detail.Min.X + (detail.Dx()-emblemWidth(&smallFont.fontMetrics, text))/2
+						c.typeLabel(dst, smallFont, x, smallFont.capTop(detail), mv.Type, text, fg)
+					} else {
+						smallFont.center(dst, detail, smallFont.fit(text, labelRoom(cellBox)), fg)
+					}
 					rect(dst, box(cellBox.Min.X+buttonPad, cellBox.Max.Y-5, labelRoom(cellBox)*active.PP[i]/mv.PP, 2), elemental(mv.Type))
 				}
 			}
@@ -796,7 +831,7 @@ func (c *client) partyMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle,
 	first := page * rows
 	for j := first; j < min(first+rows, len(list)); j++ {
 		m := list[j]
-		c.listRow(dst, lines[j-first], choice("select", m.ID), m.ID == c.selected, game.Dex[m.Species].Name, partyDetail(m))
+		c.listRow(dst, lines[j-first], choice("select", m.ID), m.ID == c.selected, game.Dex[m.Species], partyDetail(m))
 	}
 	if len(list) == 0 {
 		bodyFont.draw(dst, r.Min.X, y+3, "No monsters here yet.", mist)
@@ -812,7 +847,7 @@ func (c *client) partyMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle,
 		}
 		titleFont.draw(dst, r.Min.X+29, y-1, d.Name, paper)
 		detail := fmt.Sprintf("%s  ·  XP %d/%d", game.Elements[d.Type], m.XP, m.NextXP())
-		smallFont.draw(dst, r.Max.X-smallFont.width(detail), y-1+titleFont.ascent-smallFont.ascent, detail, mist)
+		c.typeLabel(dst, smallFont, r.Max.X-emblemWidth(&smallFont.fontMetrics, detail), y-1+titleFont.ascent-smallFont.ascent, d.Type, detail, mist)
 		gauge(dst, box(r.Min.X+29, y+15, r.Dx()-29, 5), m.XP, m.NextXP(), gold)
 		if c.panel == "storage" {
 			c.button(dst, box(r.Min.X, y+23, r.Dx(), 24), "Withdraw", action(game.ActWithdraw, m.ID), working && len(p.Party) < game.PartyMax, true)
@@ -909,21 +944,15 @@ func (c *client) guideMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle,
 	badgeElements := [...]game.Element{game.Water, game.Grass, game.Fire, game.Electric, game.Flying, game.Poison, game.Ice}
 	for j, name := range game.BadgeNames {
 		x, top := badges[j].Min.X, badges[j].Min.Y
-		tint := mist
-		mark := box(x, top+1, 7, 7)
-		rect(dst, mark, ink)
 		if p.Badges[j] {
-			tint = leaf
-			if badgeElements[j] == game.Flying {
-				tint := elemental(game.Flying)
-				rect(dst, box(x+1, top+2, 2, 1), tint)
-				rect(dst, box(x+2, top+3, 3, 2), tint)
-				rect(dst, box(x+2, top+5, 2, 1), tint)
-			} else {
-				rect(dst, mark.Inset(1), elemental(badgeElements[j]))
-			}
+			c.typeLabel(dst, smallFont, x, top, badgeElements[j], name, leaf)
+			continue
 		}
-		smallFont.draw(dst, x+9, top, name, tint)
+		// An unearned badge's emblem stays hidden until its gym is beaten.
+		mark := box(x, top+smallFont.ascent+1-emblemBox, emblemBox, emblemBox)
+		rect(dst, mark, tile)
+		rect(dst, mark.Inset(1), ink)
+		smallFont.draw(dst, x+emblemBox+emblemGap, top, name, mist)
 	}
 }
 
@@ -953,7 +982,7 @@ func (c *client) accountMenu(dst *ebiten.Image, p *game.Player, r image.Rectangl
 }
 
 // listRow is a selectable menu row with a name on the left and details on the right.
-func (c *client) listRow(dst *ebiten.Image, r image.Rectangle, cmd command, selected bool, name, detail string) {
+func (c *client) listRow(dst *ebiten.Image, r image.Rectangle, cmd command, selected bool, s game.Species, detail string) {
 	c.button(dst, r, "", cmd, true, selected)
 	if dst == nil {
 		return
@@ -967,7 +996,7 @@ func (c *client) listRow(dst *ebiten.Image, r image.Rectangle, cmd command, sele
 		r = r.Add(image.Pt(0, 1))
 	}
 	baseline := r.Min.Y + (r.Dy()-bodyFont.cap+1)/2 + bodyFont.cap
-	bodyFont.draw(dst, r.Min.X+7, baseline-bodyFont.ascent, name, fg)
-	detail = smallFont.fit(detail, r.Dx()-bodyFont.width(name)-20)
+	c.typeLabel(dst, bodyFont, r.Min.X+6, baseline-bodyFont.ascent, s.Type, s.Name, fg)
+	detail = smallFont.fit(detail, r.Dx()-emblemWidth(&bodyFont.fontMetrics, s.Name)-19)
 	smallFont.draw(dst, r.Max.X-7-smallFont.width(detail), baseline-smallFont.ascent, detail, dim)
 }

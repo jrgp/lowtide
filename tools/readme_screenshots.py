@@ -30,6 +30,7 @@ GUIDE_SHOTS = {
     "settings": "settings-mobile",
     "shop": "shop-mobile",
     "wild-battle": "wild-mobile",
+    "type-emblem": "emblems-after-tooltip-wild-foe",
     "snare": "snare-mobile",
     "atlas": "travel-atlas-portrait",
     "local-map": "atlas-local-mobile",

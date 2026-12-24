@@ -201,15 +201,12 @@ func (c *client) drawBattle(p *game.Player) {
 		if visible {
 			c.beast(dst, m.Species, x, y, size, flash, i == 1)
 		}
-		card := box(5, 5, 108, 40)
-		if i == 0 {
-			card = box(w-113, h-50, 108, 45)
-		}
+		card := battleCards(image.Pt(w, h))[i]
 		hpColor := leaf
 		if m.HP*3 < m.MaxHP() {
 			hpColor = ember
 		}
-		statusCard(dst, card, m, cardHP, hpColor, i == 0)
+		c.statusCard(dst, card, m, cardHP, hpColor, i == 0)
 	}
 }
 
@@ -217,14 +214,17 @@ func abs(n int) int {
 	return max(n, -n)
 }
 
-// statusCard shows a monster's name, level, HP and, for the player's side, XP.
-func statusCard(dst *ebiten.Image, card image.Rectangle, m game.Monster, hp int, hpColor color.RGBA, mine bool) {
+// statusCard shows a monster's type emblem, name, level, HP and, for the player's side, XP.
+func (c *client) statusCard(dst *ebiten.Image, card image.Rectangle, m game.Monster, hp int, hpColor color.RGBA, mine bool) {
 	panel(dst, card)
 	left, right, top := card.Min.X+6, card.Max.X-6, card.Min.Y
 	baseline := top + 16
-	titleFont.draw(dst, left, baseline-titleFont.ascent, game.Dex[m.Species].Name, paper)
+	s := game.Dex[m.Species]
 	level := fmt.Sprintf("Lv%d", m.Level)
-	smallFont.draw(dst, right-smallFont.width(level), baseline-smallFont.ascent, level, gold)
+	emblem, nameX, name, levelX := cardHeader(card, s.Name, level, uiFonts)
+	c.emblem(dst, s.Type, emblem.Min.X, emblem.Min.Y)
+	titleFont.draw(dst, nameX, baseline-titleFont.ascent, name, paper)
+	smallFont.draw(dst, levelX, baseline-smallFont.ascent, level, gold)
 	smallFont.draw(dst, left, top+26-smallFont.ascent, "HP", gold)
 	gauge(dst, box(left+15, top+20, right-left-15, 6), hp, m.MaxHP(), hpColor)
 	numbers := fmt.Sprintf("%d/%d", hp, m.MaxHP())

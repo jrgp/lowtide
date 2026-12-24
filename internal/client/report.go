@@ -58,6 +58,8 @@ func LayoutReport(cssW, cssH int) map[string]any {
 		"size": image.Pt(w, h), "wide": l.wide, "controls": l.controls, "menu": l.menu,
 		"arrows": pad.arrows, "talk": pad.talk, "party": pad.party, "bag": pad.bag, "menuButton": pad.menu, "toggle": pad.toggle,
 		"scene": l.scene,
+		// Battle cards' type emblems, the player's then the opponent's.
+		"battleEmblems": [2]image.Rectangle{battleEmblem(l.scene, 0, f), battleEmblem(l.scene, 1, f)},
 		// The overworld with the D-pad hidden, as desktops start.
 		"compact": map[string]any{
 			"scene": compact.scene, "dialogue": compact.dialogue, "controls": compact.controls,

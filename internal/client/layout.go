@@ -677,7 +677,7 @@ const (
 )
 
 // guideLayout places the guide's controls reference and, below it, the badge grid: a
-// colored mark and name for each badge, in as many columns as fit.
+// type emblem and name for each badge, in as many columns as fit.
 func guideLayout(r image.Rectangle, y int, f fontSet) (keyboard, touch image.Rectangle, badgesTitle int, badges []image.Rectangle) {
 	height := func(s string) int { return len(f.body.wrap(s, r.Dx())) * f.body.line() }
 	keyboard = box(r.Min.X, y, r.Dx(), height(keyboardHelp))
@@ -685,7 +685,7 @@ func guideLayout(r image.Rectangle, y int, f fontSet) (keyboard, touch image.Rec
 	badgesTitle = touch.Max.Y + 6
 	w := 0
 	for _, name := range game.BadgeNames {
-		w = max(w, 9+f.small.width(name)+6)
+		w = max(w, emblemWidth(f.small, name)+6)
 	}
 	columns := max(1, min(4, r.Dx()/w))
 	w = r.Dx() / columns
@@ -821,3 +821,36 @@ func guideHelp(r image.Rectangle, f fontSet) image.Rectangle {
 }
 
 const helpLabel = "How to play"
+
+// emblemBox is the size of a type emblem image: its glyph and a 1-pixel outline. Text
+// that follows an emblem starts emblemGap pixels after it.
+const emblemBox, emblemGap = game.EmblemSize + 2, 3
+
+// emblemWidth is the width of a type emblem followed by s.
+func emblemWidth(m *fontMetrics, s string) int { return emblemBox + emblemGap + m.width(s) }
+
+// typeName is how a tooltip names an element.
+func typeName(e game.Element) string { return game.Elements[e] + " type" }
+
+// battleCards are the battle HUD's status cards in a scene of the given size: the
+// player's monster's at the bottom right, then the opponent's at the top left.
+func battleCards(scene image.Point) [2]image.Rectangle {
+	return [2]image.Rectangle{box(scene.X-113, scene.Y-50, 108, 45), box(5, 5, 108, 40)}
+}
+
+// cardHeader lays out a status card's first line: the type emblem, then the name, fitted
+// so it stops short of the level at the right. Glyphs and capitals share the baseline.
+func cardHeader(card image.Rectangle, name, level string, f fontSet) (emblem image.Rectangle, nameX int, fitted string, levelX int) {
+	baseline := card.Min.Y + 16
+	emblem = box(card.Min.X+5, baseline+1-emblemBox, emblemBox, emblemBox)
+	nameX = emblem.Max.X + 2
+	levelX = card.Max.X - 6 - f.small.width(level)
+	return emblem, nameX, f.title.fit(name, levelX-4-nameX), levelX
+}
+
+// battleEmblem is the area, in UI pixels, that answers a tap or hover on a battle card's
+// emblem: the emblem with a margin, since it is smaller than a fingertip.
+func battleEmblem(scene image.Rectangle, side int, f fontSet) image.Rectangle {
+	emblem, _, _, _ := cardHeader(battleCards(scene.Size())[side], "", "", f)
+	return emblem.Add(scene.Min).Inset(-4)
+}

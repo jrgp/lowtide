@@ -49,7 +49,7 @@ func (c *client) catalog(dst *ebiten.Image, p *game.Player, r image.Rectangle, y
 		c.beast(dst, i, float64(r.Max.X-52), float64(y-3), .8, 0, false)
 	}
 	titleFont.draw(dst, r.Min.X, y, s.Name, paper)
-	smallFont.draw(dst, r.Min.X, y+16, game.Elements[s.Type]+" · "+status, elemental(s.Type))
+	c.typeLabel(dst, smallFont, r.Min.X, y+16, s.Type, game.Elements[s.Type]+" · "+status, elemental(s.Type))
 	bodyFont.paragraph(dst, box(r.Min.X, y+33, r.Dx()-52, max(0, r.Max.Y-y-32)), s.Description, mist, 1000)
 	if p.CaughtSpecies(i) && r.Max.Y-y >= 65 {
 		smallFont.draw(dst, r.Min.X, r.Max.Y-13, smallFont.fit(strings.Join(s.Habitats, " · "), r.Dx()), mist)
@@ -73,6 +73,8 @@ func (c *client) lessons(dst *ebiten.Image, p *game.Player, r image.Rectangle, y
 }
 
 func (c *client) bodyMoveDetails(dst *ebiten.Image, r image.Rectangle, y int, m game.Move) {
-	smallFont.paragraph(dst, box(r.Min.X, y, r.Dx(), 2*smallFont.line()),
+	c.emblem(dst, m.Type, r.Min.X, y+smallFont.ascent+1-emblemBox)
+	indent := emblemBox + emblemGap
+	smallFont.paragraph(dst, box(r.Min.X+indent, y, r.Dx()-indent, 2*smallFont.line()),
 		fmt.Sprintf("%s · %d PP · %s", game.Elements[m.Type], m.PP, m.Description), elemental(m.Type), 1000)
 }

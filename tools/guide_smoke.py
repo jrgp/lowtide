@@ -30,6 +30,10 @@ def check(browser, url, label, options):
 
         assert page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth"), label
         assert page.locator('img[src^="/assets/beast-"]').count() == 80
+        emblems = page.locator('img.emblem[src^="/assets/emblem-"]')
+        assert emblems.count() > 100, label
+        assert emblems.evaluate_all("""images => Promise.all(images.map(i => i.decode()))
+            .then(() => images.every(i => i.naturalWidth === 22 && i.naturalHeight === 22))"""), label
         pictures = page.locator(".guide-image img")
         assert pictures.count() >= 10, label
         for illustration in ("shop", "nickname"):

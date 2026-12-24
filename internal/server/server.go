@@ -121,9 +121,11 @@ func (s *Server) Handler() http.Handler {
 	r.Post("/auth/logout", s.logout)
 	if s.static != nil {
 		// The sign-in page's fonts and icons, the artwork credits and the player guide with its
-		// screenshots and monster sprites are the only game files served before signing in.
+		// screenshots, monster sprites and type emblems are the only game files served before
+		// signing in.
 		r.Get("/fonts/*", s.static.ServeHTTP)
 		r.Get("/assets/{sprite:beast-[0-9]+\\.png}", s.static.ServeHTTP)
+		r.Get("/assets/{emblem:emblem-[a-z]+\\.png}", s.static.ServeHTTP)
 		r.Get("/guide-images/{image:guide-[a-z-]+\\.png}", s.static.ServeHTTP)
 		for _, icon := range []string{"/favicon.ico", "/icon-192.png", "/apple-touch-icon.png"} {
 			r.Get(icon, s.static.ServeHTTP)

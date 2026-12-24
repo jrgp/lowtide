@@ -39,6 +39,7 @@ func page(guide []byte, catalog string, source fs.FS) ([]byte, files, error) {
 	catalog = "## Type effectiveness\n" + catalog
 	catalog = heading.ReplaceAllString(catalog, "#$1 ")
 	catalog = strings.ReplaceAll(catalog, `<img src="`+spriteDir+`/`, `<img loading="lazy" decoding="async" src="/assets/`)
+	catalog = servedEmblems(catalog)
 
 	md := goldmark.New(
 		goldmark.WithExtensions(extension.GFM),
@@ -114,9 +115,18 @@ func page(guide []byte, catalog string, source fs.FS) ([]byte, files, error) {
 		Sections       []section
 		Guide, Catalog template.HTML
 	}{
-		sections, template.HTML(guideHTML.String()), template.HTML(catalogHTML.String()),
+		sections, template.HTML(servedEmblems(guideHTML.String())), template.HTML(catalogHTML.String()),
 	})
 	return b.Bytes(), images, err
+}
+
+// servedEmblems points the type emblems at the copies tools/assetgen serves under /assets,
+// whether linked from the repository root or from docs/.
+func servedEmblems(s string) string {
+	for _, prefix := range []string{"", "../"} {
+		s = strings.ReplaceAll(s, `src="`+prefix+emblemDir+`/`, `class="emblem" src="/assets/emblem-`)
+	}
+	return s
 }
 
 // newTab makes a link to another site open in a new tab, so a player who opened the guide
@@ -148,6 +158,7 @@ table{display:block;overflow-x:auto;border-collapse:collapse;margin:12px 0;font-
 th,td{border:1px solid #33505f;padding:5px 8px;vertical-align:middle}
 th{background:#1a2c38;color:#f5bc79;text-align:left} tr:nth-child(even) td{background:#14242e}
 td img{display:block;margin:auto;image-rendering:pixelated}
+img.emblem{display:inline-block;vertical-align:middle;margin:0 2px 2px 0;image-rendering:pixelated}
 .meta{color:#b5c6c8;font-size:13px}
 </style></head><body><main>
 <h1>How to play Lowtide</h1>

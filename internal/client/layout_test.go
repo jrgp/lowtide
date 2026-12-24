@@ -571,3 +571,25 @@ func TestTravelControlsFitInBothLayouts(t *testing.T) {
 		fits(t, f, profileTravel(side), "Fast Travel to Player")
 	})
 }
+
+func TestBattleCardsFitEmblemNameAndLevel(t *testing.T) {
+	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
+		level := fmt.Sprintf("Lv%d", game.MaxLevel)
+		cards := battleCards(l.scene.Size())
+		for side, card := range cards {
+			for _, s := range game.Dex {
+				emblem, nameX, name, levelX := cardHeader(card, s.Name, level, f)
+				require.Equal(t, s.Name, name, "%s fits beside its emblem", s.Name)
+				baseline := card.Min.Y + 16
+				separate(t, card.Inset(1), map[string]image.Rectangle{
+					"emblem": emblem,
+					"name":   image.Rect(nameX, baseline-f.title.cap, nameX+f.title.width(name), baseline),
+					"level":  image.Rect(levelX, baseline-f.small.cap, card.Max.X-6, baseline),
+				})
+			}
+			hit := battleEmblem(l.scene, side, f)
+			assert.True(t, hit.In(l.scene), "side %d emblem %v in scene %v", side, hit, l.scene)
+		}
+		assert.False(t, battleEmblem(l.scene, 0, f).Overlaps(battleEmblem(l.scene, 1, f)))
+	})
+}

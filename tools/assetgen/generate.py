@@ -266,6 +266,9 @@ lpc.battle_scenes(save, terrain_atlas, prop_atlas)
 favicon.write(ROOT.parent)
 for sprite in sorted(MONSTERS.glob("beast-*.png")):
     shutil.copyfile(sprite, ROOT / sprite.name)
+# The type emblems docgen draws, for the /docs page.
+for emblem in sorted((MONSTERS.parent / "emblems").glob("*.png")):
+    shutil.copyfile(emblem, ROOT / f"emblem-{emblem.name}")
 details()
 atlas()
 audio()

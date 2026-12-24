@@ -91,8 +91,11 @@ the illustrated catalog](MONSTERS.md)**, with their sprites, stats, habitats and
 Each species and move has one of eight elements: Fire, Water, Grass, Normal, Electric,
 Flying, Ice or Poison. This table shows damage dealt by the attacking element (rows) to the
 defending element (columns): 200 is super effective, 50 is resisted, and 100 is neutral.
+Each element has a pixel-art emblem (a flame, droplet, leaf, star, bolt, feather, snowflake
+and skull) shown beside monster names in battle, the Party and the Collection; tap or hover
+a battle emblem to see the type's name.
 
-| Attack ↓ / Defense → | Fire | Water | Grass | Normal | Electric | Flying | Ice | Poison |
+| Attack ↓ / Defense → | <img src="assets/emblems/fire.png" width="22" height="22" alt=""> Fire | <img src="assets/emblems/water.png" width="22" height="22" alt=""> Water | <img src="assets/emblems/grass.png" width="22" height="22" alt=""> Grass | <img src="assets/emblems/normal.png" width="22" height="22" alt=""> Normal | <img src="assets/emblems/electric.png" width="22" height="22" alt=""> Electric | <img src="assets/emblems/flying.png" width="22" height="22" alt=""> Flying | <img src="assets/emblems/ice.png" width="22" height="22" alt=""> Ice | <img src="assets/emblems/poison.png" width="22" height="22" alt=""> Poison |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Fire | 50 | 50 | 200 | 100 | 100 | 100 | 200 | 100 |
 | Water | 200 | 50 | 50 | 100 | 100 | 100 | 100 | 100 |

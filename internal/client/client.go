@@ -48,36 +48,40 @@ type networkEvent struct {
 }
 
 type client struct {
-	p                             *game.Player
-	view                          presentation
-	invite                        *protocol.Challenge
-	inviteUntil, duelUntil        time.Time
-	online                        int
-	riders                        []protocol.Presence
-	directory                     *protocol.DirectoryPage
-	profile                       *protocol.Profile
-	profileFrom                   string
-	duelResult                    *game.DuelSummary
-	records                       *protocol.RecordPage
-	history                       *protocol.HistoryPage
-	detail                        *game.DuelDetail
-	streak                        *game.StreakStatus
-	streakOpen                    bool
-	streakReset, streakNoticeAt   time.Time
-	streakNotice                  string
-	asking, historyFrom           string
-	onlineFrom, riderFrom         string
-	remoteTick                    int64
-	remoteAt                      time.Time
-	revision                      string
-	wire                          *websocket.Conn
-	network                       chan networkEvent
-	resume                        chan struct{}
-	out                           chan protocol.Intent
-	awaiting, noticeAt            time.Time
-	panel, sub, sound             string
-	notice                        line
-	tooltip                       tooltip
+	p                           *game.Player
+	view                        presentation
+	invite                      *protocol.Challenge
+	inviteUntil, duelUntil      time.Time
+	online                      int
+	riders                      []protocol.Presence
+	directory                   *protocol.DirectoryPage
+	profile                     *protocol.Profile
+	profileFrom                 string
+	duelResult                  *game.DuelSummary
+	records                     *protocol.RecordPage
+	history                     *protocol.HistoryPage
+	detail                      *game.DuelDetail
+	streak                      *game.StreakStatus
+	streakOpen                  bool
+	streakReset, streakNoticeAt time.Time
+	streakNotice                string
+	asking, historyFrom         string
+	onlineFrom, riderFrom       string
+	remoteTick                  int64
+	remoteAt                    time.Time
+	revision                    string
+	wire                        *websocket.Conn
+	network                     chan networkEvent
+	resume                      chan struct{}
+	out                         chan protocol.Intent
+	awaiting, noticeAt          time.Time
+	panel, sub, sound           string
+	notice                      line
+	tooltip                     tooltip
+	// tapped is the battle card whose type emblem was last tapped, named until tappedUntil.
+	tapped                        int
+	tappedUntil                   time.Time
+	emblems                       [len(game.Elements)]*ebiten.Image
 	connection, connectionDetail  string
 	discord                       string
 	nicknameFeedback              string

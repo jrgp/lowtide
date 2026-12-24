@@ -253,7 +253,7 @@ sequenceDiagram
   are removed hourly, and any connection using an expired session is closed. Starting a
   sign-in is rate-limited per client address (one every 3 seconds, burst of 10).
 - Without a session, `/` serves the sign-in page. Only `/credits`, the `/docs` player
-  guide with its monster sprites (`/assets/beast-N.png`) and screenshots (`/guide-images/`), the sign-in fonts and the site
+  guide with its monster sprites (`/assets/beast-N.png`), type emblems (`/assets/emblem-<type>.png`) and screenshots (`/guide-images/`), the sign-in fonts and the site
   icons (`/favicon.ico`, `/icon-192.png`, `/apple-touch-icon.png`) are public. The WASM client, art, maps, `/auth/session` and `/play` return 401.
 - **Settings → Account → Log out** posts to `/auth/logout` (Origin-checked). That revokes the
   session, saves and closes that browser's connection, and clears the cookie. The rider is
@@ -770,11 +770,20 @@ client.
   unchanged. `Player.Seen` and `Player.Caught` retain the original low 64 species bits;
   companion high-word fields hold IDs 64–127. SQLite already stores collection flags as
   one row per species ID, so expanding the in-memory bitsets needs no database migration.
+- **Type emblems:** `internal/game/emblems.go` holds each element's color
+  (`ElementColors`, used by the client and docs) and a 9×9 pixel pattern (`Emblems`): a
+  flame, droplet, leaf, star, bolt, feather, snowflake and skull, so types differ by shape
+  as well as color. `EmblemImage` renders one with a 1-pixel dark outline at any integer
+  scale. The client draws them at 1× (11 px, about a capital's height) and caches one
+  Ebitengine image per element, so the emblems add no downloaded assets. Docgen writes 2×
+  PNGs to `assets/emblems` for the generated and hand-written documents.
 - **Generated documentation:** `MONSTERS.md` is built by `tools/docgen` from `game.Dex`,
   `game.Moves`, `game.Elements`, the encounter tables (`game.WildRoutes`,
   `game.EncounterWeight`, `game.Rarity`) and map names, so it uses the same loading and
   validation as the game. Each row links the game's own sprite in `assets/monsters`, so
-  the catalog shows the same files the game ships without copying them. After changing species,
+  the catalog shows the same files the game ships without copying them. Element names in
+  the type chart, element table, species and move library follow their type emblems, which
+  docgen also writes (and `-check` verifies) in `assets/emblems`. After changing species,
   moves or encounters, run `make docs` and commit the result. `make docs-check` compares in
   memory and lists stale files; it needs no server, database, browser or network.
 - **Player guide (`/docs`):** `make` uses `tools/docgen` and Goldmark to render
@@ -841,6 +850,14 @@ client.
   controls in a right-hand column that is as wide as its content needs: the longest move
   name or "Element · PP" line, the longest monster name, and every battle tab label,
   measured in their fonts (at least the original 156 px). The playfield gets the rest.
+  - Battle status cards (`battleCards`, `cardHeader`) put the type emblem before the name,
+    on its baseline, and fit the name before the level; a test checks every species name
+    at level 50 in every viewport. The emblem's hit area (`battleEmblem`, 4 px larger than
+    the emblem) is an invisible button registered after the battle controls. Mouse hover
+    or keyboard focus shows "<Type> type" with the header icons' tooltip; a tap or click
+    shows it for 1.6 s. The `emblem` command only sets that client-side tooltip, so it
+    never sends a battle intent. The emblem follows the species the HUD shows, including
+    during switch and send-out animations.
   - Battle tabs are equal quarter-width slots when their labels fit them (portrait), and
     otherwise each label's width plus an even share of the rest, so Move and Swap are
     never cut. Button rows in menus use the same `labelRow` rule.
@@ -1007,6 +1024,7 @@ python tools/pvp_smoke.py          # repeated duels between two phones, records,
 python tools/layout_smoke.py       # live resizing through phone, tablet, desktop and ultrawide; taps and purchases at reported positions
 python tools/travel_smoke.py       # atlas and online rider travel in portrait/landscape, gym artwork, replication and reconnect
 python tools/guide_smoke.py        # public guide links, images and layout at desktop and iPhone sizes
+python tools/emblem_smoke.py       # type emblems in every battle mode and size, switches, tap/hover tooltips, monster screens
 # Optional: install Playwright's WebKit browser and its host dependencies, then run:
 python tools/guide_smoke.py --engine webkit  # iPhone emulation, not real iOS Safari
 ```
@@ -1018,7 +1036,7 @@ Other tools:
 
 - `python tools/screenshots.py DIR` captures every map ID: the 19 regional areas, seven gyms and two landmark interiors.
 - `python tools/readme_screenshots.py` captures README map, collection, badge and rematch screens from the compiled game using a temporary database and fake Discord; it also cuts the logo from the in-game top bar.
-- After running the browser, appearance, travel, PvP and layout smokes above, run
+- After running the browser, appearance, travel, PvP, layout and emblem smokes above, run
   `python tools/readme_screenshots.py --guide` to optimize their selected gameplay
   captures into `docs/screenshots/guide-*.png`. Review the images before committing;
   the guide and README share the same source files.

@@ -10,26 +10,27 @@ Back to the [README](README.md) or the illustrated [How to Play guide](docs/how-
 
 Damage percentages: 200 is super effective, 50 is resisted, 0 has no effect, and 100 is neutral. Rows attack; columns defend.
 
-| Attack ↓ / Defense → | Fire | Water | Grass | Normal | Electric | Flying | Ice | Poison |
+| Attack ↓ / Defense → | <img src="assets/emblems/fire.png" width="22" height="22" alt=""> Fire | <img src="assets/emblems/water.png" width="22" height="22" alt=""> Water | <img src="assets/emblems/grass.png" width="22" height="22" alt=""> Grass | <img src="assets/emblems/normal.png" width="22" height="22" alt=""> Normal | <img src="assets/emblems/electric.png" width="22" height="22" alt=""> Electric | <img src="assets/emblems/flying.png" width="22" height="22" alt=""> Flying | <img src="assets/emblems/ice.png" width="22" height="22" alt=""> Ice | <img src="assets/emblems/poison.png" width="22" height="22" alt=""> Poison |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Fire | 50 | 50 | 200 | 100 | 100 | 100 | 200 | 100 |
-| Water | 200 | 50 | 50 | 100 | 100 | 100 | 100 | 100 |
-| Grass | 50 | 200 | 50 | 100 | 50 | 50 | 50 | 50 |
-| Normal | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 |
-| Electric | 100 | 200 | 50 | 100 | 50 | 200 | 100 | 100 |
-| Flying | 100 | 100 | 200 | 100 | 50 | 100 | 50 | 200 |
-| Ice | 50 | 50 | 200 | 100 | 100 | 200 | 50 | 100 |
-| Poison | 100 | 100 | 200 | 100 | 100 | 100 | 100 | 50 |
+| <img src="assets/emblems/fire.png" width="22" height="22" alt=""> Fire | 50 | 50 | 200 | 100 | 100 | 100 | 200 | 100 |
+| <img src="assets/emblems/water.png" width="22" height="22" alt=""> Water | 200 | 50 | 50 | 100 | 100 | 100 | 100 | 100 |
+| <img src="assets/emblems/grass.png" width="22" height="22" alt=""> Grass | 50 | 200 | 50 | 100 | 50 | 50 | 50 | 50 |
+| <img src="assets/emblems/normal.png" width="22" height="22" alt=""> Normal | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 |
+| <img src="assets/emblems/electric.png" width="22" height="22" alt=""> Electric | 100 | 200 | 50 | 100 | 50 | 200 | 100 | 100 |
+| <img src="assets/emblems/flying.png" width="22" height="22" alt=""> Flying | 100 | 100 | 200 | 100 | 50 | 100 | 50 | 200 |
+| <img src="assets/emblems/ice.png" width="22" height="22" alt=""> Ice | 50 | 50 | 200 | 100 | 100 | 200 | 50 | 100 |
+| <img src="assets/emblems/poison.png" width="22" height="22" alt=""> Poison | 100 | 100 | 200 | 100 | 100 | 100 | 100 | 50 |
+
 | Element | Species | Share |
 |---|---:|---:|
-| Fire | 15 | 19% |
-| Water | 16 | 20% |
-| Grass | 14 | 18% |
-| Normal | 10 | 12% |
-| Electric | 6 | 8% |
-| Flying | 10 | 12% |
-| Ice | 4 | 5% |
-| Poison | 5 | 6% |
+| <img src="assets/emblems/fire.png" width="22" height="22" alt=""> Fire | 15 | 19% |
+| <img src="assets/emblems/water.png" width="22" height="22" alt=""> Water | 16 | 20% |
+| <img src="assets/emblems/grass.png" width="22" height="22" alt=""> Grass | 14 | 18% |
+| <img src="assets/emblems/normal.png" width="22" height="22" alt=""> Normal | 10 | 12% |
+| <img src="assets/emblems/electric.png" width="22" height="22" alt=""> Electric | 6 | 8% |
+| <img src="assets/emblems/flying.png" width="22" height="22" alt=""> Flying | 10 | 12% |
+| <img src="assets/emblems/ice.png" width="22" height="22" alt=""> Ice | 4 | 5% |
+| <img src="assets/emblems/poison.png" width="22" height="22" alt=""> Poison | 5 | 6% |
 
 ## Species
 
@@ -38,86 +39,86 @@ encounters on each route that are that species; rarity is for the route where it
 
 | ID | Sprite | Name | Element | HP | Atk | Def | Spd | Total | Rarity | Habitats |
 |---:|:---:|---|---|---:|---:|---:|---:|---:|---|---|
-| 0 | <img src="assets/monsters/beast-0.png" width="64" height="56" alt="Smog"> | **Smog** | Fire | 28 | 15 | 11 | 14 | 68 | uncommon | Sunline 3.4%, Red Grade 5.4% |
-| 1 | <img src="assets/monsters/beast-1.png" width="64" height="56" alt="Skim"> | **Skim** | Water | 30 | 13 | 12 | 13 | 68 | common | Sunline 3.4%, Sawgrass 3.7%, Overseas Road 12.9% |
-| 2 | <img src="assets/monsters/beast-2.png" width="64" height="56" alt="Burr"> | **Burr** | Grass | 31 | 12 | 14 | 12 | 69 | common | Sunline 3.4%, Sawgrass 3.7%, Orange Grove 14.3% |
-| 3 | <img src="assets/monsters/beast-3.png" width="64" height="56" alt="Rev"> | **Rev** | Fire | 34 | 16 | 16 | 9 | 75 | uncommon | Red Grade 6.8% |
-| 4 | <img src="assets/monsters/beast-4.png" width="64" height="56" alt="Wick"> | **Wick** | Fire | 26 | 17 | 10 | 19 | 72 | uncommon | Red Grade 6.8% |
-| 5 | <img src="assets/monsters/beast-5.png" width="64" height="56" alt="Gulp"> | **Gulp** | Water | 35 | 14 | 13 | 11 | 73 | common | Sunline 4.9%, Sawgrass 4.7%, Overseas Road 12.9% |
-| 6 | <img src="assets/monsters/beast-6.png" width="64" height="56" alt="Lock"> | **Lock** | Water | 35 | 18 | 15 | 8 | 76 | common | Sawgrass 4.2%, Cypress Trail 13.0% |
-| 7 | <img src="assets/monsters/beast-7.png" width="64" height="56" alt="Sedge"> | **Sedge** | Grass | 27 | 16 | 11 | 18 | 72 | common | Sawgrass 4.7%, Red Grade 6.8%, Cypress Trail 13.0% |
-| 8 | <img src="assets/monsters/beast-8.png" width="64" height="56" alt="Knap"> | **Knap** | Grass | 39 | 13 | 19 | 7 | 78 | uncommon | Sawgrass 4.2% |
-| 9 | <img src="assets/monsters/beast-9.png" width="64" height="56" alt="Pogo"> | **Pogo** | Normal | 27 | 14 | 10 | 20 | 71 | common | Sunline 9.4%, Red Grade 6.8%, Overseas Road 6.5%, Orange Grove 14.3% |
-| 10 | <img src="assets/monsters/beast-10.png" width="64" height="56" alt="Chips"> | **Chips** | Normal | 29 | 13 | 10 | 19 | 71 | common | Sunline 6.9% |
-| 11 | <img src="assets/monsters/beast-11.png" width="64" height="56" alt="Pip"> | **Pip** | Flying | 25 | 11 | 11 | 24 | 71 | common | Sunline 6.9% |
-| 12 | <img src="assets/monsters/beast-12.png" width="64" height="56" alt="Crimp"> | **Crimp** | Water | 27 | 15 | 17 | 9 | 68 | common | Sunline 6.4%, Overseas Road 10.8% |
-| 13 | <img src="assets/monsters/beast-13.png" width="64" height="56" alt="Foam"> | **Foam** | Water | 32 | 12 | 12 | 16 | 72 | common | Sunline 6.4%, Overseas Road 10.8%, Lantern Cove 9.9% |
-| 14 | <img src="assets/monsters/beast-14.png" width="64" height="56" alt="Taffy"> | **Taffy** | Water | 36 | 10 | 16 | 8 | 70 | common | Sunline 5.9%, Lantern Cove 14.8% |
-| 15 | <img src="assets/monsters/beast-15.png" width="64" height="56" alt="Kelp"> | **Kelp** | Grass | 30 | 11 | 14 | 13 | 68 | common | Sunline 5.9% |
-| 16 | <img src="assets/monsters/beast-16.png" width="64" height="56" alt="Dart"> | **Dart** | Water | 23 | 16 | 8 | 25 | 72 | uncommon | Sunline 4.9%, Overseas Road 8.6% |
-| 17 | <img src="assets/monsters/beast-17.png" width="64" height="56" alt="Flint"> | **Flint** | Normal | 29 | 14 | 17 | 10 | 70 | uncommon | Sunline 4.9% |
-| 18 | <img src="assets/monsters/beast-18.png" width="64" height="56" alt="Wisp"> | **Wisp** | Fire | 24 | 14 | 9 | 21 | 68 | common | Sunline 3.9%, Mission Road 14.6% |
-| 19 | <img src="assets/monsters/beast-19.png" width="64" height="56" alt="Fleck"> | **Fleck** | Normal | 23 | 13 | 8 | 25 | 69 | uncommon | Sunline 3.9% |
-| 20 | <img src="assets/monsters/beast-20.png" width="64" height="56" alt="Drift"> | **Drift** | Water | 38 | 10 | 11 | 11 | 70 | uncommon | Sunline 3.9%, Overseas Road 8.6%, Lantern Cove 12.3% |
-| 21 | <img src="assets/monsters/beast-21.png" width="64" height="56" alt="Scrap"> | **Scrap** | Normal | 32 | 14 | 12 | 14 | 72 | uncommon | Sunline 3.4%, Mission Road 12.2% |
-| 22 | <img src="assets/monsters/beast-22.png" width="64" height="56" alt="Soot"> | **Soot** | Fire | 25 | 17 | 9 | 22 | 73 | uncommon | Sunline 2.5%, Mission Road 12.2% |
-| 23 | <img src="assets/monsters/beast-23.png" width="64" height="56" alt="Pod"> | **Pod** | Grass | 34 | 13 | 14 | 10 | 71 | uncommon | Sunline 2.5%, Orange Grove 11.9% |
-| 24 | <img src="assets/monsters/beast-24.png" width="64" height="56" alt="Fluke"> | **Fluke** | Water | 43 | 14 | 13 | 8 | 78 | uncommon | Sunline 2.0%, Lantern Cove 12.3% |
-| 25 | <img src="assets/monsters/beast-25.png" width="64" height="56" alt="Slough"> | **Slough** | Water | 31 | 13 | 15 | 12 | 71 | common | Sawgrass 7.3% |
-| 26 | <img src="assets/monsters/beast-26.png" width="64" height="56" alt="Buzz"> | **Buzz** | Electric | 24 | 15 | 9 | 24 | 72 | common | Sawgrass 7.3%, Orange Grove 9.5% |
-| 27 | <img src="assets/monsters/beast-27.png" width="64" height="56" alt="Croak"> | **Croak** | Water | 35 | 12 | 16 | 9 | 72 | common | Sawgrass 6.8%, Cypress Trail 10.9% |
-| 28 | <img src="assets/monsters/beast-28.png" width="64" height="56" alt="Nub"> | **Nub** | Grass | 30 | 12 | 17 | 10 | 69 | common | Sawgrass 6.8%, Orange Grove 7.1% |
-| 29 | <img src="assets/monsters/beast-29.png" width="64" height="56" alt="Moss"> | **Moss** | Grass | 41 | 10 | 19 | 6 | 76 | common | Sawgrass 6.3%, Cypress Trail 6.5% |
-| 30 | <img src="assets/monsters/beast-30.png" width="64" height="56" alt="Spoon"> | **Spoon** | Water | 32 | 14 | 12 | 16 | 74 | common | Sawgrass 6.3%, Lantern Cove 6.2% |
-| 31 | <img src="assets/monsters/beast-31.png" width="64" height="56" alt="Yap"> | **Yap** | Normal | 30 | 16 | 11 | 19 | 76 | uncommon | Sawgrass 5.2%, Mission Road 9.8% |
-| 32 | <img src="assets/monsters/beast-32.png" width="64" height="56" alt="Cane"> | **Cane** | Grass | 26 | 13 | 12 | 18 | 69 | uncommon | Sawgrass 5.2%, Ridge Trail 9.8% |
-| 33 | <img src="assets/monsters/beast-33.png" width="64" height="56" alt="Skein"> | **Skein** | Poison | 26 | 16 | 12 | 17 | 71 | uncommon | Sawgrass 4.2%, Alpine Pass 15.2% |
-| 34 | <img src="assets/monsters/beast-34.png" width="64" height="56" alt="Pronk"> | **Pronk** | Normal | 36 | 16 | 12 | 17 | 81 | uncommon | Sawgrass 4.2%, Ridge Trail 12.2% |
-| 35 | <img src="assets/monsters/beast-35.png" width="64" height="56" alt="Loaf"> | **Loaf** | Water | 47 | 10 | 18 | 6 | 81 | uncommon | Sawgrass 3.7%, Alpine Pass 12.1% |
-| 36 | <img src="assets/monsters/beast-36.png" width="64" height="56" alt="Cinder"> | **Cinder** | Fire | 24 | 15 | 10 | 22 | 71 | uncommon | Sawgrass 3.7%, Alpine Pass 9.1% |
-| 37 | <img src="assets/monsters/beast-37.png" width="64" height="56" alt="Rind"> | **Rind** | Grass | 34 | 14 | 15 | 10 | 73 | uncommon | Sawgrass 3.1%, Ridge Trail 12.2% |
-| 38 | <img src="assets/monsters/beast-38.png" width="64" height="56" alt="Brack"> | **Brack** | Water | 40 | 17 | 17 | 6 | 80 | uncommon | Sawgrass 2.6%, Cypress Trail 8.7% |
-| 39 | <img src="assets/monsters/beast-39.png" width="64" height="56" alt="Graft"> | **Graft** | Grass | 42 | 12 | 18 | 7 | 79 | uncommon | Sawgrass 2.1%, Cypress Trail 8.7% |
-| 40 | <img src="assets/monsters/beast-40.png" width="64" height="56" alt="Toast"> | **Toast** | Fire | 25 | 15 | 10 | 22 | 72 | common | Red Grade 9.5% |
-| 41 | <img src="assets/monsters/beast-41.png" width="64" height="56" alt="Scald"> | **Scald** | Fire | 29 | 17 | 15 | 13 | 74 | common | Red Grade 8.8% |
-| 42 | <img src="assets/monsters/beast-42.png" width="64" height="56" alt="Spur"> | **Spur** | Fire | 26 | 16 | 10 | 25 | 77 | common | Red Grade 8.8%, Old Spanish Trail 7.3% |
-| 43 | <img src="assets/monsters/beast-43.png" width="64" height="56" alt="Ridget"> | **Ridget** | Flying | 39 | 17 | 17 | 8 | 81 | common | Red Grade 8.1%, Ridge Trail 14.6%, Alpine Pass 15.2% |
-| 44 | <img src="assets/monsters/beast-44.png" width="64" height="56" alt="Kindle"> | **Kindle** | Fire | 33 | 17 | 12 | 17 | 79 | common | Red Grade 7.4%, Ridge Trail 7.3% |
-| 45 | <img src="assets/monsters/beast-45.png" width="64" height="56" alt="Pumice"> | **Pumice** | Fire | 44 | 12 | 17 | 6 | 79 | uncommon | Red Grade 6.8%, Old Spanish Trail 9.8% |
-| 46 | <img src="assets/monsters/beast-46.png" width="64" height="56" alt="Prick"> | **Prick** | Flying | 28 | 15 | 14 | 17 | 74 | common | Red Grade 6.1%, Old Spanish Trail 14.6% |
-| 47 | <img src="assets/monsters/beast-47.png" width="64" height="56" alt="Kite"> | **Kite** | Flying | 35 | 15 | 13 | 18 | 81 | common | Red Grade 5.4%, Mission Road 7.3%, Alpine Pass 18.2% |
-| 48 | <img src="assets/monsters/beast-48.png" width="64" height="56" alt="Hush"> | **Hush** | Fire | 29 | 16 | 13 | 17 | 75 | uncommon | Red Grade 4.1%, Old Spanish Trail 12.2% |
-| 49 | <img src="assets/monsters/beast-49.png" width="64" height="56" alt="Tumble"> | **Tumble** | Grass | 30 | 14 | 12 | 21 | 77 | uncommon | Red Grade 2.7%, Old Spanish Trail 12.2% |
-| 50 | <img src="assets/monsters/beast-50.png" width="64" height="56" alt="Jolt"> | **Jolt** | Electric | 27 | 15 | 10 | 21 | 73 | common | Overseas Road 12.9% |
-| 51 | <img src="assets/monsters/beast-51.png" width="64" height="56" alt="Sails"> | **Sails** | Flying | 37 | 14 | 18 | 8 | 77 | uncommon | Sunline 4.9% |
-| 52 | <img src="assets/monsters/beast-52.png" width="64" height="56" alt="Rime"> | **Rime** | Ice | 34 | 13 | 16 | 12 | 75 | uncommon | Overseas Road 8.6% |
-| 53 | <img src="assets/monsters/beast-53.png" width="64" height="56" alt="Sour"> | **Sour** | Poison | 33 | 13 | 17 | 8 | 71 | uncommon | Overseas Road 7.5% |
-| 54 | <img src="assets/monsters/beast-54.png" width="64" height="56" alt="Buzzer"> | **Buzzer** | Electric | 25 | 16 | 10 | 23 | 74 | common | Orange Grove 14.3% |
-| 55 | <img src="assets/monsters/beast-55.png" width="64" height="56" alt="Suncup"> | **Suncup** | Flying | 40 | 15 | 17 | 6 | 78 | uncommon | Orange Grove 11.9% |
-| 56 | <img src="assets/monsters/beast-56.png" width="64" height="56" alt="Nippy"> | **Nippy** | Ice | 27 | 14 | 9 | 22 | 72 | uncommon | Orange Grove 9.5% |
-| 57 | <img src="assets/monsters/beast-57.png" width="64" height="56" alt="Pungent"> | **Pungent** | Poison | 35 | 14 | 18 | 6 | 73 | rare | Orange Grove 7.1% |
-| 58 | <img src="assets/monsters/beast-58.png" width="64" height="56" alt="Zappy"> | **Zappy** | Electric | 26 | 15 | 11 | 22 | 74 | common | Lantern Cove 14.8% |
-| 59 | <img src="assets/monsters/beast-59.png" width="64" height="56" alt="Vesper"> | **Vesper** | Flying | 42 | 13 | 20 | 5 | 80 | uncommon | Lantern Cove 12.3% |
-| 60 | <img src="assets/monsters/beast-60.png" width="64" height="56" alt="Flurry"> | **Flurry** | Ice | 28 | 15 | 11 | 20 | 74 | uncommon | Lantern Cove 9.9% |
-| 61 | <img src="assets/monsters/beast-61.png" width="64" height="56" alt="Slink"> | **Slink** | Poison | 29 | 16 | 11 | 19 | 75 | rare | Lantern Cove 7.4% |
-| 62 | <img src="assets/monsters/beast-62.png" width="64" height="56" alt="Tack"> | **Tack** | Normal | 32 | 17 | 13 | 18 | 80 | common | Mission Road 14.6% |
-| 63 | <img src="assets/monsters/beast-63.png" width="64" height="56" alt="Toastie"> | **Toastie** | Fire | 30 | 16 | 12 | 18 | 76 | uncommon | Mission Road 12.2% |
-| 64 | <img src="assets/monsters/beast-64.png" width="64" height="56" alt="Ripple"> | **Ripple** | Water | 39 | 11 | 18 | 7 | 75 | uncommon | Mission Road 9.8% |
-| 65 | <img src="assets/monsters/beast-65.png" width="64" height="56" alt="Tendril"> | **Tendril** | Grass | 34 | 14 | 16 | 10 | 74 | rare | Mission Road 7.3% |
-| 66 | <img src="assets/monsters/beast-66.png" width="64" height="56" alt="Knack"> | **Knack** | Flying | 29 | 15 | 12 | 21 | 77 | common | Ridge Trail 14.6% |
-| 67 | <img src="assets/monsters/beast-67.png" width="64" height="56" alt="Emberly"> | **Emberly** | Fire | 32 | 16 | 11 | 19 | 78 | uncommon | Ridge Trail 12.2% |
-| 68 | <img src="assets/monsters/beast-68.png" width="64" height="56" alt="Shoal"> | **Shoal** | Water | 35 | 15 | 14 | 15 | 79 | uncommon | Ridge Trail 9.8% |
-| 69 | <img src="assets/monsters/beast-69.png" width="64" height="56" alt="Sprig"> | **Sprig** | Grass | 28 | 14 | 12 | 20 | 74 | rare | Ridge Trail 7.3% |
-| 70 | <img src="assets/monsters/beast-70.png" width="64" height="56" alt="Watt"> | **Watt** | Electric | 33 | 17 | 14 | 12 | 76 | common | Cypress Trail 13.0% |
-| 71 | <img src="assets/monsters/beast-71.png" width="64" height="56" alt="Reedtip"> | **Reedtip** | Flying | 43 | 15 | 18 | 5 | 81 | uncommon | Cypress Trail 10.9% |
-| 72 | <img src="assets/monsters/beast-72.png" width="64" height="56" alt="Glint"> | **Glint** | Ice | 34 | 17 | 13 | 17 | 81 | uncommon | Cypress Trail 8.7% |
-| 73 | <img src="assets/monsters/beast-73.png" width="64" height="56" alt="Gloam"> | **Gloam** | Poison | 31 | 15 | 16 | 13 | 75 | rare | Cypress Trail 6.5% |
-| 74 | <img src="assets/monsters/beast-74.png" width="64" height="56" alt="Patter"> | **Patter** | Normal | 30 | 13 | 10 | 24 | 77 | common | Old Spanish Trail 14.6% |
-| 75 | <img src="assets/monsters/beast-75.png" width="64" height="56" alt="Sear"> | **Sear** | Fire | 36 | 16 | 17 | 8 | 77 | uncommon | Old Spanish Trail 12.2% |
-| 76 | <img src="assets/monsters/beast-76.png" width="64" height="56" alt="Mottle"> | **Mottle** | Flying | 40 | 15 | 16 | 9 | 80 | uncommon | Old Spanish Trail 9.8% |
-| 77 | <img src="assets/monsters/beast-77.png" width="64" height="56" alt="Tangle"> | **Tangle** | Grass | 42 | 12 | 20 | 5 | 79 | rare | Old Spanish Trail 7.3% |
-| 78 | <img src="assets/monsters/beast-78.png" width="64" height="56" alt="Merrit"> | **Merrit** | Normal | 35 | 17 | 12 | 18 | 82 | common | Alpine Pass 18.2% |
-| 79 | <img src="assets/monsters/beast-79.png" width="64" height="56" alt="Glimmer"> | **Glimmer** | Electric | 29 | 15 | 10 | 23 | 77 | uncommon | Alpine Pass 12.1% |
+| 0 | <img src="assets/monsters/beast-0.png" width="64" height="56" alt="Smog"> | **Smog** | <img src="assets/emblems/fire.png" width="22" height="22" alt=""> Fire | 28 | 15 | 11 | 14 | 68 | uncommon | Sunline 3.4%, Red Grade 5.4% |
+| 1 | <img src="assets/monsters/beast-1.png" width="64" height="56" alt="Skim"> | **Skim** | <img src="assets/emblems/water.png" width="22" height="22" alt=""> Water | 30 | 13 | 12 | 13 | 68 | common | Sunline 3.4%, Sawgrass 3.7%, Overseas Road 12.9% |
+| 2 | <img src="assets/monsters/beast-2.png" width="64" height="56" alt="Burr"> | **Burr** | <img src="assets/emblems/grass.png" width="22" height="22" alt=""> Grass | 31 | 12 | 14 | 12 | 69 | common | Sunline 3.4%, Sawgrass 3.7%, Orange Grove 14.3% |
+| 3 | <img src="assets/monsters/beast-3.png" width="64" height="56" alt="Rev"> | **Rev** | <img src="assets/emblems/fire.png" width="22" height="22" alt=""> Fire | 34 | 16 | 16 | 9 | 75 | uncommon | Red Grade 6.8% |
+| 4 | <img src="assets/monsters/beast-4.png" width="64" height="56" alt="Wick"> | **Wick** | <img src="assets/emblems/fire.png" width="22" height="22" alt=""> Fire | 26 | 17 | 10 | 19 | 72 | uncommon | Red Grade 6.8% |
+| 5 | <img src="assets/monsters/beast-5.png" width="64" height="56" alt="Gulp"> | **Gulp** | <img src="assets/emblems/water.png" width="22" height="22" alt=""> Water | 35 | 14 | 13 | 11 | 73 | common | Sunline 4.9%, Sawgrass 4.7%, Overseas Road 12.9% |
+| 6 | <img src="assets/monsters/beast-6.png" width="64" height="56" alt="Lock"> | **Lock** | <img src="assets/emblems/water.png" width="22" height="22" alt=""> Water | 35 | 18 | 15 | 8 | 76 | common | Sawgrass 4.2%, Cypress Trail 13.0% |
+| 7 | <img src="assets/monsters/beast-7.png" width="64" height="56" alt="Sedge"> | **Sedge** | <img src="assets/emblems/grass.png" width="22" height="22" alt=""> Grass | 27 | 16 | 11 | 18 | 72 | common | Sawgrass 4.7%, Red Grade 6.8%, Cypress Trail 13.0% |
+| 8 | <img src="assets/monsters/beast-8.png" width="64" height="56" alt="Knap"> | **Knap** | <img src="assets/emblems/grass.png" width="22" height="22" alt=""> Grass | 39 | 13 | 19 | 7 | 78 | uncommon | Sawgrass 4.2% |
+| 9 | <img src="assets/monsters/beast-9.png" width="64" height="56" alt="Pogo"> | **Pogo** | <img src="assets/emblems/normal.png" width="22" height="22" alt=""> Normal | 27 | 14 | 10 | 20 | 71 | common | Sunline 9.4%, Red Grade 6.8%, Overseas Road 6.5%, Orange Grove 14.3% |
+| 10 | <img src="assets/monsters/beast-10.png" width="64" height="56" alt="Chips"> | **Chips** | <img src="assets/emblems/normal.png" width="22" height="22" alt=""> Normal | 29 | 13 | 10 | 19 | 71 | common | Sunline 6.9% |
+| 11 | <img src="assets/monsters/beast-11.png" width="64" height="56" alt="Pip"> | **Pip** | <img src="assets/emblems/flying.png" width="22" height="22" alt=""> Flying | 25 | 11 | 11 | 24 | 71 | common | Sunline 6.9% |
+| 12 | <img src="assets/monsters/beast-12.png" width="64" height="56" alt="Crimp"> | **Crimp** | <img src="assets/emblems/water.png" width="22" height="22" alt=""> Water | 27 | 15 | 17 | 9 | 68 | common | Sunline 6.4%, Overseas Road 10.8% |
+| 13 | <img src="assets/monsters/beast-13.png" width="64" height="56" alt="Foam"> | **Foam** | <img src="assets/emblems/water.png" width="22" height="22" alt=""> Water | 32 | 12 | 12 | 16 | 72 | common | Sunline 6.4%, Overseas Road 10.8%, Lantern Cove 9.9% |
+| 14 | <img src="assets/monsters/beast-14.png" width="64" height="56" alt="Taffy"> | **Taffy** | <img src="assets/emblems/water.png" width="22" height="22" alt=""> Water | 36 | 10 | 16 | 8 | 70 | common | Sunline 5.9%, Lantern Cove 14.8% |
+| 15 | <img src="assets/monsters/beast-15.png" width="64" height="56" alt="Kelp"> | **Kelp** | <img src="assets/emblems/grass.png" width="22" height="22" alt=""> Grass | 30 | 11 | 14 | 13 | 68 | common | Sunline 5.9% |
+| 16 | <img src="assets/monsters/beast-16.png" width="64" height="56" alt="Dart"> | **Dart** | <img src="assets/emblems/water.png" width="22" height="22" alt=""> Water | 23 | 16 | 8 | 25 | 72 | uncommon | Sunline 4.9%, Overseas Road 8.6% |
+| 17 | <img src="assets/monsters/beast-17.png" width="64" height="56" alt="Flint"> | **Flint** | <img src="assets/emblems/normal.png" width="22" height="22" alt=""> Normal | 29 | 14 | 17 | 10 | 70 | uncommon | Sunline 4.9% |
+| 18 | <img src="assets/monsters/beast-18.png" width="64" height="56" alt="Wisp"> | **Wisp** | <img src="assets/emblems/fire.png" width="22" height="22" alt=""> Fire | 24 | 14 | 9 | 21 | 68 | common | Sunline 3.9%, Mission Road 14.6% |
+| 19 | <img src="assets/monsters/beast-19.png" width="64" height="56" alt="Fleck"> | **Fleck** | <img src="assets/emblems/normal.png" width="22" height="22" alt=""> Normal | 23 | 13 | 8 | 25 | 69 | uncommon | Sunline 3.9% |
+| 20 | <img src="assets/monsters/beast-20.png" width="64" height="56" alt="Drift"> | **Drift** | <img src="assets/emblems/water.png" width="22" height="22" alt=""> Water | 38 | 10 | 11 | 11 | 70 | uncommon | Sunline 3.9%, Overseas Road 8.6%, Lantern Cove 12.3% |
+| 21 | <img src="assets/monsters/beast-21.png" width="64" height="56" alt="Scrap"> | **Scrap** | <img src="assets/emblems/normal.png" width="22" height="22" alt=""> Normal | 32 | 14 | 12 | 14 | 72 | uncommon | Sunline 3.4%, Mission Road 12.2% |
+| 22 | <img src="assets/monsters/beast-22.png" width="64" height="56" alt="Soot"> | **Soot** | <img src="assets/emblems/fire.png" width="22" height="22" alt=""> Fire | 25 | 17 | 9 | 22 | 73 | uncommon | Sunline 2.5%, Mission Road 12.2% |
+| 23 | <img src="assets/monsters/beast-23.png" width="64" height="56" alt="Pod"> | **Pod** | <img src="assets/emblems/grass.png" width="22" height="22" alt=""> Grass | 34 | 13 | 14 | 10 | 71 | uncommon | Sunline 2.5%, Orange Grove 11.9% |
+| 24 | <img src="assets/monsters/beast-24.png" width="64" height="56" alt="Fluke"> | **Fluke** | <img src="assets/emblems/water.png" width="22" height="22" alt=""> Water | 43 | 14 | 13 | 8 | 78 | uncommon | Sunline 2.0%, Lantern Cove 12.3% |
+| 25 | <img src="assets/monsters/beast-25.png" width="64" height="56" alt="Slough"> | **Slough** | <img src="assets/emblems/water.png" width="22" height="22" alt=""> Water | 31 | 13 | 15 | 12 | 71 | common | Sawgrass 7.3% |
+| 26 | <img src="assets/monsters/beast-26.png" width="64" height="56" alt="Buzz"> | **Buzz** | <img src="assets/emblems/electric.png" width="22" height="22" alt=""> Electric | 24 | 15 | 9 | 24 | 72 | common | Sawgrass 7.3%, Orange Grove 9.5% |
+| 27 | <img src="assets/monsters/beast-27.png" width="64" height="56" alt="Croak"> | **Croak** | <img src="assets/emblems/water.png" width="22" height="22" alt=""> Water | 35 | 12 | 16 | 9 | 72 | common | Sawgrass 6.8%, Cypress Trail 10.9% |
+| 28 | <img src="assets/monsters/beast-28.png" width="64" height="56" alt="Nub"> | **Nub** | <img src="assets/emblems/grass.png" width="22" height="22" alt=""> Grass | 30 | 12 | 17 | 10 | 69 | common | Sawgrass 6.8%, Orange Grove 7.1% |
+| 29 | <img src="assets/monsters/beast-29.png" width="64" height="56" alt="Moss"> | **Moss** | <img src="assets/emblems/grass.png" width="22" height="22" alt=""> Grass | 41 | 10 | 19 | 6 | 76 | common | Sawgrass 6.3%, Cypress Trail 6.5% |
+| 30 | <img src="assets/monsters/beast-30.png" width="64" height="56" alt="Spoon"> | **Spoon** | <img src="assets/emblems/water.png" width="22" height="22" alt=""> Water | 32 | 14 | 12 | 16 | 74 | common | Sawgrass 6.3%, Lantern Cove 6.2% |
+| 31 | <img src="assets/monsters/beast-31.png" width="64" height="56" alt="Yap"> | **Yap** | <img src="assets/emblems/normal.png" width="22" height="22" alt=""> Normal | 30 | 16 | 11 | 19 | 76 | uncommon | Sawgrass 5.2%, Mission Road 9.8% |
+| 32 | <img src="assets/monsters/beast-32.png" width="64" height="56" alt="Cane"> | **Cane** | <img src="assets/emblems/grass.png" width="22" height="22" alt=""> Grass | 26 | 13 | 12 | 18 | 69 | uncommon | Sawgrass 5.2%, Ridge Trail 9.8% |
+| 33 | <img src="assets/monsters/beast-33.png" width="64" height="56" alt="Skein"> | **Skein** | <img src="assets/emblems/poison.png" width="22" height="22" alt=""> Poison | 26 | 16 | 12 | 17 | 71 | uncommon | Sawgrass 4.2%, Alpine Pass 15.2% |
+| 34 | <img src="assets/monsters/beast-34.png" width="64" height="56" alt="Pronk"> | **Pronk** | <img src="assets/emblems/normal.png" width="22" height="22" alt=""> Normal | 36 | 16 | 12 | 17 | 81 | uncommon | Sawgrass 4.2%, Ridge Trail 12.2% |
+| 35 | <img src="assets/monsters/beast-35.png" width="64" height="56" alt="Loaf"> | **Loaf** | <img src="assets/emblems/water.png" width="22" height="22" alt=""> Water | 47 | 10 | 18 | 6 | 81 | uncommon | Sawgrass 3.7%, Alpine Pass 12.1% |
+| 36 | <img src="assets/monsters/beast-36.png" width="64" height="56" alt="Cinder"> | **Cinder** | <img src="assets/emblems/fire.png" width="22" height="22" alt=""> Fire | 24 | 15 | 10 | 22 | 71 | uncommon | Sawgrass 3.7%, Alpine Pass 9.1% |
+| 37 | <img src="assets/monsters/beast-37.png" width="64" height="56" alt="Rind"> | **Rind** | <img src="assets/emblems/grass.png" width="22" height="22" alt=""> Grass | 34 | 14 | 15 | 10 | 73 | uncommon | Sawgrass 3.1%, Ridge Trail 12.2% |
+| 38 | <img src="assets/monsters/beast-38.png" width="64" height="56" alt="Brack"> | **Brack** | <img src="assets/emblems/water.png" width="22" height="22" alt=""> Water | 40 | 17 | 17 | 6 | 80 | uncommon | Sawgrass 2.6%, Cypress Trail 8.7% |
+| 39 | <img src="assets/monsters/beast-39.png" width="64" height="56" alt="Graft"> | **Graft** | <img src="assets/emblems/grass.png" width="22" height="22" alt=""> Grass | 42 | 12 | 18 | 7 | 79 | uncommon | Sawgrass 2.1%, Cypress Trail 8.7% |
+| 40 | <img src="assets/monsters/beast-40.png" width="64" height="56" alt="Toast"> | **Toast** | <img src="assets/emblems/fire.png" width="22" height="22" alt=""> Fire | 25 | 15 | 10 | 22 | 72 | common | Red Grade 9.5% |
+| 41 | <img src="assets/monsters/beast-41.png" width="64" height="56" alt="Scald"> | **Scald** | <img src="assets/emblems/fire.png" width="22" height="22" alt=""> Fire | 29 | 17 | 15 | 13 | 74 | common | Red Grade 8.8% |
+| 42 | <img src="assets/monsters/beast-42.png" width="64" height="56" alt="Spur"> | **Spur** | <img src="assets/emblems/fire.png" width="22" height="22" alt=""> Fire | 26 | 16 | 10 | 25 | 77 | common | Red Grade 8.8%, Old Spanish Trail 7.3% |
+| 43 | <img src="assets/monsters/beast-43.png" width="64" height="56" alt="Ridget"> | **Ridget** | <img src="assets/emblems/flying.png" width="22" height="22" alt=""> Flying | 39 | 17 | 17 | 8 | 81 | common | Red Grade 8.1%, Ridge Trail 14.6%, Alpine Pass 15.2% |
+| 44 | <img src="assets/monsters/beast-44.png" width="64" height="56" alt="Kindle"> | **Kindle** | <img src="assets/emblems/fire.png" width="22" height="22" alt=""> Fire | 33 | 17 | 12 | 17 | 79 | common | Red Grade 7.4%, Ridge Trail 7.3% |
+| 45 | <img src="assets/monsters/beast-45.png" width="64" height="56" alt="Pumice"> | **Pumice** | <img src="assets/emblems/fire.png" width="22" height="22" alt=""> Fire | 44 | 12 | 17 | 6 | 79 | uncommon | Red Grade 6.8%, Old Spanish Trail 9.8% |
+| 46 | <img src="assets/monsters/beast-46.png" width="64" height="56" alt="Prick"> | **Prick** | <img src="assets/emblems/flying.png" width="22" height="22" alt=""> Flying | 28 | 15 | 14 | 17 | 74 | common | Red Grade 6.1%, Old Spanish Trail 14.6% |
+| 47 | <img src="assets/monsters/beast-47.png" width="64" height="56" alt="Kite"> | **Kite** | <img src="assets/emblems/flying.png" width="22" height="22" alt=""> Flying | 35 | 15 | 13 | 18 | 81 | common | Red Grade 5.4%, Mission Road 7.3%, Alpine Pass 18.2% |
+| 48 | <img src="assets/monsters/beast-48.png" width="64" height="56" alt="Hush"> | **Hush** | <img src="assets/emblems/fire.png" width="22" height="22" alt=""> Fire | 29 | 16 | 13 | 17 | 75 | uncommon | Red Grade 4.1%, Old Spanish Trail 12.2% |
+| 49 | <img src="assets/monsters/beast-49.png" width="64" height="56" alt="Tumble"> | **Tumble** | <img src="assets/emblems/grass.png" width="22" height="22" alt=""> Grass | 30 | 14 | 12 | 21 | 77 | uncommon | Red Grade 2.7%, Old Spanish Trail 12.2% |
+| 50 | <img src="assets/monsters/beast-50.png" width="64" height="56" alt="Jolt"> | **Jolt** | <img src="assets/emblems/electric.png" width="22" height="22" alt=""> Electric | 27 | 15 | 10 | 21 | 73 | common | Overseas Road 12.9% |
+| 51 | <img src="assets/monsters/beast-51.png" width="64" height="56" alt="Sails"> | **Sails** | <img src="assets/emblems/flying.png" width="22" height="22" alt=""> Flying | 37 | 14 | 18 | 8 | 77 | uncommon | Sunline 4.9% |
+| 52 | <img src="assets/monsters/beast-52.png" width="64" height="56" alt="Rime"> | **Rime** | <img src="assets/emblems/ice.png" width="22" height="22" alt=""> Ice | 34 | 13 | 16 | 12 | 75 | uncommon | Overseas Road 8.6% |
+| 53 | <img src="assets/monsters/beast-53.png" width="64" height="56" alt="Sour"> | **Sour** | <img src="assets/emblems/poison.png" width="22" height="22" alt=""> Poison | 33 | 13 | 17 | 8 | 71 | uncommon | Overseas Road 7.5% |
+| 54 | <img src="assets/monsters/beast-54.png" width="64" height="56" alt="Buzzer"> | **Buzzer** | <img src="assets/emblems/electric.png" width="22" height="22" alt=""> Electric | 25 | 16 | 10 | 23 | 74 | common | Orange Grove 14.3% |
+| 55 | <img src="assets/monsters/beast-55.png" width="64" height="56" alt="Suncup"> | **Suncup** | <img src="assets/emblems/flying.png" width="22" height="22" alt=""> Flying | 40 | 15 | 17 | 6 | 78 | uncommon | Orange Grove 11.9% |
+| 56 | <img src="assets/monsters/beast-56.png" width="64" height="56" alt="Nippy"> | **Nippy** | <img src="assets/emblems/ice.png" width="22" height="22" alt=""> Ice | 27 | 14 | 9 | 22 | 72 | uncommon | Orange Grove 9.5% |
+| 57 | <img src="assets/monsters/beast-57.png" width="64" height="56" alt="Pungent"> | **Pungent** | <img src="assets/emblems/poison.png" width="22" height="22" alt=""> Poison | 35 | 14 | 18 | 6 | 73 | rare | Orange Grove 7.1% |
+| 58 | <img src="assets/monsters/beast-58.png" width="64" height="56" alt="Zappy"> | **Zappy** | <img src="assets/emblems/electric.png" width="22" height="22" alt=""> Electric | 26 | 15 | 11 | 22 | 74 | common | Lantern Cove 14.8% |
+| 59 | <img src="assets/monsters/beast-59.png" width="64" height="56" alt="Vesper"> | **Vesper** | <img src="assets/emblems/flying.png" width="22" height="22" alt=""> Flying | 42 | 13 | 20 | 5 | 80 | uncommon | Lantern Cove 12.3% |
+| 60 | <img src="assets/monsters/beast-60.png" width="64" height="56" alt="Flurry"> | **Flurry** | <img src="assets/emblems/ice.png" width="22" height="22" alt=""> Ice | 28 | 15 | 11 | 20 | 74 | uncommon | Lantern Cove 9.9% |
+| 61 | <img src="assets/monsters/beast-61.png" width="64" height="56" alt="Slink"> | **Slink** | <img src="assets/emblems/poison.png" width="22" height="22" alt=""> Poison | 29 | 16 | 11 | 19 | 75 | rare | Lantern Cove 7.4% |
+| 62 | <img src="assets/monsters/beast-62.png" width="64" height="56" alt="Tack"> | **Tack** | <img src="assets/emblems/normal.png" width="22" height="22" alt=""> Normal | 32 | 17 | 13 | 18 | 80 | common | Mission Road 14.6% |
+| 63 | <img src="assets/monsters/beast-63.png" width="64" height="56" alt="Toastie"> | **Toastie** | <img src="assets/emblems/fire.png" width="22" height="22" alt=""> Fire | 30 | 16 | 12 | 18 | 76 | uncommon | Mission Road 12.2% |
+| 64 | <img src="assets/monsters/beast-64.png" width="64" height="56" alt="Ripple"> | **Ripple** | <img src="assets/emblems/water.png" width="22" height="22" alt=""> Water | 39 | 11 | 18 | 7 | 75 | uncommon | Mission Road 9.8% |
+| 65 | <img src="assets/monsters/beast-65.png" width="64" height="56" alt="Tendril"> | **Tendril** | <img src="assets/emblems/grass.png" width="22" height="22" alt=""> Grass | 34 | 14 | 16 | 10 | 74 | rare | Mission Road 7.3% |
+| 66 | <img src="assets/monsters/beast-66.png" width="64" height="56" alt="Knack"> | **Knack** | <img src="assets/emblems/flying.png" width="22" height="22" alt=""> Flying | 29 | 15 | 12 | 21 | 77 | common | Ridge Trail 14.6% |
+| 67 | <img src="assets/monsters/beast-67.png" width="64" height="56" alt="Emberly"> | **Emberly** | <img src="assets/emblems/fire.png" width="22" height="22" alt=""> Fire | 32 | 16 | 11 | 19 | 78 | uncommon | Ridge Trail 12.2% |
+| 68 | <img src="assets/monsters/beast-68.png" width="64" height="56" alt="Shoal"> | **Shoal** | <img src="assets/emblems/water.png" width="22" height="22" alt=""> Water | 35 | 15 | 14 | 15 | 79 | uncommon | Ridge Trail 9.8% |
+| 69 | <img src="assets/monsters/beast-69.png" width="64" height="56" alt="Sprig"> | **Sprig** | <img src="assets/emblems/grass.png" width="22" height="22" alt=""> Grass | 28 | 14 | 12 | 20 | 74 | rare | Ridge Trail 7.3% |
+| 70 | <img src="assets/monsters/beast-70.png" width="64" height="56" alt="Watt"> | **Watt** | <img src="assets/emblems/electric.png" width="22" height="22" alt=""> Electric | 33 | 17 | 14 | 12 | 76 | common | Cypress Trail 13.0% |
+| 71 | <img src="assets/monsters/beast-71.png" width="64" height="56" alt="Reedtip"> | **Reedtip** | <img src="assets/emblems/flying.png" width="22" height="22" alt=""> Flying | 43 | 15 | 18 | 5 | 81 | uncommon | Cypress Trail 10.9% |
+| 72 | <img src="assets/monsters/beast-72.png" width="64" height="56" alt="Glint"> | **Glint** | <img src="assets/emblems/ice.png" width="22" height="22" alt=""> Ice | 34 | 17 | 13 | 17 | 81 | uncommon | Cypress Trail 8.7% |
+| 73 | <img src="assets/monsters/beast-73.png" width="64" height="56" alt="Gloam"> | **Gloam** | <img src="assets/emblems/poison.png" width="22" height="22" alt=""> Poison | 31 | 15 | 16 | 13 | 75 | rare | Cypress Trail 6.5% |
+| 74 | <img src="assets/monsters/beast-74.png" width="64" height="56" alt="Patter"> | **Patter** | <img src="assets/emblems/normal.png" width="22" height="22" alt=""> Normal | 30 | 13 | 10 | 24 | 77 | common | Old Spanish Trail 14.6% |
+| 75 | <img src="assets/monsters/beast-75.png" width="64" height="56" alt="Sear"> | **Sear** | <img src="assets/emblems/fire.png" width="22" height="22" alt=""> Fire | 36 | 16 | 17 | 8 | 77 | uncommon | Old Spanish Trail 12.2% |
+| 76 | <img src="assets/monsters/beast-76.png" width="64" height="56" alt="Mottle"> | **Mottle** | <img src="assets/emblems/flying.png" width="22" height="22" alt=""> Flying | 40 | 15 | 16 | 9 | 80 | uncommon | Old Spanish Trail 9.8% |
+| 77 | <img src="assets/monsters/beast-77.png" width="64" height="56" alt="Tangle"> | **Tangle** | <img src="assets/emblems/grass.png" width="22" height="22" alt=""> Grass | 42 | 12 | 20 | 5 | 79 | rare | Old Spanish Trail 7.3% |
+| 78 | <img src="assets/monsters/beast-78.png" width="64" height="56" alt="Merrit"> | **Merrit** | <img src="assets/emblems/normal.png" width="22" height="22" alt=""> Normal | 35 | 17 | 12 | 18 | 82 | common | Alpine Pass 18.2% |
+| 79 | <img src="assets/monsters/beast-79.png" width="64" height="56" alt="Glimmer"> | **Glimmer** | <img src="assets/emblems/electric.png" width="22" height="22" alt=""> Electric | 29 | 15 | 10 | 23 | 77 | uncommon | Alpine Pass 12.1% |
 
 ## Learnsets
 
@@ -210,87 +211,87 @@ Moves each species learns as it levels up, with the level each is learned at.
 
 | ID | Name | Element | Power | Aim | PP | Description |
 |---:|---|---|---:|---:|---:|---|
-| 0 | Bump | Normal | 26 | 100% | 25 | A reliable nudge. |
-| 1 | Scratch | Normal | 34 | 96% | 20 | Rakes the target. |
-| 2 | Sparks | Fire | 38 | 96% | 16 | Scatters hot sparks. |
-| 3 | Backfire | Fire | 65 | 87% | 10 | A blast of trapped heat. |
-| 4 | Spout | Water | 38 | 96% | 16 | Fires a jet of water. |
-| 5 | Torrent | Water | 65 | 87% | 10 | Hits with a rushing wave. |
-| 6 | Burr Shot | Grass | 38 | 96% | 16 | Fires a sharp seed. |
-| 7 | Bramble | Grass | 65 | 87% | 10 | Lashes out with thorny vines. |
-| 8 | Side Swipe | Normal | 47 | 94% | 15 | A broad strike from the side. |
-| 9 | Slam | Normal | 72 | 81% | 8 | A heavy blow that can miss. |
-| 10 | Warm Snap | Fire | 31 | 100% | 24 | A small, reliable flame. |
-| 11 | Hotfoot | Fire | 42 | 94% | 16 | Scorches the ground underfoot. |
-| 12 | Singe | Fire | 35 | 92% | 12 | May burn, lowering the target's attack. |
-| 13 | Flash | Fire | 25 | 100% | 16 | Acts before ordinary attacks. |
-| 14 | Stoke | Fire | 0 | 100% | 12 | Raises the user's attack for this battle. |
-| 15 | Flare | Fire | 83 | 73% | 5 | A powerful, unpredictable flare. |
-| 16 | Cautery | Fire | 0 | 100% | 5 | Restores a quarter of the user's HP. |
-| 17 | Ash Cloud | Fire | 28 | 94% | 12 | Kicks up ash to lower the target's accuracy. |
-| 18 | Heat Crash | Fire | 78 | 92% | 7 | A heavy hit that also hurts the user. |
-| 19 | Kiln | Fire | 57 | 91% | 10 | Bakes the air around the target. |
-| 20 | Spritz | Water | 31 | 100% | 24 | A small, reliable splash. |
-| 21 | Rip Curl | Water | 45 | 98% | 16 | Catches the target in a curling wave. |
-| 22 | Riptide | Water | 82 | 74% | 5 | A strong current that's tricky to aim. |
-| 23 | Skitter | Water | 25 | 100% | 16 | Skips across the surface to attack first. |
-| 24 | Shell Up | Water | 0 | 100% | 12 | Raises the user's defense for this battle. |
-| 25 | Breakwater | Water | 68 | 87% | 8 | Crashes over the target. |
-| 26 | Silt | Water | 29 | 94% | 12 | Clouds the target's vision. |
-| 27 | Soak | Water | 0 | 100% | 5 | Restores a quarter of the user's HP. |
-| 28 | Ebb | Water | 43 | 95% | 10 | Recovers half the damage dealt. |
-| 29 | Undertow | Water | 73 | 89% | 7 | Pulls both fighters into a rough current. |
-| 30 | Seed Flick | Grass | 31 | 100% | 24 | A small, reliable seed toss. |
-| 31 | Root In | Grass | 0 | 100% | 12 | Raises the user's defense for this battle. |
-| 32 | Maulch | Grass | 49 | 94% | 14 | Hammers with a clump of packed roots. |
-| 33 | Switchgrass | Grass | 25 | 100% | 16 | A quick blade of grass that strikes first. |
-| 34 | Ivy Itch | Grass | 33 | 94% | 12 | May poison for three actions; poison cannot KO. |
-| 35 | Windfall | Grass | 84 | 74% | 5 | Drops a heavy branch, if it hits. |
-| 36 | Sap Tap | Grass | 44 | 95% | 10 | Recovers half the damage dealt. |
-| 37 | New Leaf | Grass | 0 | 100% | 5 | Restores a quarter of the user's HP. |
-| 38 | Drowse | Grass | 0 | 75% | 5 | Puts the target to sleep for its next attack. |
-| 39 | Bristle | Grass | 56 | 90% | 12 | Drives in stiff bristles. |
-| 40 | Nip | Normal | 30 | 100% | 24 | A small, reliable bite. |
-| 41 | Rattle | Normal | 41 | 96% | 18 | Hits with a shaking tackle. |
-| 42 | Dropkick | Normal | 77 | 89% | 7 | A hard kick with recoil. |
-| 43 | Quickstep | Normal | 25 | 100% | 16 | Darts in before ordinary attacks. |
-| 44 | Eyes Up | Normal | 0 | 100% | 12 | Raises the user's accuracy for this battle. |
-| 45 | Scamper | Normal | 0 | 100% | 12 | Raises the user's speed for this battle. |
-| 46 | Wallop | Normal | 85 | 72% | 5 | An enormous, inaccurate hit. |
-| 47 | Catch Breath | Normal | 0 | 100% | 5 | Restores a quarter of the user's HP. |
-| 48 | Feint | Normal | 38 | 98% | 12 | Distracts the target, lowering accuracy. |
-| 49 | Pounce | Normal | 53 | 91% | 12 | Springs into the target. |
-| 50 | Live Wire | Electric | 39 | 96% | 16 | A quick crackle of stored charge. |
-| 51 | Static | Electric | 30 | 94% | 12 | A static pop distracts the target. |
-| 52 | Arc | Electric | 68 | 87% | 8 | A bright arc jumps to the target. |
-| 53 | Ground Loop | Electric | 0 | 100% | 12 | Builds charge and raises the user's attack. |
-| 54 | Thunderhead | Electric | 82 | 74% | 5 | A heavy, hard-to-aim burst of lightning. |
-| 55 | Wing Flick | Flying | 34 | 100% | 20 | Snaps a wing to send a sharp gust. |
-| 56 | Downburst | Flying | 49 | 92% | 12 | Drops a column of air onto the target. |
-| 57 | Feather Haze | Flying | 31 | 94% | 12 | Scatters down to obscure the target's aim. |
-| 58 | Skyguard | Flying | 0 | 100% | 12 | Banks into the wind to raise defense. |
-| 59 | Skybreaker | Flying | 79 | 78% | 6 | Plunges from high above to strike. |
-| 60 | Snowcap | Ice | 34 | 100% | 20 | A chilly burst of powdery snow. |
-| 61 | Sleet | Ice | 43 | 95% | 14 | Stinging pellets of sleet strike the target. |
-| 62 | Ice Shard | Ice | 28 | 100% | 16 | A sharp shard flies before other attacks. |
-| 63 | Whiteout | Ice | 30 | 94% | 12 | A gust of snow clouds the target's vision. |
-| 64 | Glacier | Ice | 84 | 74% | 5 | A massive, slow-moving slab of ice. |
-| 65 | Nettle | Poison | 32 | 96% | 18 | A prickly hit that may poison the target. |
-| 66 | Miasma | Poison | 43 | 92% | 12 | A sour cloud that may poison the target. |
-| 67 | Toxin Tap | Poison | 35 | 96% | 14 | A poisonous nip that restores some HP. |
-| 68 | Hazewash | Poison | 29 | 94% | 12 | A drifting haze blurs the target's aim. |
-| 69 | Black Sludge | Poison | 74 | 82% | 7 | A heavy splash of thick, dark ooze. |
-| 70 | Rattletrap | Normal | 38 | 98% | 16 | A rattling body check. |
-| 71 | Keen Look | Normal | 0 | 100% | 12 | Studies the target and improves accuracy. |
-| 72 | Tailwind | Normal | 0 | 100% | 12 | A quick gust raises the user's speed. |
-| 73 | Puffball | Grass | 36 | 94% | 14 | Fires a fuzzy seed that may poison. |
-| 74 | Reef Rush | Water | 56 | 91% | 10 | Surges forward with a quick wave. |
-| 75 | Cinder Cone | Fire | 54 | 91% | 10 | A burst of hot ash may leave a burn. |
-| 76 | Frostbite | Ice | 52 | 90% | 10 | A concentrated blast of biting cold. |
-| 77 | Wave Skim | Flying | 42 | 97% | 16 | Skims the surface before sweeping upward. |
-| 78 | Oil Slick | Poison | 0 | 83% | 8 | Spills a slick that may poison the target. |
-| 79 | Spark Plug | Electric | 46 | 94% | 12 | A snap of current strikes first. |
-| 80 | Snowdrift | Ice | 58 | 88% | 9 | Piles snow around the user for defense. |
-| 81 | Spiral Dive | Flying | 68 | 84% | 8 | Spins into a dive that jars the user on impact. |
-| 82 | Cleanse | Normal | 0 | 100% | 5 | Restores a quarter of the user's HP. |
-| 83 | Bog Breath | Poison | 47 | 90% | 10 | A breath of swamp gas may poison the target. |
+| 0 | Bump | <img src="assets/emblems/normal.png" width="22" height="22" alt=""> Normal | 26 | 100% | 25 | A reliable nudge. |
+| 1 | Scratch | <img src="assets/emblems/normal.png" width="22" height="22" alt=""> Normal | 34 | 96% | 20 | Rakes the target. |
+| 2 | Sparks | <img src="assets/emblems/fire.png" width="22" height="22" alt=""> Fire | 38 | 96% | 16 | Scatters hot sparks. |
+| 3 | Backfire | <img src="assets/emblems/fire.png" width="22" height="22" alt=""> Fire | 65 | 87% | 10 | A blast of trapped heat. |
+| 4 | Spout | <img src="assets/emblems/water.png" width="22" height="22" alt=""> Water | 38 | 96% | 16 | Fires a jet of water. |
+| 5 | Torrent | <img src="assets/emblems/water.png" width="22" height="22" alt=""> Water | 65 | 87% | 10 | Hits with a rushing wave. |
+| 6 | Burr Shot | <img src="assets/emblems/grass.png" width="22" height="22" alt=""> Grass | 38 | 96% | 16 | Fires a sharp seed. |
+| 7 | Bramble | <img src="assets/emblems/grass.png" width="22" height="22" alt=""> Grass | 65 | 87% | 10 | Lashes out with thorny vines. |
+| 8 | Side Swipe | <img src="assets/emblems/normal.png" width="22" height="22" alt=""> Normal | 47 | 94% | 15 | A broad strike from the side. |
+| 9 | Slam | <img src="assets/emblems/normal.png" width="22" height="22" alt=""> Normal | 72 | 81% | 8 | A heavy blow that can miss. |
+| 10 | Warm Snap | <img src="assets/emblems/fire.png" width="22" height="22" alt=""> Fire | 31 | 100% | 24 | A small, reliable flame. |
+| 11 | Hotfoot | <img src="assets/emblems/fire.png" width="22" height="22" alt=""> Fire | 42 | 94% | 16 | Scorches the ground underfoot. |
+| 12 | Singe | <img src="assets/emblems/fire.png" width="22" height="22" alt=""> Fire | 35 | 92% | 12 | May burn, lowering the target's attack. |
+| 13 | Flash | <img src="assets/emblems/fire.png" width="22" height="22" alt=""> Fire | 25 | 100% | 16 | Acts before ordinary attacks. |
+| 14 | Stoke | <img src="assets/emblems/fire.png" width="22" height="22" alt=""> Fire | 0 | 100% | 12 | Raises the user's attack for this battle. |
+| 15 | Flare | <img src="assets/emblems/fire.png" width="22" height="22" alt=""> Fire | 83 | 73% | 5 | A powerful, unpredictable flare. |
+| 16 | Cautery | <img src="assets/emblems/fire.png" width="22" height="22" alt=""> Fire | 0 | 100% | 5 | Restores a quarter of the user's HP. |
+| 17 | Ash Cloud | <img src="assets/emblems/fire.png" width="22" height="22" alt=""> Fire | 28 | 94% | 12 | Kicks up ash to lower the target's accuracy. |
+| 18 | Heat Crash | <img src="assets/emblems/fire.png" width="22" height="22" alt=""> Fire | 78 | 92% | 7 | A heavy hit that also hurts the user. |
+| 19 | Kiln | <img src="assets/emblems/fire.png" width="22" height="22" alt=""> Fire | 57 | 91% | 10 | Bakes the air around the target. |
+| 20 | Spritz | <img src="assets/emblems/water.png" width="22" height="22" alt=""> Water | 31 | 100% | 24 | A small, reliable splash. |
+| 21 | Rip Curl | <img src="assets/emblems/water.png" width="22" height="22" alt=""> Water | 45 | 98% | 16 | Catches the target in a curling wave. |
+| 22 | Riptide | <img src="assets/emblems/water.png" width="22" height="22" alt=""> Water | 82 | 74% | 5 | A strong current that's tricky to aim. |
+| 23 | Skitter | <img src="assets/emblems/water.png" width="22" height="22" alt=""> Water | 25 | 100% | 16 | Skips across the surface to attack first. |
+| 24 | Shell Up | <img src="assets/emblems/water.png" width="22" height="22" alt=""> Water | 0 | 100% | 12 | Raises the user's defense for this battle. |
+| 25 | Breakwater | <img src="assets/emblems/water.png" width="22" height="22" alt=""> Water | 68 | 87% | 8 | Crashes over the target. |
+| 26 | Silt | <img src="assets/emblems/water.png" width="22" height="22" alt=""> Water | 29 | 94% | 12 | Clouds the target's vision. |
+| 27 | Soak | <img src="assets/emblems/water.png" width="22" height="22" alt=""> Water | 0 | 100% | 5 | Restores a quarter of the user's HP. |
+| 28 | Ebb | <img src="assets/emblems/water.png" width="22" height="22" alt=""> Water | 43 | 95% | 10 | Recovers half the damage dealt. |
+| 29 | Undertow | <img src="assets/emblems/water.png" width="22" height="22" alt=""> Water | 73 | 89% | 7 | Pulls both fighters into a rough current. |
+| 30 | Seed Flick | <img src="assets/emblems/grass.png" width="22" height="22" alt=""> Grass | 31 | 100% | 24 | A small, reliable seed toss. |
+| 31 | Root In | <img src="assets/emblems/grass.png" width="22" height="22" alt=""> Grass | 0 | 100% | 12 | Raises the user's defense for this battle. |
+| 32 | Maulch | <img src="assets/emblems/grass.png" width="22" height="22" alt=""> Grass | 49 | 94% | 14 | Hammers with a clump of packed roots. |
+| 33 | Switchgrass | <img src="assets/emblems/grass.png" width="22" height="22" alt=""> Grass | 25 | 100% | 16 | A quick blade of grass that strikes first. |
+| 34 | Ivy Itch | <img src="assets/emblems/grass.png" width="22" height="22" alt=""> Grass | 33 | 94% | 12 | May poison for three actions; poison cannot KO. |
+| 35 | Windfall | <img src="assets/emblems/grass.png" width="22" height="22" alt=""> Grass | 84 | 74% | 5 | Drops a heavy branch, if it hits. |
+| 36 | Sap Tap | <img src="assets/emblems/grass.png" width="22" height="22" alt=""> Grass | 44 | 95% | 10 | Recovers half the damage dealt. |
+| 37 | New Leaf | <img src="assets/emblems/grass.png" width="22" height="22" alt=""> Grass | 0 | 100% | 5 | Restores a quarter of the user's HP. |
+| 38 | Drowse | <img src="assets/emblems/grass.png" width="22" height="22" alt=""> Grass | 0 | 75% | 5 | Puts the target to sleep for its next attack. |
+| 39 | Bristle | <img src="assets/emblems/grass.png" width="22" height="22" alt=""> Grass | 56 | 90% | 12 | Drives in stiff bristles. |
+| 40 | Nip | <img src="assets/emblems/normal.png" width="22" height="22" alt=""> Normal | 30 | 100% | 24 | A small, reliable bite. |
+| 41 | Rattle | <img src="assets/emblems/normal.png" width="22" height="22" alt=""> Normal | 41 | 96% | 18 | Hits with a shaking tackle. |
+| 42 | Dropkick | <img src="assets/emblems/normal.png" width="22" height="22" alt=""> Normal | 77 | 89% | 7 | A hard kick with recoil. |
+| 43 | Quickstep | <img src="assets/emblems/normal.png" width="22" height="22" alt=""> Normal | 25 | 100% | 16 | Darts in before ordinary attacks. |
+| 44 | Eyes Up | <img src="assets/emblems/normal.png" width="22" height="22" alt=""> Normal | 0 | 100% | 12 | Raises the user's accuracy for this battle. |
+| 45 | Scamper | <img src="assets/emblems/normal.png" width="22" height="22" alt=""> Normal | 0 | 100% | 12 | Raises the user's speed for this battle. |
+| 46 | Wallop | <img src="assets/emblems/normal.png" width="22" height="22" alt=""> Normal | 85 | 72% | 5 | An enormous, inaccurate hit. |
+| 47 | Catch Breath | <img src="assets/emblems/normal.png" width="22" height="22" alt=""> Normal | 0 | 100% | 5 | Restores a quarter of the user's HP. |
+| 48 | Feint | <img src="assets/emblems/normal.png" width="22" height="22" alt=""> Normal | 38 | 98% | 12 | Distracts the target, lowering accuracy. |
+| 49 | Pounce | <img src="assets/emblems/normal.png" width="22" height="22" alt=""> Normal | 53 | 91% | 12 | Springs into the target. |
+| 50 | Live Wire | <img src="assets/emblems/electric.png" width="22" height="22" alt=""> Electric | 39 | 96% | 16 | A quick crackle of stored charge. |
+| 51 | Static | <img src="assets/emblems/electric.png" width="22" height="22" alt=""> Electric | 30 | 94% | 12 | A static pop distracts the target. |
+| 52 | Arc | <img src="assets/emblems/electric.png" width="22" height="22" alt=""> Electric | 68 | 87% | 8 | A bright arc jumps to the target. |
+| 53 | Ground Loop | <img src="assets/emblems/electric.png" width="22" height="22" alt=""> Electric | 0 | 100% | 12 | Builds charge and raises the user's attack. |
+| 54 | Thunderhead | <img src="assets/emblems/electric.png" width="22" height="22" alt=""> Electric | 82 | 74% | 5 | A heavy, hard-to-aim burst of lightning. |
+| 55 | Wing Flick | <img src="assets/emblems/flying.png" width="22" height="22" alt=""> Flying | 34 | 100% | 20 | Snaps a wing to send a sharp gust. |
+| 56 | Downburst | <img src="assets/emblems/flying.png" width="22" height="22" alt=""> Flying | 49 | 92% | 12 | Drops a column of air onto the target. |
+| 57 | Feather Haze | <img src="assets/emblems/flying.png" width="22" height="22" alt=""> Flying | 31 | 94% | 12 | Scatters down to obscure the target's aim. |
+| 58 | Skyguard | <img src="assets/emblems/flying.png" width="22" height="22" alt=""> Flying | 0 | 100% | 12 | Banks into the wind to raise defense. |
+| 59 | Skybreaker | <img src="assets/emblems/flying.png" width="22" height="22" alt=""> Flying | 79 | 78% | 6 | Plunges from high above to strike. |
+| 60 | Snowcap | <img src="assets/emblems/ice.png" width="22" height="22" alt=""> Ice | 34 | 100% | 20 | A chilly burst of powdery snow. |
+| 61 | Sleet | <img src="assets/emblems/ice.png" width="22" height="22" alt=""> Ice | 43 | 95% | 14 | Stinging pellets of sleet strike the target. |
+| 62 | Ice Shard | <img src="assets/emblems/ice.png" width="22" height="22" alt=""> Ice | 28 | 100% | 16 | A sharp shard flies before other attacks. |
+| 63 | Whiteout | <img src="assets/emblems/ice.png" width="22" height="22" alt=""> Ice | 30 | 94% | 12 | A gust of snow clouds the target's vision. |
+| 64 | Glacier | <img src="assets/emblems/ice.png" width="22" height="22" alt=""> Ice | 84 | 74% | 5 | A massive, slow-moving slab of ice. |
+| 65 | Nettle | <img src="assets/emblems/poison.png" width="22" height="22" alt=""> Poison | 32 | 96% | 18 | A prickly hit that may poison the target. |
+| 66 | Miasma | <img src="assets/emblems/poison.png" width="22" height="22" alt=""> Poison | 43 | 92% | 12 | A sour cloud that may poison the target. |
+| 67 | Toxin Tap | <img src="assets/emblems/poison.png" width="22" height="22" alt=""> Poison | 35 | 96% | 14 | A poisonous nip that restores some HP. |
+| 68 | Hazewash | <img src="assets/emblems/poison.png" width="22" height="22" alt=""> Poison | 29 | 94% | 12 | A drifting haze blurs the target's aim. |
+| 69 | Black Sludge | <img src="assets/emblems/poison.png" width="22" height="22" alt=""> Poison | 74 | 82% | 7 | A heavy splash of thick, dark ooze. |
+| 70 | Rattletrap | <img src="assets/emblems/normal.png" width="22" height="22" alt=""> Normal | 38 | 98% | 16 | A rattling body check. |
+| 71 | Keen Look | <img src="assets/emblems/normal.png" width="22" height="22" alt=""> Normal | 0 | 100% | 12 | Studies the target and improves accuracy. |
+| 72 | Tailwind | <img src="assets/emblems/normal.png" width="22" height="22" alt=""> Normal | 0 | 100% | 12 | A quick gust raises the user's speed. |
+| 73 | Puffball | <img src="assets/emblems/grass.png" width="22" height="22" alt=""> Grass | 36 | 94% | 14 | Fires a fuzzy seed that may poison. |
+| 74 | Reef Rush | <img src="assets/emblems/water.png" width="22" height="22" alt=""> Water | 56 | 91% | 10 | Surges forward with a quick wave. |
+| 75 | Cinder Cone | <img src="assets/emblems/fire.png" width="22" height="22" alt=""> Fire | 54 | 91% | 10 | A burst of hot ash may leave a burn. |
+| 76 | Frostbite | <img src="assets/emblems/ice.png" width="22" height="22" alt=""> Ice | 52 | 90% | 10 | A concentrated blast of biting cold. |
+| 77 | Wave Skim | <img src="assets/emblems/flying.png" width="22" height="22" alt=""> Flying | 42 | 97% | 16 | Skims the surface before sweeping upward. |
+| 78 | Oil Slick | <img src="assets/emblems/poison.png" width="22" height="22" alt=""> Poison | 0 | 83% | 8 | Spills a slick that may poison the target. |
+| 79 | Spark Plug | <img src="assets/emblems/electric.png" width="22" height="22" alt=""> Electric | 46 | 94% | 12 | A snap of current strikes first. |
+| 80 | Snowdrift | <img src="assets/emblems/ice.png" width="22" height="22" alt=""> Ice | 58 | 88% | 9 | Piles snow around the user for defense. |
+| 81 | Spiral Dive | <img src="assets/emblems/flying.png" width="22" height="22" alt=""> Flying | 68 | 84% | 8 | Spins into a dive that jars the user on impact. |
+| 82 | Cleanse | <img src="assets/emblems/normal.png" width="22" height="22" alt=""> Normal | 0 | 100% | 5 | Restores a quarter of the user's HP. |
+| 83 | Bog Breath | <img src="assets/emblems/poison.png" width="22" height="22" alt=""> Poison | 47 | 90% | 10 | A breath of swamp gas may poison the target. |

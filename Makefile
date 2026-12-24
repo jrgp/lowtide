@@ -18,8 +18,9 @@ all: build/lowtide
 ART := $(shell find art -type f 2>/dev/null)
 CONTENT := $(wildcard internal/game/*.json)
 MONSTER_SPRITES := $(wildcard assets/monsters/*.png)
+EMBLEMS := $(wildcard assets/emblems/*.png)
 
-$(DIST)/assets/.ready: $(wildcard tools/assetgen/*.py) $(CONTENT) $(ART) $(MONSTER_SPRITES) LICENSE $(wildcard internal/client/fonts/OFL-*.txt)
+$(DIST)/assets/.ready: $(wildcard tools/assetgen/*.py) $(CONTENT) $(ART) $(MONSTER_SPRITES) $(EMBLEMS) LICENSE $(wildcard internal/client/fonts/OFL-*.txt)
 	rm -rf $(DIST)/assets
 	$(PYTHON) tools/assetgen/generate.py $(DIST)/assets
 	touch $@

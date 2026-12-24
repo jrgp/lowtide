@@ -9,6 +9,7 @@ import (
 	"lowtide/internal/protocol"
 	"strings"
 	"syscall/js"
+	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
@@ -392,6 +393,9 @@ func (c *client) activate(cmd command) {
 		return
 	}
 	switch cmd.name {
+	case "emblem":
+		c.tapped, c.tappedUntil = cmd.arg, c.now.Add(1600*time.Millisecond)
+		return
 	case "controls":
 		c.padHidden, c.padChosen = !c.padHidden, true
 		value := "dpad"
