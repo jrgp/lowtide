@@ -85,6 +85,14 @@ turn. Move buttons show the move's emblem too when there's room.
 
 [![A wild battle with the opponent's feather emblem tapped, showing Flying type](screenshots/guide-type-emblem.png)](screenshots/guide-type-emblem.png)
 
+Choose **Swap** to send in another party monster, or pick a replacement when your
+active monster faints. Each card shows the monster's type emblem, name, level, HP bar
+and current/max HP, in party order, so you can tell apart two of the same species.
+Fainted monsters show **Fainted** and can't be chosen, nor can the monster already
+out. Tap **Move** or press Escape to change your mind about a voluntary swap.
+
+[![The Swap list with six party monsters, including two Pungent and two Sails at different levels and a fainted Vesper](screenshots/guide-switch.png)](screenshots/guide-switch.png)
+
 ## Catch with Snares
 
 1. Lower a wild monster's HP without knocking it out.

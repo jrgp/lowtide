@@ -91,6 +91,17 @@ func TestAuthenticatedDuel(t *testing.T) {
 	require.NotEmpty(t, roundA.Result.Beats)
 	assert.Len(t, roundB.Result.Beats, len(roundA.Result.Beats))
 	assert.Equal(t, 1-roundA.Result.Beats[0].Side, roundB.Result.Beats[0].Side)
+	w.s.mu.Lock()
+	m := w.s.peers[pa.ID].game
+	require.NotNil(t, m)
+	m.duel.Parties[m.side(pa.ID)][0].HP = 1
+	w.s.mu.Unlock()
+	send(t, back, game.ActResync, 0, 0)
+	live := next(t, back, protocol.State).Player
+	assert.Equal(t, 1, live.Party[0].HP, "the switch list reads the duel's live party")
+	w.s.mu.Lock()
+	assert.Equal(t, original, w.s.peers[pa.ID].p.Party[0], "the saved party is untouched")
+	w.s.mu.Unlock()
 
 	newDevice := w.dial(aCookie)
 	defer newDevice.CloseNow()

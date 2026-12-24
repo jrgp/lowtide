@@ -874,8 +874,15 @@ client.
   - Battle tabs are equal quarter-width slots when their labels fit them (portrait), and
     otherwise each label's width plus an even share of the rest, so Move and Swap are
     never cut. Button rows in menus use the same `labelRow` rule.
-  - The battle party is two columns of three in portrait and three columns of two in
-    landscape, each monster's name above or beside its HP. The landscape D-pad is centered
+  - The battle's monster selection (`switchGeometry`, `switchMenu`), forced after a faint
+    or opened with Swap, covers the dialogue and controls with a heading and two columns
+    of three cards in party order, with the battle tabs kept below for cancelling a
+    voluntary swap. Each card shows the type emblem and name, the HUD's HP bar (`hpBar`,
+    shared with the status cards), the level and current/max HP. Fainted monsters show an
+    empty bar and "Fainted" and, like the active monster, are disabled. Cards read the
+    player state the server sends, whose party is the live battle party; a duel's state
+    carries the duel's copy of each party. A test checks the cards at least 44 CSS px tall
+    with every species name and level 50 in every viewport. The landscape D-pad is centered
     vertically with Talk, Party, Bag, Menu and Hide in a column beside it.
   - The overworld has a compact mode (`screenLayout(..., compact)`) with the D-pad hidden:
     a short toolbar (Talk, Party, Bag, Menu, D-pad) and a smaller location panel whose
@@ -1047,6 +1054,7 @@ python tools/layout_smoke.py       # live resizing through phone, tablet, deskto
 python tools/travel_smoke.py       # atlas and online rider travel in portrait/landscape, gym artwork, replication and reconnect
 python tools/guide_smoke.py        # public guide links, images and layout at desktop and iPhone sizes
 python tools/emblem_smoke.py       # type emblems in every battle mode and size, switches, tap/hover tooltips, monster screens
+python tools/switch_smoke.py       # battle monster selection: forced and voluntary, wild/trainer/gym/rematch/PvP, 390x844, 844x390 and 1280x800
 python tools/challenge_smoke.py    # trainer, gym, rematch and unavailable battle prompts: touch, keyboard and mouse at 390x844, 844x390 and 1280x800
 # Optional: install Playwright's WebKit browser and its host dependencies, then run:
 python tools/guide_smoke.py --engine webkit  # iPhone emulation, not real iOS Safari
@@ -1059,7 +1067,7 @@ Other tools:
 
 - `python tools/screenshots.py DIR` captures every map ID: the 19 regional areas, seven gyms and two landmark interiors.
 - `python tools/readme_screenshots.py` captures README map, collection, badge and rematch screens from the compiled game using a temporary database and fake Discord; it also cuts the logo from the in-game top bar.
-- After running the browser, appearance, travel, PvP, layout, emblem and challenge smokes above, run
+- After running the browser, appearance, travel, PvP, layout, emblem, challenge and switch smokes above, run
   `python tools/readme_screenshots.py --guide` to optimize their selected gameplay
   captures into `docs/screenshots/guide-*.png`. Review the images before committing;
   the guide and README share the same source files.

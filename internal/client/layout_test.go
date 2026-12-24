@@ -16,7 +16,7 @@ import (
 // viewports are CSS pixel sizes from phones to ultrawide monitors.
 var viewports = []image.Point{
 	{390, 844}, {844, 390}, {768, 1024}, {1024, 768}, {1280, 720}, {1920, 1080}, {2560, 1080},
-	{320, 568}, {568, 320}, {360, 740}, {740, 360}, {1366, 768}, {1080, 1920},
+	{320, 568}, {568, 320}, {360, 740}, {740, 360}, {1366, 768}, {1080, 1920}, {1280, 800},
 }
 
 func testFonts() fontSet {
@@ -322,23 +322,19 @@ func TestBattleControlsFitTheLongestContent(t *testing.T) {
 			duel, wild bool
 		}{{"wild", false, true}, {"trainer", false, false}, {"duel", true, false}} {
 			labels := battleTabLabels(kind.duel, kind.wild)
-			switchColumns, switchRows := switchGrid(l.wide)
-			assert.Equal(t, game.PartyMax, switchColumns*switchRows)
-			for _, grid := range [][2]int{{2, 2}, {switchColumns, switchRows}} {
-				b := battleControls(l.controls, grid[0], grid[1], labels, f)
-				require.True(t, b.inner.In(l.controls.Inset(2)))
-				rects := map[string]image.Rectangle{}
-				for i, r := range b.cells {
-					rects[fmt.Sprintf("cell %d", i)] = r
-					target(t, "cell", r)
-				}
-				for i, r := range b.tabs {
-					rects[labels[i]] = r
-					target(t, labels[i], r)
-					fits(t, f, r, labels[i])
-				}
-				separate(t, b.inner, rects)
+			b := battleControls(l.controls, 2, 2, labels, f)
+			require.True(t, b.inner.In(l.controls.Inset(2)))
+			rects := map[string]image.Rectangle{}
+			for i, r := range b.cells {
+				rects[fmt.Sprintf("cell %d", i)] = r
+				target(t, "cell", r)
 			}
+			for i, r := range b.tabs {
+				rects[labels[i]] = r
+				target(t, labels[i], r)
+				fits(t, f, r, labels[i])
+			}
+			separate(t, b.inner, rects)
 			moves := battleControls(l.controls, 2, 2, labels, f).cells[0]
 			for _, mv := range game.Moves {
 				name, detail := moveText(moves)
@@ -346,9 +342,6 @@ func TestBattleControlsFitTheLongestContent(t *testing.T) {
 				assert.LessOrEqual(t, f.small.width(moveDetail(mv, mv.PP)), labelRoom(moves), moveDetail(mv, mv.PP))
 				assert.True(t, name.In(moves) && detail.In(moves), "%s text leaves its button", mv.Name)
 				assert.LessOrEqual(t, detail.Max.Y, moves.Max.Y-5, "%s text runs into the PP bar", mv.Name)
-			}
-			for _, d := range game.Dex {
-				cellFits(t, f, battleControls(l.controls, switchColumns, switchRows, labels, f).cells[0], d.Name, hpText(maxHP()))
 			}
 			for _, item := range game.Items {
 				cellFits(t, f, battleControls(l.controls, 2, 2, labels, f).cells[0], item.Name, "×99")
@@ -634,4 +627,82 @@ func TestChallengePromptsFitWithTouchSizedButtons(t *testing.T) {
 			separate(t, g.panel.Inset(2), rects)
 		}
 	})
+}
+
+func TestSwitchCardsFitEveryMonster(t *testing.T) {
+	f := testFonts()
+	for _, v := range viewports {
+		w, h := uiSize(v.X, v.Y)
+		l := screenLayout(w, h, f, false)
+		// The canvas scales UI pixels to fit the viewport.
+		css := min(float64(v.X)/float64(w), float64(v.Y)/float64(h))
+		t.Run(fmt.Sprintf("%dx%d", v.X, v.Y), func(t *testing.T) { switchCardsFit(t, l, f, css) })
+	}
+}
+
+func switchCardsFit(t *testing.T, l layout, f fontSet, css float64) {
+	for _, kind := range []struct{ duel, wild bool }{{false, true}, {false, false}, {true, false}} {
+		labels := battleTabLabels(kind.duel, kind.wild)
+		g := switchGeometry(l, labels, f)
+		require.True(t, g.panel.In(l.bounds))
+		assert.False(t, g.panel.Overlaps(l.scene), "the selection %v covers the battle %v", g.panel, l.scene)
+		// The tabs stay where the moves screen has them.
+		assert.Equal(t, battleControls(l.controls, 2, 2, labels, f).tabs, g.tabs)
+		rects := map[string]image.Rectangle{"heading": g.heading}
+		for i, r := range g.tabs {
+			rects[labels[i]] = r
+		}
+		for i, k := range g.cards {
+			rects[fmt.Sprintf("card %d", i+1)] = k.card
+			assert.GreaterOrEqual(t, k.card.Dy(), 28, "touch targets are about 44 CSS pixels")
+			assert.GreaterOrEqual(t, float64(k.card.Dy())*css, 44.0, "card %d is %d CSS pixels tall", i+1, k.card.Dy())
+		}
+		separate(t, g.panel.Inset(2), rects)
+		for _, heading := range []string{"Choose a monster", "99s · Choose a replacement"} {
+			assert.LessOrEqual(t, f.title.width(heading), g.heading.Dx(), heading)
+		}
+		level := levelText(game.MaxLevel)
+		for i, k := range g.cards {
+			for _, d := range game.Dex {
+				require.LessOrEqual(t, f.title.width(d.Name), k.name.Dx(), "%s fits beside its emblem", d.Name)
+				for _, hp := range []string{hpNumbers(maxHP(), maxHP()), faintedLabel} {
+					require.LessOrEqual(t, f.small.width(level)+6+f.small.width(hp), k.detail.Dx(), "%s and %s", level, hp)
+				}
+			}
+			for _, pressed := range []bool{false, true} {
+				inside := k.card.Inset(2)
+				if pressed {
+					k, inside = cardLines(k.card.Add(image.Pt(0, 1)), f), k.card.Inset(1)
+				}
+				nameBase := k.name.Min.Y + f.title.ascent
+				detailBase := k.detail.Min.Y + f.small.ascent
+				separate(t, inside, map[string]image.Rectangle{
+					"emblem": k.emblem,
+					"name":   image.Rect(k.name.Min.X, nameBase-f.title.cap, k.name.Max.X, nameBase+f.title.descent),
+					"bar":    k.bar,
+					// The bar's HP label sits on its baseline, at its left.
+					"level": image.Rect(k.detail.Min.X, detailBase-f.small.cap, k.detail.Min.X+f.small.width(level), detailBase+f.small.descent),
+					"hp":    image.Rect(k.detail.Max.X-f.small.width(faintedLabel), detailBase-f.small.cap, k.detail.Max.X, detailBase+f.small.descent),
+				})
+				assert.LessOrEqual(t, k.bar.Max.Y-f.small.cap, k.bar.Min.Y, "card %d's HP label fits beside its bar", i+1)
+				assert.Greater(t, k.bar.Dx()-hpLabelWidth, 40, "card %d's bar is readable", i+1)
+			}
+		}
+	}
+}
+
+func TestSwitchableSkipsTheFaintedAndTheActive(t *testing.T) {
+	party := []game.Monster{{ID: 1, Species: 57, Level: 30, HP: 20}, {ID: 2, Species: 51, Level: 24, HP: 0},
+		{ID: 3, Species: 51, Level: 31, HP: 1}, {ID: 4, Species: 57, Level: 12, HP: 0}}
+	p := &game.Player{Party: party, Battle: &game.Battle{Active: 0}}
+	var enabled []bool
+	for i := range party {
+		enabled = append(enabled, switchable(p, i))
+	}
+	assert.Equal(t, []bool{false, false, true, false}, enabled)
+	// A fainted active monster must be replaced; only the conscious bench can be chosen.
+	p.Party[0].HP = 0
+	p.Battle.Active = 0
+	assert.False(t, switchable(p, 0))
+	assert.True(t, switchable(p, 2))
 }

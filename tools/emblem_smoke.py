@@ -187,8 +187,7 @@ class Run:
             # Ana's Pogo faints; the HUD follows her replacement, Knap, on both phones.
             pvp_smoke.attack(a)
             pvp_smoke.attack(b)
-            a.color(125, a.h - 102, smoke.GOLD, "replacement list")
-            a.tap(175, a.h - 96)
+            a.switch_to(1, "replacement list")
             self.check(a, GRASS, GRASS, "duel after Ana's replacement")
             self.check(b, GRASS, GRASS, "rival's duel after Ana's replacement")
             self.shot(b, "pvp-replaced-390x844")

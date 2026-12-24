@@ -282,12 +282,14 @@ func controlWidth(f fontSet) int {
 	for _, mv := range game.Moves {
 		move = max(move, f.small.width(mv.Name), f.small.width(moveDetail(mv, mv.PP)))
 	}
-	// In landscape the party is three columns of monsters, each name above its HP.
-	monster := f.small.width(hpText(maxHP()))
+	// The party once sat here three to a row, each name above its HP. The column keeps that
+	// width, so the landscape layout is unchanged, and switchGeometry's two columns of cards
+	// have room for a name beside its emblem.
+	monster := f.small.width(fmt.Sprintf("%d HP", maxHP()))
 	for _, d := range game.Dex {
 		monster = max(monster, f.body.width(d.Name))
 	}
-	inner := max(gridWidth(2, move+2*buttonPad), gridWidth(landscapeSwitchColumns, monster+2*buttonPad),
+	inner := max(gridWidth(2, move+2*buttonPad), gridWidth(3, monster+2*buttonPad),
 		tabsWidth(battleTabLabels(true, false), f), tabsWidth(battleTabLabels(false, true), f))
 	return max(156, inner+10)
 }
@@ -296,18 +298,68 @@ const cellGap = 3
 
 func gridWidth(columns, cell int) int { return columns*cell + (columns-1)*cellGap }
 
-// switchGrid is the columns and rows of the battle's party: two columns of three in
-// portrait, and three columns of two in landscape, where the panel is wider than it is tall.
-func switchGrid(wide bool) (int, int) {
-	if wide {
-		return landscapeSwitchColumns, game.PartyMax / landscapeSwitchColumns
-	}
-	return 2, (game.PartyMax + 1) / 2
+// switchLayout is the battle's monster selection: a panel over the dialogue and controls
+// with a heading, the party's cards two to a row in party order, and the battle tabs where
+// they always are.
+type switchLayout struct {
+	panel, heading image.Rectangle
+	cards          [game.PartyMax]switchCard
+	tabs           []image.Rectangle
 }
 
-const landscapeSwitchColumns = 3
+// switchCard is a selection card: the type emblem and name on its first line, the HUD's HP
+// bar below them and, at the bottom, the level on the left and the HP on the right. name and
+// detail are line boxes; the bar includes its HP label, as hpBar draws it.
+type switchCard struct {
+	card, emblem, name, bar, detail image.Rectangle
+}
 
-func hpText(hp int) string { return fmt.Sprintf("%d HP", hp) }
+// switchGeometry lays out the monster selection. Cards are as tall as the panel allows,
+// which keeps them comfortably above touch size on phones.
+func switchGeometry(l layout, labels []string, f fontSet) switchLayout {
+	g := switchLayout{panel: image.Rect(l.controls.Min.X, l.dialogue.Min.Y, l.controls.Max.X, l.controls.Max.Y)}
+	r := g.panel.Inset(5)
+	g.heading = box(r.Min.X, r.Min.Y, r.Dx(), f.title.line())
+	g.tabs = battleControls(l.controls, 2, 2, labels, f).tabs
+	const columns, rows = 2, game.PartyMax / 2
+	top := g.heading.Max.Y + cellGap
+	w := (r.Dx() - cellGap*(columns-1)) / columns
+	h := (r.Max.Y - tabHeight - cellGap - top - cellGap*(rows-1)) / rows
+	for i := range g.cards {
+		g.cards[i] = cardLines(box(r.Min.X+(w+cellGap)*(i%columns), top+(h+cellGap)*(i/columns), w, h), f)
+	}
+	return g
+}
+
+// cardLines centers a selection card's lines in card, spaced as on the battle HUD's status
+// cards: the HP bar 4 pixels below the name's baseline and the numbers' capitals a pixel
+// below the bar.
+func cardLines(card image.Rectangle, f fontSet) switchCard {
+	const barGap = 4
+	content := f.title.cap + barGap + hpBarHeight + 1 + f.small.cap + f.small.descent
+	baseline := card.Min.Y + (card.Dy()-content)/2 + f.title.cap
+	left, right := card.Min.X+buttonPad+1, card.Max.X-buttonPad-1
+	c := switchCard{card: card, emblem: box(left, baseline+1-emblemBox, emblemBox, emblemBox)}
+	c.name = image.Rect(c.emblem.Max.X+2, baseline-f.title.ascent, right, baseline-f.title.ascent+f.title.line())
+	c.bar = image.Rect(left, baseline+barGap, right, baseline+barGap+hpBarHeight)
+	detail := c.bar.Max.Y + 1 + f.small.cap - f.small.ascent
+	c.detail = image.Rect(left, detail, right, detail+f.small.line())
+	return c
+}
+
+// hpBarHeight is the height of the battle HUD's HP bar; hpLabelWidth is the room its gold
+// HP label takes on the left.
+const hpBarHeight, hpLabelWidth = 6, 15
+
+func levelText(level int) string     { return fmt.Sprintf("Lv%d", level) }
+func hpNumbers(hp, total int) string { return fmt.Sprintf("%d/%d", hp, total) }
+
+const faintedLabel = "Fainted"
+
+// switchable is whether party slot i can be sent in: it is conscious and not already out.
+func switchable(p *game.Player, i int) bool {
+	return i != p.Battle.Active && p.Party[i].HP > 0
+}
 
 // maxHP is the most HP any monster can have.
 func maxHP() int {

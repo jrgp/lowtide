@@ -17,8 +17,12 @@ func LayoutReport(cssW, cssH int) map[string]any {
 	pad := overworldControls(l, f)
 	compact := screenLayout(w, h, f, true)
 	bar := overworldControls(compact, f)
-	columns, rows := switchGrid(l.wide)
 	labels := battleTabLabels(false, false)
+	picker := switchGeometry(l, labels, f)
+	var cards, bars [game.PartyMax]image.Rectangle
+	for i, k := range picker.cards {
+		cards[i], bars[i] = k.card, k.bar
+	}
 	tabs := map[string]image.Rectangle{}
 	for i, r := range battleControls(l.controls, 2, 2, labels, f).tabs {
 		tabs[labels[i]] = r
@@ -76,7 +80,8 @@ func LayoutReport(cssW, cssH int) map[string]any {
 		// A trainer's challenge prompt: Challenge (or Rematch) and Not Now, or OK when unavailable.
 		"prompt": answers(l),
 		"moves":  battleControls(l.controls, 2, 2, labels, f).cells,
-		"switch": battleControls(l.controls, columns, rows, labels, f).cells[:game.PartyMax],
+		// The monster selection's cards in party order, and their HP bars with the HP label.
+		"switch": cards, "switchBars": bars,
 		"tabs":   tabs,
 		"streak": streak, "streakClose": streakClose,
 		"shopBuy":   buys,

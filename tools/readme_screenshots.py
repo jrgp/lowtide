@@ -5,7 +5,7 @@ mid-game save, and drives the real WASM client in Chromium at a phone-shaped vie
 The 480x1040 viewport maps the portrait canvas 1:1, so no pixel is resampled.
 
 Usage: python3 tools/readme_screenshots.py [--guide] [OUTPUT_DIR]
-       (default docs/screenshots; --guide uses fresh browser, appearance, travel, PvP, layout, emblem and challenge smokes)
+       (default docs/screenshots; --guide uses fresh browser, appearance, travel, PvP, layout, emblem, challenge and switch smokes)
 """
 import argparse
 import hashlib
@@ -31,6 +31,7 @@ GUIDE_SHOTS = {
     "shop": "shop-mobile",
     "wild-battle": "wild-mobile",
     "type-emblem": "emblems-after-tooltip-wild-foe",
+    "switch": "switch-after-voluntary-wild-390x844",
     "challenge": "npc-confirm-gym-leader-390x844",
     "snare": "snare-mobile",
     "atlas": "travel-atlas-portrait",

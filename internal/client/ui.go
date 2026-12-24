@@ -146,6 +146,17 @@ func gauge(dst *ebiten.Image, r image.Rectangle, value, total int, tint color.RG
 	rect(dst, box(inside.Min.X, inside.Min.Y, w, inside.Dy()), tint)
 }
 
+// hpBar is the battle HUD's health bar, shared by its status cards and the monster selection:
+// a gold HP label, then a gauge of hp out of total that turns from leaf to ember below a third.
+func hpBar(dst *ebiten.Image, r image.Rectangle, hp, total int) {
+	smallFont.draw(dst, r.Min.X, r.Max.Y-smallFont.ascent, "HP", gold)
+	tint := leaf
+	if hp*3 < total {
+		tint = ember
+	}
+	gauge(dst, image.Rect(r.Min.X+hpLabelWidth, r.Min.Y, r.Max.X, r.Max.Y), hp, total, tint)
+}
+
 func (c *client) interfaceAt(dst *ebiten.Image) {
 	l := c.layout
 	p := c.view.shown
@@ -664,6 +675,17 @@ func (c *client) battleMenu(dst *ebiten.Image, p *game.Player, working bool) {
 		return
 	}
 	defer c.battleEmblems(dst)
+	sub := c.sub
+	if active.HP == 0 {
+		sub = "switch"
+	}
+	if b.Duel && sub == "items" {
+		sub = "moves"
+	}
+	if sub == "switch" && !b.Waiting {
+		c.switchMenu(dst, p, working)
+		return
+	}
 	panel(dst, c.layout.dialogue)
 	panel(dst, c.layout.controls)
 	message := "Choose your move."
@@ -673,8 +695,6 @@ func (c *client) battleMenu(dst *ebiten.Image, p *game.Player, working bool) {
 		message = "Waiting for the other trainer..."
 	} else if said := c.said(); said.text != "" {
 		message = said.text
-	} else if active.HP == 0 {
-		message = "Choose a conscious monster."
 	} else if len(b.Log) != 0 {
 		message = b.Log[len(b.Log)-1]
 	}
@@ -687,20 +707,8 @@ func (c *client) battleMenu(dst *ebiten.Image, p *game.Player, working bool) {
 		title = timer + title
 	}
 	c.dialog(dst, title, message, 1000)
-	sub := c.sub
-	if active.HP == 0 {
-		sub = "switch"
-	}
-	if b.Duel && sub == "items" {
-		sub = "moves"
-	}
-	columns, rows := 2, 2
-	if sub == "switch" {
-		columns, rows = switchGrid(c.layout.wide)
-	}
 	tabs := battleTabLabels(b.Duel, b.Wild)
-	l := battleControls(c.layout.controls, columns, rows, tabs, uiFonts)
-	r := l.inner
+	l := battleControls(c.layout.controls, 2, 2, tabs, uiFonts)
 	cell := func(i int) image.Rectangle { return l.cells[i] }
 	if !b.Waiting {
 		switch sub {
@@ -714,10 +722,6 @@ func (c *client) battleMenu(dst *ebiten.Image, p *game.Player, working bool) {
 				i++
 			}
 			c.button(dst, cell(3), "Item info", named("item-info"), true, false)
-		case "switch":
-			for i, m := range p.Party {
-				c.cell(dst, cell(i), game.Dex[m.Species].Name, hpText(m.HP), action(game.ActSwitch, m.ID), working && i != b.Active && m.HP > 0, true)
-			}
 		default:
 			hasPP := false
 			for i := range active.Moves() {
@@ -749,14 +753,74 @@ func (c *client) battleMenu(dst *ebiten.Image, p *game.Player, working bool) {
 			}
 		}
 	}
-	if b.Waiting || active.HP == 0 {
+	c.battleTabs(dst, p, l.tabs, sub, working)
+}
+
+// switchMenu shows the party as cards, in party order, to choose the monster to send in. It
+// reads the latest battle state: the party's live HP and, in a duel, the duel's own party.
+func (c *client) switchMenu(dst *ebiten.Image, p *game.Player, working bool) {
+	b := p.Battle
+	forced := p.Party[b.Active].HP == 0
+	g := switchGeometry(c.layout, battleTabLabels(b.Duel, b.Wild), uiFonts)
+	panel(dst, g.panel)
+	heading, font, tint := "Choose a monster", titleFont, gold
+	if forced {
+		heading = "Choose a replacement"
+	}
+	if said := c.said(); said.text != "" {
+		heading, font, tint = said.text, bodyFont, paper
+	}
+	if b.Duel {
+		heading = fmt.Sprintf("%ds · ", secondsLeft(c.now, c.duelUntil)) + heading
+	}
+	font.draw(dst, g.heading.Min.X, g.heading.Min.Y, font.fit(heading, g.heading.Dx()), tint)
+	for i, m := range p.Party {
+		c.switchCard(dst, g.cards[i], m, action(game.ActSwitch, m.ID), working && switchable(p, i))
+	}
+	c.battleTabs(dst, p, g.tabs, "switch", working)
+}
+
+// switchCard draws a party monster's selection card. Fainted monsters have an empty bar and
+// say so; they and the monster already out are disabled.
+func (c *client) switchCard(dst *ebiten.Image, k switchCard, m game.Monster, cmd command, enabled bool) {
+	c.button(dst, k.card, "", cmd, enabled, false)
+	if dst == nil {
+		return
+	}
+	pressed := enabled && c.input.pressed(button{k.card, cmd})
+	if pressed {
+		k = cardLines(k.card.Add(image.Pt(0, 1)), uiFonts)
+	}
+	fg, level, numbers := buttonText(enabled, false, pressed), gold, mist
+	if pressed {
+		level, numbers = ink, ink
+	} else if !enabled {
+		level = mist
+	}
+	s := game.Dex[m.Species]
+	c.emblem(dst, s.Type, k.emblem.Min.X, k.emblem.Min.Y)
+	titleFont.draw(dst, k.name.Min.X, k.name.Min.Y, titleFont.fit(s.Name, k.name.Dx()), fg)
+	hpBar(dst, k.bar, m.HP, m.MaxHP())
+	smallFont.draw(dst, k.detail.Min.X, k.detail.Min.Y, levelText(m.Level), level)
+	hp := hpNumbers(m.HP, m.MaxHP())
+	if m.HP == 0 {
+		hp, numbers = faintedLabel, ember
+	}
+	smallFont.draw(dst, k.detail.Max.X-smallFont.width(hp), k.detail.Min.Y, hp, numbers)
+}
+
+// battleTabs draws the tabs under the battle controls, or only Forfeit in a duel while
+// waiting or choosing a replacement, when the other tabs don't apply.
+func (c *client) battleTabs(dst *ebiten.Image, p *game.Player, tabs []image.Rectangle, sub string, working bool) {
+	b := p.Battle
+	if b.Waiting || p.Party[b.Active].HP == 0 {
 		if b.Duel {
-			forfeit := l.tabs[len(l.tabs)-1]
-			c.button(dst, box(r.Min.X, forfeit.Min.Y, max(60, forfeit.Dx()), forfeit.Dy()), "Forfeit", action(game.ActFlee, 0), working, false)
+			forfeit := tabs[len(tabs)-1]
+			c.button(dst, box(tabs[0].Min.X, forfeit.Min.Y, max(60, forfeit.Dx()), forfeit.Dy()), "Forfeit", action(game.ActFlee, 0), working, false)
 		}
 		return
 	}
-	for i, label := range tabs {
+	for i, label := range battleTabLabels(b.Duel, b.Wild) {
 		cmd, allowed := map[string]command{"Move": named("moves"), "Bag": named("items"), "Swap": named("switch")}[label], true
 		switch label {
 		case "Move":
@@ -768,7 +832,7 @@ func (c *client) battleMenu(dst *ebiten.Image, p *game.Player, working bool) {
 		default:
 			cmd, allowed = action(game.ActFlee, 0), working
 		}
-		c.button(dst, l.tabs[i], label, cmd, allowed, false)
+		c.button(dst, tabs[i], label, cmd, allowed, false)
 	}
 }
 

@@ -288,14 +288,24 @@ class Game:
     def talk(self):
         self.tap(175, self.h-83)
 
-    PROMPTS = {}
+    LAYOUTS = {}
+
+    def report(self):
+        """The layout report at the current viewport; see tools/layoutreport."""
+        key = "{width}x{height}".format(**self.page.viewport_size)
+        if key not in Game.LAYOUTS:
+            Game.LAYOUTS[key] = layout_report([tuple(map(int, key.split("x")))])[key]
+        return Game.LAYOUTS[key]
 
     def prompt(self, label):
-        """A trainer prompt's answer button at the current viewport; see tools/layoutreport."""
-        key = "{width}x{height}".format(**self.page.viewport_size)
-        if key not in Game.PROMPTS:
-            Game.PROMPTS[key] = layout_report([tuple(map(int, key.split("x")))])[key]["prompt"]
-        return Game.PROMPTS[key]["Challenge" if label == "Rematch" else label]
+        """A trainer prompt's answer button at the current viewport."""
+        return self.report()["prompt"]["Challenge" if label == "Rematch" else label]
+
+    def switch_to(self, slot, name="monster selection"):
+        """Wait for the battle's monster selection and choose the party slot's card."""
+        card = self.report()["switch"][slot]
+        button_color(self, card, BUTTON, name)
+        self.tap(*center(card))
 
     def offer(self, since=0):
         """The battle offer a trainer made when talked to."""
@@ -636,12 +646,9 @@ def battles(browser, url, db):
             a.can_attack()
             a.shot("battle-mobile")
             a.tap(147, a.h-16)  # Swap
-            # The swap list disables the active monster in the first cell.
-            wait(a.page, lambda: a.pixel(15, a.h-102) != GOLD, "swap list")
             since = len(a.incoming)
-            a.tap(160, a.h-95)  # The benched monster
+            a.switch_to(1, "swap list with the benched monster")
             a.message(lambda m: (m.get("Player") or {}).get("Battle", {}).get("Active") == 1, "swapped", since=since)
-            # In the swap list the second cell would now be the disabled active monster.
             a.color(126, a.h-102, GOLD, "moves menu after swapping")
             a.color(15, a.h-102, GOLD, "first move enabled")
         elif mode == "capture":

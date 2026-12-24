@@ -73,8 +73,7 @@ def duel(a, b, b_id, shots=False, again=False):
         challenge(a, b, b_id)
     attack(a)
     attack(b)
-    a.color(125, a.h - 102, GOLD, "replacement list")
-    a.tap(175, a.h - 96)
+    a.switch_to(1, "replacement list")
     attack(a)
     attack(b)
     won = a.message(lambda m: m.get("Result", {}).get("Duel"), "winner summary", since=since[0])["Result"]["Duel"]
