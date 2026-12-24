@@ -26,6 +26,20 @@ const (
 	Stone
 	Flower
 	RoadLower
+	Path
+	Plaza
+	Deck
+	Bench
+	Lamp
+	Fountain
+	Crate
+	Stall
+	Rail
+	Statue
+	Table
+	Boat
+	Planter
+	Hedge
 )
 
 type Pos struct{ Map, X, Y int }
@@ -36,7 +50,8 @@ type Exit struct {
 }
 type NPC struct {
 	// Look picks the character artwork (person-<Look>.png); looks 0-5 are reserved for riders.
-	X, Y, Look       int
+	X, Y, Look int
+	// Role is heal, shop, guide or trainer, or local for townsfolk who only chat.
 	Name, Role, Text string
 }
 type Map struct {
@@ -112,7 +127,7 @@ func (m Map) Tile(x, y int) int {
 // walkable reports whether tile kind t can be walked on where nothing stands on it.
 func walkable(t int) bool {
 	switch t {
-	case Lawn, Road, Sand, Brush, Door, Walk, Floor, FireMat, WaterMat, GrassMat, Flower, RoadLower:
+	case Lawn, Road, Sand, Brush, Door, Walk, Floor, FireMat, WaterMat, GrassMat, Flower, RoadLower, Path, Plaza, Deck:
 		return true
 	}
 	return false

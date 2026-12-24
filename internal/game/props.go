@@ -36,6 +36,24 @@ const (
 	PropTallGrass
 	PropTallGrass2
 	PropSignpost
+	PropBench
+	PropLamp
+	PropFountain
+	PropWell
+	PropStatue
+	PropTable
+	PropBarrels
+	PropCrates
+	PropSacks
+	PropUrns
+	PropHay
+	PropFirewood
+	PropStallOrange
+	PropStallGreen
+	PropStallBlue
+	PropBoat
+	PropPotFlowers
+	PropPotFlowers2
 	NoProp = -1
 )
 
@@ -75,34 +93,71 @@ var Footprints = [...][]Shade{
 	PropCattails2:    {{0, -1, 17}},
 	PropReeds:        {{0, -1, 11}},
 	PropSignpost:     {{0, -1, 17}, {0, -2, 35}, {0, -3, 18}},
+	PropBench:        {{1, 0, 58}},
+	PropLamp:         {{0, -1, 44}},
+	PropFountain:     {{1, 0, 88}, {0, -1, 43}, {1, -1, 38}},
+	PropWell:         {{1, 0, 69}, {0, -1, 57}, {1, -1, 61}, {0, -2, 51}, {1, -2, 53}},
+	PropStatue:       {{0, -1, 31}},
+	PropTable:        {{1, 0, 73}},
+	PropBarrels:      {{1, 0, 83}, {0, -1, 35}, {1, -1, 56}},
+	PropCrates:       {{1, 0, 93}, {0, -1, 32}, {1, -1, 36}},
+	PropSacks:        {{1, 0, 92}, {0, -1, 34}, {1, -1, 39}},
+	PropUrns:         {{1, 0, 75}},
+	PropHay:          {{1, 0, 53}},
+	PropFirewood:     {{1, 0, 85}, {0, -1, 17}, {1, -1, 33}},
+	PropStallOrange:  {{1, 0, 95}, {0, -1, 100}, {1, -1, 100}, {0, -2, 100}, {1, -2, 100}, {0, -3, 74}, {1, -3, 74}},
+	PropStallGreen:   {{1, 0, 95}, {0, -1, 100}, {1, -1, 100}, {0, -2, 100}, {1, -2, 100}, {0, -3, 74}, {1, -3, 74}},
+	PropStallBlue:    {{1, 0, 95}, {0, -1, 100}, {1, -1, 100}, {0, -2, 100}, {1, -2, 100}, {0, -3, 74}, {1, -3, 74}},
+	PropBoat:         {{-1, 0, 75}, {1, 0, 81}, {0, -1, 12}},
+	PropPotFlowers:   {{0, -1, 25}},
+	PropPotFlowers2:  {{0, -1, 17}},
 }
 
 // Flora is a theme's choice of props for each kind of solid tile.
 type Flora struct {
 	Trees, Edge, Rocks, Short []int
 	Reeds                     bool // cattails grow along green water
+	// Authored decorations: the fountain (or well) piece, the containers stacked on Crate
+	// tiles, the market stalls and the potted plants on Planter tiles.
+	Fountain                int
+	Crates, Stalls, Planter []int
 }
 
 // Floras are indexed by Map.Theme.
 var Floras = []Flora{
 	{Trees: []int{PropPalm, PropPalm2, PropPalmTall}, Edge: []int{PropTreeRound, PropPalm, PropTreeOak, PropPalmTall2, PropBush},
-		Rocks: []int{PropBoulderGray}, Short: []int{PropBush, PropBushSmall}},
+		Rocks: []int{PropBoulderGray}, Short: []int{PropBush, PropBushSmall},
+		Fountain: PropFountain, Crates: []int{PropBarrels, PropCrates}, Stalls: []int{PropStallBlue, PropStallOrange}, Planter: []int{PropPotFlowers, PropPotFlowers2}},
 	{Trees: []int{PropPalm, PropPalm2}, Edge: []int{PropPalm, PropPalmTall, PropBush, PropPalmTall2},
-		Rocks: []int{PropBoulderGray}, Short: []int{PropBush, PropBushSmall}},
+		Rocks: []int{PropBoulderGray}, Short: []int{PropBush, PropBushSmall},
+		Fountain: PropFountain, Crates: []int{PropBarrels, PropCrates}, Stalls: []int{PropStallBlue}, Planter: []int{PropPotFlowers}},
 	{Trees: []int{PropPalmTall, PropPalmTall2, PropPalm2}, Edge: []int{PropPalmTall2, PropPalm, PropPalmTall, PropBush},
-		Rocks: []int{PropBoulderGray}, Short: []int{PropBush, PropBushSmall}},
+		Rocks: []int{PropBoulderGray}, Short: []int{PropBush, PropBushSmall},
+		Fountain: PropFountain, Crates: []int{PropCrates, PropBarrels, PropSacks}, Stalls: []int{PropStallBlue, PropStallOrange, PropStallGreen}, Planter: []int{PropPotFlowers, PropPotFlowers2}},
 	{Trees: []int{PropCypress, PropTreeOak, PropBush}, Edge: []int{PropTreeTall, PropCypress, PropTreeRound, PropTreeOak},
-		Rocks: []int{PropRockPileGray}, Short: []int{PropBush, PropBushSmall}, Reeds: true},
+		Rocks: []int{PropRockPileGray}, Short: []int{PropBush, PropBushSmall}, Reeds: true,
+		Fountain: PropWell, Crates: []int{PropBarrels, PropSacks}, Stalls: []int{PropStallGreen}, Planter: []int{PropPotFlowers2}},
 	{Trees: []int{PropTreeRound, PropCypress, PropPalm2, PropBush}, Edge: []int{PropTreeTall, PropTreeRound, PropCypress, PropConifer},
-		Rocks: []int{PropRockPileGray}, Short: []int{PropBush, PropBushSmall}, Reeds: true},
+		Rocks: []int{PropRockPileGray}, Short: []int{PropBush, PropBushSmall}, Reeds: true,
+		Fountain: PropFountain, Crates: []int{PropSacks, PropBarrels, PropHay}, Stalls: []int{PropStallGreen, PropStallOrange}, Planter: []int{PropPotFlowers2, PropPotFlowers}},
 	{Trees: []int{PropConifer, PropConiferSlim, PropBoulder}, Edge: []int{PropRockBig, PropConifer, PropBoulder2, PropConiferSlim},
-		Rocks: []int{PropBoulder, PropBoulder2, PropRockPile, PropRockRound}, Short: []int{PropBoulder, PropRockPile}},
+		Rocks: []int{PropBoulder, PropBoulder2, PropRockPile, PropRockRound}, Short: []int{PropBoulder, PropRockPile},
+		Fountain: PropWell, Crates: []int{PropFirewood, PropBarrels}, Stalls: []int{PropStallOrange}, Planter: []int{PropPotFlowers2}},
 	{Trees: []int{PropSaguaro, PropSaguaro2, PropCactus, PropPricklyPear}, Edge: []int{PropRockBig, PropBoulder2, PropSaguaro, PropRockPile},
-		Rocks: []int{PropBoulder, PropBoulder2, PropRockPile, PropRockRound}, Short: []int{PropPricklyPear, PropBoulder2}},
+		Rocks: []int{PropBoulder, PropBoulder2, PropRockPile, PropRockRound}, Short: []int{PropPricklyPear, PropBoulder2},
+		Fountain: PropWell, Crates: []int{PropUrns, PropFirewood, PropBarrels}, Stalls: []int{PropStallOrange}, Planter: []int{PropPotFlowers2}},
 	{Trees: []int{PropCypress, PropTreeTall, PropTreeRound}, Edge: []int{PropCypress, PropTreeTall, PropBush, PropTreeOak},
-		Rocks: []int{PropBoulderGray}, Short: []int{PropBush, PropBushSmall}},
+		Rocks: []int{PropBoulderGray}, Short: []int{PropBush, PropBushSmall},
+		Fountain: PropFountain, Crates: []int{PropBarrels, PropCrates}, Stalls: []int{PropStallGreen, PropStallBlue}, Planter: []int{PropPotFlowers, PropPotFlowers2}},
 	{Trees: []int{PropConifer, PropConiferSlim, PropConifer}, Edge: []int{PropConifer, PropRockBig, PropConiferSlim, PropBoulderGray},
-		Rocks: []int{PropBoulderGray, PropRockPileGray, PropRockRound}, Short: []int{PropBoulderGray, PropRockPileGray}},
+		Rocks: []int{PropBoulderGray, PropRockPileGray, PropRockRound}, Short: []int{PropBoulderGray, PropRockPileGray},
+		Fountain: PropWell, Crates: []int{PropFirewood, PropCrates}, Stalls: []int{PropStallBlue}, Planter: []int{PropPotFlowers2}},
+	{Trees: []int{PropPalmTall, PropTreeOak, PropPalm2, PropPalmTall2}, Edge: []int{PropTreeOak, PropPalmTall, PropTreeRound, PropPalm, PropBush},
+		Rocks: []int{PropBoulderGray, PropRockPileGray}, Short: []int{PropBushSmall},
+		Fountain: PropFountain, Crates: []int{PropUrns, PropBarrels, PropCrates}, Stalls: []int{PropStallOrange, PropStallGreen}, Planter: []int{PropPotFlowers, PropPotFlowers2}},
+	{Trees: []int{PropConifer, PropConiferSlim, PropTreeTall}, Edge: []int{PropConifer, PropBoulderGray, PropConiferSlim, PropConifer, PropTreeTall},
+		Rocks: []int{PropBoulderGray, PropRockPileGray, PropRockRound}, Short: []int{PropBushSmall},
+		Fountain: PropFountain, Crates: []int{PropFirewood, PropHay, PropBarrels}, Stalls: []int{PropStallBlue, PropStallGreen}, Planter: []int{PropPotFlowers}},
 }
 
 // Vary gives stable per-tile variation, so decorations never move between loads.
@@ -134,6 +189,9 @@ func (m Map) Prop(id, x, y int) int {
 		return NoProp
 	}
 	fl := Floras[m.Theme]
+	if p, ok := m.decor(id, x, y, fl); ok {
+		return p
+	}
 	short := false
 	for dy := 1; dy <= 3; dy++ {
 		for dx := -1; dx <= 1; dx++ {
@@ -168,8 +226,22 @@ func (m Map) Prop(id, x, y int) int {
 		}
 		return fl.Rocks[Vary(id, x, y, 4)%len(fl.Rocks)]
 	case Edge:
-		if m.Tile(min(max(x, 1), m.W-2), min(max(y, 1), m.H-2)) == Surf {
+		// Leave the sea open, including under piers that run out to the border.
+		ix, iy := min(max(x, 1), m.W-2), min(max(y, 1), m.H-2)
+		for m.Tile(ix, iy) == Deck && m.Tile(ix-1, iy) == Deck {
+			ix--
+		}
+		if in := m.Tile(ix, iy); in == Surf || in == Boat || in == Deck && m.Tile(ix-1, iy) == Surf {
 			return NoProp
+		}
+		// Border trees never overhang an authored path, plaza or boardwalk.
+		for _, d := range Footprints[fl.Edge[Vary(id, x, y, 5)%len(fl.Edge)]] {
+			switch m.Tile(x+d.DX, y+d.DY) {
+			case Path, Plaza, Deck:
+				if d.DY < 0 && d.Pct >= Hidden/2 {
+					short = true
+				}
+			}
 		}
 		return pick(fl.Edge, 5)
 	case Surf:
@@ -179,6 +251,59 @@ func (m Map) Prop(id, x, y int) int {
 		}
 	}
 	return NoProp
+}
+
+// Decoration reports whether tile kind t is an authored decoration: solid, and drawn on the
+// paving, boardwalk or path around it.
+func Decoration(t int) bool { return t >= Bench && t <= Hedge && t != Boat }
+
+// DecorSpan is how many tiles wide each authored decoration is. A row of a decoration's
+// glyph holds one piece per span, counted from the left end of the run, and blocks two rows
+// tall (fountains and stalls) are drawn once from their bottom row. Wider art is anchored on
+// the run's middle tile, or the left of the two middle tiles, and package scenery draws
+// props on their anchor.
+var DecorSpan = map[int]int{Bench: 2, Fountain: 2, Crate: 2, Table: 2, Stall: 2, Boat: 3}
+
+// DecorTall lists the decorations whose glyph block is two rows tall.
+var DecorTall = map[int]bool{Fountain: true, Stall: true}
+
+// decor picks the authored decoration drawn on (x, y), if the tile anchors one.
+func (m Map) decor(id, x, y int, fl Flora) (int, bool) {
+	t := m.Tile(x, y)
+	var pool []int
+	switch t {
+	case Bench:
+		pool = []int{PropBench}
+	case Lamp:
+		pool = []int{PropLamp}
+	case Fountain:
+		pool = []int{fl.Fountain}
+	case Crate:
+		pool = fl.Crates
+	case Stall:
+		pool = fl.Stalls
+	case Statue:
+		pool = []int{PropStatue}
+	case Table:
+		pool = []int{PropTable}
+	case Boat:
+		pool = []int{PropBoat}
+	case Planter:
+		pool = fl.Planter
+	default:
+		return NoProp, false
+	}
+	if DecorTall[t] && m.Tile(x, y+1) == t {
+		return NoProp, true
+	}
+	span, start := max(1, DecorSpan[t]), x
+	for m.Tile(start-1, y) == t {
+		start--
+	}
+	if (x-start)%span != (span-1)/2 {
+		return NoProp, true
+	}
+	return pool[Vary(id, x, y, 13)%len(pool)], true
 }
 
 // keepClear reports whether (x, y) is a street, sidewalk, doorway or map exit, which tall art
@@ -196,46 +321,6 @@ func (m Map) keepClear(x, y int) bool {
 // it, which is paved so the path visibly leads to the building's drawn door.
 func (m Map) Doorway(x, y int) bool {
 	return m.Tile(x, y) == Stone && m.Tile(x, y+1) == Door && m.Tile(x, y-1) == Wall
-}
-
-// Building is a town building's Roof/Wall/Door footprint in tiles.
-type Building struct{ X, Y, W, H int }
-
-// Building art is 5x7 tiles, centered on the footprint with its base on the footprint's
-// bottom row.
-const BuildingArtW, BuildingArtH = 5, 7
-
-// roofShades is the percentage of a character's body that building art hides in each art
-// column, for rows 5, 6 and 7 above the art's base, measured from the town sheets. Lower
-// rows are fully hidden.
-var roofShades = [...][BuildingArtW]int{
-	{100, 100, 100, 100, 100},
-	{81, 100, 100, 100, 76},
-	{18, 69, 69, 69, 16},
-}
-
-// Buildings lists the footprints drawn as buildings; only towns draw them.
-func (m Map) Buildings() []Building {
-	if !m.Town() {
-		return nil
-	}
-	var out []Building
-	for y := range m.H {
-		for x := range m.W {
-			if m.Tile(x, y) != Roof || m.Tile(x-1, y) == Roof || m.Tile(x, y-1) == Roof {
-				continue
-			}
-			b := Building{X: x, Y: y}
-			for m.Tile(x+b.W, y) == Roof {
-				b.W++
-			}
-			for t := m.Tile(x, y+b.H); t == Roof || t == Wall || t == Door; t = m.Tile(x, y+b.H) {
-				b.H++
-			}
-			out = append(out, b)
-		}
-	}
-	return out
 }
 
 // Hidden is the share of a character's body, in percent, that scenery may cover before the
@@ -268,20 +353,10 @@ func (m Map) covered(id int) []bool {
 			}
 		}
 	}
-	for _, b := range m.Buildings() {
-		left, base := b.X*tile+(b.W-BuildingArtW)*tile/2, b.Y+b.H
-		for y := max(0, base-BuildingArtH); y < b.Y; y++ {
-			shades := [BuildingArtW]int{100, 100, 100, 100, 100}
-			if up := base - y; up >= 5 {
-				shades = roofShades[up-5]
-			}
-			for x := range m.W {
-				pct := 0
-				for c, shade := range shades {
-					lo := left + c*tile
-					pct += shade * max(0, min(x*tile+tile, lo+tile)-max(x*tile, lo)) / tile
-				}
-				above[y*m.W+x] += pct
+	for _, b := range m.Buildings(id) {
+		for k := 1; k <= BuildingRise && b.Y-k >= 0; k++ {
+			for x := b.X; x < b.X+b.W; x++ {
+				above[(b.Y-k)*m.W+x] += b.shade(k, x-b.X)
 			}
 		}
 	}

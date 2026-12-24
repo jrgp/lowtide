@@ -25,19 +25,34 @@ func TestIndicesMatchAssetPipeline(t *testing.T) {
 	for _, m := range regexp.MustCompile(`\n    \("([a-z0-9-]+)"`).FindAllStringSubmatch(block("PROPS"), -1) {
 		props = append(props, m[1])
 	}
-	require.Len(t, props, Signpost+1)
+	require.Len(t, props, game.PropPotFlowers2+1)
 	for i, name := range map[int]string{Palm: "palm", TreeRound: "tree-round", BushSmall: "bush-small", Saguaro: "saguaro",
-		Boulder: "boulder", Cattails: "cattails", TallGrass: "tall-grass", Signpost: "signpost"} {
+		Boulder: "boulder", Cattails: "cattails", TallGrass: "tall-grass", Signpost: "signpost", game.PropBench: "bench",
+		game.PropFountain: "fountain", game.PropUrns: "urns", game.PropStallBlue: "stall-blue", game.PropBoat: "boat",
+		game.PropPotFlowers2: "pot-flowers2"} {
 		assert.Equal(t, name, props[i])
 	}
 	terrains := regexp.MustCompile(`"([A-Za-z_]+)"`).FindAllStringSubmatch(regexp.MustCompile(`TERRAINS = \[([^\]]*)\]`).FindStringSubmatch(src)[1], -1)
 	require.Len(t, terrains, DirtBrown+1)
 	assert.Equal(t, DirtBrown+1, Snow)
 	assert.Contains(t, src, "snow = atlas.crop")
+	assert.Equal(t, Snow+1, Lagoon)
+	assert.Contains(t, src, "(len(TERRAINS) + 1) * T))\n    sand_row")
+	assert.Equal(t, Lagoon+1, SandWhite)
+	assert.Contains(t, src, "(len(TERRAINS) + 2) * T))\n    save(atlas, \"terrain\")")
+	later := regexp.MustCompile(`"([A-Za-z_]+)"`).FindAllStringSubmatch(regexp.MustCompile(`LATER = \[([^\]]*)\]`).FindStringSubmatch(src)[1], -1)
+	require.Len(t, later, Mudstone-SandWhite)
+	assert.Equal(t, "Stone_White", later[StoneWhite-SandWhite-1][1])
+	assert.Equal(t, "Mudstone_Gray", later[Mudstone-SandWhite-1][1])
+	assert.Contains(t, src, `("Water", "Water_Green", "Lagoon")`)
 	assert.Equal(t, "Water", terrains[Water][1])
 	assert.Equal(t, "Grass_Dead", terrains[GrassDead][1])
 	assert.Contains(t, src, "G_ASPHALT, G_LANE, G_WALK, G_MAT, G_FLOOR, G_WALL, G_TRIM, G_RUG = 0, 1, 2, 18, 66, 69, 72, 86")
 	assert.Contains(t, src, fmt.Sprintf("G_ARROW = %d", gArrow))
+	assert.Contains(t, src, fmt.Sprintf("G_PLAZA = %d", gPlaza))
+	assert.Contains(t, src, fmt.Sprintf("G_DECK = %d", gDeck))
+	assert.Contains(t, src, fmt.Sprintf("G_PLAZA2 = %d", gPlaza2))
+	assert.Contains(t, src, `FENCES = ["hedge", "Fence 4_Picket", "Fence 1_Beam", "Fence 5_Rope", "Fence 8_Rock"]`)
 }
 
 func TestScenesAreStableAndOnlyDecorate(t *testing.T) {
@@ -83,16 +98,21 @@ func TestTallArtworkKeepsRoadsAndExitsVisible(t *testing.T) {
 
 func TestBuildingsCoverTheirFootprints(t *testing.T) {
 	for _, id := range []int{0, 2, 4, 6, 10, 11, 12, 13} {
-		s := Build(id, game.World[id])
-		n := 0
-		for _, sp := range s.Objects {
+		m := game.World[id]
+		var depths []int
+		for _, sp := range Build(id, m).Objects {
 			if sp.Sheet == fmt.Sprintf("town-%d.png", id) {
-				n++
-				// Each building's base sits on the wall row just above the sidewalk.
-				assert.Equal(t, 10*Tile, sp.Depth)
+				depths = append(depths, sp.Depth)
 			}
 		}
-		assert.Equal(t, 3, n, "town %d", id)
+		var want []int
+		for _, b := range m.Buildings(id) {
+			// Each building's base sits on its footprint's bottom row.
+			want = append(want, (b.Y+b.H)*Tile)
+		}
+		assert.Equal(t, want, depths, "town %d", id)
+		assert.GreaterOrEqual(t, len(depths), 3, "town %d", id)
+		assert.Len(t, m.Buildings(id), len(game.BuildingSpecs(id)), "town %d draws every building it describes", id)
 	}
 }
 
@@ -151,7 +171,8 @@ func TestSideStreetsRunThroughSidewalksAtIntersections(t *testing.T) {
 			}
 		}
 	}
-	assert.GreaterOrEqual(t, crossings, 24, "towns' side streets meet the main street")
+	// Redesigned towns favour footpaths and plazas over two-lane streets, so few crossings remain.
+	assert.GreaterOrEqual(t, crossings, 2, "towns' side streets meet the main street")
 }
 
 // Every way off an outdoor map is a visible path joined to the rest of the map's paths, and
@@ -163,7 +184,7 @@ func TestEdgeExitsFollowVisiblePaths(t *testing.T) {
 		}
 		path := func(x, y int) bool {
 			switch m.Tile(x, y) {
-			case game.Road, game.RoadLower, game.Walk, game.Door:
+			case game.Road, game.RoadLower, game.Walk, game.Door, game.Path, game.Plaza, game.Deck:
 				return true
 			}
 			return false
@@ -205,7 +226,7 @@ func TestEdgeExitsFollowVisiblePaths(t *testing.T) {
 			if i == gAsphalt || i >= gWalk && i < gWalk+16 || i >= gArrow && i < gArrow+4 {
 				bare := m
 				bare.NPCs = nil
-				assert.True(t, bare.Passable(x, y) || m.Tile(x, y) == game.SignTile || doorway(m, x, y), "%s: pavement drawn on a blocked tile at %d,%d", m.Name, x, y)
+				assert.True(t, bare.Passable(x, y) || m.Tile(x, y) == game.SignTile || game.Decoration(m.Tile(x, y)) || doorway(m, x, y), "%s: pavement drawn on a blocked tile at %d,%d", m.Name, x, y)
 			}
 			if i >= gArrow && i < gArrow+4 {
 				arrows[game.Pos{Map: id, X: x, Y: y}] = i - gArrow

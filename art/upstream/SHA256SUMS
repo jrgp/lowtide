@@ -1,9 +1,15 @@
 adcdb680552f0a667beccfc68fa06ad46a02f5f901c914f27f2d1ff5a174ac36  ./lpc-beach-desert/beach-desert.png
 37968337887ff1e8e3bc944e2557e8657a428391610e0796c107cf5015a60a80  ./lpc-beach-desert/CREDITS-beach-desert.txt
+cb8a60d1eac758f87785e0168370ad772fe57e0c2e6f76a127833c63d33fed03  ./lpc-containers/container.png
+3eef40fe2fa5dcffd4ecea84c597461c90265477d70d0331623a376dffa84d9b  ./lpc-containers/CREDITS-container.txt
 841d1d918be5e6ec7904c8de08d44cd563974705cc688ea947139efabf3ad5b1  ./lpc-floors/CREDITS-floors.txt
 02c0a5bdf0c881148a9f65f4c82b63c9bb0ddca2c1546470aac897118e9cc030  ./lpc-floors/floors.png
 1896439ecd772cb946af04ff2da1f3a84e7954e3b4d329321cfb75ecfc306ee7  ./lpc-flowers-plants-fungi-wood/CREDITS-plants.txt
 35317691a1b4c2ef5469c9971c56fc5e3134c8cf47847a3f4f9bbe653394c0cb  ./lpc-flowers-plants-fungi-wood/plants.png
+cffabdd4143c5c31a9186eb382696f2faff154e9d9926847eb186c93f83ff2d8  ./lpc-medieval-decorations/CREDITS-decorations-medieval.txt
+b3702f06722a8d7fa60f34afb340c5d392a2974a3746a8d3dcb1494d6bf90f55  ./lpc-medieval-decorations/decorations-medieval.png
+2c398d3b47c7d361c0a0778e631e8fe4b8fa5e4c248c8ec8ac1b8c300b968b0c  ./lpc-medieval-decorations/fence_medieval.png
+d38f1eff3a1e1d195f41e3e21916f862e18c4bdcfcd52a494973569a8c4a5362  ./lpc-medieval-decorations/fence_medieval.tsx
 ca6ebc6f7d59b0ca8c1068ce8380b24f7413dd02173d91ff8dead2d7516c101f  ./lpc-modern-streets/base_road_tile.png
 2e9e0686d7ca5725d833b17371af3128c645751d2ede5ac931e2ca8cec5bbe0f  ./lpc-modern-streets/sidewalk_terrain.png
 0e2a5183d6f13cd8a3c78c4215995e2594b62d78bd1e9264aa97c5edf7cbd945  ./lpc-modern-streets/sign_poles.png
@@ -16,6 +22,8 @@ fa8aa646744f92f1436107aedcd8a8188fbea4f3e2f98cb12388ddd4502cee88  ./lpc-rocks/ro
 7e71c0e3305cee6e2dcc7012c2772b43d57e082c3e196c133f35cd7802a59826  ./lpc-roofs/CREDITS-colonial.txt
 429cef29cc2dcb0fffea5d592a7c28528f0b5a7d74dcd970c0c1fae567517bf7  ./lpc-roofs/CREDITS-roofs.txt
 f866a7c3718b4f0508b71093bd57b995b5c202f1f6a5eb3cf9b50b25f3620c97  ./lpc-roofs/roofs.png
+97110334ca9541147172bc33a57a9a247c61900b1ce6300b09b40ffd38343225  ./lpc-rowboat/CREDITS-rowboat.txt
+81196c450a0cda9b3c8c816d9b3a35d16677da014c59552ee513e724e233319c  ./lpc-rowboat/rowboat.png
 79c07c5b15b57a08bcf7c7fde6f56341c8055c587eb470468010ec04b2b38c7c  ./lpc-terrains/CREDITS-terrain.txt
 d098d23fbe6bb51b53f5d719d05a8e620d393f9d831bb14d2ed201b650163b7b  ./lpc-terrains/terrain-v7.png
 c030845b8fb15fd4d03a3e2e5a74dad881e3478c8c192634fb061a5e051bab14  ./lpc-terrains/terrain-v7.tsx

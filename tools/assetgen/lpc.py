@@ -106,9 +106,12 @@ def characters(save):
     return sheets
 
 
-# LPC terrain rows plus a pale Snow row derived from Grass_Light; scenery uses this order.
+# LPC terrain rows plus a pale Snow row derived from Grass_Light, a turquoise Lagoon row
+# derived from Water, a bleached white-sand row derived from Sand and then the upstream rows
+# in LATER; scenery uses this order.
 TERRAINS = ["Grass", "Grass_Light", "Grass_Dark", "Grass_Dead", "Sand", "Water", "Water_Green", "Dirt_Tan",
             "Earth_Cracked", "Stone_Tan", "Dirt_Brown"]
+LATER = ["Stone_White", "Mudstone_Gray"]
 VARIANTS = 4
 ADJACENT = {0: (1, 2), 1: (0, 3), 2: (0, 3), 3: (1, 2)}
 
@@ -118,7 +121,7 @@ def terrain_tiles():
     import xml.etree.ElementTree as ET
     root = ET.parse(UP / "lpc-terrains" / "terrain-v7.tsx").getroot()
     names = [t.get("name") for t in root.find("terraintypes")]
-    found = {n: {} for n in TERRAINS}
+    found = {n: {} for n in TERRAINS + LATER}
     for tile in root.findall("tile"):
         corners = (tile.get("terrain") or "").split(",")
         if len(corners) != 4:
@@ -133,6 +136,28 @@ def terrain_tiles():
     return found
 
 
+def lagoon(im):
+    """Shift the blue water in im to shallow turquoise, leaving its rocky rims alone."""
+    import colorsys
+    out = im.copy()
+    data = []
+    for r, g, b, a in pixels(im):
+        h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+        if a and 0.4 < h < 0.75 and s > 0.3:
+            r, g, b = (round(c * 255) for c in colorsys.hsv_to_rgb(0.51 + (h - 0.56) / 2, s * 0.85, min(1, v * 1.12 + 0.04)))
+        data.append((r, g, b, a))
+    out.putdata(data)
+    return out
+
+
+def white_sand(im):
+    """Bleach golden sand toward the pale quartz sand of a Carmel beach."""
+    out = im.copy()
+    out.putdata([(min(255, (r * 3 + 250) // 4 + 6), min(255, (g * 3 + 246) // 4 + 6), min(255, (b * 3 + 232) // 4 + 14), a)
+                 if a else (0, 0, 0, 0) for r, g, b, a in im.getdata()])
+    return out
+
+
 def terrain(save):
     src = sheet("lpc-terrains/terrain-v7.png")
     cols = src.width // T
@@ -140,9 +165,11 @@ def terrain(save):
     def tile(i):
         return crop(src, i % cols * T, i // cols * T, T, T)
 
-    atlas = Image.new("RGBA", ((16 + VARIANTS) * T, (len(TERRAINS) + 1) * T))
-    for row, name in enumerate(TERRAINS):
-        masks = terrain_tiles()[name]
+    atlas = Image.new("RGBA", ((16 + VARIANTS) * T, (len(TERRAINS) + 3 + len(LATER)) * T))
+    rows = list(enumerate(TERRAINS)) + [(len(TERRAINS) + 3 + i, n) for i, n in enumerate(LATER)]
+    found = terrain_tiles()
+    for row, name in rows:
+        masks = found[name]
         for mask in range(1, 16):
             if mask in masks:
                 atlas.paste(tile(masks[mask][0]), (mask * T, row * T))
@@ -164,6 +191,10 @@ def terrain(save):
         for shade in [160 + (r + g + b) * 95 // (3 * 255)]
     ])
     atlas.paste(snow, (0, len(TERRAINS) * T))
+    water_row = TERRAINS.index("Water") * T
+    atlas.paste(lagoon(atlas.crop((0, water_row, atlas.width, water_row + T))), (0, (len(TERRAINS) + 1) * T))
+    sand_row = TERRAINS.index("Sand") * T
+    atlas.paste(white_sand(atlas.crop((0, sand_row, atlas.width, sand_row + T))), (0, (len(TERRAINS) + 2) * T))
     save(atlas, "terrain")
     return atlas
 
@@ -178,6 +209,8 @@ def trim(im, box):
 # Props are tall, depth-sorted objects. Each sits in a PROP_W x PROP_H cell with its foot at
 # (PROP_W/2, PROP_H - 8); internal/scenery uses the same indices and cell size.
 PROP_W, PROP_H, PROP_COLS = 128, 176, 8
+MED = "lpc-medieval-decorations/decorations-medieval.png"
+BOX = "lpc-containers/container.png"
 # name: (sheet, search box, pixels from the trimmed bottom up to the foot)
 PROPS = [
     ("palm", "lpc-beach-desert/beach-desert.png", (0, 256, 96, 384), 10),
@@ -210,6 +243,26 @@ PROPS = [
     ("tall-grass", "lpc-flowers-plants-fungi-wood/plants.png", (128, 416, 160, 448), 0),
     ("tall-grass2", "lpc-flowers-plants-fungi-wood/plants.png", (160, 416, 192, 448), 0),
     ("signpost", None, None, 2),
+    # Authored town decorations (internal/game DecorSpan): pieces two tiles wide are shifted
+    # half a tile right, so they cover their anchor tile and the next one.
+    ("bench", MED, (192, 1088, 256, 1122), 2, 16),
+    ("lamp", None, None, 2),
+    ("fountain", MED, (0, 512, 64, 576), 2, 16),
+    ("well", MED, (448, 416, 512, 512), 2, 16),
+    ("statue", MED, (0, 288, 32, 352), 2),
+    ("table", MED, (256, 1088, 320, 1124), 2, 16),
+    ("barrels", BOX, (64, 0, 128, 64), 3, 16),
+    ("crates", BOX, (0, 544, 64, 608), 3, 16),
+    ("sacks", BOX, (96, 800, 160, 856), 3, 16),
+    ("urns", BOX, (448, 1168, 512, 1216), 3, 16),
+    ("hay", MED, (0, 736, 64, 768), 3, 16),
+    ("firewood", MED, (448, 640, 512, 704), 3, 16),
+    ("stall-orange", None, None, 2, 16),
+    ("stall-green", None, None, 2, 16),
+    ("stall-blue", None, None, 2, 16),
+    ("boat", "lpc-rowboat/rowboat.png", (0, 0, 96, 64), 8),
+    ("pot-flowers", None, None, 2),
+    ("pot-flowers2", None, None, 2),
 ]
 
 
@@ -226,11 +279,52 @@ def signpost():
     return im.crop(im.getbbox())
 
 
+def lamp():
+    """A lit lantern from LPC Medieval Decorations on a slim iron post."""
+    lantern = trim(sheet(MED), (416, 64, 448, 96))
+    im = Image.new("RGBA", (lantern.width, lantern.height + 44))
+    im.alpha_composite(lantern)
+    cx = lantern.width // 2
+    for y in range(lantern.height - 2, im.height):
+        for dx, c in ((-2, (38, 36, 44)), (-1, (70, 70, 84)), (0, (96, 98, 112)), (1, (38, 36, 44))):
+            im.putpixel((cx + dx, y), c + (255,))
+    for dx in range(-4, 4):
+        for y in range(im.height - 4, im.height):
+            im.putpixel((cx + dx, y), (38, 36, 44, 255) if dx in (-4, 3) or y == im.height - 1 else (70, 70, 84, 255))
+    return im
+
+
+def stall(awning):
+    """A two-tile market stall: a striped awning on posts over a wooden counter."""
+    im = Image.new("RGBA", (64, 128))
+    im.alpha_composite(crop(sheet(MED), awning, 800, 64, 64))
+    im.alpha_composite(crop(sheet(MED), awning, 896, 64, 32), (0, 64))
+    im.alpha_composite(crop(sheet(MED), 32, 928, 64, 32), (0, 96))
+    return im.crop(im.getbbox())
+
+
+def potted(pot, flower):
+    """A clay pot from LPC Containers planted with a flowering shrub from the plants sheet."""
+    vase = trim(sheet(BOX), (pot * 32, 1120, pot * 32 + 32, 1152))
+    bloom = trim(sheet("lpc-flowers-plants-fungi-wood/plants.png"), flower)
+    im = Image.new("RGBA", (32, vase.height + bloom.height - 8))
+    im.alpha_composite(bloom, ((32 - bloom.width) // 2, 0))
+    im.alpha_composite(vase, ((32 - vase.width) // 2, im.height - vase.height))
+    return im.crop(im.getbbox())
+
+
+SPECIAL = {
+    "signpost": signpost, "lamp": lamp,
+    "stall-orange": lambda: stall(192), "stall-green": lambda: stall(352), "stall-blue": lambda: stall(32),
+    "pot-flowers": lambda: potted(4, (1, 161, 32, 192)), "pot-flowers2": lambda: potted(2, (65, 161, 96, 192)),
+}
+
+
 def props(save):
     atlas = Image.new("RGBA", (PROP_COLS * PROP_W, (len(PROPS) + PROP_COLS - 1) // PROP_COLS * PROP_H))
-    for i, (name, path, box, foot) in enumerate(PROPS):
-        im = signpost() if name == "signpost" else trim(sheet(path), box)
-        x = i % PROP_COLS * PROP_W + (PROP_W - im.width) // 2
+    for i, (name, path, box, foot, *shift) in enumerate(PROPS):
+        im = SPECIAL[name]() if name in SPECIAL else trim(sheet(path), box)
+        x = i % PROP_COLS * PROP_W + (PROP_W - im.width) // 2 + sum(shift)
         y = i // PROP_COLS * PROP_H + PROP_H - 8 - im.height + foot
         assert im.width <= PROP_W and im.height - foot <= PROP_H - 8, name
         atlas.alpha_composite(im, (x, max(i // PROP_COLS * PROP_H, y)))
@@ -297,6 +391,12 @@ def quarters(src, x0, y0, mask):
 # ground.png: 32px pieces painted under props; indices match internal/scenery.
 G_ASPHALT, G_LANE, G_WALK, G_MAT, G_FLOOR, G_WALL, G_TRIM, G_RUG = 0, 1, 2, 18, 66, 69, 72, 86
 G_ARROW = 87  # road arrows pointing off the map, by game side: south, west, east, north
+G_PLAZA = 96  # three paving styles of 16 autotiles each, then the boardwalk's 16
+G_DECK = 144
+G_PLAZA2 = 160  # paving styles from the fourth on
+# Cream pavers, tan cobbles and grey flagstones, then (from G_PLAZA2) terracotta herringbone
+# and pale cobblestones, in floors.png.
+PAVING = [(384, 1632), (768, 1728), (704, 1792), (320, 1760), (768, 1664)]
 MATS = [(3, 7), (3, 12), (3, 2)]  # 3x3 carpets in floors.png for the water, grass and fire gyms
 GYM_FLOORS = [(6, 35), (6, 37), (0, 37)]
 GYM_WALLS = [(29, 21), (25, 21), (17, 21)]
@@ -306,7 +406,7 @@ def ground(save):
     streets = sheet("lpc-modern-streets/sidewalk_terrain.png")
     floors = sheet("lpc-floors/floors.png")
     walls = sheet("lpc-walls/walls.png")
-    atlas = Image.new("RGBA", (16 * T, 6 * T))
+    atlas = Image.new("RGBA", (16 * T, 12 * T))
 
     def put(i, im):
         atlas.alpha_composite(im, (i % 16 * T, i // 16 * T))
@@ -335,8 +435,99 @@ def ground(save):
         put(G_TRIM + 9 + i, crop(walls, (1 + i % 2) * T, (5 + i // 2) * T, T, T))
     put(G_TRIM + 13, Image.new("RGBA", (T, T), walls.getpixel((T + 16, 5 * T + 20))))
     put(G_RUG, crop(floors, 5 * T, 27 * T, T, T))
+    for k, (px, py) in enumerate(PAVING):
+        for mask in range(16):
+            put((G_PLAZA + 16 * k if k < 3 else G_PLAZA2 + 16 * (k - 3)) + mask, paving(crop(floors, px, py, T, T), mask))
+    for mask in range(16):
+        put(G_DECK + mask, deck(floors, mask))
     save(atlas, "ground")
     return atlas
+
+
+# fences.png: one row of 16 autotiles per style, indexed by the sides that continue the line
+# (bit 0 N, 1 E, 2 S, 3 W) like ground.png's sidewalks; internal/scenery uses the same rows.
+FENCES = ["hedge", "Fence 4_Picket", "Fence 1_Beam", "Fence 5_Rope", "Fence 8_Rock"]
+
+
+def wang_fence(name):
+    """The 32px pieces of one fence wangset in fence_medieval.tsx, keyed by connected sides."""
+    import xml.etree.ElementTree as ET
+    root = ET.parse(UP / "lpc-medieval-decorations/fence_medieval.tsx").getroot()
+    src = sheet("lpc-medieval-decorations/fence_medieval.png")
+    pieces = {}
+    for ws in root.iter("wangset"):
+        if ws.get("name") != name:
+            continue
+        for wt in ws.iter("wangtile"):
+            tid, wid = int(wt.get("tileid")), int(wt.get("wangid"), 16)
+            nib = [wid >> (4 * i) & 15 for i in range(8)]
+            mask = sum(1 << bit for bit, i in enumerate((0, 2, 4, 6)) if nib[i] == 1)
+            pieces[mask] = crop(src, tid % 16 * T, tid // 16 * T, T, T)
+    return pieces
+
+
+def hedge_pieces():
+    """Clipped hedge autotiles cut from the plants sheet's hedge blocks."""
+    plants = sheet("lpc-flowers-plants-fungi-wood/plants.png")
+    horiz = crop(plants, 256, 896, 64, 32)   # a two-tile hedge, left and right ends
+    vert = crop(plants, 224, 896, 32, 64)    # a two-tile hedge, top and bottom ends
+    single = crop(plants, 256, 928, 32, 32)
+    mid_h = crop(horiz, 16, 0, T, T)
+    mid_v = crop(vert, 0, 16, T, T)
+    pieces = {0: single, 2: crop(horiz, 0, 0, T, T), 8: crop(horiz, 32, 0, T, T), 10: mid_h,
+              4: crop(vert, 0, 0, T, T), 1: crop(vert, 0, 32, T, T), 5: mid_v}
+    return pieces
+
+
+def fences(save):
+    atlas = Image.new("RGBA", (16 * T, len(FENCES) * T))
+    for row, name in enumerate(FENCES):
+        pieces = hedge_pieces() if name == "hedge" else wang_fence(name)
+        for mask in range(16):
+            # Missing combinations borrow the piece sharing the most sides, horizontal first.
+            best = max(pieces, key=lambda m: (-bin(m ^ mask).count("1"), bool(m & 10)))
+            atlas.alpha_composite(pieces[best], (mask * T, row * T))
+    save(atlas, "fences")
+    return atlas
+
+
+def shade(c, f):
+    return tuple(min(255, int(v * f)) for v in c[:3]) + (255,)
+
+
+def paving(tex, mask):
+    """A paved tile edged with a raised curb on the sides that do not continue (bit 0 N, 1 E, 2 S, 3 W)."""
+    im = tex.copy()
+    px = list(pixels(tex))
+    base = tuple(sum(p[i] for p in px) // len(px) for i in range(3)) + (255,)
+    light, dark = shade(base, 1.12), shade(base, 0.62)
+    for side in range(4):
+        if mask >> side & 1:
+            continue
+        for i in range(T):
+            for d in range(3):
+                x, y = [(i, d), (T - 1 - d, i), (i, T - 1 - d), (d, i)][side]
+                im.putpixel((x, y), dark if d == 0 else light)
+    return im
+
+
+def deck(floors, mask):
+    """Boardwalk planks; open sides get a dark rim and the south side shows the deck's beam."""
+    n, e, s_, w = (mask >> i & 1 for i in range(4))
+    vertical = (n or s_) and not (e or w)
+    im = crop(floors, 7 * T if vertical else 6 * T, (37 if vertical else 38) * T, T, T)
+    rim, beam = (58, 36, 22, 255), (96, 62, 38, 255)
+    for i in range(T):
+        if not n:
+            im.putpixel((i, 0), rim)
+        if not w:
+            im.putpixel((0, i), rim)
+        if not e:
+            im.putpixel((T - 1, i), rim)
+        if not s_:
+            for d in range(1, 6):
+                im.putpixel((i, T - d), rim if d in (1, 5) else beam)
+    return im
 
 
 def water(save):
@@ -344,10 +535,12 @@ def water(save):
     src = sheet("lpc-terrains/terrain-v7.png")
     cols = src.width // T
     full = terrain_tiles()
-    atlas = Image.new("RGBA", (4 * T, 2 * T))
-    for row, name in enumerate(("Water", "Water_Green")):
-        i = full[name][15][0]
+    atlas = Image.new("RGBA", (4 * T, 3 * T))
+    for row, name in enumerate(("Water", "Water_Green", "Lagoon")):
+        i = full[name.replace("Lagoon", "Water")][15][0]
         base = crop(src, i % cols * T, i // cols * T, T, T)
+        if name == "Lagoon":
+            base = lagoon(base)
         lum = sorted(r * 3 + g * 6 + b for r, g, b, _ in pixels(base))
         cut = lum[len(lum) * 4 // 5]
         glint = Image.new("RGBA", (T, T))
@@ -376,8 +569,20 @@ ROOF_SHAPES = {  # (first canvas row, roof tile ids from the upstream preview ma
                     [1281, 1282, 1282, 1282, 1283]]),
 }
 ROOF_COLORS = ["slate", "gray", "blue", "green", "red", "brown", "cream", "charcoal", "maroon", "teal"]
-WALLS = {"brick": (0, 0), "cream": (18, 0), "blue": (25, 0), "yellow": (18, 7), "green": (25, 7)}
-BUILDING_W, BUILDING_H = 5 * T, 7 * T
+# Wall materials: (sheet, left column, top row, columns wide) of a block whose rows are the
+# wall's top, middle and base; four-column blocks alternate their two middle columns.
+WALLS = {
+    "brick": ("lpc-roofs/colonial.png", 0, 0, 3), "cream": ("lpc-roofs/colonial.png", 18, 0, 3),
+    "blue": ("lpc-roofs/colonial.png", 25, 0, 3), "yellow": ("lpc-roofs/colonial.png", 18, 7, 3),
+    "green": ("lpc-roofs/colonial.png", 25, 7, 3),
+    "adobe": ("lpc-walls/walls.png", 40, 20, 3), "stucco": ("lpc-walls/walls.png", 52, 20, 3),
+    "plaster": ("lpc-walls/walls.png", 40, 29, 3), "arches": ("lpc-walls/walls.png", 8, 23, 4),
+    "redbrick": ("lpc-walls/walls.png", 16, 26, 4), "timber": ("lpc-walls/walls.png", 24, 26, 4),
+    "gray": ("lpc-walls/walls.png", 56, 20, 3), "logs": ("lpc-walls/walls.png", 16, 62, 4),
+    "stone": ("lpc-walls/walls.png", 40, 26, 3),
+}
+BUILDINGS = json.loads((ART.parent / "internal/game/buildings.json").read_text())
+RISE = 3  # rows of roof art above a footprint, game.BuildingRise
 
 
 def text_board(text, color, width):
@@ -394,34 +599,81 @@ def text_board(text, color, width):
     return board
 
 
-def building(shape, roof, wall, door=None, windows=(), sign=None, extras=()):
+def stretch(row, w):
+    """Widen or narrow a five-column roof row to w columns, repeating its middle tile."""
+    return row[:2] + [row[2]] * (w - 4) + row[3:] if w >= 4 else [row[0], row[2], row[4]][:w]
+
+
+def building(spec, windows=(), door=None, sign=None, extras=()):
+    """Paint a building as wide as its footprint and RISE rows taller, base on the bottom row."""
+    w, h, r = spec["w"], spec["h"], spec.get("r", 2)
     roofs = sheet("lpc-roofs/roofs.png")
-    colonial = sheet("lpc-roofs/colonial.png")
-    parts = sheet("lpc-windows-doors/windows-doors.png")
-    im = Image.new("RGBA", (BUILDING_W, BUILDING_H))
-    wx, wy = WALLS[wall]
-    for row in range(3):
-        for col in range(5):
-            c = 0 if col == 0 else 2 if col == 4 else 1
-            im.alpha_composite(crop(colonial, (wx + c) * T, (wy + row) * T, T, T), (col * T, (4 + row) * T))
+    im = Image.new("RGBA", (w * T, (h + RISE) * T))
+    path, wx, wy, span = WALLS[spec["wall"]]
+    walls = sheet(path)
+    rows = h - r + 1
+    for row in range(rows):
+        src_row = 0 if row == 0 else 2 if row == rows - 1 else 1
+        for col in range(w):
+            c = 0 if col == 0 else span - 1 if col == w - 1 else 1 + (col - 1) % (span - 2)
+            im.alpha_composite(crop(walls, (wx + c) * T, (wy + src_row) * T, T, T), (col * T, (r + RISE - 1 + row) * T))
     for x, y, box in windows:
-        im.alpha_composite(trim(parts, box), (x, y))
-    if door:
-        piece = trim(parts, door)
-        im.alpha_composite(piece, (2 * T + (T - piece.width) // 2, BUILDING_H - piece.height - 3))
-    top, rows = ROOF_SHAPES[shape]
-    k = ROOF_COLORS.index(roof) * 5
-    for r, ids in enumerate(rows):
-        for col, i in enumerate(ids):
+        im.alpha_composite(trim(parts_sheet(), box), (x, y))
+    if door is not None:
+        piece = trim(parts_sheet(), door[1])
+        im.alpha_composite(piece, (door[0] * T + (T - piece.width) // 2, im.height - piece.height - 3))
+    if spec["roof"] == "fort":
+        battlements(im, walls, wx, wy, span, w, r)
+        top, rows_ = 0, []
+    else:
+        top, rows_ = ROOF_SHAPES[spec["roof"]]
+    rows_ = [list(x) for x in rows_]
+    rep = 3 if spec["roof"] == "hip" else 1
+    want = len(rows_) + r - 2
+    while rows_ and len(rows_) < want:
+        rows_.insert(rep, rows_[rep])
+    while len(rows_) > want and len(rows_) > 2:
+        del rows_[rep]
+    k = ROOF_COLORS.index(spec["color"]) * 5
+    for ri, ids in enumerate(rows_):
+        for col, i in enumerate(stretch(ids, w)):
             if i:
                 x, y = i % 64 + k, i // 64
-                im.alpha_composite(crop(roofs, x * T, y * T, T, T), (col * T, (top + r) * T))
+                im.alpha_composite(crop(roofs, x * T, y * T, T, T), (col * T, (top + ri) * T))
     if sign:
         board = text_board(*sign)
-        im.alpha_composite(board, ((BUILDING_W - board.width) // 2, 4 * T + 4))
+        im.alpha_composite(board, ((im.width - board.width) // 2, (r + RISE - 1) * T + 4))
     for piece, x, y in extras:
         im.alpha_composite(piece, (x, y))
     return im
+
+
+def battlements(im, walls, wx, wy, span, w, r):
+    """A fort's roof: a flagstone rampart walk between a crenellated back parapet and the
+    front wall's crenellated top, drawn from the wall material in place of roof tiles."""
+    floors = sheet("lpc-floors/floors.png")
+    walk = crop(floors, 704, 1792, T, T)
+    first, last = 1, r + RISE - 1  # canvas rows of the back parapet and the front wall's top
+    for row in range(first + 1, last):
+        for col in range(w):
+            im.alpha_composite(walk, (col * T, row * T))
+    for row in (first, last):
+        for col in range(w):
+            c = 0 if col == 0 else span - 1 if col == w - 1 else 1 + (col - 1) % (span - 2)
+            block = crop(walls, (wx + c) * T, wy * T, T, T)
+            # Merlons: notch the top third of each parapet tile's right half.
+            for x in range(18, T - 2):
+                for y in range(10):
+                    block.putpixel((x, y), (0, 0, 0, 0))
+            if row == last:
+                im.paste(walk, (col * T, row * T))
+            im.alpha_composite(block, (col * T, row * T))
+    shadow = Image.new("RGBA", (w * T, 4), (24, 20, 18, 90))
+    im.alpha_composite(shadow, (0, (first + 1) * T))
+
+
+def parts_sheet():
+    return sheet("lpc-windows-doors/windows-doors.png")
 
 
 def hospital_sign():
@@ -442,45 +694,51 @@ WIN_SMALL = (96, 120, 128, 168)
 FIRE, LEAF, TIDE = (255, 176, 105, 255), (186, 240, 150, 255), (160, 226, 255, 255)
 SPARK, SKY = (255, 228, 110, 255), (200, 205, 255, 255)
 CLINIC, SHOP = (255, 190, 205, 255), (255, 224, 140, 255)
-# Each town's clinic, shop and third building (a house, or the gym in gym towns).
-TOWNS = {
-    0: [("hip", "red", "cream", "clinic"), ("gambrel", "blue", "yellow", "shop"), ("hip", "slate", "blue", "house")],
-    2: [("flat", "teal", "cream", "clinic"), ("gambrel", "red", "yellow", "shop"), ("steep", "blue", "blue", "gym", TIDE)],
-    4: [("hip", "brown", "green", "clinic"), ("flat", "green", "cream", "shop"), ("steep", "green", "green", "gym", LEAF)],
-    6: [("flat", "maroon", "brick", "clinic"), ("hip", "brown", "brick", "shop"), ("steep", "red", "brick", "gym", FIRE)],
-    10: [("hip", "teal", "cream", "clinic"), ("gambrel", "charcoal", "blue", "shop"), ("steep", "gray", "cream", "gym", SPARK)],
-    11: [("flat", "brown", "yellow", "clinic"), ("hip", "red", "cream", "shop"), ("gambrel", "brown", "brick", "gym", SKY)],
-    12: [("flat", "cream", "cream", "clinic"), ("hip", "maroon", "yellow", "shop"), ("flat", "slate", "brick", "fortress")],
-    13: [("steep", "charcoal", "brick", "clinic"), ("steep", "green", "yellow", "shop"), ("steep", "brown", "cream", "lodge")],
-}
+TINTS = {"fire": FIRE, "leaf": LEAF, "tide": TIDE, "spark": SPARK, "sky": SKY}
+LABELS = {"fortress": "FORT", "lodge": "LODGE", "hall": "HALL", "cafe": "CAFE", "market": "MARKET"}
+
+
+def town_building(spec):
+    """Dress a building for its kind: clinics and shops face the street with a counter window,
+    gyms open their doors, and homes get curtained windows and a front door."""
+    w, h, r = spec["w"], spec["h"], spec.get("r", 2)
+    aw, ah = w * T, (h + RISE) * T
+    door = spec.get("door", w // 2)
+    kind = spec["kind"]
+    plain = (230, 215, 177, 255)
+    if kind == "clinic":
+        return building(spec, windows=[((aw - 64) // 2, ah - 72, WIN_WIDE)], sign=("CLINIC", CLINIC, 52),
+                        extras=[(hospital_sign(), aw - 36, ah - 76)])
+    if kind == "shop":
+        return building(spec, windows=[((aw - 90) // 2, ah - 64, WIN_SHOP)], sign=("SHOP", SHOP, 44))
+    if kind == "gym":
+        return building(spec, door=(door, DOOR_OPEN), windows=[(8, ah - 64, WIN_SMALL), (aw - 40, ah - 64, WIN_SMALL)],
+                        sign=("GYM", TINTS[spec["tint"]], 40))
+    if kind == "fortress":
+        return building(spec, door=(door, DOOR_OPEN) if door >= 0 else None,
+                        windows=[(8, ah - 64, WIN_SMALL), (aw - 40, ah - 64, WIN_SMALL)], sign=("FORT", plain, 40))
+    # Homes, lodges and halls: curtained windows beside the door, small windows upstairs.
+    cols = [c for c in range(w) if c != door and (w <= 4 or 0 < c < w - 1)]
+    wins = [(c * T, ah - 62, WIN_CURTAIN) for c in cols]
+    if kind == "lodge" and w == 5:
+        wins = [(x, ah - 62, WIN_CURTAIN) for x in (16, 64, 112)]
+    if h - r + 1 >= 4:
+        wins += [(c * T, ah - 62 - 2 * T, WIN_CURTAIN) for c in cols + ([door] if door >= 0 else [])]
+    label = LABELS.get(kind)
+    return building(spec, windows=wins, door=(door, DOOR_OPEN if kind == "lodge" else DOOR_WOOD) if door >= 0 else None,
+                    sign=(label, plain, 44) if label else None)
 
 
 def towns(save):
     out = {}
-    for town, specs in TOWNS.items():
-        atlas = Image.new("RGBA", (3 * BUILDING_W, BUILDING_H))
-        for i, (shape, roof, wall, kind, *tint) in enumerate(specs):
-            if kind == "clinic":
-                im = building(shape, roof, wall, windows=[(48, 152, WIN_WIDE)], sign=("CLINIC", CLINIC, 52),
-                              extras=[(hospital_sign(), 124, 148)])
-            elif kind == "shop":
-                im = building(shape, roof, wall, windows=[(35, 160, WIN_SHOP)], sign=("SHOP", SHOP, 44))
-            elif kind == "fortress":
-                im = building("flat", "slate", "brick", door=DOOR_OPEN,
-                              windows=[(8, 160, WIN_SMALL), (120, 160, WIN_SMALL)],
-                              sign=("FORT", (230, 215, 177, 255), 40))
-            elif kind == "lodge":
-                im = building(shape, roof, wall, door=DOOR_OPEN,
-                              windows=[(16, 162, WIN_CURTAIN), (64, 162, WIN_CURTAIN), (112, 162, WIN_CURTAIN)],
-                              sign=("LODGE", (230, 215, 177, 255), 44))
-            elif kind == "house":
-                im = building(shape, roof, wall, windows=[(16, 162, WIN_CURTAIN), (64, 162, WIN_CURTAIN), (112, 162, WIN_CURTAIN)])
-            else:
-                im = building(shape, roof, wall, door=DOOR_OPEN, windows=[(8, 160, WIN_SMALL), (120, 160, WIN_SMALL)],
-                              sign=("GYM", tint[0], 40))
-            atlas.alpha_composite(im, (i * BUILDING_W, 0))
+    for town, specs in BUILDINGS.items():
+        atlas = Image.new("RGBA", (sum(s["w"] for s in specs) * T, max(s["h"] for s in specs) * T + RISE * T))
+        x = 0
+        for spec in specs:
+            atlas.alpha_composite(town_building(spec), (x, 0))
+            x += spec["w"] * T
         save(atlas, f"town-{town}")
-        out[town] = atlas
+        out[int(town)] = atlas
     return out
 
 

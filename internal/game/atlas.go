@@ -154,6 +154,9 @@ func (a Atlas) Landmarks(m Map) []Landmark {
 			icon, desc = MarkShop, "Snares and tonics for sale."
 		case "trainer":
 			icon, desc = MarkTrainer, "Challenge this trainer to battle."
+		case "local":
+			// Townsfolk are only local colour; the map marks people with a job.
+			continue
 		}
 		out = append(out, Landmark{float64(npc.X) + .5, float64(npc.Y) + .5, icon, npc.Name, desc})
 	}

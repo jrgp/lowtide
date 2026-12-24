@@ -23,6 +23,7 @@ const (
 	DecalSheet   = "decals.png"
 	PropSheet    = "props.png"
 	WaterSheet   = "water.png"
+	FenceSheet   = "fences.png"
 )
 
 // Terrain rows in terrain.png, matching tools/assetgen/lpc.py.
@@ -39,11 +40,15 @@ const (
 	StoneTan
 	DirtBrown
 	Snow
+	Lagoon    // shallow turquoise water
+	SandWhite // bleached quartz sand
+	StoneWhite
+	Mudstone // grey headland rock
 )
 
 // Lower terrains are painted first; higher ones overlap their edges.
-var rank = [...]int{Water: 0, WaterGreen: 1, Sand: 2, EarthCracked: 3, DirtTan: 4, DirtBrown: 5, StoneTan: 6,
-	GrassDead: 7, GrassLight: 8, Snow: 8, Grass: 9, GrassDark: 10}
+var rank = [...]int{Water: 0, Lagoon: 0, WaterGreen: 1, Sand: 2, SandWhite: 2, Mudstone: 3, EarthCracked: 3, DirtTan: 4,
+	DirtBrown: 5, StoneTan: 6, StoneWhite: 6, GrassDead: 7, GrassLight: 8, Snow: 8, Grass: 9, GrassDark: 10}
 
 // Props in props.png; package game picks which one stands on each tile.
 const (
@@ -81,14 +86,23 @@ const (
 
 const (
 	propW, propH, propCols = 128, 176, 8
-	buildingW, buildingH   = game.BuildingArtW * Tile, game.BuildingArtH * Tile
 )
 
 // Pieces in ground.png and decals.png.
 const (
 	gAsphalt, gLane, gWalk, gMat, gFloor, gWall, gTrim, gRug = 0, 1, 2, 18, 66, 69, 72, 86
 	gArrow                                                   = 87 // by game side: south, west, east, north
+	gPlaza, gDeck, gPlaza2                                   = 96, 144, 160
 	mounds, lilies, shells, pebbles                          = 9, 11, 14, 16
+)
+
+// Rows of fences.png: hedges, then fences by style.
+const (
+	fenceHedge = iota
+	fencePicket
+	fenceBeam
+	fenceRope
+	fenceRock
 )
 
 // Sprite is one piece of artwork placed in world pixels.
@@ -111,27 +125,36 @@ type Scene struct {
 type theme struct {
 	lawn, alt, brush, path, sand, water, stone int
 	flowers                                    []int
+	// plaza is the paving style in ground.png (cream pavers, tan cobbles, grey flagstones,
+	// terracotta, pale cobbles) and rail the fences.png row drawn for Rail.
+	plaza, rail int
 }
 
 var themes = []theme{
 	{lawn: Grass, alt: GrassLight, brush: GrassDark, path: DirtTan, sand: Sand, water: Water, stone: EarthCracked,
-		flowers: []int{0, 1, 2, 3, 6, 7}},
+		flowers: []int{0, 1, 2, 3, 6, 7}, plaza: 0, rail: fencePicket},
 	{lawn: GrassLight, alt: Sand, brush: Grass, path: Sand, sand: Sand, water: Water, stone: EarthCracked,
-		flowers: []int{4, 1, 9, 10}},
-	{lawn: Grass, alt: Sand, brush: GrassDark, path: DirtTan, sand: Sand, water: Water, stone: EarthCracked,
-		flowers: []int{2, 5, 8, 0}},
+		flowers: []int{4, 1, 9, 10}, plaza: 0, rail: fenceRope},
+	{lawn: Grass, alt: Sand, brush: GrassDark, path: DirtTan, sand: Sand, water: Lagoon, stone: EarthCracked,
+		flowers: []int{2, 5, 8, 0}, plaza: 0, rail: fenceRope},
 	{lawn: GrassDark, alt: Grass, brush: GrassDark, path: DirtBrown, sand: Sand, water: WaterGreen, stone: EarthCracked,
-		flowers: []int{5, 3, 9, 10}},
+		flowers: []int{5, 3, 9, 10}, plaza: 2, rail: fenceBeam},
 	{lawn: Grass, alt: GrassDark, brush: GrassDark, path: DirtBrown, sand: Sand, water: WaterGreen, stone: EarthCracked,
-		flowers: []int{6, 7, 8, 2, 0, 3}},
+		flowers: []int{6, 7, 8, 2, 0, 3}, plaza: 2, rail: fencePicket},
 	{lawn: GrassDead, alt: DirtTan, brush: GrassDead, path: DirtTan, sand: Sand, water: Water, stone: EarthCracked,
-		flowers: []int{4, 9}},
+		flowers: []int{4, 9}, plaza: 1, rail: fenceBeam},
 	{lawn: DirtTan, alt: GrassDead, brush: GrassDead, path: EarthCracked, sand: Sand, water: Water, stone: EarthCracked,
-		flowers: []int{4, 2}},
-	{lawn: GrassLight, alt: Grass, brush: GrassDark, path: DirtTan, sand: Sand, water: Water, stone: StoneTan,
-		flowers: []int{4, 1, 6, 9}},
+		flowers: []int{4, 2}, plaza: 1, rail: fenceRock},
+	{lawn: GrassLight, alt: Grass, brush: GrassDark, path: SandWhite, sand: SandWhite, water: Water, stone: Mudstone,
+		flowers: []int{4, 1, 6, 9}, plaza: 0, rail: fencePicket},
 	{lawn: Snow, alt: Snow, brush: Snow, path: StoneTan, sand: Snow, water: Water, stone: StoneTan,
-		flowers: []int{4, 9}},
+		flowers: []int{4, 9}, plaza: 2, rail: fenceBeam},
+	// Spanish colonial coast: pale stone lanes, terracotta squares and rock seawalls.
+	{lawn: Grass, alt: GrassLight, brush: GrassDark, path: StoneWhite, sand: Sand, water: Water, stone: StoneTan,
+		flowers: []int{6, 7, 2, 0}, plaza: 3, rail: fenceRock},
+	// Highland meadow: dry grass, grey rock ledges and pale cobbled terraces.
+	{lawn: Grass, alt: GrassDead, brush: GrassDark, path: DirtBrown, sand: DirtTan, water: Water, stone: Mudstone,
+		flowers: []int{4, 1, 9, 10}, plaza: 4, rail: fenceBeam},
 }
 
 func hash(id, x, y, salt int) int { return game.Vary(id, x, y, salt) }
@@ -184,12 +207,26 @@ func Build(id int, m game.Map) Scene {
 	at := func(x, y int) int { return terrain[clamp(y, 0, m.H-1)*m.W+clamp(x, 0, m.W-1)] }
 	for y := range m.H {
 		for x := range m.W {
-			t := m.Tile(x, y)
+			t := surface(m, x, y)
 			if t == game.Edge {
-				t = m.Tile(clamp(x, 1, m.W-2), clamp(y, 1, m.H-2))
+				t = surface(m, clamp(x, 1, m.W-2), clamp(y, 1, m.H-2))
 			}
 			v := th.lawn
 			switch t {
+			case game.Path, game.Plaza:
+				v = th.path
+			case game.Deck:
+				// Boardwalks stand over the water beside them, or on the beach.
+				v = th.sand
+				for dy := -1; dy <= 1; dy++ {
+					for dx := -1; dx <= 1; dx++ {
+						if n := m.Tile(x+dx, y+dy); n == game.Surf || n == game.Boat {
+							v = th.water
+						}
+					}
+				}
+			case game.Boat:
+				v = th.water
 			case game.Brush:
 				v = th.brush
 			case game.Sand:
@@ -219,7 +256,8 @@ func Build(id int, m game.Map) Scene {
 			terrain[y*m.W+x] = v
 		}
 	}
-	s.paint(id, m.W, m.H, at)
+	s.paint(id, m.W, m.H, at, func(x, y int) bool { return surface(m, x, y) == game.Deck })
+	s.pave(m, th)
 	s.overlay(id, m, urban)
 	s.decorate(id, m, th, urban, at)
 	return s
@@ -227,7 +265,7 @@ func Build(id int, m game.Map) Scene {
 
 // paint lays terrain layers from lowest to highest rank on a grid offset by half a tile, so
 // each transition sits on the boundary between two logical tiles.
-func (s *Scene) paint(id, w, h int, at func(x, y int) int) {
+func (s *Scene) paint(id, w, h int, at func(x, y int) int, covered func(x, y int) bool) {
 	var present []int
 	for y := range h {
 		for x := range w {
@@ -272,7 +310,7 @@ func (s *Scene) paint(id, w, h int, at func(x, y int) int) {
 	for y := range h {
 		for x := range w {
 			t := at(x, y)
-			if t != Water && t != WaterGreen {
+			if t != Water && t != WaterGreen && t != Lagoon {
 				continue
 			}
 			open := true
@@ -281,14 +319,95 @@ func (s *Scene) paint(id, w, h int, at func(x, y int) int) {
 					open = open && at(x+dx, y+dy) == t
 				}
 			}
-			if open {
-				row := 0
-				if t == WaterGreen {
-					row = 1
-				}
+			if open && !covered(x, y) {
+				row := map[int]int{Water: 0, WaterGreen: 1, Lagoon: 2}[t]
 				s.Water = append(s.Water, Sprite{Sheet: WaterSheet, Src: image.Rect(0, row*Tile, Tile, row*Tile+Tile),
 					X: x * Tile, Y: y * Tile, Frames: 4})
 			}
+		}
+	}
+}
+
+// surface is the ground a tile is drawn on. Decorations, hedges and rails stand on whichever
+// of the lawn, paving, boardwalk, path or sidewalk mostly surrounds them, so a bench on a
+// plaza sits on paving, a rail along a pier on planks and a lamp beside a lawn on grass.
+func surface(m game.Map, x, y int) int {
+	if t := m.Tile(x, y); !game.Decoration(t) {
+		return t
+	}
+	count := map[int]int{}
+	for dy := -1; dy <= 1; dy++ {
+		for dx := -1; dx <= 1; dx++ {
+			n := m.Tile(x+dx, y+dy)
+			switch n {
+			case game.Flower:
+				n = game.Lawn
+			case game.Lawn, game.Plaza, game.Deck, game.Path, game.Walk, game.Sand:
+			default:
+				continue
+			}
+			count[n]++
+			if dx == 0 || dy == 0 {
+				count[n]++
+			}
+		}
+	}
+	best, most := game.Lawn, max(count[game.Lawn], 1)
+	for _, k := range []int{game.Deck, game.Plaza, game.Walk, game.Path, game.Sand} {
+		if count[k] > most {
+			best, most = k, count[k]
+		}
+	}
+	return best
+}
+
+// pave lays plaza paving and boardwalk planks, edged where they meet other ground.
+func (s *Scene) pave(m game.Map, th theme) {
+	for y := range m.H {
+		for x := range m.W {
+			k := surface(m, x, y)
+			if k != game.Plaza && k != game.Deck {
+				continue
+			}
+			mask := 0
+			for bit, d := range [4][2]int{{0, -1}, {1, 0}, {0, 1}, {-1, 0}} {
+				n := surface(m, x+d[0], y+d[1])
+				if n == k || k == game.Plaza && n == game.Door || x+d[0] < 0 || y+d[1] < 0 || x+d[0] >= m.W || y+d[1] >= m.H {
+					mask |= 1 << bit
+				}
+			}
+			i := gDeck + mask
+			if k == game.Plaza && th.plaza < 3 {
+				i = gPlaza + 16*th.plaza + mask
+			} else if k == game.Plaza {
+				i = gPlaza2 + 16*(th.plaza-3) + mask
+			}
+			s.Ground = append(s.Ground, piece(GroundSheet, i, x*Tile, y*Tile))
+		}
+	}
+}
+
+// fences draws hedges and rails, each joined to its neighbours of the same kind.
+func (s *Scene) fences(m game.Map, th theme) {
+	for y := range m.H {
+		for x := range m.W {
+			t := m.Tile(x, y)
+			row := th.rail
+			switch t {
+			case game.Hedge:
+				row = fenceHedge
+			case game.Rail:
+			default:
+				continue
+			}
+			mask := 0
+			for bit, d := range [4][2]int{{0, -1}, {1, 0}, {0, 1}, {-1, 0}} {
+				if m.Tile(x+d[0], y+d[1]) == t {
+					mask |= 1 << bit
+				}
+			}
+			s.Objects = append(s.Objects, Sprite{Sheet: FenceSheet, Src: image.Rect(mask*Tile, row*Tile, mask*Tile+Tile, row*Tile+Tile),
+				X: x * Tile, Y: y * Tile, Depth: (y + 1) * Tile})
 		}
 	}
 }
@@ -303,7 +422,7 @@ func (s *Scene) overlay(id int, m game.Map, urban bool) {
 	}
 	// A sign set into the sidewalk is paved around; one on the lawn stands on grass.
 	walk := func(x, y int) bool {
-		t := m.Tile(x, y)
+		t := surface(m, x, y)
 		return t == game.Walk || t == game.SignTile && (m.Tile(x-1, y) == game.Walk || m.Tile(x+1, y) == game.Walk)
 	}
 	road := func(x, y int) bool { t := m.Tile(x, y); return t == game.Road || t == game.RoadLower }
@@ -333,8 +452,15 @@ func (s *Scene) overlay(id int, m game.Map, urban bool) {
 			}
 		}
 	}
+	trail := func(x, y int) bool {
+		switch m.Tile(x, y) {
+		case game.Road, game.RoadLower, game.Path, game.Plaza, game.Deck:
+			return true
+		}
+		return false
+	}
 	for _, e := range m.Exits {
-		if side := edgeSide(m, e.X, e.Y); side >= 0 && road(e.X, e.Y) && road(e.X-game.DX[side], e.Y-game.DY[side]) {
+		if side := edgeSide(m, e.X, e.Y); side >= 0 && trail(e.X, e.Y) && trail(e.X-game.DX[side], e.Y-game.DY[side]) {
 			s.Ground = append(s.Ground, piece(GroundSheet, gArrow+side, (e.X-game.DX[side])*Tile, (e.Y-game.DY[side])*Tile))
 		}
 	}
@@ -394,6 +520,10 @@ func (s *Scene) decorate(id int, m game.Map, th theme, urban bool, at func(x, y 
 				} else if h%100 < 13 && at(x, y) == GrassDead {
 					s.Ground = append(s.Ground, decal(pebbles+h%4, px, py))
 				}
+			case game.Path:
+				if h%100 < 10 {
+					s.Ground = append(s.Ground, decal(pebbles+h%4, px, py))
+				}
 			case game.Sand:
 				if h%100 < 6 {
 					s.Ground = append(s.Ground, decal(shells+h%2, px, py))
@@ -408,30 +538,21 @@ func (s *Scene) decorate(id int, m game.Map, th theme, urban bool, at func(x, y 
 			}
 		}
 	}
+	s.fences(m, th)
 	if urban {
 		s.buildings(id, m)
 	}
 }
 
-// buildings replaces each Roof/Wall footprint with a drawn building. Its sprite rises above
-// the footprint; package game blocks the tiles behind the roof.
+// buildings replaces each Roof/Wall footprint with its drawn building from the town's sheet.
+// The art is as wide as the footprint and rises game.BuildingRise rows above it; package game
+// blocks the tiles behind the roof.
 func (s *Scene) buildings(id int, m game.Map) {
-	for _, b := range m.Buildings() {
-		kind := 2
-		for _, n := range m.NPCs {
-			if n.X >= b.X && n.X < b.X+b.W && n.Y == b.Y+b.H {
-				switch n.Role {
-				case "heal":
-					kind = 0
-				case "shop":
-					kind = 1
-				}
-			}
-		}
+	for _, b := range m.Buildings(id) {
+		w, h := b.W*Tile, (b.H+game.BuildingRise)*Tile
 		bottom := (b.Y + b.H) * Tile
 		s.Objects = append(s.Objects, Sprite{Sheet: fmt.Sprintf("town-%d.png", id),
-			Src: image.Rect(kind*buildingW, 0, kind*buildingW+buildingW, buildingH),
-			X:   b.X*Tile + (b.W*Tile-buildingW)/2, Y: bottom - buildingH, Depth: bottom})
+			Src: image.Rect(b.SheetX, 0, b.SheetX+w, h), X: b.X * Tile, Y: bottom - h, Depth: bottom})
 	}
 }
 

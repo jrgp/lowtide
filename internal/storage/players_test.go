@@ -13,12 +13,12 @@ import (
 )
 
 // legacySave uses every field of the pre-relational JSON save.
-const legacySave = `{"Name":"Mara","Appearance":3,"Pos":{"Map":2,"X":4,"Y":6},"Dir":1,
+const legacySave = `{"Name":"Mara","Appearance":3,"Pos":{"Map":2,"X":5,"Y":10},"Dir":1,
 	"Party":[{"ID":1,"Species":0,"Level":5,"XP":12,"HP":20,"PP":[30,20,0,0]},
 		{"ID":3,"Species":2,"Level":9,"HP":0,"PP":[5,0,7,0],"Learned":[3,0,8,0],"Pending":16,"Combat":{"Attack":1,"Condition":2,"Actions":1}}],
 	"Storage":[{"ID":2,"Species":1,"Level":3,"HP":15,"PP":[25,0,0,0],"Learned":[1,0,0,0]}],
 	"NextID":4,"Money":321,"Bag":[2,0,5],"Badges":[true,false,true],"Visits":5,"Seen":72,"Caught":64,
-	"Duels":{"Wins":1,"Losses":2,"Completed":3},"Respawn":{"Map":2,"X":7,"Y":11},"RespawnDir":3,
+	"Duels":{"Wins":1,"Losses":2,"Completed":3},"Respawn":{"Map":2,"X":4,"Y":9},"RespawnDir":3,
 	"ReadyAt":[[0,0],[0,1999999999]],"Turn":17,
 	"Battle":{"Wild":true,"Title":"Wild Pogo","Trainer":-1,"Foes":[{"ID":0,"Species":9,"Level":3,"HP":4,"PP":[25,0,0,0],"Combat":{"Speed":-1,"Condition":1}}],
 		"Log":["Pogo used Kick.",""],"Hitters":[3,1]},
@@ -293,6 +293,21 @@ func TestSaveWritesOnlyChangedRows(t *testing.T) {
 	assert.Equal(t, 2, loaded.Pos.Map)
 	require.NotNil(t, loaded.Respawn)
 	assert.True(t, game.Standable(2)(loaded.Respawn.X, loaded.Respawn.Y), "respawn at %+v", *loaded.Respawn)
+
+	// Saved on St. Augustine's old main road, which the Castillo's moat now fills, with a
+	// respawn in front of where Tahoe's nurse stood before the town became a lakeside village.
+	redesigned := loaded
+	redesigned.Pos, redesigned.Respawn = game.Pos{Map: 12, X: 21, Y: 11}, &game.Pos{Map: 13, X: 7, Y: 11}
+	require.False(t, game.Standable(12)(21, 11))
+	require.NoError(t, db.Update(loaded, redesigned))
+	loaded, err = db.Load(p.ID)
+	require.NoError(t, err)
+	assert.Equal(t, 12, loaded.Pos.Map)
+	assert.True(t, game.Standable(12)(loaded.Pos.X, loaded.Pos.Y), "loaded at %+v", loaded.Pos)
+	require.NotNil(t, loaded.Respawn)
+	front, _ := game.RelocateRespawn(game.Pos{Map: 13})
+	assert.Equal(t, front, *loaded.Respawn, "the respawn moves in front of Tahoe's nurse")
+	assert.True(t, game.Standable(13)(loaded.Respawn.X, loaded.Respawn.Y))
 
 	gone := p
 	gone.ID, gone.Money = 99, 1

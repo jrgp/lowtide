@@ -10,9 +10,16 @@ import (
 //	.  Lawn      =  Road       ,  Sand      ~  Surf      "  Brush     P  Palm      T  Pine
 //	F  Fence     R  Roof       W  Wall      D  Door      +  Walk      _  Floor     #  Edge
 //	f  FireMat   w  WaterMat   g  GrassMat  S  SignTile  o  Stone     *  Flower    -  RoadLower
+//	:  Path      %  Plaza     b  Deck      n  Bench     l  Lamp      u  Fountain  c  Crate
+//	m  Stall     h  Rail      M  Statue    t  Table     B  Boat      v  Planter   H  Hedge
+//
+// Path is a dirt or sand footpath, Plaza paving and Deck a boardwalk or pier, all walkable.
+// The rest of the second row are authored decorations; see Decor in props.go for how wider
+// pieces (benches, fountains, crates, stalls, tables and boats) span their tiles. Hedge is a clipped
+// hedge row, where Fence draws a loose line of shrubs.
 //
 // Exits are never written into layouts: they are derived from links and doorways below.
-const tileRunes = `.=,~"PTFRWD+_#fwgSo*-`
+const tileRunes = `.=,~"PTFRWD+_#fwgSo*-:%bnlucmhMtBvH`
 
 // Sides of a map, numbered like the movement directions in DX/DY.
 const (
@@ -58,11 +65,11 @@ var links = []link{
 }
 
 var doorways = []doorway{
-	{Pos{2, 25, 9}, Pos{7, 8, 14}},
-	{Pos{4, 25, 9}, Pos{8, 8, 14}},
-	{Pos{6, 25, 9}, Pos{9, 8, 14}},
-	{Pos{10, 25, 9}, Pos{22, 8, 14}},
-	{Pos{11, 25, 9}, Pos{23, 8, 14}},
+	{Pos{2, 26, 8}, Pos{7, 8, 14}},
+	{Pos{4, 26, 7}, Pos{8, 8, 14}},
+	{Pos{6, 25, 7}, Pos{9, 8, 14}},
+	{Pos{10, 6, 18}, Pos{22, 8, 14}},
+	{Pos{11, 26, 7}, Pos{23, 8, 14}},
 	{Pos{12, 24, 11}, Pos{26, 0, 7}},
 	{Pos{13, 25, 9}, Pos{27, 0, 7}},
 	{Pos{26, 16, 7}, Pos{24, 8, 14}},
@@ -75,31 +82,34 @@ var World = buildWorld([]Map{
 			{7, 10, 6, "Nurse Jo", "heal", "First stop on the coast? Your party and moves are fully restored."},
 			{14, 10, 7, "Clerk Sol", "shop", "Grab supplies before you hit the road. Snares on the left, tonics on the right."},
 			{19, 10, 8, "Old Gus", "guide", "Welcome to Del Mar, rider! Sunline follows the coast west to Carmel, Overseas Road heads east to Key Largo and Orange Grove runs north to Palmetto. Step into tall grass to find wild monsters."},
+			{23, 21, 44, "Fisher Nell", "local", "Mackerel run past the end of this pier every evening. Cast toward the boat and keep your line tight."},
+			{12, 3, 45, "Gardener Pim", "local", "I plant the town garden fresh every spring. The salt air keeps the daisies short but stubborn."},
+			{16, 19, 46, "Kai", "local", "Water's warm today! Follow the sand west and it turns into the Sunline dunes."},
 		},
 		layout: `
 ####################==##########
-#...................==.........#
-#.....*..P..........==.......*.#
-#............P.....*==P..P..*..#
-#...................==.....P...#
-#.P........PP......*==.*.......#
-#....RRRRR..RRRRR...==.RRRRR.P.#
-#....RRRRR..RRRRR...==.RRRRR...#
-#.P..WWWWW..WWWWW...==.WWWWW...#
-#....WWWWW..WWWWW...==SWWWWW...#
-#...++++S+++++++++++==++++++...#
+#TPT.T*.P..T.nnT.P.T==.T......T#
+#P..*.*..:::::::::::==..*....*P#
+#T........::.**.**.l==lS......T#
+#P.T......::.......*==..*.RRRRR#
+#.T.......::......l%%%%l..RRRRR#
+#*..RRRRRR::....v%%%%%%%v.WWWWW#
+#..TRRRRRR::RRRR%%%%uu%%%.WWWWW#
+#P..WWWWWW::RRRRnn%%uu%%nnWWWWW#
+#..*WWWWWW::WWWW%%%%%%%%%.**:**#
+#.*.v%%%%v::%%%%%%%%%%%%%lhh:hh#
 ================================
 --------------------------------
-#...++++++++++++++++++++++++...#
-#...++++++++++++++++++++++++...#
-#.P............................#
-#...FFFFFFFF...........FFFFF...#
-#.*............................#
-#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#
-#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#
-#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#
-#~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~#
-#~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~#
+#.P..*..*..*..::..*.P....*..P..#
+#P.....*.....*::.*..tt...*..*.P#
+#P....T*....*.::l.nn..l...nn..l#
+#.RRRRP.RRRR..bbbbbbbbbbbbbbbbb#
+#.RRRR..RRRR,,,,,,,,,,bbb,,,,,,#
+#,WWWW,,WWWW,,,,,,,,,,bbb,,,,,,#
+#,,,,,,,,,,,,,,,,,,,,,bbb,,,,,,#
+#,,,,,,~~~~~~,,,,,,,,,bbb,,,,~~#
+#,,,~~~~~~~~~~~~~~~~~~bbb~BBB~~#
+#~~~~~~~~~~~~~~~~~~~~~bbb~~~~~~#
 ################################
 `},
 	1: {Name: "Sunline", Subtitle: "Dunes & beach grass", Theme: 1, Region: &RegionPoint{38, 164}, Landing: &RegionPoint{16, 11},
@@ -132,34 +142,36 @@ var World = buildWorld([]Map{
 #~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~#
 ################################
 `},
-	2: {Name: "Key Largo", Subtitle: "Harbor of the Water Gym", Theme: 2, Region: &RegionPoint{186, 132}, Landing: &RegionPoint{16, 12},
+	2: {Name: "Key Largo", Subtitle: "Harbor of the Water Gym", Theme: 2, Region: &RegionPoint{186, 132}, Landing: &RegionPoint{10, 12},
 		NPCs: []NPC{
-			{7, 10, 22, "Nurse Coral", "heal", "Salt spray is rough on a team. Your party and moves are fully restored."},
-			{14, 10, 23, "Clerk Marlin", "shop", "Fresh off the boat! Stock up before the Water Gym."},
-			{19, 10, 24, "Skipper Wade", "guide", "Ahoy! The gym entrance is uphill, beneath the far-right roof."},
+			{4, 8, 22, "Nurse Coral", "heal", "Salt spray is rough on a team. Your party and moves are fully restored."},
+			{17, 8, 23, "Clerk Marlin", "shop", "Fresh off the boat! Stock up before the Water Gym."},
+			{22, 10, 24, "Skipper Wade", "guide", "Ahoy! The Water Gym sits out on the lagoon. Follow the boardwalk east to its doors. The causeway south is Overseas Road, and Cypress Trail heads north."},
+			{28, 10, 47, "Dockhand Rafe", "local", "Every crate on this boardwalk came in by boat. Mind the planks by the gym; they get slick at high tide."},
+			{7, 17, 48, "Marisa", "local", "You can see straight to the sand down there. Best snorkeling on the whole coast."},
 		},
 		layout: `
-####################==##########
-#...................==.........#
-#...PP.*.P..........==..P...*..#
-#..........*........==P.....P..#
-#.P....P..*.........==.........#
-#...........*.......==.P.......#
-#....RRRRR..RRRRR...==.RRRRR...#
-#....RRRRR..RRRRR...==.RRRRR...#
-#....WWWWW..WWWWW...==.WWWWW...#
-#....WWWWW..WWWWW...==SWWDWW...#
-#...++++S+++++++++++==++++++...#
-===============================#
--------------------------------#
-#...++++++++++==++++++++++++.P.#
-#...++++++++++==++++++++++++...#
-#.............==...............#
-#...FFFFFFFF..==S......FFFFF...#
-#.............==.............*.#
-#,,,,,,,,,,,,,==,,,,,,,,,,,,,,,#
-#,,,,,,,,,,,,,==,,,,,,,,,,,,,,,#
-#,,,,,,,,,,,,,==,,,,,,,,,,,,,,,#
+####################::##########
+#P.P.*..P..*..P..P..::.~~~~~~~~#
+#.*..P....P..*..*...::P~~~~~~~~#
+#T.....*.....P......::.~~~~~~~~#
+#.RRRRR..*.....RRRR.::.~RRRRRR~#
+#.RRRRR..RRRR.PRRRR.::P~RRRRRR~#
+#.WWWWW..RRRR..WWWW.::.~WWWWWW~#
+#.WWWWW..WWWW..WWWW.::.~WWWWWW~#
+#.v%%%v..*:**..%%%%%%%.~WWDWWW~#
+#P.%%%.P..:....%%%%%%%bbbbbbbbb#
+#P..:....h:hhS.l%%%%%lbbbbbbbbb#
+================%%%%%%bb~BBB~~~#
+----------------%mm%mm~b~~~~~~~#
+#,,P,,,,,P,,,,==%mm%mm~b~~~~~~~#
+#,,,,,bbb,,,,,==bbbccbbb~~~~~~~#
+#~,,,,bbb,,,,~==~~~~~~~~~~~~~~~#
+#~~~,,bbb,,~~~==~~~~~~~~~~~~~~~#
+#~~~~~bbb~~~~~==~~~~~~~~~~~~~~~#
+#~~~~~bbbBBB~~==~~~~~~~~~~~~~~~#
+#~~~~~bbb~~~~~==~~~~~~BBB~~~~~~#
+#~BBB~bbb~~~~~==~~~~~~~~~~~~~~~#
 #~~~~~~~~~~~~~==~~~~~~~~~~~~~~~#
 #~~~~~~~~~~~~~==~~~~~~~~~~~~~~~#
 ##############==################
@@ -194,37 +206,39 @@ var World = buildWorld([]Map{
 #..............................#
 ################################
 `},
-	4: {Name: "Palmetto", Subtitle: "Home of the Grass Gym", Theme: 4, Region: &RegionPoint{112, 132}, Landing: &RegionPoint{16, 12},
+	4: {Name: "Palmetto", Subtitle: "Home of the Grass Gym", Theme: 4, Region: &RegionPoint{112, 132}, Landing: &RegionPoint{17, 12},
 		NPCs: []NPC{
-			{7, 10, 25, "Nurse Fern", "heal", "Grass stains and scrapes, all patched up. Your party and moves are fully restored."},
-			{14, 10, 26, "Clerk Basil", "shop", "Pick up a few snares; the grass around here is full of surprises."},
-			{19, 10, 27, "Grower Ivy", "guide", "Mind the orchard rows on your way. The gym entrance is uphill, beneath the far-right roof."},
+			{4, 7, 25, "Nurse Fern", "heal", "Grass stains and scrapes, all patched up. Your party and moves are fully restored."},
+			{5, 18, 26, "Clerk Basil", "shop", "Pick up a few snares; the grass around here is full of surprises."},
+			{28, 10, 27, "Grower Ivy", "guide", "Mind the topiary on your way in. The Grass Gym is the tall green hall behind me; Sawgrass lies east, the Ridge Trail north."},
+			{11, 14, 49, "Old Rowan", "local", "These oaks were saplings when I was a boy. Nowhere in Palmetto is cooler on a summer afternoon."},
+			{13, 3, 50, "Posy", "local", "Everyone in town tends a row in the garden. Mine are the purple ones!"},
 		},
 		layout: `
-####################==##########
-#...................==.........#
-#...*....*..........==.......T.#
-#.*T..T..........T..==..T......#
-#...................==....*....#
-#......T.T......T*..==*....T...#
-#....RRRRR..RRRRR...==.RRRRR...#
-#....RRRRR..RRRRR...==.RRRRR...#
-#.T..WWWWW..WWWWW...==.WWWWW...#
-#.T..WWWWW..WWWWW...==SWWDWW...#
-#...++++S+++++++++++==++++++...#
-================================
---------------------------------
-#...++++++++++==++++++++++++...#
-#...++++++++++==++++++++++++...#
-#.............==...............#
-#...FFFFFFFF..==S......FFFFF...#
-#.............==.............T.#
-#.............==.*...TTT...T...#
-#.*..........T==.......TT..T...#
-#...T.......*.==......T......T.#
-#.......T*....==.......T.......#
-#.............==...............#
-##############==################
+####################::##########
+#T......T.TT.T*T.T.T::.T.......#
+#P.....T*HHH.HHHH*.T::T........#
+#.RRRRR*.H******H...::..RRRRRRR#
+#.RRRRR..H**:***H*T.::..RRRRRRR#
+#.WWWWWv.H*:::**H...::T.RRRRRRR#
+#.WWWWW..HHH:HHHH.T.::..WWWWWWW#
+#T...........v%%%%%%v:..WWDWWWW#
+#..::::....l%%%%%%%%%%lH.v:v...#
+#....::::::%v%%%uu%%%v%H..:..P.#
+#..::::::::%%%%%uu%%%%%S..:...T#
+:::::::....%%%%%%%%%%%%:::::::::
+::::........nn%%%%%nn%.:::::::::
+#T.*.....T...S::*h**hh*.*......#
+#P.......tt.T.::.......*.......#
+#..RRRRT......::...............#
+#T.RRRR..tt...::**......RRRRRT.#
+#..WWWWT...T..::hhRRRR..RRRRR*.#
+#T**v.........::..RRRRv.WWWWW.T#
+#...::::::::::::..WWWW..WWWWW..#
+#T..::::::::::::::::::::::::...#
+#PT*.......*..::.hhhhhh..*..*v.#
+#T*.*......**.::*..*.*.*.*..*T.#
+##############::################
 `},
 	5: {Name: "Red Grade", Subtitle: "A climb through red rock", Theme: 5, Backdrop: 3, Region: &RegionPoint{38, 102}, Landing: &RegionPoint{12, 16},
 		NPCs: []NPC{
@@ -264,37 +278,39 @@ var World = buildWorld([]Map{
 #.*..==.T.........T..*.#
 #####==#################
 `},
-	6: {Name: "Mesa Vista", Subtitle: "Home of the Fire Gym", Theme: 6, Region: &RegionPoint{38, 72}, Landing: &RegionPoint{16, 12},
+	6: {Name: "Mesa Vista", Subtitle: "Home of the Fire Gym", Theme: 6, Region: &RegionPoint{38, 72}, Landing: &RegionPoint{15, 13},
 		NPCs: []NPC{
-			{7, 10, 28, "Nurse Rosa", "heal", "Drink some water; the mesa sun is no joke. Your party and moves are fully restored."},
-			{14, 10, 29, "Clerk Tomas", "shop", "Tonics keep cool in the shade back here. Take what you need."},
-			{19, 10, 30, "Prospector Jay", "guide", "Struck it lucky yet? The gym entrance is uphill, beneath the far-right roof."},
+			{5, 9, 28, "Nurse Rosa", "heal", "Drink some water; the mesa sun is no joke. Your party and moves are fully restored."},
+			{13, 7, 29, "Clerk Tomas", "shop", "Tonics keep cool in the shade back here. Take what you need."},
+			{23, 10, 30, "Prospector Jay", "guide", "Struck it lucky yet? The Fire Gym is the arched hall up the steps; the trail east climbs to Sierra Vista."},
+			{10, 10, 51, "Trader Lupe", "local", "Fresh water, dried chiles and pottery fired right here on the mesa. Shade's free."},
+			{25, 21, 52, "Old Teo", "local", "From this rail you can see the canyon all the way to Red Grade. Best at sunset, when the rock glows."},
 		},
 		layout: `
 ################################
-#..............................#
-#...T...........T...T..T.......#
-#..ooooooooooooooooooooooooo...#
-#..ooooooooooooooooooooooooo...#
-#.......T........*.......T.T...#
-#....RRRRR..RRRRR......RRRRR.T.#
-#....RRRRR..RRRRR......RRRRR...#
-#....WWWWW..WWWWW......WWWWW...#
-#....WWWWW..WWWWW......WWDWW...#
-#...++++S+++++++++++++++++++...#
-#===============================
-#-------------------------------
-#...++++++++++==++++++++++++.*.#
-#.T.++++++++++==++++++++++++...#
-#.............==...............#
-#...FFFFFFFF..==S......FFFFF.T.#
-#.............==.............T.#
-#.T.T.........==...............#
-#....ooooooooo==oooooooooooo...#
-#....ooooooooo==oooooooooooo...#
-#......*....TT==...........T.T.#
-#.............==...............#
-##############==################
+#oooooooooooooooooooooooooooooo#
+#ooo.T..oo.........oo.........o#
+#o..........T.....T...RRRRRRRT.#
+#T......T...RRRRT..o..RRRRRRRT.#
+#..RRRRR....RRRR.*....WWWWWWW..#
+#P.RRRRRv...WWWW..T...WWWWWWWo.#
+#..WWWWWT..%%%%%%%%%..WWWDWWWT.#
+#.*WWWWW..mm%%%%%%%mm%.v.:v.o.T#
+#...:::::lmm%%%%%%%mml...:.S...#
+#oo.:::::%%%%%uu%%%%%%...:..*..#
+#o.....cc%%%%%uu%%%%%%::::::::::
+#T.*......%cc%%%%%nn%:::::::::::
+#.......T...%%%%%%%...*.T..*...#
+#..RRRR..T..*.::T.o...........T#
+#T.RRRRc......::....RRR..RRRRR.#
+#..WWWWcc.o.T.::.cc.RRRv.RRRRRo#
+#o*...........::....WWW..WWWWWT#
+#...::::::::::::.......T.WWWWW.#
+#...:::::::::::::::::::::::::.T#
+#,,,,,,,o,o...:::::::::::::::..#
+#,,,,,,,,,,,,o::*......nn..nn.T#
+#o,,,,,,,,,,,.::....hhhhhhhhhhh#
+##############::################
 `},
 	7: {Name: "Water Gym", Subtitle: "Train here, then challenge the leader", Theme: 2, Backdrop: 1,
 		NPCs: []NPC{
@@ -364,356 +380,364 @@ var World = buildWorld([]Map{
 `},
 	10: {Name: "Carmel", Subtitle: "Cypress, cottages and white sand", Theme: 7, Region: &RegionPoint{38, 132}, Landing: &RegionPoint{16, 12},
 		NPCs: []NPC{
-			{7, 10, 31, "Nurse Pearl", "heal", "Rest a while and listen to the cypress. Your party and moves are fully restored."},
-			{14, 10, 32, "Clerk Otto", "shop", "Everything a rider needs, sorted the same way since I opened."},
-			{19, 10, 33, "Painter Lark", "guide", "The light here is perfect for painting. Sunline's beach is just south. Mission Road winds east to Palmetto and Red Grade climbs north to Mesa Vista."},
-			{17, 19, 15, "Mica", "trainer", "The cliffs make a great place to practice. Show me your best."},
+			{26, 6, 31, "Nurse Pearl", "heal", "Rest a while and listen to the cypress. Your party and moves are fully restored."},
+			{16, 6, 32, "Clerk Otto", "shop", "Everything a rider needs, sorted the same way since I opened."},
+			{7, 6, 33, "Painter Lark", "guide", "The light on this point is perfect for painting. The Electric Gym is the pavilion on the boardwalk. Sunline's beach is just south, Mission Road winds east to Palmetto and Red Grade climbs north to Mesa Vista."},
+			{11, 16, 15, "Mica", "trainer", "Storm clouds roll in off the bay and the gym crackles. Show me your best."},
+			{6, 20, 53, "Surfer Coby", "local", "The swell wraps around the point every afternoon. White sand, cold water, no complaints."},
+			{19, 18, 54, "Barista Juno", "local", "Every cottage on this lane has a name instead of a number. Ours is Cypress Cup; take a seat on the patio."},
 		},
 		layout: `
-####################==##########
-#~,,,,,,*...........==.........#
-#~,,,,,,.....*......==.P.......#
-#~,,,,,,P.......*...==........P#
-#~,,P.P.............==.........#
-#~,,,,,,............==......*..#
-#~,,.RRRRR..RRRRR...==.RRRRR...#
-#~,,.RRRRR..RRRRR...==.RRRRR...#
-#~,,.WWWWW..WWWWW...==.WWWWW...#
-#~,,.WWWWW..WWWWW...==SWWDWW...#
-#~,,++++S+++++++++++==++++++...#
-#~,,============================
-#~,,----------------------------
-#~,,++++++++++==++++++++++++...#
-#~,,++++++++++==++++++++++++...#
-#~,,,,,,......==...............#
-#~,,FFFFFFFF..==S*.....FFFFF...#
-#~,,..........==........P...P..#
-#~,,,,,,......==...............#
-#~,,,,,,......==...............#
-#~,,.*......P.==...........*...#
-#~,,..........==...............#
-#~,,..*.P..*..==...........P...#
-##############==################
+####################::##########
+#~~ooT.....T.T...T.F::F......T.#
+#~~oT.RRRR..T.......::.RRRRRR.T#
+#~~,oTRRRR..F.RRRRR.::.RRRRRR*.#
+#~~oo.WWWW..F.RRRRR.::.WWWWWWT.#
+#~~,oT.:..**.*WWWWW*::*WWWWWW..#
+#~~,h:::......::::::::%%%%%%%..#
+#~~,h:::..RRRR..%%%%%%%%%%%%l.T#
+#~~,hnn:..RRRR.l%%v%uu%v%%%%%*.#
+#~~~,,,:..WWWW.%%%%%uu%%%%%%..T#
+#~~~,,,::::::::v*%%%%%%%nn%%v.*#
+#~~~,,,:,:::::::::::::::::::::::
+#~~~,,,,,:::::::::::::::::::::::
+#~~~,,,,,S,...::.F*...F.*....F.#
+#~~~,,,,,,,,F.::F..........*...#
+#~~RRRRRR,,...::FRRRRR........T#
+#~~RRRRRR,,...::FRRRRR.RRRR..T.#
+#~~WWWWWW,,...::.WWWWW.RRRR....#
+#~~WWWDWW,,...::%%%%%%vWWWWRRRR#
+#~~,bbbbbbbbb:::%tt%tt%::::RRRR#
+#~~~,,,,bb,,,,::v%%%%%%HHH:WWWW#
+#~~~BBB~bb,,F,::.......***:WWWW#
+#~~~~~~~bb~F,,::.F.F*.....::::.#
+##############::################
 `},
-	11: {Name: "Sierra Vista", Subtitle: "Foothill town beneath the Flying Gym", Theme: 5, Backdrop: 3, Region: &RegionPoint{112, 72}, Landing: &RegionPoint{16, 12},
+	11: {Name: "Sierra Vista", Subtitle: "Terraces and overlooks beneath the Flying Gym", Theme: 10, Backdrop: 3, Region: &RegionPoint{112, 72}, Landing: &RegionPoint{16, 12},
 		NPCs: []NPC{
-			{7, 10, 34, "Nurse Sage", "heal", "Foothill trails wear a team down. Your party and moves are fully restored."},
-			{14, 10, 35, "Clerk Reyes", "shop", "Heading up the pass? Pack extra tonics; the cold bites."},
-			{19, 10, 36, "Hiker Quinn", "guide", "Lace up those boots. Every road meets here: Alpine Pass climbs north to Tahoe, Ridge Trail drops south to Palmetto and the Old Spanish Trail heads east."},
-			{17, 18, 16, "Quarry Hand", "trainer", "The foothills are rough on boots. Let's see how your team handles them."},
+			{5, 8, 34, "Nurse Sage", "heal", "Thin air wears a team down. Your party and moves are fully restored."},
+			{12, 8, 35, "Clerk Reyes", "shop", "Heading up the pass? Pack extra tonics; the cold bites."},
+			{19, 8, 36, "Hiker Quinn", "guide", "Lace up those boots. The Flying Gym is the aerie on the high terrace. Alpine Pass climbs north to Tahoe, Ridge Trail drops south to Palmetto, the Old Spanish Trail heads east and Mesa Vista lies west."},
+			{8, 20, 16, "Quarry Hand", "trainer", "These ledges were cut by hand, one block at a time. Let's see how your team handles them."},
+			{26, 18, 55, "Glider Pilot Nadia", "local", "On a clear morning you can see three ranges from this rail. The updrafts off the ledge are why the Flying Gym nests up here."},
+			{17, 10, 56, "Old Fermin", "local", "My grandfather carved that hawk in the square. Folks say it watches over riders heading up the pass."},
 		},
 		layout: `
-####################==##########
-#.........T.........==.........#
-#.ooooooooooooooooo.==........T#
-#.ooooooooooooooooo.==.ooooooo.#
-#............T......==.T.......#
-#.........T.........==...T.....#
-#....RRRRR..RRRRR...==.RRRRR...#
-#T...RRRRR..RRRRR*..==.RRRRR...#
-#....WWWWW.*WWWWW*..==.WWWWW...#
-#*...WWWWW..WWWWW...==SWWDWW...#
-#...++++S+++++++++++==++++++...#
-================================
---------------------------------
-#...++++++++++==++++++++++++...#
-#T..++++++++++==++++++++++++...#
-#.T...........==...............#
-#...FFFFFFFF..==S......FFFFF...#
-#T............==..........T....#
-#.............==...............#
-#.ooooooooooo.==..ooooooooooo..#
-#Tooooooooooo.==.....T..*......#
-#.............==..TT...........#
-#T....*.......==.........T.....#
-##############==################
+####################::##########
+#.T.................::........T#
+#..............T..T.::.RRRRRRR.#
+#..RRRRR.F..........::.RRRRRRR.#
+#T.RRRRR..RRRR..*.*.::*RRRRRRRF#
+#..WWWWW..RRRR.*.*.*::.WWWWWWW.#
+#.*WWWWW**WWWWF.nn..::*WWWWWWWF#
+#.v::::::::::::::::v::.WWWDWWW.#
+#T..::**..**.ooo....::l%%%%%%%l#
+#.F.::...FF.lv%%M%vl::%M%%%%%M%#
+#ooo::oooooo%%%%%%%%::oo..ooooo#
+::::::::::::%%%%%%%%::::::::::::
+::::::::::::%%%%%%%%::::::::::::
+#..FF.F.FF..ln::%nnl..F.*.F.*..#
+#oooooo.oooooo::oooooooooooooo.#
+#......RRRRR..::..............h#
+#.RRRR.RRRRR..::.RRRR.l%%%%%%%h#
+#.RRRR*WWWWW*.::*RRRR*%nn%%nn%h#
+#.WWWW*WWWWW*.::*WWWW*%%%%%%%%h#
+#.::::::::::::::::::::%%%%%%%lh#
+#.............::......hhhhhhhhh#
+#.HHHH.**.**.H::..c.F.oo.oo.ooo#
+#...F.F...F...::.F.F...o.o.o.o.#
+##############::################
 `},
-	12: {Name: "St. Augustine", Subtitle: "Marshes and the old coastal stone fort", Theme: 3, Backdrop: 2, Region: &RegionPoint{186, 72}, Landing: &RegionPoint{16, 12},
+	12: {Name: "St. Augustine", Subtitle: "Coquina streets beneath the old Castillo", Theme: 9, Backdrop: 1, Region: &RegionPoint{186, 72}, Landing: &RegionPoint{16, 12},
 		NPCs: []NPC{
-			{7, 10, 37, "Nurse Marisol", "heal", "Marsh air is heavy; sit and rest. Your party and moves are fully restored."},
-			{14, 10, 38, "Clerk Pedro", "shop", "Snares and tonics, as dependable as the fort's old walls."},
-			{19, 10, 39, "Historian Hale", "guide", "This town is older than any map you carry. The old stone fort is open to explore; its Poison Gym lies beyond the courtyard. Cypress Trail heads south through the swamp to Key Largo."},
-			{17, 18, 17, "Marsh Keeper", "trainer", "The fort's old stones keep the marsh air damp. Ready for a match?"},
+			{6, 8, 37, "Nurse Marisol", "heal", "Sea air and old stone; sit and rest. Your party and moves are fully restored."},
+			{13, 9, 38, "Clerk Pedro", "shop", "Snares and tonics, as dependable as the Castillo's old walls."},
+			{14, 12, 39, "Historian Hale", "guide", "This town is older than any map you carry. Cross the drawbridge into the Castillo; its Poison Gym lies beyond the courtyard. Cypress Trail heads south to Key Largo and the Old Spanish Trail runs west."},
+			{20, 20, 17, "Marsh Keeper", "trainer", "Salt marsh on one side, the moat on the other. Ready for a match?"},
+			{13, 14, 57, "Lamplighter Inez", "local", "Every dusk I light the plaza lamps, same as my abuela did. The fountain still runs from the old spring."},
+			{26, 19, 58, "Fisherman Abel", "local", "The Castillo walls are coquina, shell stone. Cannonballs sank right in instead of cracking them."},
 		},
 		layout: `
 ################################
-#.....T...........*...o....o,~~#
-#.....*...............o....o,~~#
-#.......T.............o....o,~~#
-#..............*......o....o,~~#
-#...........T.*.......oRRRRo,~~#
-#....RRRRR..RRRRR.....oRRRRo,~~#
-#....RRRRR.TRRRRR..T..oWWWWo,~~#
-#....WWWWW..WWWWW.....oWWWWo,~~#
-#T...WWWWW..WWWWW.....oWWWWo,~~#
-#...++++S+++++++++++++oooooo,~~#
-======================ooDooo,~~#
-----------------------------,~~#
-#...++++++++++==++++++++++++,~~#
-#.T.++++++++++==++++++++++++,~~#
-#.............==............,~~#
-#...FFFFFFFF..==S...T..FFFFF,~~#
-#.T...T.......==......*.....,~~#
-#.............==..oooo.oooo.,~~#
-#.............==.*oo.....oo.,~~#
-#......T...*..==..oo...T.oo.,~~#
-#.............==..ooooooooo.,~~#
-#.......T.....==.T........T*,~~#
-##############==################
+#......T...F................~~~#
+#.....F.....RRRRRR~~~~~~~~~~~~~#
+#RRRRR......RRRRRR~RRRRRRRRR~~~#
+#RRRRR*RRRRFRRRRRR~RRRRRRRRR~~~#
+#WWWWW.RRRR*WWWWWW~RRRRRRRRR~~~#
+#WWWWW*WWWW.WWWWWW~RRRRRRRRR~~~#
+#:::::::::::::::::~WWWWWWWWW~~~#
+#hhhh..hhhhv%%%%vl~WWWWWWWWW~~~#
+#hv%uu%%%vh%%%%%%F~WWWWWWWWW~~~#
+#hv%uu%nnvhcc%%cc*~WWWWWWWWW~~~#
+::::::::::::::::::~WWWWWDWWW~~~#
+::::::::::::::::::~~~~~~b~~~~~~#
+#..*.*.:%%l%M%l%%:::::::::::~~~#
+#F.....:%%%uu%%%v.*.*.*.*,,o~~~#
+#.RRRRR:mm%uu%%%%........,M,~~~#
+#.RRRRR:mmnn%nn%vRRRR.RRRo,,B~~#
+#.WWWWW:......::FRRRR*RRR,,,~~~#
+#:::::::......::.WWWW*WWWbbbbb~#
+#*v.v*.FRRRRR*:::::::::::,,,~~~#
+#F.*.*.*RRRRR*::,,,,,,,,,,,,~~~#
+#.*F*F*.WWWWW*::,,,,,,,,,,,,B~~#
+#F.....F::::::::,o,,,,,,,,,o~~~#
+##############::################
 `},
-	13: {Name: "Tahoe", Subtitle: "Alpine lake, snow country and the high pines", Theme: 8, Backdrop: 3, Region: &RegionPoint{112, 20}, Landing: &RegionPoint{16, 12},
+	13: {Name: "Tahoe", Subtitle: "Log cabins on an alpine lake", Theme: 8, Backdrop: 3, Region: &RegionPoint{112, 20}, Landing: &RegionPoint{13, 12},
 		NPCs: []NPC{
-			{7, 10, 40, "Nurse Linnea", "heal", "Warm up by the stove. Your party and moves are fully restored."},
-			{14, 10, 41, "Clerk Bjorn", "shop", "Last shop before the snow. Stock up, friend."},
-			{19, 10, 42, "Ranger Tess", "guide", "Stay on marked trails up here. That's the lake. Alpine Pass is the only road down the mountain."},
-			{17, 18, 14, "Lift Operator", "trainer", "Fresh tracks, cold air, and a friendly challenge?"},
+			{4, 11, 40, "Nurse Linnea", "heal", "Warm up by the stove. Your party and moves are fully restored."},
+			{10, 12, 41, "Clerk Bjorn", "shop", "Last shop before the snow. Stock up, friend."},
+			{23, 12, 42, "Ranger Tess", "guide", "Stay on marked trails up here. The Ice Gym is the big lodge out on the point. Alpine Pass is the only road down the mountain."},
+			{24, 10, 14, "Lift Operator", "trainer", "Fresh tracks, cold air, and a friendly challenge?"},
+			{13, 4, 59, "Skier Maren", "local", "When the lake freezes solid we skate clear across to the far pines. Until then, the dock is the best seat in town."},
+			{12, 17, 60, "Woodcutter Olaf", "local", "Every cabin keeps a woodpile by the door. Up here a cold stove means a long night."},
 		},
 		layout: `
 ################################
-#..~~~~~~~~~~~~~~~~~~~~~~~~~~..#
-#..~~~~~~~~~~~~~~~~~~~~~~~~~~.T#
-#..~~~~~~~~~~~~~~~~~~~~~~~~~~..#
-#.,,,,,,,,,,,,,,,,,,,,,,,,,,,,.#
-#........T.*.*..........T......#
-#....RRRRR..RRRRR.T....RRRRR...#
-#....RRRRR..RRRRR.T....RRRRR.T.#
-#....WWWWW..WWWWW.TT.T.WWWWWTT.#
-#....WWWWW..WWWWW......WWDWW...#
-#...++++S+++++++++++++++++++...#
-#==============================#
-#------------------------------#
-#...++++++++++==++++++++++++...#
-#T..++++++++++==++++++++++++.T.#
-#.............==...............#
-#...FFFFFFFF..==S......FFFFF...#
-#.............==...............#
-#.............==..*............#
-#...........T.==...T...........#
-#......T....T.==..TT.T.......T.#
-#......T......==...............#
-#.......T.....==.T....T...TT...#
-##############==################
+#,,~~~~~~~~~~~~~~~~~~~~~~~~,,,,#
+#,~~~~~~B~~~~bb~~~~~~~~~~~~~~,,#
+#,,~~~~~~~~B~bb~~B~~~~~~~~~,,,,#
+#.,,,~~~~~~~~bb~~~~~~~~,,,,,...#
+#...,,,,~~~~~bb~~~~~,,,RRRRR...#
+#.......,,,,,bbnn,,,,..RRRRR...#
+#.RRRRR......::......*.RRRRR.T.#
+#.RRRRR.RRRR.::.......*WWWWW...#
+#.WWWWW.RRRR.::.cc..T..WWDWW...#
+#.WWWWWlWWWWl::.......l..:...T.#
+#:::::::::::::::::::::::::::::.#
+#..:::.....l%%%%%%%l........o..#
+#o....o.F..%%%%uu%%%.Fo........#
+#..........nn%%uu%nn...o.RRRRR.#
+#TRRRR.RRRR..S::...RRRR.*RRRRR.#
+#.RRRR*RRRRcF.::.o.RRRRccWWWWW.#
+#.WWWW*WWWW...::..*WWWW..WWWWW.#
+#.::::::::::::::::::::::::::...#
+#.............::...............#
+#o...........o::...............#
+#.............::o.......o......#
+#.T.T.T.T.T.T.::.T.T.T.T.T.T.T.#
+##############::################
 `},
 	14: {Name: "Overseas Road", Subtitle: "A causeway across the keys", Theme: 2, Backdrop: 1, Region: &RegionPoint{186, 164}, Landing: &RegionPoint{16, 11},
 		layout: `
-#######################==#######
-#~~~~~~~~~~~~~~~~~~~~~~==~~~~~~#
-#~~~~~~~~~~~~~~~~~~~,,,==,,,,~~#
-#~~~~~~~~~~~~~~~~~~~,P,==""",~~#
-#~~~~~~~~~~~~~~~~~~~,,,=="""P~~#
-#~~~~~~~~~~~~~~~~~~~,,,==""",~~#
-#~~~~~~~~~~~~~~~~~~~,,,==""",~~#
-#~~~~~~~~~~~~~~~~~~~P,,==""",~~#
-#,,,,,,,,P~~~~~~~~~~,,,==,,,,~~#
-#,"""""P,P~~~,""""",~~~==~~~~~~#
-#,""""",,,~~~,""""",~~~==~~~~~~#
-=========================~~~~~~#
------------------------==~~~~~~#
-#,,,,,,,==,,~,,"""",~~~~~~~~~~~#
-#,....P,==,,~,P"""",~~~~~~~~~~~#
-#~~~~~,,==,,~~~~~~~~~~~~~~~~~~~#
-#~~~~~,,==S,~~~~~~~~~~~~~~~~~~~#
-#~~~~~,,==,,~~~~~~~~~~~~~~~~~~~#
-#~~~~~,,==,,~~~~~~~~~~~~~~~~~~~#
-#~~~~~,,==,,~~~~~~~~~~~~~~~~~~~#
-#~~~~~,,==,,~~~~~~~~~~~~~~~~~~~#
-#~~~~~,,==,,~~~~~~~~~~~~~~~~~~~#
-#~~~~~,,==,,~~~~~~~~~~~~~~~~~~~#
-########==######################
+#######################::#######
+#~~~~~~~~~~~~~~~~~~~~~~bb~~~~~~#
+#~~~~~~~~~~~~~~~~~~~~~~bb~~~~~~#
+#~~~~~~~~~~~~~B~~~~~~~,::,~~~~~#
+#~~~~~~~~~~~~~~~~~~~,,,::,,~~~~#
+#~~~~~~~~~~~~~~~~~~,,P,::"",,~~#
+#~~~~~~~~~~~~~~~~~~,"",::""",~~#
+#~~~~,,,,~~~~~~~~~~,""":::"",,~#
+#~~~,,P,,,~~~~~~~~~,,""",:::,~~#
+#~~,,"""",,~~~~,,,~~,"",,,::,~~#
+#~,,"""""",~~~,,"",,~,,*,::,,~~#
+:::::::::::bbbb:::::bbb::::,~~~#
+:::::::::::bbbb:::::bbb:::,,~~~#
+#,,,"""",::,~~,,"""",~,,,,,~~~~#
+#~,,F""",::,~~~,""",,~~~~~~~~~~#
+#~~,,,,,::,~~~~~,,,~~~~~~~~~~~~#
+#~~~~~~,::,~~~~~~~~~~~~B~~~~~~~#
+#~~~~~~~bb~~~~~~~~~~~~~~~~~~~~~#
+#~~~~~~~bb~~~~~~~~~~~~~~~~~~~~~#
+#~~~~~~~bb~~~B~~~~~~~~~~~~~~~~~#
+#~~~~~~,::,~~~~~~~~~~~~~~~~~~~~#
+#~~~~~,,::,P~~~~~~~~~~~~~~~~~~~#
+#~~~~~,S::,,~~~~~~~~~~~~~~~~~~~#
+########::######################
 `},
 	15: {Name: "Orange Grove", Subtitle: "Orchards along the old road", Theme: 4, Region: &RegionPoint{112, 158}, Landing: &RegionPoint{10, 17},
 		layout: `
-##########==############
-#......*..==...........#
-#*........==...........#
-#.P.P.P.P.==.""""""""".#
-#.........==.""""""""".#
-#.........==.""""""""".#
-#.P.P.P.P.==.""""""""".#
-#*........==.""""""""".#
-#.........==.""""""""".#
-#.P.P.P.P.==.*.........#
-#*......*.==......*....#
-#...*.....==....*....*.#
-#.P.P.P.P.==.....*.....#
-#...*.....==.*.........#
-#.........==...........#
-#.**......==...........#
-#.""""""..==...........#
-#.""""""..=======......#
-#.""""""..=======......#
-#.......*......==......#
-#..............==."""".#
-#.P.P.P.P.P.P..==."""".#
-#...*..........==."""".#
-#..............==."""".#
-#.P.P.P.P.P.P..==."""".#
-#..*.........*.==."""".#
-#...........*..==."""".#
-#.P.P.P.P.P.P..==."""".#
-#..............==."""".#
-#....*.........==......#
-#.....*.**.*...==......#
-###############==#######
+##########::############
+#..*.....*::....*.....*#
+#.T..T....::..T...T....#
+#.""""""..::..""""""".*#
+#.""""""".::.."""""""..#
+#.."""""".::...""""""..#
+#.T..T..T.::.T...T..T..#
+#.........::...........#
+#*..*.....::.......*...#
+#..T..T...::::::.T...T.#
+#.....*...:::::::......#
+#.""""".......*::......#
+#."""""""...mm.::."""".#
+#.""""""....mm.::."""""#
+#..T..T..*..cc.::."""""#
+#.............S::..""".#
+#.""""""".....:::......#
+#."""""""".::::::..T...#
+#..""""""".::::*.......#
+#..T...T...::.....*..*.#
+#..........::......""".#
+#*...*.....::....."""".#
+#.""""""...:::...""""".#
+#."""""""...:::..""""".#
+#..""""""....::::.""""*#
+#.T...T...T....::......#
+#..............::.T..T.#
+#..*.*..nn.....::......#
+#...T....T.....::..*...#
+#."""""".....::::..""""#
+#*"""""".....*::::*...*#
+###############::#######
 `},
 	16: {Name: "Mission Road", Subtitle: "A lane past the old mission", Region: &RegionPoint{75, 132}, Landing: &RegionPoint{12, 11},
 		layout: `
 ################################
-#..*.....P...........T..T...T..#
-#.P................T.P.........#
-#.........................TP...#
-#..""""""".*.P............T...P#
-#.."""""""....T......T*......T.#
-#..""""""".................T...#
-#..""""""".............T.......#
-#*."""""""..T.oooo...P.........#
-#...........T.oooo....*P.......#
-#...............T..............#
-=============......=============
------------==......-------------
-#..........==."""".==..........#
-#*..*......==."""".==..........#
-#..""""""..==."""".==."""""""..#
-#*.""""""..==......==."""""""..#
-#..""""""..==========."""""""..#
-#.P""""""..==========."""""""..#
-#..""""""............."""""""..#
-#..............*..........*P...#
-#....*..........PP....T........#
-#......T..............*.P......#
+#..*..T...T..T....T...T..T..*..#
+#.T......*.....F.......*....T..#
+#...""""""....l%%%%%%%%l..T....#
+#..""""""""...%%%M%%M%%%.......#
+#.."""""""....%%%%uu%%%%.."""".#
+#..."""""".*..%n%%uu%%n%.""""""#
+#....""""....v%%%%%%%%%%v""""""#
+#*...........hhhh%%%%hhhh."""".#
+#...T...*.........::...........#
+#........S::::::::::::::.......#
+::::::::::::.......*...:::::::::
+:::::::::::...F..........:::::::
+#....."""""......."""""""......#
+#*...""""""".....""""""""".....#
+#...""""""""..*..""""""""".....F
+#..."""""""".....""""""""".....#
+#....""""""......."""""""..*...#
+#...T.....nn..o..........T.....#
+#.......*.....oo..""""".....T..#
+#..T..""""".......""""""..*....#
+#....""""""""..T...""""......T.#
+#.T...""""""...*..*......T.....#
 ################################
 `},
 	17: {Name: "Ridge Trail", Subtitle: "Rocky ledges into the hills", Theme: 5, Backdrop: 3, Region: &RegionPoint{112, 102}, Landing: &RegionPoint{12, 18},
 		layout: `
-##############==########
-#..........T..==.......#
-#..........TT.==..T....#
-#.............==..**.T.#
-#oooo...*T.*..==..*....#
-#.............==.......#
-#.....==========.......#
-#.....==========......T#
-#.....==.............T.#
-#.""".==..T...*...*....#
-#.""".==.oooooooooooooo#
-#.""".==.T..T...T......#
-#.""".==..""""""""""...#
-#.""".==..""""""""""...#
-#.""".==..""""""""""...#
-#*""".==..""""""""""...#
-#.""".==.*.............#
-#...T.==...............#
-#.....==============...#
-#.....==============...#
-#.................==...#
-#..........*....*.==...#
-#....T...T........==...#
-#ooooooooooooooo..==...#
-#*T....*........*.==...#
-#.T...T.""""""""".==...#
-#..T..T.""""""""".==...#
-#.*.....""""""""".==...#
-#T......""""""""".==...#
-#.*...............==...#
-#...T.*...........==...#
-##################==####
+##############::########
+#..T....T.....::..T..T.#
+#.............::.......#
+#.."""".....*.::.."""".#
+#.""""""".....::.""""""#
+#..""""""..:::::.."""".#
+#ooo.....:::..*....o...#
+#..ooo...::....ooooo...#
+#....ooo.::.ooo........#
+#.T......::.......T..T.#
+#..""""..:::...........#
+#.""""""...::::::......#
+#.""""""".....*.::..*..#
+#..""""".........::....#
+#....*.......oo..::.o..#
+#ooooooo..oooo...::.ooo#
+#.......oo......::.....#
+#..T........S.:::......#
+#......:::::::::...T...#
+#....:::...............#
+#...::...""""""""".....#
+#...::..""""""""""".T..#
+#.T.::...""""""""".....#
+#...:::....*.....o.....#
+#....:::::....oooo.....#
+#oooo....::::....oooooo#
+#...ooo.....::::.......#
+#.""""..*......::......#
+#.""""""........::..*..#
+#..""""".T.......::....#
+#.*............*..::.T.#
+##################::####
 `},
-	18: {Name: "Cypress Trail", Subtitle: "A boardwalk through the swamp", Theme: 3, Backdrop: 2, Region: &RegionPoint{186, 102}, Landing: &RegionPoint{18, 17},
+	18: {Name: "Cypress Trail", Subtitle: "A boardwalk through the swamp", Theme: 3, Backdrop: 2, Region: &RegionPoint{186, 102}, Landing: &RegionPoint{15, 15},
 		layout: `
-##############==########
-#...*.........==.T.....#
-#.............==.......#
-#.~~~~~~~~~*..==.......#
-#.~~~~~~~~~...==...*...#
-#.~~~~~~~~~.T.==.T.....#
-#.~~~~~~~~~...==.......#
-#.....T.TT..*.======...#
-#....T........======...#
-#T""""""""".......==...#
-#.""""""""".....T.==.T.#
-#T""""""""".......==...#
-#.""""""""".......==...#
-#."""""""""~~~~~~.==...#
-#."""""""""~~~~~~.==...#
-#..........~~~~~~.==..T#
-#..T.........*....==.T.#
-#*................==...#
-#.~~~~~~~T""""""".==..T#
-#.~~~~~~~.""""""".==...#
-#.~~~~~~~*""""""".==...#
-#.~~~~~~~.""""""".==...#
-#.~~~~~~~.""""""".==.T.#
-#.~~~~~~~.""""""".==...#
-#.........""""""".==...#
-#.T.....*...*.....==...#
-#..""""""""""""...==..*#
-#..""""""""""""...==...#
-#..""""""""""""...==...#
-#*................==.TT#
-#........T........==...#
-##################==####
+##############::########
+#..T..*.......::...T...#
+#.""""""".....::.......#
+#.""""""""..~~bb~~..T..#
+#..""""""..~~~bb~~~....#
+#....T....~~~~bb~~~~...#
+#..~~~~~~~~~~~bb~~~~~..#
+#.~~~~~~~bbbbbbb~~~~...#
+#.~~~~~~~bb~~~~~~~"""".#
+#..~~~~~~bb~~~~~.""""""#
+#...~~~~.::......""""".#
+#.T......::.......""""T#
+#.""""...::..T.........#
+#.""""""..::....*....T.#
+#..""""""..::::........#
+#....*........::.......#
+#..T..~~~~~~~~bb~~~~...#
+#....~~~~~~~~~bb~~~~~..#
+#...~~~~~~~~~~bbbbbbb..#
+#...~~~~~~~~~~~~~~~bb..#
+#*...~~~~~~~~~~~~~~bb..#
+#..""""""..~~~~~..::...#
+#.""""""""........::...#
+#..""""""".T......::.T.#
+#.....T..........::....#
+#.T.............::.....#
+#..""""""""""..::......#
+#.""""""""""""..::.....#
+#..""""""""""....::....#
+#*................::.T.#
+#........T........::...#
+##################::####
 `},
-	19: {Name: "Old Spanish Trail", Subtitle: "The old wagon road east", Theme: 5, Backdrop: 3, Region: &RegionPoint{149, 72}, Landing: &RegionPoint{20, 11},
+	19: {Name: "Old Spanish Trail", Subtitle: "The old wagon road east", Theme: 5, Backdrop: 3, Region: &RegionPoint{149, 72}, Landing: &RegionPoint{10, 11},
 		layout: `
 ################################
-#....T.........................#
-#.oooo.....T.........**.......T#
-#..T...TT......T........oooooo.#
-#*.............**..T*.....TT...#
-#....*........................T#
-#T.....==============...T...T..#
-#..T...==============.......T..#
-#......==..........==..........#
-#...T..==."""""""".==....**....#
-#......==."""""""".==..........#
-=========."""""""".=============
--------==."""""""".-------------
-#........."""""""".............#
-#.....T..."""""""".T..T.T......#
-#T"""""""""......*...."""""""".#
-#."""""""""..........."""""""".#
-#.""""""""".T...T..T.."""""""".#
-#."""""""""..........."""""""".#
-#*"""""""""......TT..."""""""".#
-#......T.......................#
-#.........*...*.....T..T..T....#
-#.........T....T.....*.......T.#
+#..T....T.......T......T....T..#
+#.oo.......""""".....**....oo..#
+#..T.....""""""""".........""".#
+#*......"""""""""".....T.""""""#
+#....T....""""""...*.....""""".#
+#..""""".......oo.........""".T#
+#.""""""".....oooo...*.........#
+#..""""".......oo..........*...#
+#.........:::::::::::::........#
+#...*....::...........::.......#
+::::::::::...%%%%%%%%..:::::::::
+::::::::.....%uu%M%cc%...:::::::
+#......*.....%uu%%%%%%.......*.#
+#..F.........l%%nn%%%l..F......#
+#."""""""..""""""""......."""".#
+#.""""""""""""""""""""..T."""""#
+#..""""""".."""""""""..."""""".#
+#....""".....""""".....*.."""".#
+#.........*..........S.........#
+#*..T....ooo......T.......*....#
+#.......oo...T.......T.....oo..#
+#..T...........*.........T.....#
 ################################
 `},
 	20: {Name: "Alpine Pass", Subtitle: "A climb through snow above the tree line", Theme: 8, Backdrop: 3, Region: &RegionPoint{112, 46}, Landing: &RegionPoint{12, 14},
 		layout: `
-##############==########
-#...TT*...T...==.......#
-#.......T.....==......T#
-#.............==.T...T.#
-#...============....T..#
-#T..============..T....#
-#T..==.................#
-#.T.==....T...T..*.....#
-#...==.Tooooooooooooooo#
-#...==.T"""""".........#
-#...==.*""""""......T*.#
-#...==..""""""..T.T..*T#
-#.T.==.................#
-#...==============..T..#
-#...==============.....#
-#...............==.....#
-#..........*....==.T...#
-#ooooooooooooo*.==...*.#
-#...............==.....#
-#"""""".........==.....#
-#"""""".==========.....#
-#"""""".==========.....#
-#"""""".==.............#
-#"""""".==.............#
-#..T....==..T.........*#
-#T...*..==.oooooooooooo#
-#TT.....==..""""""""".T#
-#.T.....==.."""""""""..#
-#.......==.."""""""""T.#
-#.*..T..==.."""""""""..#
-#...TT..==.............#
-########==##############
+##############::########
+#..T....T.....::...T...#
+#.............::.......#
+#.T.""""".....::..T....#
+#..""""""".....::......#
+#...""""".......::...T.#
+#T.............::......#
+#....oooo....:::....T..#
+#..T.....:::::.........#
+#.......::.......""""".#
+#......::.....F."""""".#
+#.T....::.......""""""T#
+#oooo..::..oooooo......#
+#......::::............#
+#.....n...:::::........#
+#.*.......o...::....T..#
+#.......oooo...::......#
+#..T...........::...T..#
+#.""""""".....::.......#
+#.""""""""...::...oooo.#
+#..""""""...::.........#
+#..........::...""""...#
+#ooooo....::...""""""..#
+#.........::....""""".T#
+#..T.....::............#
+#.......::...T.....T...#
+#..""""".::............#
+#.""""""".::...oooo....#
+#..""""...::...........#
+#.T......::......T.....#
+#...T....::..T.......T.#
+########::##############
 `},
 	21: {Name: "Lantern Cove", Subtitle: "A hidden beach below the causeway", Theme: 1, Backdrop: 1, Region: &RegionPoint{206, 190}, Landing: &RegionPoint{12, 8},
 		NPCs: []NPC{
@@ -888,6 +912,9 @@ func buildWorld(maps []Map) []Map {
 				m.Tiles = append(m.Tiles, t)
 			}
 		}
+		if err := m.checkBuildings(id); err != nil {
+			panic(err)
+		}
 		m.Covered = m.covered(id)
 	}
 	for _, l := range links {
@@ -1017,6 +1044,35 @@ func Standable(id int) func(x, y int) bool {
 	return func(x, y int) bool {
 		return x >= 0 && y >= 0 && x < m.W && y < m.H && seen[y*m.W+x] && m.Passable(x, y)
 	}
+}
+
+// RelocateRespawn keeps a saved respawn point beside its town's nurse. A point that is no
+// longer next to a nurse, as when a town is redesigned, moves in front of the map's first
+// nurse, facing her; moved reports whether it changed. Points on maps without a nurse are
+// only relocated like any position.
+func RelocateRespawn(p Pos) (spot Pos, moved bool) {
+	if p.Map < 0 || p.Map >= len(World) {
+		return Start, true
+	}
+	ok := Standable(p.Map)
+	var front *Pos
+	for _, n := range World[p.Map].NPCs {
+		if n.Role != "heal" {
+			continue
+		}
+		if ok(p.X, p.Y) && (p.X-n.X)*(p.X-n.X)+(p.Y-n.Y)*(p.Y-n.Y) == 1 {
+			return p, false
+		}
+		if front == nil {
+			front = &Pos{p.Map, n.X, n.Y + 1}
+		}
+	}
+	if front == nil {
+		q := Relocate(p)
+		return q, q != p
+	}
+	q := Relocate(*front)
+	return q, q != p
 }
 
 // Relocate moves a saved position that the current layouts no longer allow (out of bounds,

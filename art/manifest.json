@@ -12,7 +12,7 @@
       "licenses": ["CC-BY-SA 3.0", "CC-BY-SA 4.0"],
       "selected": "CC-BY-SA 4.0",
       "used_for": "terrain.png, water.png, scene-*.png",
-      "modifications": "Cropped the grass, sand, water, dirt and stone transition sets into one atlas; built three missing inner corners from quadrants of neighbouring tiles; lifted water highlights into four drifting animation frames."
+      "modifications": "Cropped the grass, sand, water, dirt and stone transition sets into one atlas; built three missing inner corners from quadrants of neighbouring tiles; lifted water highlights into four drifting animation frames; recoloured the water set into a turquoise lagoon variant and the sand set into a bleached white-sand variant; added the pack's pale stone and grey mudstone transition sets."
     },
     {
       "id": "lpc-trees",
@@ -73,7 +73,7 @@
       "licenses": ["CC-BY-SA 3.0", "GPL 3.0"],
       "selected": "CC-BY-SA 3.0",
       "used_for": "town-*.png",
-      "modifications": "Assembled roofs and siding into complete clinic, shop, gym and house sprites using the tile arrangements from the pack's preview map."
+      "modifications": "Assembled roofs and siding into clinic, shop, gym, house, hall, lodge and fortress sprites of any size from per-town building specs, using the tile arrangements from the pack's preview map."
     },
     {
       "id": "lpc-windows-doors",
@@ -97,7 +97,7 @@
       "licenses": ["CC-BY-SA 4.0"],
       "selected": "CC-BY-SA 4.0",
       "used_for": "ground.png, town-*.png",
-      "modifications": "Cropped wooden floors, carpets and a doormat; used a plank as the backing for building signs, with lettering added."
+      "modifications": "Cropped wooden floors, carpets and a doormat; used a plank as the backing for building signs, with lettering added; cut cream, tan, grey flagstone, terracotta herringbone and pale cobblestone paving into plaza autotiles and a fort's rampart walk."
     },
     {
       "id": "lpc-walls",
@@ -108,8 +108,8 @@
       "url": "https://opengameart.org/content/lpc-walls",
       "licenses": ["CC-BY-SA 3.0"],
       "selected": "CC-BY-SA 3.0",
-      "used_for": "ground.png",
-      "modifications": "Cropped wall faces and wall-top trim; added a plain fill tile sampled from the trim's shadow."
+      "used_for": "ground.png, town-*.png",
+      "modifications": "Cropped wall faces and wall-top trim; added a plain fill tile sampled from the trim's shadow; used adobe, stucco, plaster, arched, brick, timber, log and dressed-stone faces as building walls, and notched the stone into crenellated fort parapets."
     },
     {
       "id": "lpc-modern-streets",
@@ -121,6 +121,42 @@
       "selected": "CC0",
       "used_for": "ground.png, props.png, town-*.png",
       "modifications": "Built sidewalk tiles from the sidewalk terrain's quadrants; combined a pole, sign plate and pictograms into a signpost and a clinic sign."
+    },
+    {
+      "id": "lpc-medieval-decorations",
+      "title": "[LPC] Medieval Village Decorations",
+      "files": ["lpc-medieval-decorations/decorations-medieval.png", "lpc-medieval-decorations/fence_medieval.png", "lpc-medieval-decorations/fence_medieval.tsx"],
+      "credits": "lpc-medieval-decorations/CREDITS-decorations-medieval.txt",
+      "authors": "bluecarrot16, Lanea Zimmerman (Sharm), Tuomo Untinen (Reemax), Xenodora, Johann Charlot, Johannes Sjölund, Hyptosis, HughSpectrum, Redshrike, William Thompson, wulax, Casper Nilsson, Daniel Cook, Rayane Félix (RayaneFLX), Wolthera van Hövell tot Westerflier (TheraHedwig), mold, Zachariah Husiar (Zabin), Clint Bellanger and the other authors in the pack's credits file",
+      "url": "https://opengameart.org/content/lpc-medieval-village-decorations",
+      "licenses": ["CC-BY-SA 3.0", "GPL 3.0"],
+      "selected": "CC-BY-SA 3.0",
+      "used_for": "props.png, fences.png, town-*.png",
+      "modifications": "Cropped benches, tables, a fountain, a statue, lanterns, market stalls, banners, hay and firewood onto the prop grid; combined a lantern with a street pole; split the fence wang sets into autotile pieces."
+    },
+    {
+      "id": "lpc-containers",
+      "title": "[LPC] Containers",
+      "files": ["lpc-containers/container.png"],
+      "credits": "lpc-containers/CREDITS-container.txt",
+      "authors": "bluecarrot16, Lanea Zimmerman (Sharm), William Thompson, Tuomo Untinen (Reemax), Evert, Buch, Blarumyrran, n2liquid, Jetrel, Guido Bos, Hyptosis, Bonsaiheldin, NaRNeRZz, PriorBlue, Jerom, 7Soul and Wolthera van Hövell tot Westerflier (TheraHedwig)",
+      "url": "https://opengameart.org/content/lpc-containers",
+      "licenses": ["CC-BY-SA 4.0"],
+      "selected": "CC-BY-SA 4.0",
+      "used_for": "props.png",
+      "modifications": "Cropped barrels, crates, sacks, urns and clay pots onto the prop grid and planted flowers in the pots."
+    },
+    {
+      "id": "lpc-rowboat",
+      "title": "LPC Rowboat Recolor",
+      "files": ["lpc-rowboat/rowboat.png"],
+      "credits": "lpc-rowboat/CREDITS-rowboat.txt",
+      "authors": "Daniel Eddeland (daneeklu); recolors by AntumDeluge",
+      "url": "https://opengameart.org/content/lpc-rowboat-recolor",
+      "licenses": ["CC-BY-SA 3.0", "GPL 3.0"],
+      "selected": "CC-BY-SA 3.0",
+      "used_for": "props.png",
+      "modifications": "Cropped the moored rowboat onto the prop grid."
     }
   ],
   "characters": {

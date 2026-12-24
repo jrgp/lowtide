@@ -606,7 +606,7 @@ def seed(game, url, db, mode):
             "Pos": {"Map": 1, "X": 17, "Y": 10}, "Dir": 3, "Turn": 1}
     if mode == "defeat":
         ally.update(HP=1, XP=0)
-        save["Respawn"], save["RespawnDir"] = {"Map": 2, "X": 7, "Y": 11}, 3
+        save["Respawn"], save["RespawnDir"] = {"Map": 2, "X": 4, "Y": 9}, 3
         foe.update(Level=50, HP=227, PP=[25, 0, 0, 0])
     if mode in ("shop", "shop-full"):
         save["Pos"] = {"Map": 0, "X": 14, "Y": 11}
@@ -691,7 +691,7 @@ def battles(browser, url, db):
             if mode == "victory":
                 assert final["Player"]["Party"][0]["Level"] == 6 and final["Player"]["Money"] == 157
             else:
-                assert final["Player"]["Pos"] == {"Map": 2, "X": 7, "Y": 11} and final["Player"]["Party"][0]["HP"] == 48
+                assert final["Player"]["Pos"] == {"Map": 2, "X": 4, "Y": 9} and final["Player"]["Party"][0]["HP"] == 48
                 assert final["Result"]["Text"].endswith("brought you back to Key Largo."), final["Result"]["Text"]
         assert not a.errors, a.errors
         a.page.context.close()

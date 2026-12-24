@@ -177,16 +177,40 @@ func TestRelocateMovesSavedPositionsOntoTheCurrentLayout(t *testing.T) {
 	assert.LessOrEqual(t, abs(got.X-old.X)+abs(got.Y-old.Y), 4, "moved to a nearby tile, not %v", got)
 	// Tiles behind roofs, canopies and rock spills were once walkable; riders saved there come
 	// out beside the scenery instead of hidden under it.
-	for _, p := range []Pos{{2, 25, 5}, {4, 25, 4}, {6, 1, 9}, {5, 1, 12}} {
+	for _, p := range []Pos{{2, 18, 3}, {4, 24, 2}, {6, 15, 3}, {5, 1, 12}} {
 		require.True(t, World[p.Map].Covered[p.Y*World[p.Map].W+p.X], "%v", p)
 		got := Relocate(p)
 		assert.LessOrEqual(t, abs(got.X-p.X)+abs(got.Y-p.Y), 3, "%v moved far away to %v", p, got)
 	}
-	for _, p := range []Pos{{5, 30, 12}, {2, 31, 12}, {0, 0, 11}, {0, 7, 10}, {0, 9, 7}, {3, 500, -3}, {2, 25, 5}, {6, 1, 9}} {
+	// Old town streets now under Carmel's cottages, Sierra Vista's terraces, St. Augustine's moat
+	// and Tahoe's meeting hall are among the samples.
+	for _, p := range []Pos{{5, 30, 12}, {2, 31, 12}, {0, 0, 11}, {0, 7, 10}, {0, 9, 7}, {3, 500, -3}, {2, 25, 5}, {4, 25, 4}, {6, 1, 9}, {6, 7, 10}, {10, 5, 13}, {11, 9, 10}, {12, 21, 11}, {13, 27, 12}} {
 		got := Relocate(p)
 		assert.Equal(t, p.Map, got.Map, "%v", p)
 		assert.True(t, Standable(got.Map)(got.X, got.Y), "%v moved to %v", p, got)
 	}
+}
+
+func TestRespawnPointsStayBesideANurse(t *testing.T) {
+	for id, m := range World {
+		for _, n := range m.NPCs {
+			if n.Role != "heal" {
+				continue
+			}
+			front := Pos{id, n.X, n.Y + 1}
+			got, moved := RelocateRespawn(front)
+			assert.Equal(t, front, got, "%s", m.Name)
+			assert.False(t, moved)
+			// A respawn saved beside where an older layout's nurse stood comes back to her.
+			old := Pos{id, m.Landing.X, m.Landing.Y}
+			got, moved = RelocateRespawn(old)
+			assert.True(t, moved, "%s", m.Name)
+			assert.Equal(t, front, got, "%s", m.Name)
+		}
+	}
+	got, moved := RelocateRespawn(Pos{99, 1, 1})
+	assert.Equal(t, Start, got)
+	assert.True(t, moved)
 }
 
 func TestTownStaffHaveDistinctIdentitiesAndRoleCues(t *testing.T) {
@@ -218,7 +242,13 @@ func TestTownStaffHaveDistinctIdentitiesAndRoleCues(t *testing.T) {
 	towns := map[string]int{}
 	for id, m := range World {
 		for _, n := range m.NPCs {
-			if n.Role != "heal" && n.Role != "shop" && n.Role != "guide" {
+			if n.Role == "local" {
+				// Townsfolk wear no staff uniform, so riders don't mistake them for one.
+				for role, cue := range cues {
+					assert.False(t, cue(n.Look), "%s (map %d) wears the %s uniform", n.Name, id, role)
+				}
+			}
+			if n.Role != "heal" && n.Role != "shop" && n.Role != "guide" && n.Role != "local" {
 				continue
 			}
 			towns[n.Role]++
@@ -226,7 +256,9 @@ func TestTownStaffHaveDistinctIdentitiesAndRoleCues(t *testing.T) {
 			assert.False(t, looks[n.Look], "%s reuses look %d", n.Name, n.Look)
 			names[n.Name], looks[n.Look] = true, true
 			require.Less(t, n.Look, len(art.Characters), n.Name)
-			assert.True(t, cues[n.Role](n.Look), "%s (map %d) wears the %s uniform", n.Name, id, n.Role)
+			if cue, ok := cues[n.Role]; ok {
+				assert.True(t, cue(n.Look), "%s (map %d) wears the %s uniform", n.Name, id, n.Role)
+			}
 			if n.Role == "heal" {
 				assert.Contains(t, n.Text, "fully restored", n.Name)
 			}
@@ -315,7 +347,7 @@ func TestSceneryCollidesAlikeEverywhere(t *testing.T) {
 				}
 			}
 		}
-		for _, b := range m.Buildings() {
+		for _, b := range m.Buildings(id) {
 			for x := b.X; x < b.X+b.W; x++ {
 				assert.False(t, m.Passable(x, b.Y-1), "%s: rider hidden behind the roof at %d,%d", m.Name, x, b.Y-1)
 			}

@@ -38,7 +38,7 @@ def travel(browser, url, db):
     starter = {"ID": 1, "Species": 0, "Level": 5, "HP": 48, "PP": [25, 16, 0, 0]}
     flyer = {"ID": 2, "Species": 51, "Level": 3, "HP": 0, "XP": 4, "PP": [0, 0, 0, 0]}
     smoke.seed_save(a, url, db, {"Name": "Ana", "Party": [starter, flyer], "NextID": 3, "Dir": 3,
-                                "Pos": {"Map": 0, "X": 8, "Y": 11}})
+                                "Pos": {"Map": 0, "X": 23, "Y": 4}})
     smoke.seed_save(b, url, db, {"Name": "Ben", "Party": [starter], "NextID": 2,
                                 "Pos": {"Map": 23, "X": 8, "Y": 10}})
     a.launch(url, signed_in=True)

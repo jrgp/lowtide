@@ -23,8 +23,8 @@ keyboard on a desktop.
 <table>
   <tr>
     <td><a href="docs/screenshots/guide-atlas.png"><img src="docs/screenshots/guide-atlas.png" width="240" alt="The Pocket Atlas with Fast Travel available to unvisited Sierra Vista"></a></td>
-    <td><img src="docs/screenshots/carmel.png" width="240" alt="Carmel's Electric Gym beside the coast road and cypress trees"></td>
-    <td><img src="docs/screenshots/st-augustine.png" width="240" alt="St. Augustine's coastal street and stone fortress"></td>
+    <td><img src="docs/screenshots/carmel.png" width="240" alt="Carmel's cottages, cypress trees and plaza above its white-sand beach"></td>
+    <td><img src="docs/screenshots/st-augustine.png" width="240" alt="St. Augustine's coquina streets, courtyards and moated Castillo"></td>
   </tr>
   <tr>
     <td align="center">The regional map and Fast Travel</td>
@@ -33,7 +33,7 @@ keyboard on a desktop.
   </tr>
   <tr>
     <td><img src="docs/screenshots/fort-interior.png" width="240" alt="The explorable stone courtyard inside the St. Augustine fort"></td>
-    <td><img src="docs/screenshots/tahoe.png" width="240" alt="Tahoe's alpine town, snow-covered forest and lakeshore"></td>
+    <td><img src="docs/screenshots/tahoe.png" width="240" alt="Tahoe's log cabins, lakeside dock and snowy pines"></td>
     <td><a href="docs/screenshots/guide-flying-gym.png"><img src="docs/screenshots/guide-flying-gym.png" width="240" alt="Inside the Flying Gym at Sierra Vista"></a></td>
   </tr>
   <tr>
@@ -54,10 +54,12 @@ climb north from each of them, up **Red Grade** to **Mesa Vista**, through the h
 Towns have a nurse who heals your party for free and a shop that sells snares and tonics.
 Every town's nurse, clerk and local guide is someone different, from Nurse Coral by the
 Key Largo docks to Ranger Tess up at Tahoe.
-Key Largo, Palmetto and Mesa Vista keep their Water, Grass and Fire gyms. Carmel's electric
-gym sits among its cypress-lined beach cottages; Sierra Vista's Flying Gym is a highland
-aerie; St. Augustine's Poison Gym is inside the Castillo-inspired stone fort; and the
-Ice Gym occupies Tahoe's ski lodge. The routes between towns have tall grass where wild
+Key Largo, Palmetto and Mesa Vista keep their Water, Grass and Fire gyms. Carmel's
+Electric Gym stands among cottages, cypress trees and lanes that wind down to a white-sand
+beach; Sierra Vista climbs in terraces and overlooks to its Flying Gym aerie; St. Augustine's
+coquina streets and courtyards lead across a moat into the Castillo-inspired stone fort and
+its Poison Gym; and Tahoe's log cabins ring an alpine lake below the ski lodge that holds the
+Ice Gym. Every town has its own plan, plazas, landmarks and architecture. The routes between towns have tall grass where wild
 monsters live, and trainers offer practice matches. Opponents grow stronger farther from
 Del Mar, but the roads are open to explore from the start.
 

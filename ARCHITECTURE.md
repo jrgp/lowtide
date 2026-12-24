@@ -713,10 +713,35 @@ client.
   also carries its name, NPCs, `Region` point on the Pocket Atlas, scenery `Theme` and
   battle `Backdrop`. Tiles define collision and encounters. The client fetches each map as
   JSON from `/maps/{id}` when needed.
+- **Layout glyphs:** besides the original terrain runes (`.` lawn, `=`/`-` road lanes, `+`
+  sidewalk, `,` sand, `~` water, `"` tall grass, `P`/`T` trees, `F` shrubs, `o` rocks, `*`
+  flowers, `S` signpost, `#` border and `R`/`W`/`D` buildings), layouts paint `:` footpaths,
+  `%` plazas and `b` boardwalks or piers, all walkable, and place authored decorations that
+  block movement: `n` benches, `l` lamps, `u` fountains or wells, `c` crates and firewood,
+  `m` market stalls, `h` rails and seawalls, `M` statues, `t` picnic tables, `B` moored boats,
+  `v` planters and `H` clipped hedges. Wider pieces must appear whole (`nn`, `uu` over `uu`,
+  `BBB`); `DecorSpan` and `DecorTall` in `props.go` give their sizes. The full legend is the
+  comment above `tileRunes`.
+- **Buildings:** every `R…`/`W…`/`D` block in a town's layout is described by an entry in
+  `internal/game/buildings.json`, keyed by map ID: footprint (`x`, `y`, `w`, `h`), roof rows
+  `r`, `kind` (`clinic`, `shop`, `gym`, `house`, `hall`, `fortress`, `lodge`, `cafe` or
+  `market`, which sets the sign), `roof` (`hip`, `flat`, `steep`, `gambrel` or the crenellated
+  `fort`), roof `color`, `wall` material (brick, colonial sidings, adobe, stucco, plaster,
+  arches, red brick, timber, logs, dressed stone and more), the drawn `door` column and a gym
+  sign `tint`. `Map.checkBuildings` (run by the tests) requires each footprint to match its
+  spec tile for tile, and `tools/assetgen` assembles `town-<id>.png` from the specs. Roof art
+  rises `BuildingRise` rows above the footprint: the two rows above are always covered, and
+  the third only under hip and steep roofs, so leave paths clear of them.
+- **Themes:** a map's `Theme` chooses its ground (lawn terrain, path surface, plaza paving,
+  rail style) in `internal/scenery` and the procedural flora for `P`, `T`, `F`, `"`, `*` and
+  borders in `game.Floras`. Themes 9 (Spanish colonial coast: pale stone lanes, terracotta
+  squares and rock seawalls) and 10 (highland meadow: dry grass, grey ledges and pale cobbled
+  terraces) dress St. Augustine and Sierra Vista; Carmel draws its beaches in white sand.
+  Authored glyphs place specific objects; flora only fills plain terrain.
 - **Scenery collision:** `props.go` picks the prop drawn on every tree, rock, fence, sign and
   map-edge tile (`Map.Prop`), and lists each prop's `Footprints`: the share of a rider's
   body its art hides on each nearby tile, measured from `props.png`. Town buildings use the
-  measured roof profile of their 5×7-tile art. `buildWorld` adds up the shades drawn over each
+  measured roof profile of their spec-built art. `buildWorld` adds up the shades drawn over each
   tile and stores `Map.Covered`: tiles hidden by at least `game.Hidden` (half the body), plus
   same-row tiles that a big rock's art mostly fills. `Passable` blocks covered tiles, and the
   grid travels with the map JSON, so server moves, client prediction, landings and saved

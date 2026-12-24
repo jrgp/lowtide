@@ -431,8 +431,11 @@ func (r record) toPlayer() (game.Player, error) {
 		p.Name = fmt.Sprintf("Rider %d", row.ID)
 	}
 	if row.RespawnMap.Valid {
-		spot := game.Relocate(game.Pos{Map: int(row.RespawnMap.Int64), X: int(row.RespawnX.Int64), Y: int(row.RespawnY.Int64)})
+		spot, moved := game.RelocateRespawn(game.Pos{Map: int(row.RespawnMap.Int64), X: int(row.RespawnX.Int64), Y: int(row.RespawnY.Int64)})
 		p.Respawn = &spot
+		if moved {
+			p.RespawnDir = game.North
+		}
 	}
 	if row.BattleTitle.Valid {
 		b := &game.Battle{Title: row.BattleTitle.String, Wild: row.BattleWild, Trainer: -1, Badge: row.BattleBadge,

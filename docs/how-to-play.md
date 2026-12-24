@@ -53,14 +53,14 @@ Held sideways or on a computer, the column beside the map names where you are.
 
 Walk in any of four directions: up, down, left or right. Every road or path that runs
 off the edge of the map, whether **north, south, east or west**, continues into the next
-town or route. Keep walking off the edge to cross over. In towns, side streets run
-straight through the sidewalks where they cross the main street, and a painted arrow
-marks the end of each road out of town. Signposts at junctions name the towns and
+town or route. Keep walking off the edge to cross over. In towns, lanes, footpaths and
+paved plazas lead between the buildings, and a painted arrow marks the end of each road
+out of town. Signposts at junctions name the towns and
 routes each road leads to: face one and use **Talk**. To see how places connect, open
 the [Pocket Atlas](#read-the-maps): the regional map shows the whole coast, and
 **Local** shows the exits from where you stand.
 
-[![A Palmetto junction where the side street crosses the sidewalk, with a signpost and the road heading south out of town](screenshots/guide-intersection.png)](screenshots/guide-intersection.png)
+[![Palmetto's fountain plaza, where footpaths meet beside signposts and the path heading south out of town](screenshots/guide-intersection.png)](screenshots/guide-intersection.png)
 
 ## Stock up at the Supply Shop
 

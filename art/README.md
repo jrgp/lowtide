@@ -26,6 +26,12 @@ Settings → Account → Artwork credits.
   otherwise the upper body lifted by one pixel.
 - `../internal/game/appearances.json`: stable rider look IDs and catalog recipes. New
   variants reuse the already attributed layers and palettes from `characters.json`.
+- `../internal/game/buildings.json`: each town's building specs (footprint, roof style and
+  colour, wall material and door column), which `tools/assetgen/lpc.py` assembles into
+  `town-<id>.png` from the roofs, walls, windows-doors and floors packs. Fort parapets are
+  notched from the stone wall face.
+- Derived terrain rows: snow, the turquoise lagoon and Carmel's white sand are recolours of
+  LPC terrain sets; pale stone and grey mudstone are upstream terrain-v7 sets.
 - `manifest.json`: the attribution manifest for tile and object packs.
 - `CREDITS.md`: generated from the manifest and layer credits by `tools/assetgen/credits.py`.
 
@@ -34,7 +40,8 @@ Settings → Account → Artwork credits.
 Downloaded in December 2026 from OpenGameArt.org (pack pages are linked in CREDITS.md):
 `lpc-terrains.zip`, `lpc-trees.zip`, `lpc-beach-desert-v2.zip`, `rocks.zip`,
 `lpc-flowers-plants-fungi-wood.zip`, `lpc-roofs-v2_0.zip`, `lpc-windows-doors-v2.zip`,
-`lpc-floors.zip`, `lpc-walls.zip` and `lpc_modern_streets.zip`.
+`lpc-floors.zip`, `lpc-walls.zip` and `lpc_modern_streets.zip`, plus the
+[LPC] Medieval Village Decorations, [LPC] Containers and LPC Rowboat Recolor packs.
 
 Character layers come from
 [Universal-LPC-Spritesheet-Character-Generator](https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator)

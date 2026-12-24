@@ -197,7 +197,7 @@ func TestDefeatReturnsToLastNurse(t *testing.T) {
 	p := NewPlayer()
 	p.Party = []Monster{createMonster(1, 0, 5)}
 	now := time.Now()
-	nurse := Pos{Map: 2, X: 7, Y: 11}
+	nurse := Pos{Map: 2, X: 4, Y: 9}
 	p.Enter(nurse)
 	p.Dir = 3
 	result, err := p.Act(ActTalk, 0, 0, now)
@@ -617,7 +617,7 @@ func TestTalkingNamesTheSpeaker(t *testing.T) {
 			talked[npc.Role] = true
 		}
 	}
-	assert.Equal(t, map[string]bool{"heal": true, "shop": true, "guide": true, "trainer": true}, talked)
+	assert.Equal(t, map[string]bool{"heal": true, "shop": true, "guide": true, "trainer": true, "local": true}, talked)
 
 	// A gym leader whose badge the rider has, and a trainer resting after a battle, say so.
 	p := NewPlayer()
