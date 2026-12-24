@@ -180,9 +180,10 @@ func Vary(id, x, y, salt int) int {
 // EdgeJitter is the horizontal pixel offset of the prop on a map-edge tile.
 func EdgeJitter(id, x, y int) int { return Vary(id, x, y, 11)%9 - 4 }
 
-// Town reports whether m is a town, drawn with streets and buildings.
+// Town reports whether m is a town, drawn with streets and buildings: an outdoor map with
+// buildings on it. Its clinic and shop are rooms of their own (rooms.go).
 func (m Map) Town() bool {
-	return slices.ContainsFunc(m.NPCs, func(n NPC) bool { return n.Role == "heal" })
+	return m.Outdoors() && slices.Contains(m.Tiles, Roof)
 }
 
 // Outdoors reports whether m is drawn as open country rather than a room.
@@ -190,11 +191,18 @@ func (m Map) Outdoors() bool { return m.Region != nil }
 
 // Prop returns the scenery prop standing on (x, y) of map id, or NoProp. Tall art whose
 // footprint would hide a street, sidewalk, doorway or map exit is swapped for a low plant or rock.
+// Indoors only authored decorations stand, such as a clinic's potted plants.
 func (m Map) Prop(id, x, y int) int {
-	if !m.Outdoors() || m.Theme < 0 || m.Theme >= len(Floras) {
+	if m.Theme < 0 || m.Theme >= len(Floras) {
 		return NoProp
 	}
 	fl := Floras[m.Theme]
+	if !m.Outdoors() {
+		if p, ok := m.decor(id, x, y, fl); ok {
+			return p
+		}
+		return NoProp
+	}
 	p := m.prop(id, x, y, fl)
 	if fl.Frost {
 		switch p {

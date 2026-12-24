@@ -172,28 +172,27 @@ def transition(browser, url, db):
 
 
 def collision(browser, url, db):
-    g = launch(browser, url, db, (0, 14, 11, 2), 100, 25)
-    g.launch(url, signed_in=True)
-    g.can_talk()
-    for pos, who in [({"Map": 0, "X": 14, "Y": 11}, "shopkeeper"), ({"Map": 0, "X": 13, "Y": 10}, "wall")]:
+    # The shopkeeper stands behind Del Mar's shop counter; outside, the shop's wall is solid.
+    for start, pos, who in [((29, 4, 3, 2), {"Map": 29, "X": 4, "Y": 3}, "counter"),
+                            ((0, 12, 11, 2), {"Map": 0, "X": 13, "Y": 10}, "wall")]:
+        g = launch(browser, url, db, start, 100, 25)
+        g.launch(url, signed_in=True)
+        g.can_talk()
         if who == "wall":
-            since = len(g.incoming)
-            g.tap(*g.pad("left"))
-            g.message(lambda m: m.get("Pos", {}).get("X") == 13, "beside the shopkeeper", since=since)
             since = len(g.incoming)
             g.tap(*g.pad("up"))
-            g.message(lambda m: m.get("Pos") == pos, "next to the wall", since=since)
-        since = len(g.incoming)
-        if who == "wall":
-            # Turn away first to verify the server acknowledges the blocked turn.
-            g.move_until("right", lambda p: p == pos, "blocked by shopkeeper from the side")
+            g.message(lambda m: m.get("Pos", {}).get("Y") == 10, "below the shop's wall", since=since)
+            # Arrive facing the doorstep, so pressing up is a turn the server must answer.
             since = len(g.incoming)
+            g.tap(*g.pad("right"))
+            g.message(lambda m: m.get("Pos") == pos, "next to the wall, beside the doorstep", since=since)
+        since = len(g.incoming)
         g.down(*g.pad("up"))
         m = g.message(lambda m: m.get("Move") and m["Dir"] == 3, f"blocked by {who}", since=since)
         assert m["Pos"] == pos and m["Move"]["Rejected"] > 0, m
         g.up()
-    assert not g.errors, g.errors
-    g.page.context.close()
+        assert not g.errors, g.errors
+        g.page.context.close()
 
 
 def diagnostics(browser, url, db):

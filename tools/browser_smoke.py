@@ -531,8 +531,8 @@ def atlas(a, b):
     a.tap(102, 44)  # Local
     a.page.wait_for_timeout(160)
     initial = title()
-    a.tap(*chart_point(7.5*4, 10.5*4, 128, 96))
-    wait(a.page, lambda: title() != initial, "local nurse landmark selectable")
+    a.tap(*chart_point(7.5*4, 9.5*4, 128, 96))
+    wait(a.page, lambda: title() != initial, "local clinic landmark selectable")
     a.shot("atlas-local-mobile")
     nurse = title()
     a.tap(*chart_point(31.5*4, 12*4, 128, 96))
@@ -598,6 +598,11 @@ def seed_save(game, url, db, save):
     import_save(db, player_id, save)
 
 
+# Where riders talk across the counter to Del Mar's clerk and Key Largo's nurse.
+DEL_MAR_SHOP_COUNTER = {"Map": 29, "X": 4, "Y": 3}
+KEY_LARGO_CLINIC_COUNTER = {"Map": 30, "X": 6, "Y": 3}
+
+
 def seed(game, url, db, mode):
     # Real SQLite save fixtures make knockouts and level-ups deterministic.
     ally = {"ID": 1, "Species": 0, "Level": 5, "XP": 125, "HP": 48, "PP": [25, 16, 0, 0]}
@@ -606,10 +611,11 @@ def seed(game, url, db, mode):
             "Pos": {"Map": 1, "X": 17, "Y": 10}, "Dir": 3, "Turn": 1}
     if mode == "defeat":
         ally.update(HP=1, XP=0)
+        # In front of Key Largo's old outdoor nurse: loading moves it across her counter.
         save["Respawn"], save["RespawnDir"] = {"Map": 2, "X": 4, "Y": 9}, 3
         foe.update(Level=50, HP=227, PP=[25, 0, 0, 0])
     if mode in ("shop", "shop-full"):
-        save["Pos"] = {"Map": 0, "X": 14, "Y": 11}
+        save["Pos"] = DEL_MAR_SHOP_COUNTER
         if mode == "shop-full":
             save.update(Money=30, Bag=[99, 0, 3])
     if mode == "trainer":
@@ -691,7 +697,7 @@ def battles(browser, url, db):
             if mode == "victory":
                 assert final["Player"]["Party"][0]["Level"] == 6 and final["Player"]["Money"] == 157
             else:
-                assert final["Player"]["Pos"] == {"Map": 2, "X": 4, "Y": 9} and final["Player"]["Party"][0]["HP"] == 48
+                assert final["Player"]["Pos"] == KEY_LARGO_CLINIC_COUNTER and final["Player"]["Party"][0]["HP"] == 48
                 assert final["Result"]["Text"].endswith("brought you back to Key Largo."), final["Result"]["Text"]
         assert not a.errors, a.errors
         a.page.context.close()

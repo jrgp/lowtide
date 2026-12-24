@@ -51,9 +51,11 @@ to **Carmel**. Mission Road and the **Sawgrass** wetlands join those three towns
 climb north from each of them, up **Red Grade** to **Mesa Vista**, through the hills to
 **Sierra Vista** and through the swamp to **St. Augustine**. **Alpine Pass** climbs on to
 **Tahoe**. Paths loop back on each other, and a few quiet corners are off the main road.
-Towns have a nurse who heals your party for free and a shop that sells snares and tonics.
-Every town's nurse, clerk and local guide is someone different, from Nurse Coral by the
-Key Largo docks to Ranger Tess up at Tahoe.
+Towns have a clinic, whose nurse heals your party for free, and a shop that sells snares
+and tonics; step inside and talk across the counter. Every interior is shared, so you'll
+see the other riders browsing or healing there too.
+Every town's nurse, clerk and local guide is someone different, from Nurse Coral in the
+Key Largo clinic to Ranger Tess up at Tahoe.
 Key Largo, Palmetto and Mesa Vista keep their Water, Grass and Fire gyms. Carmel's
 Electric Gym stands on a boardwalk below cypress trees and sandy lanes that wind down to a
 white-sand beach; Sierra Vista's rock ledges and overlooks surround its Flying Gym aerie;

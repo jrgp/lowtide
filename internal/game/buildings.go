@@ -39,13 +39,10 @@ type Building struct {
 	Door int
 }
 
-// door is the drawn door's column, matching tools/assetgen/lpc.py: clinics and shops have
-// none, and the rest default to the middle of the front.
+// door is the drawn door's column, matching tools/assetgen/lpc.py; it defaults to the middle
+// of the front.
 func (s BuildingSpec) door() int {
-	switch {
-	case s.Kind == "clinic" || s.Kind == "shop":
-		return -1
-	case s.Door != nil:
+	if s.Door != nil {
 		return *s.Door
 	}
 	return s.W / 2

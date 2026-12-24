@@ -54,6 +54,23 @@ PLACES = [
     ("ice-gym", 25, 8, 10, 3),
     ("fort-interior", 26, 8, 6, 0),
     ("ski-lodge-interior", 27, 8, 6, 0),
+    # Town clinics and shops, at or a step back from the counter.
+    ("del-mar-clinic", 28, 5, 4, 3),
+    ("del-mar-shop", 29, 4, 4, 3),
+    ("key-largo-clinic", 30, 6, 4, 3),
+    ("key-largo-shop", 31, 3, 4, 3),
+    ("palmetto-clinic", 32, 5, 4, 3),
+    ("palmetto-shop", 33, 6, 4, 3),
+    ("mesa-vista-clinic", 34, 5, 4, 3),
+    ("mesa-vista-shop", 35, 3, 4, 3),
+    ("carmel-clinic", 36, 5, 4, 3),
+    ("carmel-shop", 37, 5, 4, 3),
+    ("sierra-vista-clinic", 38, 3, 4, 3),
+    ("sierra-vista-shop", 39, 5, 4, 3),
+    ("st-augustine-clinic", 40, 5, 3, 3),
+    ("st-augustine-shop", 41, 5, 3, 3),
+    ("tahoe-clinic", 42, 5, 4, 3),
+    ("tahoe-shop", 43, 3, 4, 3),
 ]
 
 

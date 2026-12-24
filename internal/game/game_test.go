@@ -84,8 +84,11 @@ func TestCaptureConsumesItemAndStoresOverflow(t *testing.T) {
 func TestMapConnectivityAndCollision(t *testing.T) {
 	_, ok := Step(Start, 17)
 	assert.False(t, ok, "invalid direction")
-	_, ok = Step(Pos{0, 7, 11}, 3)
+	_, ok = Step(Pos{0, 18, 10}, East)
 	assert.False(t, ok, "NPC collision")
+	clinic := RoomOf(0, "clinic")
+	_, ok = Step(World[clinic].ServiceFront(clinic, World[clinic].NPCs[0]), North)
+	assert.False(t, ok, "counter collision")
 	_, ok = Step(Pos{1, 15, 20}, 0)
 	assert.False(t, ok, "deep water collision")
 	got, ok := Step(Pos{0, 30, 12}, 2)
@@ -113,8 +116,10 @@ func TestMapConnectivityAndCollision(t *testing.T) {
 	for id, m := range World {
 		for _, n := range m.NPCs {
 			canTalk := false
-			for dir := range DX {
-				canTalk = canTalk || seen[Pos{id, n.X + DX[dir], n.Y + DY[dir]}]
+			for p := range seen {
+				for dir := range DX {
+					canTalk = canTalk || p.Map == id && m.Reaches(p.X, p.Y, dir, n)
+				}
 			}
 			assert.True(t, canTalk, "%s in %s is unreachable", n.Name, m.Name)
 		}
@@ -129,7 +134,12 @@ func TestInventoryAndPartyOwnership(t *testing.T) {
 	require.Len(t, p.Party, 1)
 	_, err = p.Act(ActBuy, 0, 0, now)
 	assert.Error(t, err, "purchase outside shop")
-	p.Pos = Pos{0, 14, 11}
+	p.Pos = Pos{0, 14, 10}
+	p.Dir = North
+	_, err = p.Act(ActBuy, 0, 0, now)
+	assert.Error(t, err, "purchase at the shop door")
+	shop := RoomOf(0, "shop")
+	p.Pos = World[shop].ServiceFront(shop, World[shop].NPCs[0])
 	_, err = p.Act(ActBuy, 0, 0, now)
 	require.NoError(t, err)
 	assert.Equal(t, 110, p.Money)
@@ -188,7 +198,8 @@ func TestBattleTurnsBadgesAndRecovery(t *testing.T) {
 			assert.Equal(t, OutcomeDefeat, result.Outcome)
 		}
 	}
-	assert.Equal(t, Start, p.Pos)
+	assert.Equal(t, Clinic(), p.Pos, "riders who never healed are brought to the Del Mar clinic")
+	assert.Equal(t, North, p.Dir, "facing the nurse")
 	assert.Equal(t, p.Party[0].MaxHP(), p.Party[0].HP)
 }
 
@@ -197,12 +208,13 @@ func TestDefeatReturnsToLastNurse(t *testing.T) {
 	p := NewPlayer()
 	p.Party = []Monster{createMonster(1, 0, 5)}
 	now := time.Now()
-	nurse := Pos{Map: 2, X: 4, Y: 9}
+	clinic := RoomOf(2, "clinic")
+	nurse := World[clinic].ServiceFront(clinic, World[clinic].NPCs[0])
 	p.Enter(nurse)
 	p.Dir = 3
 	result, err := p.Act(ActTalk, 0, 0, now)
 	require.NoError(t, err)
-	require.Equal(t, World[2].NPCs[0].Text, result.Text)
+	require.Equal(t, World[clinic].NPCs[0].Text, result.Text)
 	require.Contains(t, result.Text, "Your party and moves are fully restored.")
 
 	p.Enter(Pos{Map: 3, X: 1, Y: 12})
@@ -594,7 +606,11 @@ func TestDuelRequiresReplacementBeforeNextTurn(t *testing.T) {
 // Every NPC's line, or refusal, names that NPC; signs and system messages have no NPC.
 func TestTalkingNamesTheSpeaker(t *testing.T) {
 	now := time.Now()
-	facing := func(p *Player, x, y int) { p.Pos.X, p.Pos.Y, p.Dir = x, y+1, 3 }
+	// facing stands the rider where they talk to whoever is at x, y: below them, or across the
+	// counter from a nurse or clerk.
+	facing := func(p *Player, x, y int) {
+		p.Pos, p.Dir = World[p.Pos.Map].ServiceFront(p.Pos.Map, NPC{X: x, Y: y}), North
+	}
 	talked := map[string]bool{}
 	for id, m := range World {
 		for i, npc := range m.NPCs {
@@ -661,9 +677,10 @@ func TestTalkingNamesTheSpeaker(t *testing.T) {
 		}
 	}
 	assert.Positive(t, signs)
-	clerk := World[2].NPCs[1]
+	shop := RoomOf(2, "shop")
+	clerk := World[shop].NPCs[0]
 	require.Equal(t, "shop", clerk.Role)
-	p.Pos.Map, p.Money = 2, 100
+	p.Pos.Map, p.Money = shop, 100
 	facing(&p, clerk.X, clerk.Y)
 	result, err := p.Act(ActBuy, 0, 0, now)
 	require.NoError(t, err)

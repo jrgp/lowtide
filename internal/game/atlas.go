@@ -20,6 +20,8 @@ type Atlas struct {
 	Names     []string
 	Parents   []int
 	Badges    []int
+	// Services is "heal" for each clinic room and "shop" for each shop room, by map id.
+	Services []string
 }
 
 func districtID(id int) int {
@@ -67,10 +69,16 @@ func gymInFacility(id int, seen map[int]bool) (badge, gymMap int) {
 }
 
 func WorldAtlas() Atlas {
-	a := Atlas{Names: make([]string, len(World)), Parents: make([]int, len(World)), Badges: make([]int, len(World))}
+	a := Atlas{Names: make([]string, len(World)), Parents: make([]int, len(World)), Badges: make([]int, len(World)),
+		Services: make([]string, len(World))}
 	for id, m := range World {
 		a.Names[id] = m.Name
 		a.Parents[id] = districtID(id)
+		for _, n := range m.NPCs {
+			if m.Room > 0 && (n.Role == "heal" || n.Role == "shop") {
+				a.Services[id] = n.Role
+			}
+		}
 		for _, t := range Trainers[id] {
 			if t.Badge != 0 {
 				a.Badges[id] = t.Badge
@@ -100,6 +108,14 @@ func WorldAtlas() Atlas {
 				d.Shop = true
 			case "trainer":
 				d.Trainer = true
+			}
+		}
+		for _, e := range m.Exits {
+			switch a.Services[e.To.Map] {
+			case "heal":
+				d.Heal = true
+			case "shop":
+				d.Shop = true
 			}
 		}
 		if lo, hi, ok := wildLevels(id); ok {
@@ -166,10 +182,19 @@ func (a Atlas) Landmarks(m Map) []Landmark {
 			continue
 		}
 		icon := MarkExit
+		desc := "Leads to " + a.Names[to] + "."
 		if m.Tile(e.X, e.Y) == Door {
 			icon = MarkDoor
 			if a.Badges[to] != 0 {
 				icon = MarkGym
+			}
+			if to < len(a.Services) {
+				switch a.Services[to] {
+				case "heal":
+					icon, desc = MarkHeal, "Restores your party for free."
+				case "shop":
+					icon, desc = MarkShop, "Snares and tonics for sale."
+				}
 			}
 		}
 		x, y := float64(e.X)+.5, float64(e.Y)+.5
@@ -184,7 +209,7 @@ func (a Atlas) Landmarks(m Map) []Landmark {
 			}
 		}
 		if !duplicate {
-			out = append(out, Landmark{x, y, icon, a.Names[to], "Leads to " + a.Names[to] + "."})
+			out = append(out, Landmark{x, y, icon, a.Names[to], desc})
 		}
 	}
 	for y := range m.H {

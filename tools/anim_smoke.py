@@ -91,10 +91,9 @@ def frame_times(g, walk=None):
     return f"{statistics.median(gaps):.1f}/{gaps[int(.95 * (len(gaps) - 1))]:.1f}/{gaps[-1]:.1f} ms over {len(gaps)} frames"
 
 
-def doors(browser, url, db):
-    """Walk into Key Largo's gym and back out, frame by frame."""
-    g = open_at(browser, url, db, 2, 26, 9, 3, clock=True)
-    shot(g, "door-shut")
+def walk_in(g, room):
+    """Step up through the door ahead into map room, frame by frame; the door opens as the
+    rider steps in. Returns where the rider arrived."""
     since = len(g.incoming)
     pid = g.next_touch()
     g.down(*g.pad("up"), pid)
@@ -109,14 +108,17 @@ def doors(browser, url, db):
         if r["DoorOpen"] and r["WalkIn"] and "open" not in order:
             order.append("open")
             shot(g, "door-enter-open")
-        inside = next((m["Pos"] for m in g.incoming[since:] if m.get("Pos") and m["Pos"]["Map"] == 7), None)
+        inside = next((m["Pos"] for m in g.incoming[since:] if m.get("Pos") and m["Pos"]["Map"] == room), None)
         if inside and r["Frames"] and not r["DoorOpen"] and not r["DoorAjar"] and "open" in order:
             break
     assert order == ["ajar", "open"], "the door opens as the rider steps in: %s" % order
     assert inside, "the server moved the rider inside"
-    entered = g.fake
-    for _ in range(40):
-        step(g)
+    return inside
+
+
+def walk_out(g, town):
+    """Step down through the door behind into map town; the door opens and shuts behind the
+    rider. Returns how long the door stayed open."""
     since = len(g.incoming)
     pid = g.next_touch()
     g.down(*g.pad("down"), pid)
@@ -124,7 +126,7 @@ def doors(browser, url, db):
     for i in range(160):
         r = step(g)
         g.up(pid) if i == 3 else None
-        outside = any(m.get("Pos") and m["Pos"]["Map"] == 2 for m in g.incoming[since:])
+        outside = any(m.get("Pos") and m["Pos"]["Map"] == town for m in g.incoming[since:])
         if r["DoorOpen"] and order in ([], ["open"]):
             # The door opens under the fade in; the last open frame is the clearest.
             if not order:
@@ -140,9 +142,21 @@ def doors(browser, url, db):
             break
     assert order == ["open", "closing", "shut"], "the door opens and shuts behind the rider: %s" % order
     assert g.fake - start <= 400, "the door closes promptly"
+    return g.fake - start
+
+
+def doors(browser, url, db):
+    """Walk into Key Largo's gym and back out, frame by frame."""
+    g = open_at(browser, url, db, 2, 26, 9, 3, clock=True)
+    shot(g, "door-shut")
+    inside = walk_in(g, 7)
+    entered = g.fake
+    for _ in range(40):
+        step(g)
+    shut = walk_out(g, 2)
     assert not g.errors, g.errors
     g.page.context.close()
-    return inside, entered, g.fake - start
+    return inside, entered, shut
 
 
 def npc(browser, url, db):

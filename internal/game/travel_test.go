@@ -16,16 +16,34 @@ func TestFastTravelLandings(t *testing.T) {
 	}
 	_, ok := MapLanding(23)
 	assert.False(t, ok)
+	// Landings stay outdoors in town: clinics and shops are entered on foot, like gyms.
+	for id, m := range World {
+		if _, ok := MapLanding(id); ok {
+			assert.True(t, m.Outdoors(), m.Name)
+		}
+		if m.Room > 0 {
+			_, ok := MapLanding(id)
+			assert.False(t, ok, m.Name)
+		}
+	}
 
-	// Target is in front of a nurse. Skip the first candidate to the south
+	// Target is in front of the clinic door. Skip the first candidate to the south
 	// because another rider is already standing there.
 	target := Pos{0, 7, 11}
 	occupied := func(p Pos) bool { return p == (Pos{0, 7, 12}) }
 	p, ok := RiderLanding(target, occupied)
 	require.True(t, ok)
 	assert.Equal(t, Pos{0, 6, 11}, p)
-	_, ok = RiderLanding(Pos{0, 7, 10}, occupied) // NPC's tile
+	_, ok = RiderLanding(Pos{0, 19, 10}, occupied) // Old Gus's tile
 	assert.False(t, ok)
+	_, ok = RiderLanding(Pos{0, 7, 9}, occupied) // the clinic door
+	assert.False(t, ok)
+	// A rider inside a clinic can be joined there, beside them and never on the door.
+	inside := Arrivals(RoomOf(0, "clinic"))[0]
+	p, ok = RiderLanding(inside, occupied)
+	require.True(t, ok)
+	assert.Equal(t, inside.Map, p.Map)
+	assert.NotEqual(t, Door, World[p.Map].Tile(p.X, p.Y))
 	_, ok = RiderLanding(target, func(Pos) bool { return true })
 	assert.False(t, ok)
 

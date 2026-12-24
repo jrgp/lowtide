@@ -30,6 +30,9 @@ Settings → Account → Artwork credits.
   colour, wall material and door column), which `tools/assetgen/lpc.py` assembles into
   `town-<id>.png` from the roofs, walls, windows-doors and floors packs. Fort parapets are
   notched from the stone wall face.
+- `rooms.png`: `tools/assetgen/rooms.py` builds one 64px row per clinic and shop interior
+  (floor, back wall, counter, shelves, healing machine and bed) from the floors, walls,
+  colonial siding, containers and medieval decorations packs, with each town's own materials.
 - Animation sheets: `tools/assetgen/motion.py` derives `doors.png` (each door shut, ajar and
   open), `sway.png` (tall grass parting and shaking; reeds, cattails and potted flowers
   leaning) and `shore.png` (shoreline foam and open-water ripples) from the same packs.

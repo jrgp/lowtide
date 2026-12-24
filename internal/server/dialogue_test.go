@@ -23,7 +23,7 @@ func TestDialogueCarriesTheSpeaker(t *testing.T) {
 		w.s.mu.Lock()
 		defer w.s.mu.Unlock()
 		rider := w.s.peers[p.ID]
-		rider.p.Pos = game.Pos{Map: m, X: npc.X, Y: npc.Y + 1}
+		rider.p.Pos = game.World[m].ServiceFront(m, npc)
 		rider.p.Dir = 3
 		rider.p.Badges[1] = true
 	}
@@ -40,7 +40,8 @@ func TestDialogueCarriesTheSpeaker(t *testing.T) {
 	assert.Equal(t, "Gardener Lee", refused.Speaker)
 	assert.Equal(t, refusal.Text, refused.Error)
 
-	face(2, game.World[2].NPCs[0])
+	clinic := game.RoomOf(2, "clinic")
+	face(clinic, game.World[clinic].NPCs[0])
 	send(t, c, game.ActTalk, 0, 0)
 	healed := next(t, c, protocol.State).Result
 	require.NotNil(t, healed)

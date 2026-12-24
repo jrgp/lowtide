@@ -17,7 +17,7 @@ continue on another device.
 | Open the map | The **map** button in the top bar, or **Menu → Map** | `M` |
 | Use menus | Tap a button | `Tab` to move, `Enter` to choose, `Esc` to go back |
 
-Stand next to a person or sign and face it before using **Talk**. Nurses heal your
+Stand next to a person or sign, or across a counter from them, and face it before using **Talk**. Nurses heal your
 team, shopkeepers sell supplies, and trainers offer battles you can accept or decline. Try
 talking to someone in Del Mar before heading out.
 
@@ -66,7 +66,8 @@ the [Pocket Atlas](#read-the-maps): the regional map shows the whole coast, and
 
 ## Stock up at the Supply Shop
 
-Face a town shopkeeper and use **Talk**. The shop shows your cash, how many of
+Walk through the door of a town's shop (the building signed SHOP), stand
+across the counter from the shopkeeper and use **Talk**. The shop shows your cash, how many of
 each item you own, the price for one, and what it does. Descriptions sit below
 the item on a narrow screen. A Buy button is disabled if you can't afford the
 item or already have 99 of it. Open **Bag** to review your supplies away from
@@ -124,11 +125,12 @@ difference in the final chance.
   first, or **Store** to transfer it to Storage. Use **Withdraw** in Storage to bring
   one back. **Menu → Collection** tracks seen and caught species and reveals
   habitats for the ones you've caught.
-- Talk to a **nurse** in town (look for the white shirt and pink uniform) to
-  restore HP and PP for free. A **Tonic** restores 30 HP, up to max HP, to an
+- Step into a town's clinic, marked by a hospital sign, and talk to the
+  **nurse** across the counter (look for the white shirt and pink uniform) to
+  restore HP and PP for free. She also makes that clinic your healing point. A **Tonic** restores 30 HP, up to max HP, to an
   injured, conscious monster. Use it from **Party** or on your active monster
   from the battle **Bag**. If the whole team faints, you
-  return to your last healing point, healed.
+  wake up healed in the clinic where you last healed, or in Del Mar's.
 - Knocking out foes earns XP. The active monster and conscious teammates that
   helped damage the foe can share it. Monsters level up to 50. When all four
   move slots are full, use **Menu → Learn moves** to replace a move or skip the lesson.

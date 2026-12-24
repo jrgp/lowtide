@@ -26,6 +26,11 @@ func TestAtlasUsesWorldConnectionsAndFacilities(t *testing.T) {
 				continue
 			}
 			assert.Equal(t, d.ID, a.Parents[to])
+			if service := a.Services[to]; service != "" {
+				assert.Equal(t, service, World[to].NPCs[0].Role, World[to].Name)
+				assert.True(t, service == "heal" && d.Heal || service == "shop" && d.Shop, World[to].Name)
+				continue
+			}
 			badge, gymMap := gymInFacility(to, map[int]bool{})
 			assert.Positive(t, d.Badge)
 			assert.Equal(t, d.Badge, badge)
@@ -55,13 +60,19 @@ func TestLocalAtlasFollowsTileAndNPCChanges(t *testing.T) {
 	m.NPCs[0].X, m.NPCs[0].Y = 9, 13
 	m.Tiles[3*m.W+3] = Door
 	landmarks := a.Landmarks(m)
-	assert.Contains(t, landmarks, Landmark{9.5, 13.5, MarkHeal, "Nurse Coral", "Restores your party for free."})
+	assert.Contains(t, landmarks, Landmark{9.5, 13.5, MarkGuide, "Skipper Wade", m.NPCs[0].Text})
+	assert.Contains(t, landmarks, Landmark{4.5, 7.5, MarkHeal, "Key Largo Clinic", "Restores your party for free."})
+	assert.Contains(t, landmarks, Landmark{17.5, 7.5, MarkShop, "Key Largo Shop", "Snares and tonics for sale."})
 	assert.Contains(t, landmarks, Landmark{26.5, 8.5, MarkGym, "Water Gym", "Leads to Water Gym."})
 	assert.Contains(t, landmarks, Landmark{.5, 12, MarkExit, "Sawgrass", "Leads to Sawgrass."})
 	assert.Contains(t, landmarks, Landmark{3.5, 3.5, MarkDoor, "Entrance", "Building entrance."})
 	for _, l := range landmarks {
 		assert.NotEqual(t, "Dockhand Rafe", l.Label, "townsfolk are not marked on the map")
 	}
+	clinic := World[RoomOf(2, "clinic")]
+	n := clinic.NPCs[0]
+	assert.Contains(t, a.Landmarks(clinic), Landmark{float64(n.X) + .5, float64(n.Y) + .5, MarkHeal, "Nurse Coral", "Restores your party for free."})
+	assert.Contains(t, a.Landmarks(clinic), Landmark{4.5, 8.5, MarkDoor, "Key Largo", "Leads to Key Largo."})
 }
 
 func TestVisitsOnlyRecordEnteredLocations(t *testing.T) {

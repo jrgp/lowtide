@@ -721,19 +721,33 @@ LABELS = {"lodge": "LODGE"}
 
 
 def town_building(spec):
-    """Dress a building for its kind: clinics and shops face the street with a counter window,
-    and gyms, the fort and the lodge get a front door. Every door is drawn shut; the doors riders can enter
+    """Dress a building for its kind: clinics and shops get a front door between their windows,
+    and so do gyms, the fort and the lodge. Every door is drawn shut; the doors riders can enter
     swing open over it with frames from doors.png (see motion.py)."""
     w, h, r = spec["w"], spec["h"], spec.get("r", 2)
     aw, ah = w * T, (h + RISE) * T
     door = spec.get("door", w // 2)
     kind = spec["kind"]
     plain = (230, 215, 177, 255)
-    if kind == "clinic":
-        return building(spec, windows=[((aw - 64) // 2, ah - 72, WIN_WIDE)], sign=("CLINIC", CLINIC, 52),
-                        extras=[(hospital_sign(), aw - 36, ah - 76)])
-    if kind == "shop":
-        return building(spec, windows=[((aw - 90) // 2, ah - 64, WIN_SHOP)], sign=("SHOP", SHOP, 44))
+    if kind in ("clinic", "shop"):
+        # A window fills the wall on each side of the door: the shop's display window where
+        # there is room for it, a wide one or a small one elsewhere.
+        wins = []
+        for lo, hi in ((0, door * T), ((door + 1) * T, aw)):
+            span = hi - lo
+            if kind == "shop" and span >= 100:
+                box, y = WIN_SHOP, ah - 64
+            elif span >= 72:
+                box, y = WIN_WIDE, ah - 72
+            elif span >= 40:
+                box, y = WIN_SMALL, ah - 64
+            else:
+                continue
+            wins.append((lo + (span - (box[2] - box[0])) // 2, y, box))
+        if kind == "shop":
+            return building(spec, windows=wins, door=(door, DOOR_WOOD), sign=("SHOP", SHOP, 44))
+        return building(spec, windows=wins, door=(door, DOOR_WOOD), sign=("CLINIC", CLINIC, 52),
+                        extras=[(hospital_sign(), aw - 30, ah - 3 * T - 4)])
     if kind == "gym":
         return building(spec, door=(door, DOOR_WOOD), windows=[(8, ah - 64, WIN_SMALL), (aw - 40, ah - 64, WIN_SMALL)],
                         sign=("GYM", TINTS[spec["tint"]], 40))

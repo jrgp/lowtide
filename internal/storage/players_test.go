@@ -38,6 +38,11 @@ func TestSplitPlayerStateKeepsEverySave(t *testing.T) {
 	want, _, err := decodeSave([]byte(legacySave))
 	require.NoError(t, err)
 	want.ID, want.UnseenDuel = 8, 41
+	// The respawn in front of Key Largo's old outdoor nurse moves across her counter in the clinic.
+	clinic, moved := game.RelocateRespawn(*want.Respawn)
+	require.True(t, moved)
+	assert.Equal(t, game.RoomOf(2, "clinic"), clinic.Map)
+	want.Respawn = &clinic
 	// The first monster's moves came from its species; they're now recorded.
 	for _, m := range []*game.Monster{&want.Party[0], &want.Battle.Foes[0]} {
 		for i, id := range m.Moves() {
@@ -63,6 +68,7 @@ func TestSplitPlayerStateKeepsEverySave(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, Summary{ID: 8, DiscordID: "800", DiscordName: "mara", Name: "Mara", Party: 2, Stored: 1, Money: 321, Badges: 2}, players[0])
 
+	require.NoError(t, db.Save(got), "the moved respawn is written once")
 	before := changes(t, db)
 	require.NoError(t, db.Save(got))
 	assert.Equal(t, before, changes(t, db), "saving an unchanged player writes nothing")
@@ -307,7 +313,8 @@ func TestSaveWritesOnlyChangedRows(t *testing.T) {
 	require.NotNil(t, loaded.Respawn)
 	front, _ := game.RelocateRespawn(game.Pos{Map: 13})
 	assert.Equal(t, front, *loaded.Respawn, "the respawn moves in front of Tahoe's nurse")
-	assert.True(t, game.Standable(13)(loaded.Respawn.X, loaded.Respawn.Y))
+	assert.Equal(t, game.RoomOf(13, "clinic"), loaded.Respawn.Map, "inside the Tahoe clinic")
+	assert.True(t, game.Standable(loaded.Respawn.Map)(loaded.Respawn.X, loaded.Respawn.Y))
 
 	gone := p
 	gone.ID, gone.Money = 99, 1

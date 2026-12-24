@@ -72,8 +72,8 @@
       "url": "https://opengameart.org/content/lpc-roofs",
       "licenses": ["CC-BY-SA 3.0", "GPL 3.0"],
       "selected": "CC-BY-SA 3.0",
-      "used_for": "town-*.png",
-      "modifications": "Assembled roofs and siding into clinic, shop, gym, lodge and fortress sprites of any size from per-town building specs, using the tile arrangements from the pack's preview map."
+      "used_for": "town-*.png, rooms.png",
+      "modifications": "Assembled roofs and siding into clinic, shop, gym, lodge and fortress sprites of any size from per-town building specs, using the tile arrangements from the pack's preview map. Used the colonial siding as clinic and shop back walls."
     },
     {
       "id": "lpc-windows-doors",
@@ -96,8 +96,8 @@
       "url": "https://opengameart.org/content/lpc-floors",
       "licenses": ["CC-BY-SA 4.0"],
       "selected": "CC-BY-SA 4.0",
-      "used_for": "ground.png, town-*.png",
-      "modifications": "Cropped wooden floors, carpets and a doormat; used a plank as the backing for building signs, with lettering added; cut cream, tan, grey flagstone, terracotta herringbone and pale cobblestone paving into plaza autotiles and a fort's rampart walk."
+      "used_for": "ground.png, town-*.png, rooms.png",
+      "modifications": "Cropped wooden floors, carpets and a doormat; used a plank as the backing for building signs, with lettering added; cut cream, tan, grey flagstone, terracotta herringbone and pale cobblestone paving into plaza autotiles and a fort's rampart walk. Cut wood, marble, slate, coquina and tile floors for the clinics and shops, and assembled counters and shelves from their planks and stone."
     },
     {
       "id": "lpc-walls",
@@ -108,8 +108,8 @@
       "url": "https://opengameart.org/content/lpc-walls",
       "licenses": ["CC-BY-SA 3.0"],
       "selected": "CC-BY-SA 3.0",
-      "used_for": "ground.png, town-*.png",
-      "modifications": "Cropped wall faces and wall-top trim; added a plain fill tile sampled from the trim's shadow; used adobe, stucco, plaster, arched, brick, timber, log and dressed-stone faces as building walls, and notched the stone into crenellated fort parapets."
+      "used_for": "ground.png, town-*.png, rooms.png",
+      "modifications": "Cropped wall faces and wall-top trim; added a plain fill tile sampled from the trim's shadow; used adobe, stucco, plaster, arched, brick, timber, log and dressed-stone faces as building walls, and notched the stone into crenellated fort parapets. Used adobe, stucco, plaster, log and stone faces as clinic and shop back walls."
     },
     {
       "id": "lpc-modern-streets",
@@ -131,8 +131,8 @@
       "url": "https://opengameart.org/content/lpc-medieval-village-decorations",
       "licenses": ["CC-BY-SA 3.0", "GPL 3.0"],
       "selected": "CC-BY-SA 3.0",
-      "used_for": "props.png, fences.png, town-*.png",
-      "modifications": "Cropped benches, tables, a fountain, a statue, lanterns, market stalls, banners, hay and firewood onto the prop grid; combined a lantern with a street pole; split the fence wang sets into autotile pieces."
+      "used_for": "props.png, fences.png, town-*.png, rooms.png",
+      "modifications": "Cropped benches, tables, a fountain, a statue, lanterns, market stalls, banners, hay and firewood onto the prop grid; combined a lantern with a street pole; split the fence wang sets into autotile pieces. Cut cloth rolls into clinic bed blankets."
     },
     {
       "id": "lpc-containers",
@@ -143,8 +143,8 @@
       "url": "https://opengameart.org/content/lpc-containers",
       "licenses": ["CC-BY-SA 4.0"],
       "selected": "CC-BY-SA 4.0",
-      "used_for": "props.png, sway.png",
-      "modifications": "Cropped barrels, crates, sacks, urns and clay pots onto the prop grid and planted flowers in the pots."
+      "used_for": "props.png, sway.png, rooms.png",
+      "modifications": "Cropped barrels, crates, sacks, urns and clay pots onto the prop grid and planted flowers in the pots. Stocked clinic and shop shelves with potions, jars, bottles and sacks, and built a healing machine from white metal chests and glowing orbs."
     },
     {
       "id": "lpc-rowboat",

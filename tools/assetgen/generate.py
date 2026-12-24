@@ -18,6 +18,7 @@ import credits
 import favicon
 import lpc
 import motion
+import rooms
 from beasts import draw_beasts
 
 
@@ -259,6 +260,7 @@ terrain_atlas = lpc.terrain(save)
 prop_atlas = lpc.props(save)
 lpc.decals(save)
 lpc.ground(save)
+rooms.rooms(save)
 lpc.fences(save)
 aerie()
 lpc.water(save)

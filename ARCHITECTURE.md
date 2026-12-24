@@ -676,9 +676,13 @@ battles and duels use the same `strike`, turn-order and technique code.
   percent. The modifier is 100 for a Snare and 150 for a Grip Snare. Every throw uses one
   item. With a full party, catches go to storage (120 slots). The shop, overworld Bag,
   and battle Bag's **Item info** use descriptions from the same game item definitions.
-- Nurses restore HP and PP for free and become the respawn point. A wipe returns the
-  player, healed, to the last nurse who healed them, or to Del Mar; the message names that
-  town's nurse. Each town's nurse, clerk and guide has their own name, look and line. Ordinary trainers can
+- Nurses restore HP and PP for free and become the respawn point. They stand behind the
+  counter inside each town's clinic, and clerks behind the shop counter; Talk reaches them
+  across it (`Map.Reaches`). A wipe returns the player, healed, to the clinic floor across
+  the counter from the last nurse who healed them (`Map.ServiceFront`), facing the counter, or to
+  Del Mar's clinic (`game.Clinic`); the message names that town's nurse. Respawn points
+  saved outdoors before the clinics had interiors are moved inside on load
+  (`game.RelocateRespawn`). Each town's nurse, clerk and guide has their own name, look and line. Ordinary trainers can
   be fought again after 45 seconds. Each gym leader awards a one-time badge; defeated
   leaders explain that rematches unlock after the campaign. With all seven badges, the gym
   leader offers its fixed stronger six-monster rematch team, repeatable without cooldown. Rematches use ordinary battle experience and currency
@@ -704,11 +708,13 @@ client.
 
 ## World and content
 
-- **Maps** are data in `internal/game/maps.go`: 28 maps (19 regional towns and routes,
-  seven gym interiors, and the Castillo and Tahoe lodge interiors) indexed by stable map ID.
+- **Maps** are data in `internal/game/maps.go`: 44 maps (19 regional towns and routes,
+  seven gym interiors, the Castillo and Tahoe lodge interiors, and a clinic and a shop
+  inside each of the eight towns) indexed by stable map ID.
   The eight towns are Del Mar, Key Largo, Palmetto, Mesa Vista, Carmel, Sierra Vista,
   St. Augustine and Tahoe. IDs 0–21 are preserved; new gyms are IDs 22–25, the Castillo
-  is 26 and the ski lodge is 27. Saves, trainers, discoveries and cooldowns refer to these
+  is 26 and the ski lodge is 27. Clinics and shops are IDs 28–43, a clinic then a shop
+  per town in `game.Towns` order (`game.FirstRoom`, `game.RoomOf`). Saves, trainers, discoveries and cooldowns refer to these
   IDs, so append new maps instead of renumbering.
   Each map has an ASCII `layout`, one rune per tile in tile-constant order (the legend is
   `tileRunes`), parsed at start-up into `W`, `H` and `Tiles`; maps need not be square. A map
@@ -775,6 +781,20 @@ client.
   read their directions from the links (`game.Directions`). To add a map, append it, draw
   its layout with openings on the right edges and add its links. St. Augustine's fort and
   Tahoe's ski lodge are explorable interiors; each has a doorway into its gym.
+- **Clinic and shop interiors** are defined in `internal/game/rooms.go`: one small ASCII
+  plan (9–12 tiles wide) per room, a NPC slot `@` behind a counter and a door on the bottom
+  wall. `withRooms` appends them as maps 28–43 with the town's NPC, `Theme` and `Backdrop`
+  and adds a doorway from the town's clinic or shop `Door` to the room's door, so arriving
+  inside puts the rider on the tile above the room door and leaving puts them on the
+  doorstep, facing down. Room glyphs add `K` counters, `Y` shelves, `X` healing machines
+  and `Z` beds (two-tile stacks) to the town decorations (`v` planters, `n` benches,
+  `t` tables, `c` crates); all are solid. Like gym interiors, rooms have no `Region`, so
+  they aren't outdoor: no weather, no fast-travel landing and no atlas point of their own.
+  `internal/scenery` draws them from `rooms.png` (`tools/assetgen/rooms.py`), one row of
+  floor, wall, counter, shelf, healer and bed tiles per room. Each town picks its own floor,
+  wall and counter wood from the vendored LPC interior art (Tahoe logs and plank floors,
+  Mesa Vista adobe and terracotta, St. Augustine dressed stone, Key Largo and Palmetto
+  pastel tropical, and so on), and the plans vary the shelving and furnishings.
 - **Validation:** `world_test.go` checks that every exit leads to an existing map and lands
   on a walkable tile that isn't another exit, that edge exits lead back where they came
   from, that no border tile is open without an exit, that every map is reachable from the
@@ -784,10 +804,12 @@ client.
   canopies or roofs stay walkable (with sample tiles behind buildings in five towns), that
   each town has at least 15% more reachable ground than under the old rule that blocked
   every tile art hid, that no visible walkable tile on an outdoor map is out of reach, that
-  each town draws exactly its clinic, shop and gym entrance, that every primary route (from
-  each way into a town to the clinic and shop counters and the gym door) can be walked on
+  each town draws exactly its clinic, shop and gym entrance, that each clinic and shop door
+  leads to its room and back to the doorstep, that every walkable room tile is reachable and
+  the nurse or clerk can be talked to across the counter, that every primary route (from
+  each way into a town to the clinic and shop doors and the gym door) can be walked on
   tiles with a fully open 3×3 square around them and is at most four steps longer than the
-  shortest walk, with three clear tiles in front of each counter, that encounter maps have
+  shortest walk, with three clear tiles in front of each clinic and shop door, that encounter maps have
   tall grass, that trainers fit the per-map cooldown slots (`Player.ReadyAt`, 32 maps with eight
   trainer slots each) and that atlas points are distinct. `buildWorld` panics on malformed layouts or
   mismatched openings, so mistakes fail every test run. `internal/web` renders every map's
@@ -998,7 +1020,7 @@ client.
   it) and draws with frames from `doors.png`, `sway.png` and `shore.png`
   (`tools/assetgen/motion.py`), picked by offsetting a sprite's source rectangle as NPC
   breathing does. Per frame they cost a few array scans and draws, with no allocations:
-  - **Doors.** Buildings whose spec has a door (not clinics or shops) get a `scenery.Door`
+  - **Doors.** Buildings whose spec has a door (every clinic, shop and gym entrance) get a `scenery.Door`
     over their closed door art. Stepping into a door opens it (shut, ajar for 60 ms, open)
     as the walk starts: the rider is drawn stepping into the doorway (`walkIn`) while the
     server moves them, and the fade out waits at most 90 ms for the door to show open. A
@@ -1202,6 +1224,7 @@ python tools/guide_smoke.py        # public guide links, images and layout at de
 python tools/emblem_smoke.py       # type emblems in every battle mode and size, switches, tap/hover tooltips, monster screens
 python tools/switch_smoke.py       # battle monster selection: forced and voluntary, wild/trainer/gym/rematch/PvP, 390x844, 844x390 and 1280x800
 python tools/challenge_smoke.py    # trainer, gym, rematch and unavailable battle prompts: touch, keyboard and mouse at 390x844, 844x390 and 1280x800
+python tools/interior_smoke.py [dir] # into Del Mar's shop to buy and its clinic to heal beside a second rider, and out
 python tools/anim_smoke.py [dir]   # doors on entry and exit, NPC facing, local and remote grass, sway, foam, ripples and snow via ?fx; frame times at 390x844
 # Optional: install Playwright's WebKit browser and its host dependencies, then run:
 python tools/guide_smoke.py --engine webkit  # iPhone emulation, not real iOS Safari
@@ -1212,8 +1235,8 @@ menus. Set `LOWTIDE_SMOKE_HOST` to bind the movement test server to a LAN addres
 
 Other tools:
 
-- `python tools/screenshots.py [--size=WxH@DPR] DIR` captures every map ID: the 19 regional areas, seven gyms and two
-  landmark interiors, in portrait by default or at another viewport, such as `--size=844x390@3` (landscape phone)
+- `python tools/screenshots.py [--size=WxH@DPR] DIR` captures every map ID: the 19 regional areas, seven gyms, two
+  landmark interiors and the 16 clinics and shops (`<town>-clinic`, `<town>-shop`), in portrait by default or at another viewport, such as `--size=844x390@3` (landscape phone)
   or `--size=1280x800@1` (desktop).
 - `python tools/readme_screenshots.py` captures collection, badge, battle and rematch screens from the compiled game using a temporary database and fake Discord; it also cuts the logo from the in-game top bar.
   The README's map pictures (`carmel`, `st-augustine`, `fort-interior` and `tahoe`) are the matching files from

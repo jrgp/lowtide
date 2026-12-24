@@ -40,6 +40,12 @@ const (
 	Boat
 	Planter
 	Hedge
+	// Furniture inside clinics and shops; see rooms.go. A Bed is two tiles tall and drawn
+	// once, from its bottom tile.
+	Counter
+	Shelf
+	Healer
+	Bed
 )
 
 type Pos struct{ Map, X, Y int }
@@ -67,7 +73,9 @@ type Map struct {
 	Landing         *RegionPoint `json:"-"`
 	// Footprint marks otherwise walkable tiles that a prop's base stands on; see props.go.
 	Footprint []bool `json:",omitempty"`
-	layout    string
+	// Room is 1 + the clinic or shop interior's row in rooms.png, or 0 for every other map.
+	Room   int `json:",omitempty"`
+	layout string
 }
 
 type Trainer struct {
@@ -98,10 +106,10 @@ var (
 		1:  {0: {[]int{9, 13}, 4, 0, 65, "Sunline's dunes make a perfect practice ring. Care to trade a few moves?"}},
 		3:  {0: {[]int{2, 25}, 8, 0, 90, "The wetlands toughen up every team. Want to see how yours holds up?"}},
 		5:  {0: {[]int{40, 7}, 12, 0, 115, "This red rock makes a fine arena. Fancy a match on the climb?"}},
-		10: {3: {[]int{50, 58}, 21, 0, 260, "Carmel's cliffs echo every hit. Let's make some noise!"}},
-		11: {3: {[]int{51, 71}, 27, 0, 330, "I haul stone all day, and my monsters are just as sturdy. Want to find out?"}},
-		12: {3: {[]int{53, 73}, 33, 0, 390, "I keep these marsh paths clear. Prove your team can handle them."}},
-		13: {3: {[]int{52, 72}, 39, 0, 450, "The next lift won't be along for a while. A quick battle to pass the time?"}},
+		10: {1: {[]int{50, 58}, 21, 0, 260, "Carmel's cliffs echo every hit. Let's make some noise!"}},
+		11: {1: {[]int{51, 71}, 27, 0, 330, "I haul stone all day, and my monsters are just as sturdy. Want to find out?"}},
+		12: {1: {[]int{53, 73}, 33, 0, 390, "I keep these marsh paths clear. Prove your team can handle them."}},
+		13: {1: {[]int{52, 72}, 39, 0, 450, "The next lift won't be along for a while. A quick battle to pass the time?"}},
 		7:  {0: {[]int{1}, 6, 0, 70, "Captain Rio's crew warms up here. Splash around with me first?"}, 1: {[]int{30, 6}, 8, 1, 210, "Welcome to the Key Largo Gym! Can your team weather my Water monsters?"}},
 		8:  {0: {[]int{2, 28}, 10, 0, 95, "Every gardener starts with the basics. Warm up against my sprouts?"}, 1: {[]int{7, 29}, 12, 2, 290, "Welcome to the Palmetto Gym! Think your team can handle my Grass monsters?"}},
 		9:  {0: {[]int{0, 42}, 14, 0, 130, "Feel that heat? That's just the warm-up. Ready?"}, 1: {[]int{3, 45, 0}, 16, 3, 380, "Welcome to the Mesa Vista Gym! Let's see if your team can stand my Fire monsters."}},

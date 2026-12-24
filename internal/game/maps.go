@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -12,14 +13,16 @@ import (
 //	f  FireMat   w  WaterMat   g  GrassMat  S  SignTile  o  Stone     *  Flower    -  RoadLower
 //	:  Path      %  Plaza     b  Deck      n  Bench     l  Lamp      u  Fountain  c  Crate
 //	m  Stall     h  Rail      M  Statue    t  Table     B  Boat      v  Planter   H  Hedge
+//	K  Counter   Y  Shelf     X  Healer    Z  Bed
 //
 // Path is a dirt or sand footpath, Plaza paving and Deck a boardwalk or pier, all walkable.
 // The rest of the second row are authored decorations; see Decor in props.go for how wider
 // pieces (benches, fountains, crates, stalls, tables and boats) span their tiles. Hedge is a clipped
-// hedge row, where Fence draws a loose line of shrubs.
+// hedge row, where Fence draws a loose line of shrubs. The last row is the solid furniture of
+// clinic and shop interiors (rooms.go).
 //
 // Exits are never written into layouts: they are derived from links and doorways below.
-const tileRunes = `.=,~"PTFRWD+_#fwgSo*-:%bnlucmhMtBvH`
+const tileRunes = `.=,~"PTFRWD+_#fwgSo*-:%bnlucmhMtBvHKYXZ`
 
 // Sides of a map, numbered like the movement directions in DX/DY.
 const (
@@ -36,7 +39,7 @@ const (
 type link struct{ A, Side, B int }
 
 // doorway joins two door tiles; arriving through a door lands on its one passable,
-// non-door neighbour.
+// non-door neighbour. The town clinics' and shops' doorways are derived in rooms.go.
 type doorway struct{ A, B Pos }
 
 var links = []link{
@@ -76,11 +79,9 @@ var doorways = []doorway{
 	{Pos{27, 16, 7}, Pos{25, 8, 14}},
 }
 
-var World = buildWorld([]Map{
+var World = buildWorld(withRooms([]Map{
 	0: {Name: "Del Mar", Subtitle: "The coast is clear", Region: &RegionPoint{112, 184}, Landing: &RegionPoint{6, 12},
 		NPCs: []NPC{
-			{7, 10, 6, "Nurse Jo", "heal", "First stop on the coast? Your party and moves are fully restored."},
-			{14, 10, 7, "Clerk Sol", "shop", "Grab supplies before you hit the road. Snares on the left, tonics on the right."},
 			{19, 10, 8, "Old Gus", "guide", "Welcome to Del Mar, rider! Sunline follows the coast west to Carmel, Overseas Road heads east to Key Largo and Orange Grove runs north to Palmetto. Step into tall grass to find wild monsters."},
 			{23, 20, 44, "Fisher Nell", "local", "Mackerel run past the end of this pier every evening. Cast toward the boat and keep your line tight."},
 			{12, 3, 45, "Gardener Pim", "local", "I plant the town garden fresh every spring. The salt air keeps the daisies short but stubborn."},
@@ -96,7 +97,7 @@ var World = buildWorld([]Map{
 #...RRRRRR..........%%%%%%%%%..#
 #..TRRRRRR..RRRR....%%%%uu%%%..#
 #P..WWWWWW..RRRR....%%%%uu%%%..#
-#...WWWWWW..WWWW....%%%%%%%%%.P#
+#...WWWDWW..WWDW....%%%%%%%%%.P#
 #.*.%%%%%%..%%%%.....%%%%%%%...#
 ================================
 --------------------------------
@@ -142,8 +143,6 @@ var World = buildWorld([]Map{
 `},
 	2: {Name: "Key Largo", Subtitle: "Harbor of the Water Gym", Theme: 2, Region: &RegionPoint{186, 132}, Landing: &RegionPoint{10, 12},
 		NPCs: []NPC{
-			{4, 8, 22, "Nurse Coral", "heal", "Salt spray is rough on a team. Your party and moves are fully restored."},
-			{17, 8, 23, "Clerk Marlin", "shop", "Fresh off the boat! Stock up before the Water Gym."},
 			{22, 10, 24, "Skipper Wade", "guide", "Ahoy! The Water Gym sits out on the lagoon. Follow the boardwalk east to its doors. The causeway south is Overseas Road, and Cypress Trail heads north."},
 			{28, 10, 47, "Dockhand Rafe", "local", "Every crate on this boardwalk came in by boat. Mind the planks by the gym; they get slick at high tide."},
 			{8, 16, 48, "Marisa", "local", "You can see straight to the sand down there. Best snorkeling on the whole coast."},
@@ -156,7 +155,7 @@ var World = buildWorld([]Map{
 #.RRRRR........RRRR.::.~RRRRRR~#
 #.RRRRR........RRRR.::P~RRRRRR~#
 #.WWWWW........WWWW.::.~WWWWWW~#
-#.WWWWW........WWWW.::.~WWWWWW~#
+#.WWDWW........WWDW.::.~WWWWWW~#
 #P.%%%.........%%%%%%%.~WWDWWW~#
 #..%%%.........%%%%%%%bbbbbbbbb#
 #..%%%.......S.%%%%%%%bbbbbbbbb#
@@ -201,8 +200,6 @@ var World = buildWorld([]Map{
 `},
 	4: {Name: "Palmetto", Subtitle: "Home of the Grass Gym", Theme: 4, Region: &RegionPoint{112, 132}, Landing: &RegionPoint{17, 12},
 		NPCs: []NPC{
-			{4, 7, 25, "Nurse Fern", "heal", "Grass stains and scrapes, all patched up. Your party and moves are fully restored."},
-			{12, 6, 26, "Clerk Basil", "shop", "Pick up a few snares; the grass around here is full of surprises."},
 			{28, 10, 27, "Grower Ivy", "guide", "Mind the topiary on your way in. The Grass Gym is the tall green hall behind me; Sawgrass lies east, the Ridge Trail north."},
 			{11, 14, 49, "Old Rowan", "local", "These oaks were saplings when I was a boy. Nowhere in Palmetto is cooler on a summer afternoon."},
 			{21, 15, 50, "Posy", "local", "Everyone in town tends a row in the garden. Mine are the purple ones!"},
@@ -213,8 +210,8 @@ var World = buildWorld([]Map{
 #..........*........::.........#
 #.RRRRR...RRRR......::..RRRRRRR#
 #.RRRRR...RRRR......::..RRRRRRR#
-#.WWWWW...WWWW......::..RRRRRRR#
-#vWWWWWv..%%%%......::..WWWWWWW#
+#.WWWWW...WWDW......::..RRRRRRR#
+#vWWDWWv..%%%%......::..WWWWWWW#
 #T.%%%%%..%%%%......::..WWDWWWW#
 #..%%%%%%%%%%%%%%%%%%%%%%%%%%..#
 #...........%%%%uu%%%%%%%......#
@@ -269,8 +266,6 @@ var World = buildWorld([]Map{
 `},
 	6: {Name: "Mesa Vista", Subtitle: "Home of the Fire Gym", Theme: 6, Region: &RegionPoint{38, 72}, Landing: &RegionPoint{15, 13},
 		NPCs: []NPC{
-			{5, 9, 28, "Nurse Rosa", "heal", "Drink some water; the mesa sun is no joke. Your party and moves are fully restored."},
-			{13, 7, 29, "Clerk Tomas", "shop", "Tonics keep cool in the shade back here. Take what you need."},
 			{26, 13, 30, "Prospector Jay", "guide", "Struck it lucky yet? The Fire Gym is the arched hall up the steps; the trail east climbs to Sierra Vista."},
 			{18, 6, 51, "Trader Lupe", "local", "Fresh water, dried chiles and pottery fired right here on the mesa. Shade's free."},
 			{25, 16, 52, "Old Teo", "local", "From this rail you can see the canyon all the way to Red Grade. Best at sunset, when the rock glows."},
@@ -282,9 +277,9 @@ var World = buildWorld([]Map{
 #o..........T.....T...RRRRRRRT.#
 #T......T...RRRR..mm..RRRRRRR..#
 #..RRRRR....RRRR..mm..WWWWWWW..#
-#P.RRRRR....WWWW......WWWWWWW..#
+#P.RRRRR....WDWW......WWWWWWW..#
 #..WWWWW...%%%%%%%....WWWDWWW..#
-#.*WWWWW...%%%%%%%%%%%%%%%%%%..#
+#.*WWDWW...%%%%%%%%%%%%%%%%%%..#
 #...%%%%%uu%%%%%%%%%%%%%%%%%.S.#
 #o..%%%%%uu%%%%%%%%%%%%%%%%%...#
 #o..%%%%%%%%%%%%%%%%%%::::::::::
@@ -364,12 +359,10 @@ var World = buildWorld([]Map{
 `},
 	10: {Name: "Carmel", Subtitle: "Cypress, cliffs and white sand", Theme: 7, Region: &RegionPoint{38, 132}, Landing: &RegionPoint{16, 12},
 		NPCs: []NPC{
-			{26, 6, 31, "Nurse Pearl", "heal", "Rest a while and listen to the cypress. Your party and moves are fully restored."},
-			{16, 6, 32, "Clerk Otto", "shop", "Everything a rider needs, sorted the same way since I opened."},
 			{7, 6, 33, "Painter Lark", "guide", "The light on this point is perfect for painting. The Electric Gym is the pavilion on the boardwalk. Sunline's beach is just south, Mission Road winds east to Palmetto and Red Grade climbs north to Mesa Vista."},
 			{11, 16, 15, "Mica", "trainer", "Storm clouds roll in off the bay and the gym crackles. Show me your best."},
 			{4, 21, 53, "Surfer Coby", "local", "The swell wraps around the point every afternoon. White sand, cold water, no complaints."},
-			{23, 17, 54, "Barista Juno", "local", "I wheel the Cypress Cup cart down to these tables every morning. Take a seat and watch the swell roll in."},
+			{23, 17, 54, "Barista Juno", "local", "I carry coffee from the Cypress Cup down to these tables every morning. Take a seat and watch the swell roll in."},
 		},
 		layout: `
 ####################::##########
@@ -377,7 +370,7 @@ var World = buildWorld([]Map{
 #~~oT...............::.RRRRRR.T#
 #~~oo.........RRRRR.::.RRRRRR*.#
 #~~oo.........RRRRR.::.WWWWWWT.#
-#~~,o.........WWWWW.::.WWWWWW..#
+#~~,o.........WWDWW.::.WWWDWW..#
 #~~,h.........%%%%%%%%%%%%%%%..#
 #~~,h.........%%%%%%%%%%%%%%%..#
 #~~,hnn.......%%%%%%%%%%%%%%%..#
@@ -398,8 +391,6 @@ var World = buildWorld([]Map{
 `},
 	11: {Name: "Sierra Vista", Subtitle: "Terraces and overlooks beneath the Flying Gym", Theme: 10, Backdrop: 3, Region: &RegionPoint{112, 72}, Landing: &RegionPoint{16, 12},
 		NPCs: []NPC{
-			{5, 8, 34, "Nurse Sage", "heal", "Thin air wears a team down. Your party and moves are fully restored."},
-			{12, 8, 35, "Clerk Reyes", "shop", "Heading up the pass? Pack extra tonics; the cold bites."},
 			{19, 8, 36, "Hiker Quinn", "guide", "Lace up those boots. The Flying Gym is the aerie on the high terrace. Alpine Pass climbs north to Tahoe, Ridge Trail drops south to Palmetto, the Old Spanish Trail heads east and Mesa Vista lies west."},
 			{8, 15, 16, "Quarry Hand", "trainer", "These ledges were cut by hand, one block at a time. Let's see how your team handles them."},
 			{26, 18, 55, "Glider Pilot Nadia", "local", "On a clear morning you can see three ranges from this rail. The updrafts off the ledge are why the Flying Gym nests up here."},
@@ -412,7 +403,7 @@ var World = buildWorld([]Map{
 #..RRRRR............::.RRRRRRR.#
 #T.RRRRR..RRRR......::.RRRRRRRF#
 #..WWWWW..RRRR......::.WWWWWWWF#
-#.*WWWWW..WWWW......::.WWWWWWWF#
+#.*WWDWW..WWDW......::.WWWWWWWF#
 #..%%%%%..%%%%......::.WWWDWWW.#
 #T..................::%%%%%%%..#
 #...::::::::%%%%M%%%::..%%%%%..#
@@ -430,8 +421,6 @@ var World = buildWorld([]Map{
 `},
 	12: {Name: "St. Augustine", Subtitle: "Coquina streets beneath the old Castillo", Theme: 9, Backdrop: 1, Region: &RegionPoint{186, 72}, Landing: &RegionPoint{16, 12},
 		NPCs: []NPC{
-			{3, 7, 37, "Nurse Marisol", "heal", "Sea air and old stone; sit and rest. Your party and moves are fully restored."},
-			{9, 7, 38, "Clerk Pedro", "shop", "Snares and tonics, as dependable as the Castillo's old walls."},
 			{17, 9, 39, "Historian Hale", "guide", "This town is older than any map you carry. Cross the drawbridge into the Castillo; its Poison Gym lies beyond the courtyard. Cypress Trail heads south to Key Largo and the Old Spanish Trail runs west."},
 			{20, 17, 17, "Marsh Keeper", "trainer", "Salt marsh on one side, the moat on the other. Ready for a match?"},
 			{14, 8, 57, "Lamplighter Inez", "local", "Every dusk I light the plaza lamps, same as my abuela did. The fountain still runs from the old spring."},
@@ -444,7 +433,7 @@ var World = buildWorld([]Map{
 #RRRRR............~RRRRRRRRR~~~#
 #RRRRR.RRRR.......~RRRRRRRRR~~~#
 #WWWWW.RRRR.......~RRRRRRRRR~~~#
-#WWWWW.WWWW.......~RRRRRRRRR~~~#
+#WWDWW.WDWW.......~RRRRRRRRR~~~#
 #:::::::::::::::::~WWWWWWWWW~~~#
 #%%%%%%%%%%%%%%%%.~WWWWWWWWW~~~#
 #%%%%%%%%%%%uu%%%.~WWWWWWWWW~~~#
@@ -461,8 +450,6 @@ var World = buildWorld([]Map{
 `},
 	13: {Name: "Tahoe", Subtitle: "A ski lodge on an alpine lake", Theme: 8, Backdrop: 3, Region: &RegionPoint{112, 20}, Landing: &RegionPoint{13, 12},
 		NPCs: []NPC{
-			{4, 11, 40, "Nurse Linnea", "heal", "Warm up by the stove. Your party and moves are fully restored."},
-			{10, 12, 41, "Clerk Bjorn", "shop", "Last shop before the snow. Stock up, friend."},
 			{28, 12, 42, "Ranger Tess", "guide", "Stay on marked trails up here. The Ice Gym is the big lodge out on the point. Alpine Pass is the only road down the mountain."},
 			{28, 9, 14, "Lift Operator", "trainer", "Fresh tracks, cold air, and a friendly challenge?"},
 			{13, 4, 59, "Skier Maren", "local", "When the lake freezes solid we skate clear across to the far pines. Until then, the dock is the best seat in town."},
@@ -479,7 +466,7 @@ var World = buildWorld([]Map{
 #.RRRRR..............*.RRRRR.T.#
 #.RRRRR.RRRR...........WWWWW...#
 #.WWWWW.RRRR...........WWDWW...#
-#.WWWWW.WWWW...........%%%%%.T.#
+#.WWDWW.WDWW...........%%%%%.T.#
 #::::::::::::::::::::::::::::..#
 #..:::......%%%%%%%%..........T#
 #o..........%%%%%%uu...........#
@@ -863,7 +850,7 @@ D_______________D
 #_______________#
 #################
 `},
-})
+}))
 
 func buildWorld(maps []Map) []Map {
 	for id := range maps {
@@ -898,7 +885,7 @@ func buildWorld(maps []Map) []Map {
 			maps[l.B].Exits = append(maps[l.B].Exits, Exit{b[i].X, b[i].Y, Pos{l.A, a[i].X - DX[l.Side], a[i].Y - DY[l.Side]}})
 		}
 	}
-	for _, d := range doorways {
+	for _, d := range append(doorways, roomDoorways()...) {
 		maps[d.A.Map].Exits = append(maps[d.A.Map].Exits, Exit{d.A.X, d.A.Y, doorstep(maps[d.B.Map], d.B)})
 		maps[d.B.Map].Exits = append(maps[d.B.Map].Exits, Exit{d.B.X, d.B.Y, doorstep(maps[d.A.Map], d.A)})
 	}
@@ -1017,25 +1004,35 @@ func Standable(id int) func(x, y int) bool {
 	}
 }
 
-// RelocateRespawn keeps a saved respawn point beside its town's nurse. A point that is no
-// longer next to a nurse, as when a town is redesigned, moves in front of the map's first
-// nurse, facing her; moved reports whether it changed. Points on maps without a nurse are
-// only relocated like any position.
+// RelocateRespawn keeps a saved respawn point where a nurse can be talked to. A point that no
+// longer is, as when a town is redesigned or its nurse moved into the clinic, moves in front
+// of the nurse on the point's map or, for a town, inside its clinic, across the counter from
+// her; moved reports whether it changed. Points on other maps are only relocated like any
+// position.
 func RelocateRespawn(p Pos) (spot Pos, moved bool) {
 	if p.Map < 0 || p.Map >= len(World) {
 		return Start, true
 	}
-	ok := Standable(p.Map)
+	id := p.Map
+	if !slices.ContainsFunc(World[id].NPCs, func(n NPC) bool { return n.Role == "heal" }) {
+		if clinic := RoomOf(id, "clinic"); clinic >= 0 {
+			id = clinic
+		}
+	}
+	m, ok := World[id], Standable(id)
 	var front *Pos
-	for _, n := range World[p.Map].NPCs {
+	for _, n := range m.NPCs {
 		if n.Role != "heal" {
 			continue
 		}
-		if ok(p.X, p.Y) && (p.X-n.X)*(p.X-n.X)+(p.Y-n.Y)*(p.Y-n.Y) == 1 {
-			return p, false
+		for dir := range DX {
+			if id == p.Map && ok(p.X, p.Y) && m.Reaches(p.X, p.Y, dir, n) {
+				return p, false
+			}
 		}
 		if front == nil {
-			front = &Pos{p.Map, n.X, n.Y + 1}
+			f := m.ServiceFront(id, n)
+			front = &f
 		}
 	}
 	if front == nil {
@@ -1044,6 +1041,13 @@ func RelocateRespawn(p Pos) (spot Pos, moved bool) {
 	}
 	q := Relocate(*front)
 	return q, q != p
+}
+
+// Clinic is where a rider who has never healed anywhere is brought back after a defeat:
+// across the counter from the nurse in the starting town's clinic.
+func Clinic() Pos {
+	p, _ := RelocateRespawn(Pos{Map: Start.Map, X: -1, Y: -1})
+	return p
 }
 
 // Relocate moves a saved position that the current layouts no longer allow (out of bounds,

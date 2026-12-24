@@ -1,41 +1,41 @@
 {
   "0": [
-    {"x": 4, "y": 6, "w": 6, "h": 4, "kind": "clinic", "roof": "hip", "color": "red", "wall": "cream"},
-    {"x": 12, "y": 7, "w": 4, "h": 3, "kind": "shop", "roof": "gambrel", "color": "blue", "wall": "yellow"}
+    {"x": 4, "y": 6, "w": 6, "h": 4, "kind": "clinic", "roof": "hip", "color": "red", "wall": "cream", "door": 3},
+    {"x": 12, "y": 7, "w": 4, "h": 3, "kind": "shop", "roof": "gambrel", "color": "blue", "wall": "yellow", "door": 2}
   ],
   "2": [
-    {"x": 2, "y": 4, "w": 5, "h": 4, "kind": "clinic", "roof": "flat", "color": "teal", "wall": "plaster"},
-    {"x": 15, "y": 4, "w": 4, "h": 4, "kind": "shop", "roof": "hip", "color": "red", "wall": "yellow"},
+    {"x": 2, "y": 4, "w": 5, "h": 4, "kind": "clinic", "roof": "flat", "color": "teal", "wall": "plaster", "door": 2},
+    {"x": 15, "y": 4, "w": 4, "h": 4, "kind": "shop", "roof": "hip", "color": "red", "wall": "yellow", "door": 2},
     {"x": 24, "y": 4, "w": 6, "h": 5, "kind": "gym", "roof": "steep", "color": "blue", "wall": "plaster", "door": 2, "tint": "tide"}
   ],
   "4": [
-    {"x": 2, "y": 3, "w": 5, "h": 4, "kind": "clinic", "roof": "gambrel", "color": "green", "wall": "cream"},
-    {"x": 10, "y": 3, "w": 4, "h": 3, "kind": "shop", "roof": "gambrel", "color": "brown", "wall": "timber"},
+    {"x": 2, "y": 3, "w": 5, "h": 4, "kind": "clinic", "roof": "gambrel", "color": "green", "wall": "cream", "door": 2},
+    {"x": 10, "y": 3, "w": 4, "h": 3, "kind": "shop", "roof": "gambrel", "color": "brown", "wall": "timber", "door": 2},
     {"x": 24, "y": 3, "w": 7, "h": 5, "r": 3, "kind": "gym", "roof": "hip", "color": "green", "wall": "timber", "door": 2, "tint": "leaf"}
   ],
   "6": [
-    {"x": 3, "y": 5, "w": 5, "h": 4, "kind": "clinic", "roof": "flat", "color": "red", "wall": "stucco"},
-    {"x": 12, "y": 4, "w": 4, "h": 3, "kind": "shop", "roof": "hip", "color": "brown", "wall": "adobe"},
+    {"x": 3, "y": 5, "w": 5, "h": 4, "kind": "clinic", "roof": "flat", "color": "red", "wall": "stucco", "door": 2},
+    {"x": 12, "y": 4, "w": 4, "h": 3, "kind": "shop", "roof": "hip", "color": "brown", "wall": "adobe", "door": 1},
     {"x": 22, "y": 3, "w": 7, "h": 5, "kind": "gym", "roof": "flat", "color": "red", "wall": "arches", "door": 3, "tint": "fire"}
   ],
   "10": [
-    {"x": 14, "y": 3, "w": 5, "h": 3, "kind": "shop", "roof": "gambrel", "color": "charcoal", "wall": "blue"},
-    {"x": 23, "y": 2, "w": 6, "h": 4, "kind": "clinic", "roof": "hip", "color": "teal", "wall": "cream"},
+    {"x": 14, "y": 3, "w": 5, "h": 3, "kind": "shop", "roof": "gambrel", "color": "charcoal", "wall": "blue", "door": 2},
+    {"x": 23, "y": 2, "w": 6, "h": 4, "kind": "clinic", "roof": "hip", "color": "teal", "wall": "cream", "door": 3},
     {"x": 3, "y": 15, "w": 6, "h": 4, "kind": "gym", "roof": "steep", "color": "charcoal", "wall": "yellow", "door": 3, "tint": "spark"}
   ],
   "11": [
-    {"x": 3, "y": 3, "w": 5, "h": 4, "kind": "clinic", "roof": "hip", "color": "red", "wall": "plaster"},
-    {"x": 10, "y": 4, "w": 4, "h": 3, "kind": "shop", "roof": "gambrel", "color": "green", "wall": "timber"},
+    {"x": 3, "y": 3, "w": 5, "h": 4, "kind": "clinic", "roof": "hip", "color": "red", "wall": "plaster", "door": 2},
+    {"x": 10, "y": 4, "w": 4, "h": 3, "kind": "shop", "roof": "gambrel", "color": "green", "wall": "timber", "door": 2},
     {"x": 23, "y": 2, "w": 7, "h": 6, "r": 3, "kind": "gym", "roof": "steep", "color": "blue", "wall": "stone", "door": 3, "tint": "sky"}
   ],
   "12": [
     {"x": 19, "y": 3, "w": 9, "h": 9, "r": 4, "kind": "fortress", "roof": "fort", "color": "gray", "wall": "stone", "door": 5},
-    {"x": 1, "y": 3, "w": 5, "h": 4, "kind": "clinic", "roof": "hip", "color": "red", "wall": "stucco"},
+    {"x": 1, "y": 3, "w": 5, "h": 4, "kind": "clinic", "roof": "hip", "color": "red", "wall": "stucco", "door": 2},
     {"x": 7, "y": 4, "w": 4, "h": 3, "kind": "shop", "roof": "gambrel", "color": "maroon", "wall": "plaster", "door": 1}
   ],
   "13": [
     {"x": 23, "y": 5, "w": 5, "h": 5, "r": 3, "kind": "lodge", "roof": "steep", "color": "brown", "wall": "logs", "door": 2},
-    {"x": 2, "y": 7, "w": 5, "h": 4, "kind": "clinic", "roof": "steep", "color": "red", "wall": "timber"},
+    {"x": 2, "y": 7, "w": 5, "h": 4, "kind": "clinic", "roof": "steep", "color": "red", "wall": "timber", "door": 2},
     {"x": 8, "y": 8, "w": 4, "h": 3, "kind": "shop", "roof": "gambrel", "color": "green", "wall": "timber", "door": 1}
   ]
 }

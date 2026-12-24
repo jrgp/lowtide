@@ -70,6 +70,22 @@ func TestBordersOnlyOpenThroughExits(t *testing.T) {
 	}
 }
 
+// talkable reports whether a rider can stand somewhere and talk to n, beside them or across
+// a counter.
+func talkable(id int, n NPC) bool {
+	m, ok := World[id], Standable(id)
+	for y := range m.H {
+		for x := range m.W {
+			for dir := range DX {
+				if ok(x, y) && m.Reaches(x, y, dir, n) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
 func TestEveryMapIsReachableAndHasPlaces(t *testing.T) {
 	assert.True(t, Standable(Start.Map)(Start.X, Start.Y), "start")
 	seen := map[int]bool{Start.Map: true}
@@ -88,13 +104,10 @@ func TestEveryMapIsReachableAndHasPlaces(t *testing.T) {
 			bare := m
 			bare.NPCs = nil
 			assert.True(t, bare.Passable(n.X, n.Y), "%s stands on scenery in %s", n.Name, m.Name)
-			near := false
-			for dir := range DX {
-				near = near || ok(n.X+DX[dir], n.Y+DY[dir])
-			}
-			assert.True(t, near, "%s in %s cannot be reached", n.Name, m.Name)
+			assert.True(t, talkable(id, n), "%s in %s cannot be reached", n.Name, m.Name)
 			if n.Role == "heal" {
-				assert.True(t, ok(n.X, n.Y+1), "%s in %s has no place to respawn in front", n.Name, m.Name)
+				f := m.ServiceFront(id, n)
+				assert.True(t, ok(f.X, f.Y), "%s in %s has no place to respawn in front", n.Name, m.Name)
 			}
 		}
 		for y := range m.H {
@@ -108,13 +121,17 @@ func TestEveryMapIsReachableAndHasPlaces(t *testing.T) {
 }
 
 func TestRouteAndRegionData(t *testing.T) {
-	require.Len(t, World, 28)
+	require.Len(t, World, 44)
 	for id, name := range map[int]string{
 		0: "Del Mar", 1: "Sunline", 2: "Key Largo", 3: "Sawgrass", 4: "Palmetto",
 		5: "Red Grade", 6: "Mesa Vista", 7: "Water Gym", 8: "Grass Gym", 9: "Fire Gym",
 		10: "Carmel", 11: "Sierra Vista", 12: "St. Augustine", 13: "Tahoe",
 		22: "Electric Gym", 23: "Flying Gym", 24: "Poison Gym", 25: "Ice Gym",
 		26: "Castillo de San Marcos", 27: "Tahoe Ski Lodge",
+		28: "Del Mar Clinic", 29: "Del Mar Shop", 30: "Key Largo Clinic", 31: "Key Largo Shop",
+		32: "Palmetto Clinic", 33: "Palmetto Shop", 34: "Mesa Vista Clinic", 35: "Mesa Vista Shop",
+		36: "Carmel Clinic", 37: "Carmel Shop", 38: "Sierra Vista Clinic", 39: "Sierra Vista Shop",
+		40: "Augustine Clinic", 41: "Augustine Shop", 42: "Tahoe Clinic", 43: "Tahoe Shop",
 	} {
 		assert.Equal(t, name, World[id].Name, "stable map id %d", id)
 	}
@@ -192,24 +209,49 @@ func TestRelocateMovesSavedPositionsOntoTheCurrentLayout(t *testing.T) {
 	}
 }
 
-func TestRespawnPointsStayBesideANurse(t *testing.T) {
+func TestRespawnPointsStayInFrontOfANurse(t *testing.T) {
+	nurses := 0
 	for id, m := range World {
 		for _, n := range m.NPCs {
 			if n.Role != "heal" {
 				continue
 			}
-			front := Pos{id, n.X, n.Y + 1}
+			nurses++
+			require.Positive(t, m.Room, "%s works inside a clinic", n.Name)
+			front := m.ServiceFront(id, n)
+			assert.Equal(t, Counter, m.Tile(n.X, n.Y+1), "%s stands behind a counter", n.Name)
+			assert.True(t, Standable(id)(front.X, front.Y), "%s", m.Name)
 			got, moved := RelocateRespawn(front)
 			assert.Equal(t, front, got, "%s", m.Name)
 			assert.False(t, moved)
-			// A respawn saved beside where an older layout's nurse stood comes back to her.
-			old := Pos{id, m.Landing.X, m.Landing.Y}
-			got, moved = RelocateRespawn(old)
+			// A respawn saved elsewhere in the clinic, such as just inside its door, comes back
+			// to the counter.
+			inside := Arrivals(id)[0]
+			got, moved = RelocateRespawn(inside)
 			assert.True(t, moved, "%s", m.Name)
 			assert.Equal(t, front, got, "%s", m.Name)
+			// Respawns saved outdoors, beside where the nurse stood before clinics could be
+			// entered, move inside the town's clinic.
+			town := districtID(id)
+			require.Equal(t, id, RoomOf(town, "clinic"))
+			door := RoomDoor(town, "clinic")
+			for _, old := range []Pos{{town, World[town].Landing.X, World[town].Landing.Y}, {town, door.X, door.Y + 1}} {
+				got, moved = RelocateRespawn(old)
+				assert.True(t, moved, "%s", m.Name)
+				assert.Equal(t, front, got, "%v in %s", old, World[town].Name)
+			}
+			got, moved = RelocateRespawn(Pos{town, -1, -1})
+			assert.Equal(t, front, got, World[town].Name)
 		}
 	}
-	got, moved := RelocateRespawn(Pos{99, 1, 1})
+	assert.Equal(t, 8, nurses)
+	// The old Del Mar respawn, in front of Nurse Jo's spot on the street, now lies in front of
+	// the clinic's door.
+	got, moved := RelocateRespawn(Pos{0, 7, 11})
+	assert.True(t, moved)
+	assert.Equal(t, Clinic(), got)
+	assert.Equal(t, RoomOf(0, "clinic"), Clinic().Map)
+	got, moved = RelocateRespawn(Pos{99, 1, 1})
 	assert.Equal(t, Start, got)
 	assert.True(t, moved)
 }
@@ -313,9 +355,16 @@ func TestEveryMapConnectsFromItsSpawn(t *testing.T) {
 			assert.True(t, seen[a], "%s arrival %v cannot be reached from %v", m.Name, a, from)
 		}
 		for _, n := range m.NPCs {
-			assert.True(t, near(n.X, n.Y), "%s in %s cannot be talked to from %v", n.Name, m.Name, from)
+			reached := false
+			for p := range seen {
+				for dir := range DX {
+					reached = reached || m.Reaches(p.X, p.Y, dir, n)
+				}
+			}
+			assert.True(t, reached, "%s in %s cannot be talked to from %v", n.Name, m.Name, from)
 			if n.Role == "heal" {
-				assert.True(t, seen[Pos{id, n.X, n.Y + 1}], "%s in %s respawns riders on %d,%d", n.Name, m.Name, n.X, n.Y+1)
+				f := m.ServiceFront(id, n)
+				assert.True(t, seen[f], "%s in %s respawns riders on %d,%d", n.Name, m.Name, f.X, f.Y)
 			}
 		}
 		for y := range m.H {
@@ -430,6 +479,11 @@ func TestFootprintsTravelWithTheMap(t *testing.T) {
 	assert.Equal(t, World[2].Footprint, m.Footprint)
 	assert.True(t, m.Passable(15, 3), "clients let riders behind Key Largo's shop too")
 	assert.False(t, m.Passable(15, 4), "but not onto their roofs")
+	raw, err = json.Marshal(World[FirstRoom])
+	require.NoError(t, err)
+	m = Map{}
+	require.NoError(t, json.Unmarshal(raw, &m))
+	assert.Equal(t, 1, m.Room, "clients draw each clinic and shop from its own row of rooms.png")
 }
 
 // walk lists the tiles reachable on foot from start, staying on maps that keep reports true.
@@ -447,6 +501,18 @@ func walk(start Pos, keep func(id int) bool) map[Pos]bool {
 	return seen
 }
 
+// talksTo reports whether a rider who reached seen can talk to n on map id.
+func talksTo(seen map[Pos]bool, id int, n NPC) bool {
+	for p := range seen {
+		for dir := range DX {
+			if p.Map == id && World[id].Reaches(p.X, p.Y, dir, n) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // beside reports whether a rider who reached seen can stand next to tile (x, y) of map id.
 func beside(seen map[Pos]bool, id, x, y int) bool {
 	for dir := range DX {
@@ -458,8 +524,9 @@ func beside(seen map[Pos]bool, id, x, y int) bool {
 }
 
 // TestTownServicesAreReachableFromEveryWayIn starts in each town at its spawn and at every
-// arrival from another map, and walks the town and the buildings it leads into. The nurse,
-// the clerk and, outside Del Mar, a gym leader must all be within reach from each of them.
+// arrival from another map, and walks the town and the buildings it leads into. The nurse in
+// the clinic, the clerk in the shop and, outside Del Mar, a gym leader must all be within reach
+// from each of them.
 func TestTownServicesAreReachableFromEveryWayIn(t *testing.T) {
 	gyms := 0
 	for id, m := range World {
@@ -468,11 +535,14 @@ func TestTownServicesAreReachableFromEveryWayIn(t *testing.T) {
 		}
 		for _, from := range append([]Pos{spawn(id)}, Arrivals(id)...) {
 			seen := walk(from, func(to int) bool { return to == id || !World[to].Outdoors() })
-			for _, role := range []string{"heal", "shop"} {
-				i := slices.IndexFunc(m.NPCs, func(n NPC) bool { return n.Role == role })
-				require.GreaterOrEqual(t, i, 0, "%s has no %s", m.Name, role)
-				n := m.NPCs[i]
-				assert.True(t, beside(seen, id, n.X, n.Y), "%s: %s cannot be reached from %v", m.Name, n.Name, from)
+			for kind, role := range map[string]string{"clinic": "heal", "shop": "shop"} {
+				room := RoomOf(id, kind)
+				require.GreaterOrEqual(t, room, 0, "%s has no %s", m.Name, kind)
+				i := slices.IndexFunc(World[room].NPCs, func(n NPC) bool { return n.Role == role })
+				require.GreaterOrEqual(t, i, 0, "%s has no %s", World[room].Name, role)
+				n := World[room].NPCs[i]
+				assert.True(t, talksTo(seen, room, n), "%s: %s cannot be reached from %v", m.Name, n.Name, from)
+				assert.False(t, slices.ContainsFunc(m.NPCs, func(n NPC) bool { return n.Role == role }), "%s: the %s works indoors", m.Name, role)
 			}
 			if id == Start.Map {
 				continue
@@ -532,7 +602,8 @@ func TestOutdoorDoorsOpenOntoTheStreet(t *testing.T) {
 }
 
 // TestTownsKeepOnlyTheirServices checks that every town draws exactly its gameplay buildings:
-// one clinic, one shop and, except in Del Mar, one building whose door leads to a gym.
+// one clinic and one shop whose doors lead into their rooms and, except in Del Mar, one
+// building whose door leads to a gym.
 func TestTownsKeepOnlyTheirServices(t *testing.T) {
 	towns, gyms := 0, 0
 	for id, m := range World {
@@ -543,15 +614,19 @@ func TestTownsKeepOnlyTheirServices(t *testing.T) {
 		kinds, entrances := map[string]int{}, 0
 		for _, s := range buildingSpecs[id] {
 			kinds[s.Kind]++
-			if s.door() < 0 {
-				continue
-			}
-			badge := 0
+			require.GreaterOrEqual(t, s.door(), 0, "%s: the %s at %d,%d has no door", m.Name, s.Kind, s.X, s.Y)
+			to := -1
 			for _, e := range m.Exits {
 				if e.X == s.X+s.door() && e.Y == s.Y+s.H-1 {
-					badge, _ = gymInFacility(e.To.Map, map[int]bool{})
+					to = e.To.Map
 				}
 			}
+			require.GreaterOrEqual(t, to, 0, "%s: the %s door at %d,%d leads nowhere", m.Name, s.Kind, s.X+s.door(), s.Y+s.H-1)
+			if s.Kind == "clinic" || s.Kind == "shop" {
+				assert.Equal(t, RoomOf(id, s.Kind), to, "%s: the %s door", m.Name, s.Kind)
+				continue
+			}
+			badge, _ := gymInFacility(to, map[int]bool{})
 			assert.Positive(t, badge, "%s: the %s at %d,%d does not lead to a gym", m.Name, s.Kind, s.X, s.Y)
 			entrances++
 		}
@@ -567,6 +642,81 @@ func TestTownsKeepOnlyTheirServices(t *testing.T) {
 	}
 	assert.Equal(t, 8, towns)
 	assert.Equal(t, len(BadgeNames), gyms)
+}
+
+// TestClinicsAndShopsAreRooms walks into every clinic and shop: the town door leads to the
+// tile inside the room's door, the room's door returns to the tile in front of the town door,
+// the nurse or clerk can be talked to across the counter, every floor tile can be walked to and
+// nothing about the room makes it count as outdoors.
+func TestClinicsAndShopsAreRooms(t *testing.T) {
+	require.Len(t, rooms, 16)
+	for i, r := range rooms {
+		id := FirstRoom + i
+		m := World[id]
+		assert.Equal(t, id, RoomOf(r.Town, r.Kind))
+		assert.Equal(t, i+1, m.Room)
+		assert.False(t, m.Outdoors() || m.Town(), m.Name)
+		assert.Nil(t, m.Landing, "%s has no fast-travel landing", m.Name)
+		assert.Equal(t, r.Town, districtID(id), "%s belongs to its town", m.Name)
+		assert.Equal(t, World[r.Town].Theme, m.Theme, m.Name)
+		assert.Equal(t, World[r.Town].Backdrop, m.Backdrop, m.Name)
+		assert.LessOrEqual(t, m.W, 12, "%s is small", m.Name)
+		assert.GreaterOrEqual(t, m.W, 8, "%s", m.Name)
+
+		door := RoomDoor(r.Town, r.Kind)
+		town := World[r.Town]
+		require.Equal(t, Door, town.Tile(door.X, door.Y), "%s door", m.Name)
+		enter, ok := Step(Pos{r.Town, door.X, door.Y + 1}, North)
+		require.True(t, ok, "%s: walking up to the door", m.Name)
+		require.Equal(t, id, enter.Map, "%s: the town door leads inside", m.Name)
+		require.Len(t, m.Exits, 1, "%s has one way out", m.Name)
+		exit := m.Exits[0]
+		assert.Equal(t, Door, m.Tile(exit.X, exit.Y))
+		assert.Equal(t, m.H-1, exit.Y, "%s door is in the bottom wall", m.Name)
+		assert.Equal(t, Pos{id, exit.X, exit.Y - 1}, enter, "%s: riders arrive inside the door", m.Name)
+		assert.Equal(t, Pos{r.Town, door.X, door.Y + 1}, exit.To, "%s: leaving lands in front of the town door", m.Name)
+		out, ok := Step(enter, South)
+		require.True(t, ok)
+		assert.Equal(t, exit.To, out, "%s: walking back out", m.Name)
+
+		require.Len(t, m.NPCs, 1, m.Name)
+		n := m.NPCs[0]
+		assert.Equal(t, map[string]string{"clinic": "heal", "shop": "shop"}[r.Kind], n.Role, m.Name)
+		front := m.ServiceFront(id, n)
+		assert.Equal(t, Counter, m.Tile(n.X, n.Y+1), "%s: %s stands behind the counter", m.Name, n.Name)
+		seen := walk(enter, func(to int) bool { return to == id })
+		assert.True(t, seen[front], "%s: the counter cannot be reached", m.Name)
+		p := Player{Pos: front, Dir: North}
+		_, got := p.neighbor(n.Role)
+		require.NotNil(t, got, "%s: %s cannot be talked to across the counter", m.Name, n.Name)
+		assert.Equal(t, n.Name, got.Name)
+		p.Dir = West
+		_, got = p.neighbor("")
+		assert.NotNil(t, got, "%s: the only one nearby answers whichever way the rider faces", m.Name)
+		// Every floor tile is part of the room, and furniture fills the rest.
+		for y := range m.H {
+			for x := range m.W {
+				if m.Passable(x, y) && m.Tile(x, y) != Door {
+					assert.True(t, seen[Pos{id, x, y}], "%s: floor at %d,%d is shut in", m.Name, x, y)
+				}
+			}
+		}
+		// Beds stand two tiles tall, so each draws once from its bottom tile.
+		for y := range m.H {
+			for x := range m.W {
+				if m.Tile(x, y) == Bed && m.Tile(x, y-1) != Bed {
+					assert.Equal(t, Bed, m.Tile(x, y+1), "%s: bed at %d,%d", m.Name, x, y)
+					assert.NotEqual(t, Bed, m.Tile(x, y+2), "%s: bed at %d,%d", m.Name, x, y)
+				}
+			}
+		}
+	}
+	// Variety: every room differs from the others in layout.
+	for i := range rooms {
+		for j := range i {
+			assert.NotEqual(t, World[FirstRoom+i].Tiles, World[FirstRoom+j].Tiles, "%s and %s share a layout", World[FirstRoom+i].Name, World[FirstRoom+j].Name)
+		}
+	}
 }
 
 // clearance marks the tiles of map id that lie inside some fully open k×k square, so a rider
@@ -615,25 +765,19 @@ func steps(m Map, a, b Pos, allowed []bool) int {
 // game start) to the tile a rider stands on to use the clinic, the shop and the gym door. Each
 // route must exist through tiles with 3×3 open room around them and be no more than a few
 // steps longer than the narrowest shortcut, so main streets are wide, direct and free of
-// props and people. The three tiles in front of each clinic and shop counter stay clear.
+// props and people. The three tiles in front of each clinic and shop door stay clear.
 func TestPrimaryRoutesAreWide(t *testing.T) {
 	for id, m := range World {
 		if !m.Outdoors() || !m.Town() {
 			continue
 		}
 		var goals []Pos
-		for _, n := range m.NPCs {
-			if n.Role == "heal" || n.Role == "shop" {
-				goals = append(goals, Pos{id, n.X, n.Y + 1})
-			}
-		}
 		for _, s := range buildingSpecs[id] {
-			if s.door() >= 0 {
-				goals = append(goals, Pos{id, s.X + s.door(), s.Y + s.H})
-			} else {
+			goals = append(goals, Pos{id, s.X + s.door(), s.Y + s.H})
+			if s.Kind == "clinic" || s.Kind == "shop" {
 				for dy := range 3 {
-					x, y := s.X+s.W/2, s.Y+s.H+dy
-					assert.True(t, walkable(m.Tile(x, y)) && !m.Footprint[y*m.W+x], "%s: %s front %d,%d is blocked", m.Name, s.Kind, x, y)
+					x, y := s.X+s.door(), s.Y+s.H+dy
+					assert.True(t, m.Passable(x, y) && !exitAt(m, x, y), "%s: %s front %d,%d is blocked", m.Name, s.Kind, x, y)
 				}
 			}
 		}

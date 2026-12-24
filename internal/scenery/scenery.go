@@ -24,6 +24,8 @@ const (
 	PropSheet    = "props.png"
 	WaterSheet   = "water.png"
 	FenceSheet   = "fences.png"
+	// Clinic and shop floors, walls and furniture from tools/assetgen/rooms.py.
+	RoomSheet = "rooms.png"
 	// Animation frames from tools/assetgen/motion.py.
 	DoorSheet  = "doors.png"
 	SwaySheet  = "sway.png"
@@ -683,6 +685,10 @@ func (s *Scene) buildings(id int, m game.Map) {
 
 // interior lays out a gym: a wooden floor, carpeted training mats and trimmed walls.
 func (s *Scene) interior(id int, m game.Map) {
+	if m.Room > 0 {
+		s.room(id, m)
+		return
+	}
 	mats := map[int]int{game.WaterMat: 0, game.GrassMat: 1, game.FireMat: 2}
 	k := 0
 	for _, t := range m.Tiles {
@@ -737,6 +743,63 @@ func (s *Scene) interior(id int, m game.Map) {
 			continue
 		}
 		s.Objects = append(s.Objects, prop(plant, p[0]*Tile+Tile/2, p[1]*Tile+Tile-4, p[1]*Tile+Tile))
+	}
+}
+
+// Columns of a rooms.png row, which is roomH tall: floor and back wall fill its top tile, and
+// furniture stands on its bottom edge.
+const (
+	roomH                                          = 64
+	rFloor, rWall, rCounter, rShelf, rHealer, rBed = 0, 1, 2, 5, 7, 8
+)
+
+// room lays out a clinic or shop in its own row of rooms.png: floor, back wall and the
+// furniture on its tiles, which stands on the bottom of its tile like a prop.
+func (s *Scene) room(id int, m game.Map) {
+	row := (m.Room - 1) * roomH
+	top := func(col int) image.Rectangle { return image.Rect(col*Tile, row, col*Tile+Tile, row+Tile) }
+	inside := func(x, y int) bool { return m.Tile(x, y) != game.Edge }
+	for y := range m.H {
+		for x := range m.W {
+			px, py := x*Tile, y*Tile
+			t := m.Tile(x, y)
+			switch {
+			case t == game.Edge && y == 0:
+				s.Ground = append(s.Ground, Sprite{Sheet: RoomSheet, Src: top(rWall), X: px, Y: py})
+			case t == game.Edge:
+				s.Ground = append(s.Ground, piece(GroundSheet, gTrim+wallTop(inside, x, y), px, py))
+			default:
+				s.Ground = append(s.Ground, Sprite{Sheet: RoomSheet, Src: top(rFloor), X: px, Y: py})
+			}
+			col := -1
+			switch t {
+			case game.Door:
+				s.Ground = append(s.Ground, piece(GroundSheet, gRug, px, py))
+			case game.Counter:
+				col = rCounter + 1
+				if m.Tile(x-1, y) != game.Counter {
+					col = rCounter
+				} else if m.Tile(x+1, y) != game.Counter {
+					col = rCounter + 2
+				}
+			case game.Shelf:
+				col = rShelf + (x+y)%2
+			case game.Healer:
+				col = rHealer
+			case game.Bed:
+				// A bed is two tiles tall, drawn from its foot.
+				if m.Tile(x, y+1) != game.Bed {
+					col = rBed
+				}
+			}
+			if col >= 0 {
+				s.Objects = append(s.Objects, Sprite{Sheet: RoomSheet, Src: image.Rect(col*Tile, row, col*Tile+Tile, row+roomH),
+					X: px, Y: py + Tile - roomH, Depth: py + Tile})
+			}
+			if p := m.Prop(id, x, y); p != game.NoProp {
+				s.Objects = append(s.Objects, prop(p, px+Tile/2, py+Tile-4, py+Tile))
+			}
+		}
 	}
 }
 
