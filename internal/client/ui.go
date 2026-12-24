@@ -33,11 +33,18 @@ var (
 
 var uiFonts = fontSet{&titleFont.fontMetrics, &bodyFont.fontMetrics, &smallFont.fontMetrics}
 
-func (c *client) Layout(w, h int) (int, int) {
-	lenW, lenH := uiSize(w, h)
-	c.screen = image.Pt(lenW, lenH)
+// LayoutF draws at the canvas's device resolution, so the browser never resamples the
+// game: the interface and the overworld are each scaled to it once, by Draw.
+func (c *client) LayoutF(w, h float64) (float64, float64) {
+	c.fit = fitCanvas(w, h, ebiten.Monitor().DeviceScaleFactor())
 	c.relayout()
-	return lenW * uiScale, lenH * uiScale
+	return float64(c.fit.device.X), float64(c.fit.device.Y)
+}
+
+// Layout is never called because the game implements LayoutF.
+func (c *client) Layout(w, h int) (int, int) {
+	lw, lh := c.LayoutF(float64(w), float64(h))
+	return int(lw), int(lh)
 }
 
 // relayout follows the canvas size and switches between the compact and D-pad layouts.
@@ -46,7 +53,7 @@ func (c *client) relayout() {
 	p := c.view.shown
 	compact := c.padHidden && p != nil && len(p.Party) > 0 && p.Battle == nil && c.invite == nil
 	switch {
-	case c.layout.bounds.Size() != c.screen:
+	case c.layout.bounds.Size() != c.fit.ui:
 		c.input.reset()
 	case c.layout.compact != compact:
 		// Buttons are rebuilt every frame, so held presses simply stop matching.
@@ -54,7 +61,7 @@ func (c *client) relayout() {
 	default:
 		return
 	}
-	c.layout = screenLayout(c.screen.X, c.screen.Y, uiFonts, compact)
+	c.layout = screenLayout(c.fit.ui.X, c.fit.ui.Y, uiFonts, compact)
 }
 
 func rect(dst *ebiten.Image, r image.Rectangle, tint color.Color) {
@@ -197,25 +204,18 @@ func (c *client) interfaceAt(dst *ebiten.Image) {
 		c.battleMenu(dst, p, working)
 		return
 	}
-	panel(dst, l.dialogue)
 	panel(dst, l.controls)
 	if movingScene {
+		panel(dst, l.dialogue)
 		c.transitionUI(dst, s)
 		return
 	}
-	if dst != nil {
-		if m, ok := c.maps[p.Pos.Map]; ok {
-			label := titleFont.fit(m.Name, l.scene.Dx()-22)
-			r := box(l.scene.Min.X+5, l.scene.Min.Y+5, titleFont.width(label)+12, 19)
-			rect(dst, r, plate)
-			rect(dst, box(r.Min.X, r.Max.Y-1, r.Dx(), 1), rim)
-			titleFont.center(dst, r, label, paper)
-		}
-	}
+	c.placeCard(dst, p)
 	if c.invite != nil {
 		i := c.invite
 		title := fmt.Sprintf("Duel challenge · %ds", secondsLeft(c.now, c.inviteUntil))
 		r := l.controls.Inset(6)
+		panel(dst, l.dialogue)
 		if i.Outgoing {
 			c.dialog(dst, title, "Waiting for "+i.Rider.Name+" to answer.", 1000)
 			c.button(dst, box(r.Min.X, r.Min.Y+12, r.Dx(), 30), "Cancel challenge", action(game.ActCancelInvite, int(i.Rider.ID)), working, false)
@@ -230,24 +230,30 @@ func (c *client) interfaceAt(dst *ebiten.Image) {
 		c.promptUI(dst, said, working)
 		return
 	}
-	message, place := "Tall grass hides wild monsters.", "Lowtide"
-	if m, ok := c.maps[p.Pos.Map]; ok {
-		message, place = m.Subtitle+".", m.Name
+	// Idle, landscape's dialogue box names the place; portrait leaves its room to the map,
+	// which the place card names on arrival.
+	said := c.said()
+	if said.text != "" || l.wide {
+		panel(dst, l.dialogue)
 	}
-	if said := c.said(); said.text != "" {
+	if said.text != "" {
 		chunk, more := c.noticeChunk()
-		c.dialog(dst, said.heading(place), chunk, c.letters(c.now.Sub(c.noticeAt)))
+		c.dialog(dst, said.heading(""), chunk, c.letters(c.now.Sub(c.noticeAt)))
 		if more {
 			r := l.dialogue
 			c.button(dst, box(r.Max.X-31, r.Min.Y+4, 26, 18), "»", named("read"), true, false)
 		}
-	} else {
+	} else if l.wide {
+		message, place := "Tall grass hides wild monsters.", "Lowtide"
+		if m, ok := c.maps[p.Pos.Map]; ok {
+			message, place = m.Subtitle+".", m.Name
+		}
 		c.dialog(dst, place, message, 1000)
 	}
 	if dst == nil && working && c.panel == "" {
 		for _, t := range c.tags {
 			if a, ok := c.actors[t.id]; ok && game.Nearby(a.target, p.Pos, 5) {
-				r := box(l.scene.Min.X+t.x-13, l.scene.Min.Y+t.y-8, 26, 34).Intersect(l.scene)
+				r := box(l.view.Min.X+t.x-13, l.view.Min.Y+t.y-8, 26, 34).Intersect(c.openView())
 				if !r.Empty() {
 					c.input.buttons = append(c.input.buttons, button{r, action(game.ActInteract, int(t.id))})
 				}
@@ -255,6 +261,42 @@ func (c *client) interfaceAt(dst *ebiten.Image) {
 		}
 	}
 	c.overworldControls(dst, working)
+}
+
+// openView is the part of the overworld's view that the dialogue box leaves uncovered.
+func (c *client) openView() image.Rectangle {
+	v := c.layout.view
+	if c.said().text != "" && v.Overlaps(c.layout.dialogue) {
+		v.Max.Y = c.layout.dialogue.Min.Y
+	}
+	return v
+}
+
+// placeCard names the place for a moment after the rider arrives on a map, in portrait,
+// whose dialogue box doesn't name it.
+func (c *client) placeCard(dst *ebiten.Image, p *game.Player) {
+	if dst == nil || !c.ready(p) {
+		return
+	}
+	if p.Pos.Map != c.placeMap || c.placeAt.IsZero() {
+		c.placeMap, c.placeAt = p.Pos.Map, c.now
+	}
+	m, ok := c.maps[p.Pos.Map]
+	alpha := placeCardAlpha(c.now.Sub(c.placeAt))
+	if !ok || c.layout.wide || alpha <= 0 {
+		return
+	}
+	g := placeCardGeometry(c.layout.view, m.Name, m.Subtitle, uiFonts)
+	rect(dst, g.panel, fade(plate, alpha))
+	rect(dst, box(g.panel.Min.X, g.panel.Max.Y-1, g.panel.Dx(), 1), fade(rim, alpha))
+	titleFont.center(dst, g.name, g.nameText, fade(paper, alpha))
+	smallFont.center(dst, g.subtitle, g.subtitleText, fade(mist, alpha))
+}
+
+// fade is tint at opacity alpha.
+func fade(tint color.RGBA, alpha float64) color.RGBA {
+	k := func(v uint8) uint8 { return uint8(float64(v) * alpha) }
+	return color.RGBA{k(tint.R), k(tint.G), k(tint.B), k(tint.A)}
 }
 
 func (c *client) letters(elapsed time.Duration) int {
@@ -533,7 +575,7 @@ func (c *client) tip(dst *ebiten.Image, r image.Rectangle, cmd command, tip stri
 	if dst == nil || c.input.pressed(b) {
 		return
 	}
-	if mx, my := cursor(); c.input.hover && image.Pt(mx, my).In(r) {
+	if mx, my := c.cursor(); c.input.hover && image.Pt(mx, my).In(r) {
 		c.tooltip = tooltip{tip, image.Pt(mx, my)}
 	} else if c.focused(b) {
 		c.tooltip = tooltip{tip, image.Pt(r.Min.X, r.Max.Y-10)}

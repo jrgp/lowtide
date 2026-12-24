@@ -2,7 +2,8 @@
 
 Runs the real server on a temporary database with the test-only fake Discord, seeds a
 mid-game save, and drives the real WASM client in Chromium at a phone-shaped viewport.
-The 480x1040 viewport maps the portrait canvas 1:1, so no pixel is resampled.
+The 480x1041 viewport at a device pixel ratio of 4/3 draws the map's artwork 1:1, so no map
+pixel is resampled.
 
 Usage: python3 tools/readme_screenshots.py [--guide] [OUTPUT_DIR]
        (default docs/screenshots; --guide uses fresh browser, appearance, travel, PvP, layout, emblem, challenge and switch smokes)
@@ -11,6 +12,7 @@ import argparse
 import hashlib
 import io
 import json
+import math
 import re
 import sqlite3
 from pathlib import Path
@@ -20,8 +22,8 @@ from PIL import Image, ImageChops
 from playwright.sync_api import sync_playwright
 
 import browser_smoke as smoke
+from screenshots import SCALE, VIEWPORT
 
-VIEWPORT = {"width": 480, "height": 1040}
 ROOT = Path(__file__).resolve().parent.parent
 GUIDE_SHOTS = {
     "del-mar": "town-mobile",
@@ -83,7 +85,7 @@ def seed(game, url, db, state, records=()):
 
 
 def rider(browser, url, db, state, records=()):
-    g = smoke.Game(browser)
+    g = smoke.Game(browser, scale=SCALE)
     g.page.set_viewport_size(VIEWPORT)
     if state is None:
         g.launch(url)
@@ -97,7 +99,7 @@ def keep(g, out, name):
     raw = g.page.screenshot()
     img = Image.open(io.BytesIO(raw)).convert("RGB")
     size = g.page.viewport_size
-    assert img.size == (size["width"], size["height"]), img.size
+    assert img.size == (round(size["width"] * SCALE), round(size["height"] * SCALE)), img.size
     if img.getcolors(256):
         img = img.quantize(colors=256, method=Image.Quantize.MAXCOVERAGE, dither=Image.Dither.NONE)
         assert img.convert("RGB").tobytes() == Image.open(io.BytesIO(raw)).convert("RGB").tobytes()
@@ -108,19 +110,26 @@ def keep(g, out, name):
 def logo(out):
     """Cut the LOWTIDE wordmark, on its top-bar background, out of a game screenshot."""
     img = Image.open(out / "key-largo.png").convert("RGB")
-    bar = img.crop((0, 0, img.width, 46))
+    k = 2 * SCALE  # screenshot pixels per interface pixel
+    bar = img.crop((0, 0, img.width, math.ceil(23 * k)))
     gold = Image.new("RGB", bar.size, (245, 188, 121))
     found = ImageChops.difference(bar, gold).convert("L").point(lambda v: 255 * (v == 0)).getbbox()
     if found is None:
         # Narrow portrait top bars leave the wordmark out; keep the logo already cut.
         assert (out / "logo.png").exists(), "no wordmark to cut the logo from"
         return
-    left, top, right, bottom = found
-    pad = 12
+    # Sample the middle of each interface pixel to undo the canvas's scale.
+    left, top = int(found[0] / k), int(found[1] / k)
+    right, bottom = math.ceil(found[2] / k), math.ceil(found[3] / k)
+    mark = Image.new("RGB", (right - left, bottom - top))
+    for y in range(mark.height):
+        for x in range(mark.width):
+            mark.putpixel((x, y), img.getpixel((int((left + x + .5) * k), int((top + y + .5) * k))))
+    pad = 6
     # Pad with the bar's own color so neighboring top-bar controls stay out of the logo.
-    word = Image.new("RGB", (right - left + 2 * pad, bottom - top + pad + 4), bar.getpixel((2, 2)))
-    word.paste(img.crop((left, top, right, bottom)), (pad, pad // 2 + 2))
-    word.resize((word.width * 2, word.height * 2), Image.Resampling.NEAREST).save(out / "logo.png", optimize=True)
+    word = Image.new("RGB", (mark.width + 2 * pad, mark.height + pad + 2), bar.getpixel((2, 2)))
+    word.paste(mark, (pad, pad // 2 + 1))
+    word.resize((word.width * 4, word.height * 4), Image.Resampling.NEAREST).save(out / "logo.png", optimize=True)
 
 
 def guide(browser, url, db, out):

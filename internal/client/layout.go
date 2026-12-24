@@ -3,9 +3,12 @@ package client
 import (
 	"fmt"
 	"image"
+	"math"
 	"strings"
+	"time"
 
 	"lowtide/internal/game"
+	"lowtide/internal/scenery"
 )
 
 // Layout is computed here, without Ebitengine, so tests can check it with the real fonts.
@@ -13,7 +16,11 @@ import (
 
 type layout struct {
 	bounds, scene, dialogue, controls, menu image.Rectangle
-	wide                                    bool
+	// view is the overworld's viewport. In portrait it is the scene and the dialogue box's
+	// room below it, which the dialogue box covers only while it has something to say;
+	// battles keep to the scene.
+	view image.Rectangle
+	wide bool
 	// compact hides the D-pad behind a toolbar of the overworld actions and gives the
 	// space to the scene, so more of the map is visible at the same pixel scale.
 	compact bool
@@ -126,27 +133,154 @@ func uiSize(w, h int) (int, int) {
 // the scene takes the room; the menu area is the same in both.
 func screenLayout(w, h int, f fontSet, compact bool) layout {
 	if w <= h {
-		menu := box(6, 28, 228, h-36)
+		l := layout{bounds: box(0, 0, w, h), scene: box(6, 28, 228, h-219), dialogue: box(6, h-186, 228, 70),
+			controls: box(6, h-111, 228, 103), menu: box(6, 28, 228, h-36), compact: compact}
 		if compact {
-			controls := box(6, h-8-compactBar, 228, compactBar)
-			dialogue := box(6, controls.Min.Y-5-compactDialogue, 228, compactDialogue)
-			return layout{box(0, 0, w, h), box(6, 28, 228, dialogue.Min.Y-5-28), dialogue, controls, menu, false, true}
+			l.controls = box(6, h-8-compactBar, 228, compactBar)
+			l.dialogue = box(6, l.controls.Min.Y-5-compactDialogue, 228, compactDialogue)
+			l.scene.Max.Y = l.dialogue.Min.Y - 5
 		}
-		return layout{box(0, 0, w, h), box(6, 28, 228, h-219), box(6, h-186, 228, 70), box(6, h-111, 228, 103),
-			menu, false, false}
+		l.view = image.Rectangle{l.scene.Min, l.dialogue.Max}
+		return l
 	}
 	column := controlWidth(f)
 	if compact {
 		column = compactWidth(f)
 	}
 	side := w - column - 8
-	l := layout{box(0, 0, w, h), box(8, 29, side-14, 202), box(side, 29, column, 72), box(side, 106, column, 125),
-		box(8, 28, w-16, 204), true, compact}
+	l := layout{bounds: box(0, 0, w, h), scene: box(8, 29, side-14, 202), dialogue: box(side, 29, column, 72),
+		controls: box(side, 106, column, 125), menu: box(8, 28, w-16, 204), wide: true, compact: compact}
 	if compact {
 		l.controls = box(side, 231-compactToolbar, column, compactToolbar)
 		l.dialogue.Max.Y = l.controls.Min.Y - 5
 	}
+	l.view = l.scene
 	return l
+}
+
+// oldTile is the size in UI pixels the overworld's tiles had when the camera drew them at
+// the interface's scale; worldScale picks a finer scale that shows more of the map.
+const oldTile = 16
+
+// worldGain is how many times as many tiles a side the overworld aims to show as it did at
+// oldTile, and minGain the fewest it may show.
+const worldGain, minGain = 1.4, 1.1
+
+// camera is where a view of view artwork pixels starts on a map axis of size pixels to follow
+// a rider at tile at. It centers the rider, stops at the map's edges and centers a map
+// smaller than the view. inset pixels at the end of the view may be covered, so the camera
+// can go that far past the map's end to keep the rider in sight.
+func camera(size, view, inset int, at float64) int {
+	const t = scenery.Tile
+	lo := min(0, (size-view)/2)
+	hi := max(lo, size-view+inset)
+	return max(lo, min(hi, int(math.Round(at*t+t/2))-view/2))
+}
+
+// worldScale is the overworld's scale, in device pixels per artwork pixel, on a canvas of k
+// device pixels per UI pixel. It is a whole number, or a half on small low density screens,
+// so every artwork pixel covers the same device pixels and the art stays sharp. Whole scales
+// are a factor apart, so some canvases land well off worldGain: of the scales showing at
+// least minGain times the old camera's tiles a side, it picks the one nearest worldGain.
+func worldScale(k float64) float64 {
+	best, miss := .5, math.Inf(1)
+	for s := .5; s <= max(1, math.Ceil(k)); s = math.Floor(s + 1) {
+		gain := k * oldTile / scenery.Tile / s
+		if d := math.Abs(math.Log(gain / worldGain)); gain >= minGain && d < miss {
+			best, miss = s, d
+		}
+	}
+	return best
+}
+
+// visibleTiles is how many map tiles the UI rectangle view shows across and down.
+func (f canvasFit) visibleTiles(view image.Rectangle) (float64, float64) {
+	d := f.toDevice(view)
+	return float64(d.Dx()) / f.world / scenery.Tile, float64(d.Dy()) / f.world / scenery.Tile
+}
+
+// artSize is the size in artwork pixels of the UI rectangle view, rounded up.
+func (f canvasFit) artSize(view image.Rectangle) image.Point {
+	d := f.toDevice(view)
+	return image.Pt(int(math.Ceil(float64(d.Dx())/f.world)), int(math.Ceil(float64(d.Dy())/f.world)))
+}
+
+// artToUI converts a length in artwork pixels to UI pixels, and uiToArt back.
+func (f canvasFit) artToUI(v int) int { return int(math.Round(float64(v) * f.world / f.scale)) }
+func (f canvasFit) uiToArt(v int) int { return int(math.Round(float64(v) * f.scale / f.world)) }
+
+// canvasFit is how the UI fills a canvas: the canvas in device pixels, which is the size the
+// game draws at so the browser never resamples it; the UI size; the scale and offset that
+// center the UI in the canvas; and the overworld's scale in device pixels per artwork pixel.
+type canvasFit struct {
+	device, ui, offset image.Point
+	scale, world       float64
+}
+
+// fitCanvas fits the UI to a canvas of cssW×cssH CSS pixels at dpr device pixels per CSS
+// pixel, which is how big browsers make the canvas's drawing buffer.
+func fitCanvas(cssW, cssH, dpr float64) canvasFit {
+	device := image.Pt(max(1, int(cssW*dpr)), max(1, int(cssH*dpr)))
+	w, h := uiSize(int(cssW), int(cssH))
+	k := min(float64(device.X)/float64(w), float64(device.Y)/float64(h))
+	offset := image.Pt(int((float64(device.X)-float64(w)*k)/2), int((float64(device.Y)-float64(h)*k)/2))
+	return canvasFit{device, image.Pt(w, h), offset, k, worldScale(k)}
+}
+
+// toUI converts a point on the canvas, in device pixels, to the UI pixel drawn there.
+func (f canvasFit) toUI(x, y int) (int, int) {
+	return f.inverse(x, f.offset.X), f.inverse(y, f.offset.Y)
+}
+
+// toDevice converts a UI rectangle to device pixels.
+func (f canvasFit) toDevice(r image.Rectangle) image.Rectangle {
+	return image.Rect(f.device1(r.Min.X, f.offset.X), f.device1(r.Min.Y, f.offset.Y),
+		f.device1(r.Max.X, f.offset.X), f.device1(r.Max.Y, f.offset.Y))
+}
+
+// device1 is where UI coordinate v starts on an axis of the canvas offset by offset.
+func (f canvasFit) device1(v, offset int) int {
+	return offset + int(math.Round(float64(v)*f.scale))
+}
+
+// inverse is the UI coordinate whose device pixels hold device coordinate d, which rounding
+// may put a pixel either side of a plain division.
+func (f canvasFit) inverse(d, offset int) int {
+	v := int(math.Floor(float64(d-offset) / f.scale))
+	if f.device1(v+1, offset) <= d {
+		v++
+	} else if f.device1(v, offset) > d {
+		v--
+	}
+	return v
+}
+
+// placeCardShown and placeCardFade are how long the place card stays after entering a map
+// and how long it then takes to fade out.
+const placeCardShown, placeCardFade = 3 * time.Second, 600 * time.Millisecond
+
+// placeCardAlpha is the place card's opacity a time after entering a map.
+func placeCardAlpha(elapsed time.Duration) float64 {
+	return min(1, max(0, float64(placeCardShown+placeCardFade-elapsed)/float64(placeCardFade)))
+}
+
+// placeCard is the card naming the place, centered at the top of the portrait viewport: the
+// name above the subtitle, each a line box, shortened to fit if need be.
+type placeCard struct {
+	panel, name, subtitle  image.Rectangle
+	nameText, subtitleText string
+}
+
+func placeCardGeometry(view image.Rectangle, name, subtitle string, f fontSet) placeCard {
+	const pad, margin = 6, 5
+	room := view.Dx() - 2*margin - 2*pad
+	c := placeCard{nameText: f.title.fit(name, room), subtitleText: f.small.fit(subtitle, room)}
+	w := max(f.title.width(c.nameText), f.small.width(c.subtitleText)) + 2*pad
+	h := pad/2 + f.title.line() + f.small.line() + pad/2 + 1
+	c.panel = box(view.Min.X+(view.Dx()-w)/2, view.Min.Y+margin, w, h)
+	c.name = box(c.panel.Min.X+pad, c.panel.Min.Y+pad/2, w-2*pad, f.title.line())
+	c.subtitle = box(c.name.Min.X, c.name.Max.Y, c.name.Dx(), f.small.line())
+	return c
 }
 
 const (

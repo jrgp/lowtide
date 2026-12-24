@@ -125,8 +125,24 @@ type tag struct {
 	battling bool
 }
 
-// drawOverworld renders the map around the player into dst, which has twice the
-// interface's resolution, and returns the name tags to draw over it.
+// cameraLift is how many artwork pixels at the bottom of the view the dialogue box covers,
+// easing in and out so the camera glides to keep the rider above it.
+func (c *client) cameraLift(now time.Time) int {
+	target := 0.0
+	if v := c.layout.view; c.said().text != "" && v.Overlaps(c.layout.dialogue) {
+		target = float64(c.fit.uiToArt(v.Max.Y - c.layout.dialogue.Min.Y))
+	}
+	k := 1.0
+	if !c.liftAt.IsZero() {
+		k = min(1, float64(now.Sub(c.liftAt))/float64(150*time.Millisecond))
+	}
+	c.lift += (target - c.lift) * k
+	c.liftAt = now
+	return int(math.Round(c.lift))
+}
+
+// drawOverworld renders the map around the player into dst, in artwork pixels, and returns
+// the name tags to draw over it. Only what overlaps the view is drawn.
 func (c *client) drawOverworld(dst *ebiten.Image, p *game.Player, now time.Time) []tag {
 	pos := p.Pos
 	s := c.sceneFor(pos.Map)
@@ -149,20 +165,17 @@ func (c *client) drawOverworld(dst *ebiten.Image, p *game.Player, now time.Time)
 		local.Pos, local.Dir = pos, p.Dir
 	}
 	x, y = local.point(now)
-	camera := func(size, view int, at float64) int {
-		if size < view {
-			return (size - view) / 2
-		}
-		return max(0, min(size-view, int(math.Round(at*t+t/2))-view/2))
+	camX, camY := camera(s.W, w, 0, x), camera(s.H, h, c.cameraLift(now), y)
+	visible := image.Rect(camX, camY, camX+w, camY+h)
+	ground := visible.Intersect(s.ground.Bounds())
+	if !ground.Empty() {
+		draw(dst, s.ground.SubImage(ground).(*ebiten.Image), float64(ground.Min.X-camX), float64(ground.Min.Y-camY), 1, 1)
 	}
-	camX, camY := camera(s.W, w, x), camera(s.H, h, y)
-	draw(dst, s.ground, float64(-camX), float64(-camY), 1, 1)
 	wave := int(now.UnixMilli() / 260 % 4)
 	for _, sp := range s.Water {
 		c.sprite(dst, sp, camX, camY, wave)
 	}
 	objects := c.objects[:0]
-	visible := image.Rect(camX, camY, camX+w, camY+h)
 	for _, sp := range s.Objects {
 		if visible.Overlaps(sp.Src.Sub(sp.Src.Min).Add(image.Pt(sp.X, sp.Y))) {
 			objects = append(objects, sp)
@@ -185,7 +198,7 @@ func (c *client) drawOverworld(dst *ebiten.Image, p *game.Player, now time.Time)
 		}
 		objects = append(objects, sp)
 		if name != "" {
-			tags = append(tags, tag{id, (sp.X - camX + sp.Src.Dx()/2) / uiScale, (sp.Y - camY + 10) / uiScale, name, a.Battling})
+			tags = append(tags, tag{id, c.fit.artToUI(sp.X - camX + sp.Src.Dx()/2), c.fit.artToUI(sp.Y - camY + 10), name, a.Battling})
 		}
 	}
 	for id, a := range c.actors {

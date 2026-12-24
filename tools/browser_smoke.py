@@ -238,9 +238,9 @@ class Game:
 
     def pixel(self, x, y):
         img = self.shot()
-        k = img.width // self.page.viewport_size["width"]
+        k = img.width / self.page.viewport_size["width"]
         px, py = self.xy(x, y)
-        return img.getpixel((px * k, py * k))
+        return img.getpixel((round(px * k), round(py * k)))
 
     def color(self, x, y, rgb, name):
         wait(self.page, lambda: self.pixel(x, y) == rgb, name)

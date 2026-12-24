@@ -1,4 +1,4 @@
-"""Capture representative overworld screenshots from the compiled game.
+"""Capture representative overworld screenshots from the compiled game, drawing its artwork 1:1.
 
 Usage: python3 tools/screenshots.py OUTPUT_DIR [PREFIX]
 """
@@ -11,6 +11,12 @@ from tempfile import TemporaryDirectory
 from playwright.sync_api import sync_playwright
 
 import browser_smoke as smoke
+
+# At 4/3 device pixels per CSS pixel, the canvas is 640 pixels wide: the 240-pixel-wide interface
+# at 8/3 and the map's 32 px artwork at exactly 1:1. The extra CSS row keeps the height from
+# limiting the scale.
+VIEWPORT = {"width": 480, "height": 1041}
+SCALE = 4 / 3
 
 # Name, map, x, y, facing (0 down, 1 left, 2 right, 3 up).
 PLACES = [
@@ -73,8 +79,8 @@ def main():
         try:
             browser = pw.chromium.launch()
             for where in PLACES:
-                g = smoke.Game(browser)
-                g.page.set_viewport_size({"width": 480, "height": 1040})
+                g = smoke.Game(browser, scale=SCALE)
+                g.page.set_viewport_size(VIEWPORT)
                 place(g, url, db, where)
                 g.launch(url, signed_in=True)
                 g.can_talk()

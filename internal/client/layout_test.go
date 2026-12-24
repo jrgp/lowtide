@@ -3,6 +3,7 @@ package client
 import (
 	"fmt"
 	"image"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"lowtide/internal/game"
+	"lowtide/internal/scenery"
 )
 
 // viewports are CSS pixel sizes from phones to ultrawide monitors.
@@ -403,8 +405,8 @@ func TestPortraitLayoutIsUnchanged(t *testing.T) {
 	f := testFonts()
 	for _, h := range []int{340, 500, 600} {
 		l := screenLayout(240, h, f, false)
-		assert.Equal(t, layout{box(0, 0, 240, h), box(6, 28, 228, h-219), box(6, h-186, 228, 70), box(6, h-111, 228, 103),
-			box(6, 28, 228, h-36), false, false}, l)
+		assert.Equal(t, layout{bounds: box(0, 0, 240, h), scene: box(6, 28, 228, h-219), dialogue: box(6, h-186, 228, 70),
+			controls: box(6, h-111, 228, 103), menu: box(6, 28, 228, h-36), view: box(6, 28, 228, h-144)}, l)
 		p := overworldControls(l, f)
 		assert.Equal(t, box(12+30, h-106, 29, 29), p.arrows[3])
 		assert.Equal(t, box(12+97, h-106+6, 228-6-97-6, 36), p.talk)
@@ -716,4 +718,130 @@ func TestSwitchableSkipsTheFaintedAndTheActive(t *testing.T) {
 	p.Battle.Active = 0
 	assert.False(t, switchable(p, 0))
 	assert.True(t, switchable(p, 2))
+}
+
+// dprs are device pixel ratios of desktops, laptops and phones.
+var dprs = []float64{1, 1.25, 1.5, 2, 2.625, 3}
+
+// TestCameraShowsMoreOfTheWorld checks that the overworld view, at every viewport and device
+// pixel ratio, shows more tiles each way than the old camera, which drew 16 UI pixel tiles in
+// the scene, at a scale that maps each artwork pixel to whole device pixels, and that the
+// view stays inside the UI clear of the header and the controls.
+func TestCameraShowsMoreOfTheWorld(t *testing.T) {
+	eachOverworld(t, func(t *testing.T, l layout, f fontSet) {
+		assert.True(t, l.scene.In(l.view), "the view %v holds the scene %v", l.view, l.scene)
+		assert.True(t, l.view.In(l.bounds))
+		assert.False(t, l.view.Overlaps(l.controls), "%v overlaps the controls %v", l.view, l.controls)
+		if l.wide {
+			assert.Equal(t, l.scene, l.view, "the dialogue column stays beside the view")
+		} else {
+			assert.Equal(t, l.dialogue.Max.Y, l.view.Max.Y, "the view reaches under the dialogue box")
+		}
+	})
+	f := testFonts()
+	for _, v := range viewports {
+		for _, dpr := range dprs {
+			fit := fitCanvas(float64(v.X), float64(v.Y), dpr)
+			s := fit.world
+			assert.True(t, s == .5 || s >= 1 && s == math.Trunc(s), "%v: %dx%d@%v", s, v.X, v.Y, dpr)
+			for _, compact := range []bool{false, true} {
+				name := fmt.Sprintf("%dx%d@%v compact=%v", v.X, v.Y, dpr, compact)
+				l := screenLayout(fit.ui.X, fit.ui.Y, f, compact)
+				w, h := fit.visibleTiles(l.view)
+				gain := w / (float64(l.scene.Dx()) / oldTile)
+				assert.True(t, gain >= minGain-.02 && gain <= 2*minGain+.05, "%s: %.2f times the tiles across", name, gain)
+				assert.GreaterOrEqual(t, h/(float64(l.scene.Dy())/oldTile), gain*.98, name)
+			}
+		}
+	}
+}
+
+func TestWorldScaleIsExact(t *testing.T) {
+	for _, k := range []float64{1.33, 1.625, 2, 2.25, 3.25, 3.2, 4.5, 4.875, 6.67, 9.75, 13.5} {
+		s := worldScale(k)
+		assert.True(t, s == .5 || s >= 1 && s == math.Trunc(s), "k=%v: %v", k, s)
+		assert.GreaterOrEqual(t, k*oldTile/scenery.Tile/s, minGain, "k=%v shows more", k)
+	}
+	assert.Equal(t, 1.0, worldScale(640.0/240), "README screenshots draw the art one to one")
+	assert.Equal(t, 1.0, worldScale(800.0/240), "a 1280x800 laptop draws the art one to one")
+	assert.Equal(t, 2.0, worldScale(6.4), "a 1366x768 screen at twice the density doubles it")
+}
+
+func TestArtSizeCoversTheView(t *testing.T) {
+	for _, dpr := range dprs {
+		fit := fitCanvas(390, 844, dpr)
+		for _, r := range []image.Rectangle{box(6, 28, 228, 375), box(0, 0, 1, 1), box(5, 7, 343, 202)} {
+			d, a := fit.toDevice(r), fit.artSize(r)
+			assert.GreaterOrEqual(t, float64(a.X)*fit.world, float64(d.Dx()))
+			assert.Less(t, float64(a.X-1)*fit.world, float64(d.Dx()))
+			assert.GreaterOrEqual(t, float64(a.Y)*fit.world, float64(d.Dy()))
+			assert.Less(t, float64(a.Y-1)*fit.world, float64(d.Dy()))
+		}
+	}
+}
+
+func TestCanvasFitDrawsAtDeviceResolution(t *testing.T) {
+	for _, v := range viewports {
+		for _, dpr := range dprs {
+			f := fitCanvas(float64(v.X), float64(v.Y), dpr)
+			name := fmt.Sprintf("%dx%d@%v", v.X, v.Y, dpr)
+			assert.Equal(t, image.Pt(int(float64(v.X)*dpr), int(float64(v.Y)*dpr)), f.device, name)
+			ui := f.toDevice(image.Rectangle{Max: f.ui})
+			assert.True(t, ui.In(image.Rectangle{Max: f.device}), "%s: %v", name, ui)
+			assert.InDelta(t, f.device.X-ui.Max.X, ui.Min.X, 2, "%s: centered across", name)
+			assert.InDelta(t, f.device.Y-ui.Max.Y, ui.Min.Y, 2, "%s: centered down", name)
+			// Each UI pixel's device pixels map back to it.
+			for _, p := range []image.Point{{0, 0}, {17, 33}, {f.ui.X - 1, f.ui.Y - 1}} {
+				d := f.toDevice(image.Rectangle{Min: p, Max: p.Add(image.Pt(1, 1))})
+				x, y := f.toUI(d.Min.X, d.Min.Y)
+				assert.Equal(t, p, image.Pt(x, y), name)
+				x, y = f.toUI(d.Max.X-1, d.Max.Y-1)
+				assert.Equal(t, p, image.Pt(x, y), name)
+			}
+		}
+	}
+}
+
+func TestPlaceCardFitsEveryMap(t *testing.T) {
+	eachOverworld(t, func(t *testing.T, l layout, f fontSet) {
+		if l.wide {
+			return
+		}
+		for _, m := range game.World {
+			c := placeCardGeometry(l.view, m.Name, m.Subtitle, f)
+			assert.True(t, c.panel.In(l.view), "%s: %v", m.Name, c.panel)
+			assert.Equal(t, m.Name, c.nameText)
+			assert.LessOrEqual(t, f.title.width(c.nameText), c.name.Dx(), m.Name)
+			assert.LessOrEqual(t, f.small.width(c.subtitleText), c.subtitle.Dx(), m.Name)
+			assert.True(t, c.subtitle.In(c.panel) && c.name.In(c.panel), m.Name)
+		}
+	})
+	assert.Equal(t, 1.0, placeCardAlpha(0))
+	assert.Equal(t, 1.0, placeCardAlpha(placeCardShown))
+	assert.InDelta(t, .5, placeCardAlpha(placeCardShown+placeCardFade/2), .01)
+	assert.Equal(t, 0.0, placeCardAlpha(placeCardShown+placeCardFade))
+}
+
+func TestCameraFramesTheMap(t *testing.T) {
+	const tile = scenery.Tile
+	// A map wider than the view follows the rider and stops at the edges.
+	assert.Equal(t, 0, camera(40*tile, 20*tile, 0, 2))
+	assert.Equal(t, 15*tile+tile/2-10*tile, camera(40*tile, 20*tile, 0, 15))
+	assert.Equal(t, 20*tile, camera(40*tile, 20*tile, 0, 39))
+	// A map smaller than the view is centered wherever the rider stands.
+	for _, at := range []float64{0, 4, 9} {
+		assert.Equal(t, -5*tile, camera(10*tile, 20*tile, 0, at))
+	}
+	// A covered strip at the bottom lets the camera go far enough to keep the rider above it.
+	inset := 6 * tile
+	for _, size := range []int{10 * tile, 40 * tile} {
+		at := float64(size/tile - 1)
+		cam := camera(size, 20*tile, inset, at)
+		feet := int(at+1)*tile - cam
+		assert.LessOrEqual(t, feet, 20*tile-inset, "size %d", size)
+		assert.LessOrEqual(t, cam, size-20*tile+inset)
+	}
+	// Away from the bottom, the cover changes nothing.
+	assert.Equal(t, camera(40*tile, 20*tile, 0, 15), camera(40*tile, 20*tile, inset, 15))
+	assert.Equal(t, camera(10*tile, 20*tile, 0, 1), camera(10*tile, 20*tile, inset, 1))
 }

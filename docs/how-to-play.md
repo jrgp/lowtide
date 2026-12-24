@@ -46,6 +46,11 @@ away. Phones and tablets start with the D-pad shown. Your browser remembers your
 
 ## Find your way
 
+When you arrive somewhere new, its name and a short description appear at the top of
+the map for a few seconds. On a phone held upright, the map also fills the space under
+the dialogue box, which appears only when someone speaks, a sign is read or there's news.
+Held sideways or on a computer, the column beside the map names where you are.
+
 Walk in any of four directions: up, down, left or right. Every road or path that runs
 off the edge of the map, whether **north, south, east or west**, continues into the next
 town or route. Keep walking off the edge to cross over. In towns, side streets run

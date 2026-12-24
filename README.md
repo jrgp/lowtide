@@ -205,7 +205,9 @@ The toolbar's **Menu** opens your **Collection**, **Records**, **Learn moves**, 
 the **Guide** (controls, badges and How to play) and **Settings**, and lists nearby riders.
 The top bar's map button opens the Pocket Atlas, its speaker mutes sound and its gear opens **Settings**: sound, 2× battle speed,
 the on-screen D-pad, **Appearance** and **Account**. The browser remembers these choices.
-Desktops start with the D-pad hidden for a wider map. Links in the game open in a new tab, so
+Desktops start with the D-pad hidden for a wider map. The camera shows a wide stretch of the
+world around you. A card names each place as you arrive; on a phone held upright, the map
+also runs under the dialogue box, which shows only when there's something to read. Links in the game open in a new tab, so
 the game stays connected. Pinch or use `+`/`-` to zoom the map.
 
 The public server is [lowtide.jrgp.org](https://lowtide.jrgp.org/): open it on a phone or

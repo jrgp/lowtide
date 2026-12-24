@@ -32,7 +32,7 @@ func (c *client) atlasPointer() {
 	n := 0
 	for _, id := range i.touchIDs {
 		if p := i.touches[id]; p.name == "atlas-map" {
-			x, y := touchAt(id)
+			x, y := c.touchAt(id)
 			finger := mapFinger{p.order, image.Pt(x, y)}
 			if n < 2 {
 				fingers[n] = finger
@@ -46,7 +46,7 @@ func (c *client) atlasPointer() {
 			}
 		}
 	}
-	x, y := cursor()
+	x, y := c.cursor()
 	point := image.Pt(x, y)
 	if n == 0 && i.mouse.name == "atlas-map" && ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft) {
 		fingers[0] = mapFinger{i.mouse.order, point}

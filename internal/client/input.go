@@ -240,7 +240,7 @@ func (c *client) updateInput() {
 	}
 	for _, id := range i.pressedIDs {
 		if _, exists := i.touches[id]; !exists && !i.canceled[id] && inpututil.TouchPressDuration(id) > 0 {
-			x, y := touchAt(id)
+			x, y := c.touchAt(id)
 			if p := i.pressAt(x, y); p.command != (command{}) {
 				i.touches[id] = p
 				i.focus = -1
@@ -256,7 +256,7 @@ func (c *client) updateInput() {
 		}
 	}
 	i.touchIDs = ebiten.AppendTouchIDs(i.touchIDs[:0])
-	mx, my := cursor()
+	mx, my := c.cursor()
 	if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) && len(i.touchIDs) == 0 {
 		i.mouse = i.pressAt(mx, my)
 		i.focus = -1
@@ -266,7 +266,7 @@ func (c *client) updateInput() {
 	}
 	for _, id := range i.touchIDs {
 		if p, ok := i.touches[id]; ok {
-			x, y := touchAt(id)
+			x, y := c.touchAt(id)
 			track(p, x, y)
 		}
 	}
@@ -274,7 +274,7 @@ func (c *client) updateInput() {
 		if inpututil.TouchPressDuration(id) == 0 {
 			delete(i.touches, id)
 			if inpututil.IsTouchJustReleased(id) && p.op != game.ActMove {
-				x, y := touchBefore(id)
+				x, y := c.touchBefore(id)
 				if p.button == i.at(x, y) {
 					if p.name == "atlas-map" {
 						c.atlasTap(image.Pt(x, y))
@@ -609,21 +609,15 @@ func (c *client) parentPanel() (string, bool) {
 	return "", true
 }
 
-// The screen has twice the interface's resolution so the overworld can use full-size
-// artwork; pointers are reported in interface pixels.
-const uiScale = 2
-
-func cursor() (int, int) {
-	x, y := ebiten.CursorPosition()
-	return x / uiScale, y / uiScale
+// cursor, touchAt and touchBefore convert pointers, reported in device pixels, to UI pixels.
+func (c *client) cursor() (int, int) {
+	return c.fit.toUI(ebiten.CursorPosition())
 }
 
-func touchAt(id ebiten.TouchID) (int, int) {
-	x, y := ebiten.TouchPosition(id)
-	return x / uiScale, y / uiScale
+func (c *client) touchAt(id ebiten.TouchID) (int, int) {
+	return c.fit.toUI(ebiten.TouchPosition(id))
 }
 
-func touchBefore(id ebiten.TouchID) (int, int) {
-	x, y := inpututil.TouchPositionInPreviousTick(id)
-	return x / uiScale, y / uiScale
+func (c *client) touchBefore(id ebiten.TouchID) (int, int) {
+	return c.fit.toUI(inpututil.TouchPositionInPreviousTick(id))
 }

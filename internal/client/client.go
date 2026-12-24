@@ -113,8 +113,14 @@ type client struct {
 	// padHidden is whether the overworld shows the compact toolbar instead of the D-pad;
 	// padChosen is whether that is the player's saved choice rather than the device default.
 	padHidden, padChosen bool
-	// screen is the UI size for the canvas, in UI pixels.
-	screen image.Point
+	// fit is how the UI fills the canvas.
+	fit canvasFit
+	// placeAt is when the rider arrived on placeMap, which the place card names for a moment.
+	placeMap int
+	placeAt  time.Time
+	// lift is how far the camera eases down to keep the rider above portrait's dialogue box.
+	lift   float64
+	liftAt time.Time
 }
 
 func Run() error {

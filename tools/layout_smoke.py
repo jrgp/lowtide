@@ -254,6 +254,8 @@ def battle(browser, url, db, layouts):
         g.page.screenshot(path=f"build/layout-battle-moves-{w}x{h}.png")
         slot = 1 + n % 5
         since, before = len(g.incoming), len(g.outgoing)
+        # Let the previous turn finish first, or the card's tap could land on a move.
+        button_color(g, l["moves"][0], smoke.GOLD, f"battle menu at {w}x{h}")
         for _ in range(20):  # The previous turn's animation must finish before the menu answers.
             g.tap(*center(l["tabs"]["Swap"]))
             g.page.wait_for_timeout(200)

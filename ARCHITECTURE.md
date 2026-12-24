@@ -528,7 +528,8 @@ sequenceDiagram
   immediately.
 - Map exits, encounters and anything else that changes state are never predicted. The
   client waits for the server.
-- The camera follows the interpolated position, so the rider and camera move together.
+- The camera follows the interpolated position, so the rider and camera move together. It moves
+  in whole artwork pixels, stops at the map's edges and centers maps smaller than the view.
 - A rider standing still breathes: every 2.6 s the sheet's breathing frame (column 9) shows
   for one second. A finished step always returns to the standing frame first, so stopping
   and starting never pops. Town NPCs and riders who haven't moved use a phase hashed from
@@ -858,8 +859,27 @@ client.
   and guide pages, links to other sites open in a new tab; links between Lowtide's own
   pages stay in the same tab.
 - The interface is laid out at 240 logical pixels wide in portrait (or 240 tall in
-  landscape) and drawn at 2× so the 32 px LPC tiles keep full detail. Filtering is always
-  nearest-neighbor.
+  landscape). The game draws at the canvas's device resolution (`LayoutF`, `fitCanvas`),
+  so the browser never resamples it: the interface is scaled once to device pixels with
+  pixelated filtering, letterboxed and centered.
+- The overworld is a separate layer with its own scale. It is drawn in artwork pixels (32
+  per tile) into an offscreen image the size of the view, then scaled once onto the canvas
+  by `worldScale`: a whole number of device pixels per artwork pixel, or exactly a half on
+  small low-density screens (each device pixel then averages a 2×2 block), so every
+  artwork pixel covers the same device pixels and nothing is blurred. Of those scales it
+  picks the one nearest 1.4 times the tiles each way that the old 16 interface pixel tiles
+  showed, and never under 1.1 times. Whole scales are a factor apart, so the gain varies
+  by screen; text and buttons keep their size, and tile size, speed and gameplay are
+  unchanged. Visible tiles with the D-pad shown, before → after (gain across):
+  390×844 at 3× 14.2×18.8 → 17.4×28.6 (1.22), at 2× → 23.2×38.1 (1.62);
+  360×740 at 2× 14.2×17.1 → 21.4×32.7 (1.50); 320×568 at 2× 14.2×12.9 → 19.0×23.5 (1.33);
+  844×390 at 3× 18.8×12.6 → 22.9×15.4 (1.22); 740×360 at 2× 17.2×12.6 → 25.8×18.9
+  (1.50); 568×320 at 2× 13.0×12.6 → 17.3×16.8 (1.33); 1280×800 at 1× or 2× and
+  1920×1080 at 2× about 13×12.6 → 19.5×19.0 (1.50); 1366×768 at 1× → 20.8×20.2 (1.60);
+  1920×1080 and 2560×1080 at 1× → 1.12 times (14.6×14.2 and 22.3×14.2). Portrait shows
+  more still down, since the view runs under the dialogue box. Layout tests cover each
+  viewport at device pixel ratios 1 to 3. Maps smaller than the view are centered on
+  dark ink.
 - Screen geometry lives in `internal/client/layout.go` as pure functions of the logical
   size and the font metrics, without Ebitengine, so native tests check it. Portrait stacks
   the scene, dialogue and a full-width control panel. Landscape puts the dialogue and
@@ -889,7 +909,7 @@ client.
     vertically with Talk, Party, Bag, Menu and Hide in a column beside it.
   - The overworld has a compact mode (`screenLayout(..., compact)`) with the D-pad hidden:
     a short toolbar (Talk, Party, Bag, Menu, D-pad) and a smaller location panel whose
-    title wraps instead of shortening. The scene keeps its origin and 2× scale and grows
+    title wraps instead of shortening. The scene keeps its origin and scale and grows
     into the freed space, so more tiles show; the camera centers or clamps as before.
     Battles and duel invites always use the full layout. The D-pad starts hidden when the
     CSS media query `(hover: hover) and (pointer: fine)` matches (a mouse or trackpad is
@@ -900,7 +920,10 @@ client.
     profile) use two columns.
   - `layout_test.go` checks 13 viewports from 320×568 to ultrawide: controls stay inside
     their panels and don't overlap, the longest moves, monsters, HP, items and labels fit,
-    tap targets are at least 20 px, and portrait geometry is unchanged.
+    tap targets are at least 20 px, and portrait geometry is unchanged. They also check
+    that every overworld view shows at least 30% more tiles each way than the old camera,
+    that the canvas fit maps every UI pixel to and from device pixels, and that every
+    map's place card fits.
     `tools/layout_smoke.py` resizes one live game through seven viewports and both
     orientations and taps the D-pad and party where `tools/layoutreport` says they are. It
     also checks the desktop's compact toolbar at six window sizes, keyboard, mouse and
@@ -908,8 +931,15 @@ client.
 - The overworld is drawn in layers: ground, animated water, and objects, NPCs and riders
   sorted by their feet's Y position so people pass just behind trees and buildings without
   vanishing under them, with name tags and battle markers on top. `internal/scenery` maps gameplay tiles to sprites and
-  never affects collision. Off-screen sprites are culled, and sub-images are cached per
-  sheet.
+  never affects collision. Only the visible part of the prerendered ground is drawn;
+  water, props, NPCs, riders, name tags and the collision overlay outside the camera are
+  skipped, so the larger view adds little draw work. Sub-images are cached per sheet.
+- In portrait the view reaches under the dialogue box, which is drawn over the map only
+  while it has something to say: a line, a notice, a prompt, a duel challenge or a scene
+  transition. Near the bottom of a map the camera eases down far enough (`camera`'s
+  inset, `cameraLift`) to keep the rider above the box. Entering a map shows a place card (name and subtitle) at the top of the
+  view for three seconds, then fades it out. Landscape keeps the map's name and subtitle
+  in the idle dialogue column instead, so the name never shows twice.
 - Ebitengine handles touch IDs, mouse and keyboard. Small browser hooks cover touch
   cancel, focus loss and audio unlock. Several fingers can be on the screen at once.
 - Text uses Ebitengine `text/v2` with pixel fonts embedded at their native sizes. Faces
@@ -923,8 +953,8 @@ client.
   as a gym leader's "You've already earned my badge.", carry the NPC's name from
   `game.World` in `Result.Speaker` or `Message.Speaker`. A refusal is a `game.Speech`
   error, which the server forwards with its speaker. Signs are headed "Sign", messages
-  nobody says (purchases, catches, server errors) "Notice", and an idle box shows the
-  map's name. A trainer's challenge is headed by the trainer during its intro animation.
+  nobody says (purchases, catches, server errors) "Notice", and an idle landscape box
+  shows the map's name. A trainer's challenge is headed by the trainer during its intro animation.
 - A line can carry selectable responses, which makes it a prompt (`line.responses` in
   `dialogue.go`): a trainer's offer becomes name, role, quoted greeting, team summary and
   **Not Now** and **Challenge**/**Rematch** (on the right), or **OK** alone when unavailable. A prompt

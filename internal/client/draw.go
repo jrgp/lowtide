@@ -44,11 +44,13 @@ func (c *client) Draw(screen *ebiten.Image) {
 			c.drawBattle(p)
 			draw(ui, c.frame, float64(r.Min.X), float64(r.Min.Y), 1, 1)
 		} else {
-			// The overworld is drawn at screen resolution so LPC artwork keeps its full detail.
-			c.world = resize(c.world, r.Size().Mul(uiScale))
+			// The overworld is painted in artwork pixels and scaled once to the canvas, so the
+			// LPC artwork keeps its detail and every pixel of it is the same size.
+			r = c.layout.view
+			c.world = resize(c.world, c.fit.artSize(r))
 			c.world.Fill(ink)
 			tags := c.drawOverworld(c.world, p, now)
-			draw(screen, c.world, float64(r.Min.X*uiScale), float64(r.Min.Y*uiScale), 1, 1)
+			c.present(screen, c.world, r, c.fit.world)
 			for _, t := range tags {
 				px, py := r.Min.X+t.x-smallFont.width(t.name)/2, r.Min.Y+t.y-smallFont.line()
 				smallFont.draw(ui, px+1, py+1, t.name, ink)
@@ -87,10 +89,24 @@ func (c *client) Draw(screen *ebiten.Image) {
 	}
 	c.interfaceAt(ui)
 	if c.panel == "" {
-		c.diag.draw(ui, c.layout.scene)
+		c.diag.draw(ui, r)
 	}
 	c.drawTooltip(ui)
-	draw(screen, ui, 0, 0, uiScale, uiScale)
+	c.present(screen, ui, c.layout.bounds, c.fit.scale)
+}
+
+// present draws img, which covers the UI rectangle r at scale device pixels per image pixel,
+// onto the canvas. Pixels are sampled, not blended, except that a half scale averages each
+// two by two block of image pixels into exactly one device pixel.
+func (c *client) present(screen, img *ebiten.Image, r image.Rectangle, scale float64) {
+	at := c.fit.toDevice(r)
+	op := &ebiten.DrawImageOptions{Filter: ebiten.FilterPixelated}
+	if scale == .5 {
+		op.Filter = ebiten.FilterLinear
+	}
+	op.GeoM.Scale(scale, scale)
+	op.GeoM.Translate(float64(at.Min.X), float64(at.Min.Y))
+	screen.SubImage(at).(*ebiten.Image).DrawImage(img, op)
 }
 
 // resize reuses img when it already has the given size.
