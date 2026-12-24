@@ -10,6 +10,10 @@ import (
 
 const moveWindow = 4
 
+// heldGap is the longest pause between two asks for a step that still counts as one held
+// direction rather than a release and a new press.
+const heldGap = game.StepInterval / 3
+
 type actor struct {
 	protocol.Avatar
 	fromX, fromY float64
@@ -85,6 +89,10 @@ type movement struct {
 	next        time.Time
 	local       actor
 	corrections int
+	// asked is when a step was last asked for, and held whether the ask before the latest
+	// one came within heldGap of it, so the direction has been held all along.
+	asked time.Time
+	held  bool
 }
 
 func (m *movement) reset(p game.Pos, dir int) {
@@ -94,6 +102,8 @@ func (m *movement) reset(p game.Pos, dir int) {
 }
 
 func (m *movement) candidate(world game.Map, dir int, now time.Time) (game.Pos, bool) {
+	m.held = !m.asked.IsZero() && now.Sub(m.asked) <= heldGap
+	m.asked = now
 	pos := m.local.Pos
 	if m.n == len(m.pending) || now.Before(m.next) || m.n > 0 && m.pending[m.n-1].exit {
 		return pos, false
@@ -102,10 +112,12 @@ func (m *movement) candidate(world game.Map, dir int, now time.Time) (game.Pos, 
 	return to, ok || dir != m.local.Dir
 }
 
-// predict takes a step to to facing dir and returns when the step starts.
+// predict takes a step to to facing dir and returns when the step starts. A held direction
+// keeps its cadence: a step asked for a frame after it fell due starts on time. A new press
+// starts now, so a tap shorter than a step never takes two.
 func (m *movement) predict(to game.Pos, dir int, now time.Time) time.Time {
 	start := now
-	if late := now.Sub(m.next); late >= 0 && late < game.StepInterval/2 {
+	if late := now.Sub(m.next); m.held && late >= 0 && late < game.StepInterval/2 {
 		start = m.next
 	}
 	m.next = start.Add(game.StepInterval)

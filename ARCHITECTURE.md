@@ -519,9 +519,11 @@ sequenceDiagram
 
 **Local rider** (`internal/client/movement.go`):
 
-- Holding a direction sends one move per step interval. The client checks each step against
-  its copy of the map's collision. If the step is legal, it starts walking immediately and
-  remembers the input (at most four pending).
+- Holding a direction sends one move per step interval, and a held step asked for a frame
+  late still starts on schedule so walking keeps its cadence. A new press always starts
+  its step when pressed, so a tap shorter than a step takes exactly one. The client checks
+  each step against its copy of the map's collision. If the step is legal, it starts
+  walking immediately and remembers the input (at most four pending).
 - `World` messages carry `Move{Seq, Rejected, ServerUS}`. Acknowledged inputs are dropped,
   and the remaining inputs are replayed from the server's position. A small difference is
   smoothed over half a step. A rejected step or a jump larger than one tile snaps
@@ -1298,7 +1300,7 @@ python -m pip install playwright msgpack
 python -m playwright install chromium
 make
 python tools/browser_smoke.py      # gameplay, touch and keyboard, atlas, shop, battles, capture, duels under jitter, restart, accounts
-python tools/movement_smoke.py     # held movement at 0/50/100/200 ms simulated RTT and jitter, collision, reconnection
+python tools/movement_smoke.py     # held movement at 0/50/100/200 ms simulated RTT and jitter, one step per tap, collision, reconnection
 python tools/appearance_smoke.py   # appearance, nickname controls and persistence
 python tools/content_smoke.py      # collection and move-lesson screens
 python tools/pvp_smoke.py          # repeated duels between two phones, records, paged directory, offline profiles and rivalry

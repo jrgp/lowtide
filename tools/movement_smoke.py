@@ -1,4 +1,6 @@
 """Time held touch movement against the compiled game, with WebSocket delay in both directions."""
+import base64
+import io
 import os
 import socket
 import statistics
@@ -8,7 +10,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import msgpack
-from PIL import ImageChops
+from PIL import Image, ImageChops
 from playwright.sync_api import sync_playwright
 
 import browser_smoke as smoke
@@ -23,6 +25,10 @@ SOCKET_DELAY = """
         if (window.frameTimes.length < 4000) window.frameTimes.push(t);
         requestAnimationFrame(tick);
     });
+    window.touchTimes = [];
+    for (const type of ["touchstart", "touchend"]) {
+        addEventListener(type, () => window.touchTimes.push([type, performance.now()]), true);
+    }
     window.WebSocket = class extends Native {
         constructor(url, ...args) {
             super(url, ...args);
@@ -150,18 +156,27 @@ def transition(browser, url, db):
     g = launch(browser, url, db, (0, 20, 3, 3), 100, 25)
     g.launch(url, signed_in=True)
     g.can_talk()
+    frames = []
+    g.cdp.on("Page.screencastFrame", frames.append)
     for hold, there, arrival in [("up", 15, {"Map": 15, "X": 15, "Y": 30}), ("down", 0, {"Map": 0, "X": 20, "Y": 1})]:
         since = len(g.incoming)
+        # Check every frame drawn from the start of the walk: with latency the fade can finish
+        # before the reply is read, and it is dark for less time than a screenshot takes.
+        frames.clear()
+        g.cdp.send("Page.startScreencast", {"format": "jpeg", "quality": 90})
         g.down(*g.pad(hold))
-        # Sample from the start of the walk: with latency the fade can finish before the reply is read.
-        crossed, faded, deadline = None, False, time.monotonic() + 10
+        crossed, faded, seen, deadline = None, False, 0, time.monotonic() + 10
         while not (crossed and faded) and time.monotonic() < deadline:
-            img = g.shot()
-            k = img.width // g.page.viewport_size["width"]
-            faded = faded or sum(max(img.getpixel(tuple(k*v for v in g.xy(x, y))))
-                                 for x, y in [(40, 80), (120, 140), (200, 200)]) < 210
+            g.page.wait_for_timeout(20)
+            while seen < len(frames):
+                frame, seen = frames[seen], seen + 1
+                g.cdp.send("Page.screencastFrameAck", {"sessionId": frame["sessionId"]})
+                img = Image.open(io.BytesIO(base64.b64decode(frame["data"]))).convert("RGB")
+                k = img.width / g.page.viewport_size["width"]
+                faded = faded or sum(max(img.getpixel(tuple(round(k*v) for v in g.xy(x, y))))
+                                     for x, y in [(40, 80), (120, 140), (200, 200)]) < 210
             crossed = crossed or next((m for m in g.incoming[since:] if m.get("Pos", {}).get("Map") == there), None)
-            g.page.wait_for_timeout(5)
+        g.cdp.send("Page.stopScreencast")
         assert crossed and faded, f"walking {hold} to map {there}: crossed={crossed} faded={faded}"
         assert crossed["Pos"] == arrival and crossed["Reset"], crossed
         g.up()
@@ -183,12 +198,18 @@ def collision(browser, url, db):
             g.tap(*g.pad("up"))
             g.message(lambda m: m.get("Pos", {}).get("Y") == 10, "below the shop's wall", since=since)
             # Arrive facing the doorstep, so pressing up is a turn the server must answer.
-            since = len(g.incoming)
+            # Tapped just after the last step ended, right must take one step, not walk on
+            # onto the doorstep and, holding up, into the shop.
+            since, touches = len(g.incoming), len(g.page.evaluate("touchTimes"))
             g.tap(*g.pad("right"))
             g.message(lambda m: m.get("Pos") == pos, "next to the wall, beside the doorstep", since=since)
+            (_, pressed), (_, released) = g.page.evaluate("touchTimes")[touches:touches+2]
         since = len(g.incoming)
         g.down(*g.pad("up"))
         m = g.message(lambda m: m.get("Move") and m["Dir"] == 3, f"blocked by {who}", since=since)
+        if who == "wall":
+            moves = [op[1] for op in g.outgoing if op[0] == 1]
+            assert moves == [3, 2, 3], f"a {released - pressed:.0f} ms tap moved {moves} (down, left, right, up)"
         assert m["Pos"] == pos and m["Move"]["Rejected"] > 0, m
         g.up()
         assert not g.errors, g.errors

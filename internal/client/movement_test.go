@@ -37,6 +37,37 @@ func TestMovementPredictionReplaysWithoutRestartingWalk(t *testing.T) {
 	require.Equal(t, float64(first.X), pointX(m.local, late), "invalid movement snaps to authority")
 }
 
+// A tap that starts just after the previous step ended must not inherit that step's
+// cadence: started late, its step would fall due again before the tap is let go.
+func TestMovementTapAfterStepTakesOneStep(t *testing.T) {
+	m := movement{}
+	w := game.World[0]
+	now := time.Now()
+	frame := time.Second / 60
+	steps := 0
+	press := func(dir int, held time.Duration) {
+		for end := now.Add(held); now.Before(end); now = now.Add(frame) {
+			if to, ok := m.candidate(w, dir, now); ok {
+				m.predict(to, dir, now)
+				steps++
+			}
+		}
+	}
+	m.reset(game.Pos{Map: 0, X: 12, Y: 11}, 2)
+	press(3, 90*time.Millisecond)
+	require.Equal(t, 1, steps)
+	require.Equal(t, game.Pos{Map: 0, X: 12, Y: 10}, m.local.Pos)
+	now = m.next.Add(40 * time.Millisecond)
+	start := now
+	press(2, 130*time.Millisecond)
+	require.Equal(t, 2, steps, "a 130 ms tap is one step")
+	require.Equal(t, game.Pos{Map: 0, X: 13, Y: 10}, m.local.Pos)
+	require.Equal(t, start, m.local.start, "a new press starts its step when pressed")
+	now = start.Add(game.StepInterval)
+	press(2, game.StepInterval+frame)
+	require.Equal(t, 4, steps, "holding on keeps one step per interval")
+}
+
 func TestMovementWaitsAtExitAndBoundsOutstandingSteps(t *testing.T) {
 	m := movement{}
 	now := time.Now()
