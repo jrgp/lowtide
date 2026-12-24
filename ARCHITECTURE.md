@@ -680,7 +680,8 @@ battles and duels use the same `strike`, turn-order and technique code.
   counter inside each town's clinic, and clerks behind the shop counter; Talk reaches them
   across it (`Map.Reaches`). A wipe returns the player, healed, to the clinic floor across
   the counter from the last nurse who healed them (`Map.ServiceFront`), facing the counter, or to
-  Del Mar's clinic (`game.Clinic`); the message names that town's nurse. Respawn points
+  Del Mar's clinic (`game.Clinic`); the message names the clinic and its nurse ("You woke up
+  in the Tahoe Clinic. Nurse Linnea healed your party."). Respawn points
   saved outdoors before the clinics had interiors are moved inside on load
   (`game.RelocateRespawn`). Each town's nurse, clerk and guide has their own name, look and line. Ordinary trainers can
   be fought again after 45 seconds. Each gym leader awards a one-time badge; defeated
@@ -690,6 +691,17 @@ battles and duels use the same `strike`, turn-order and technique code.
   percentage, current and longest winning streaks, and up to ten recent outcomes are saved
   per player and gym. The version-6 migration starts these records empty rather than
   inferring them from older battle history.
+- **What progress is keyed by:** badges (`Player.Badges`) and gym records
+  (`player_gym_records.gym_id`) are keyed by badge number, and rematch eligibility follows
+  from the badges and the leader's `Trainer.Badge`, so none of them depends on where an NPC
+  sits in a map's list. A battle in progress saves its own badge and prize. Only the
+  45-second trainer cooldown (`Player.ReadyAt[map][npc]`, `player_trainer_rematches`) is
+  keyed by NPC index. When nurses and clerks moved indoors, the trainers in Carmel, Sierra
+  Vista, St. Augustine and Tahoe moved from index 3 to 1. A cooldown saved under the old
+  index now sits on a slot no trainer reads and had expired anyway, and a battle in progress
+  across the upgrade starts its cooldown on that slot, so at worst one trainer can be fought
+  again 45 seconds early. That drift is harmless, so there is no migration; renumbering a
+  gym's NPCs would carry the same small risk.
 - Private wild and trainer battles are part of the saved player and survive reconnects and
   restarts.
 - Talking to a trainer never starts a battle. `ActTalk` returns a `game.BattleOffer`: the
@@ -806,7 +818,15 @@ client.
   every tile art hid, that no visible walkable tile on an outdoor map is out of reach, that
   each town draws exactly its clinic, shop and gym entrance, that each clinic and shop door
   leads to its room and back to the doorstep, that every walkable room tile is reachable and
-  the nurse or clerk can be talked to across the counter, that every primary route (from
+  the nurse or clerk can be talked to across the counter, that no visible walkable tile on
+  any map (rooms, gyms and the fort and lodge included) is out of reach and that removing
+  the NPCs frees only the tiles they stand on, so no NPC or furniture cuts ground off
+  (`TestNothingSealsOffGround`), that every door, both sides of 25 doorways, leads just
+  inside the matching door and straight back out, and that rooms and gyms have one way out
+  (`TestDoorsRoundTrip`), and that every nurse, clerk, trainer and gym leader works from the
+  first tile a rider can reach them from: healing sets the respawn, the shop sells, and
+  challenges and, with every badge, leader rematches are accepted
+  (`TestEveryServiceWorksFromWhereRidersStand` in `game_test.go`), that every primary route (from
   each way into a town to the clinic and shop doors and the gym door) can be walked on
   tiles with a fully open 3×3 square around them and is at most four steps longer than the
   shortest walk, with three clear tiles in front of each clinic and shop door, that encounter maps have
@@ -822,7 +842,10 @@ client.
   on the same map that a player can stand on and walk to from the map's entrances (a
   breadth-first search). Only an unknown map ID falls back to `game.Start`. Towns have only
   been compacted by trimming rows from their south edge, so no saved coordinate shifts and
-  anything saved below the new edge is relocated this way. The database
+  anything saved below the new edge is relocated this way. Every tile a rider could stand
+  on in v0.0.12 relocates onto standable ground on its own map, at most 11 tiles away (St.
+  Augustine's old north-east corner, now past the moat); the old outdoor respawns beside
+  each town's nurse move to the counter in its clinic. The database
   isn't rewritten; the corrected position is saved with the next change. Discoveries are
   kept as they are.
 - **Wild encounters:** `routes` in `roster.go` lists each encounter map with its level
@@ -951,7 +974,14 @@ client.
   1920×1080 and 2560×1080 at 1× → 1.12 times (14.6×14.2 and 22.3×14.2). Portrait shows
   more still down, since the view runs under the dialogue box. Layout tests cover each
   viewport at device pixel ratios 1 to 3. Maps smaller than the view are centered on
-  dark ink.
+  dark ink. Indoor maps (clinics, shops, gyms, the Castillo and the lodge) that fit the
+  view whole at a larger whole scale are drawn at the largest such scale
+  (`canvasFit.mapScale`, kept in `client.worldFit` for the frame), so a 9–12 tile room
+  fills the view instead of floating in it: a clinic on a 390×844 phone at 3× is drawn at
+  3 device pixels per artwork pixel instead of 2, and at 1× at 1 instead of a half. Gyms,
+  17×15 tiles, grow wherever they fit too. Outdoor maps never change scale. The switch
+  happens while a door's fade covers the screen, and name tags and the camera lift use the
+  same scale.
 - Screen geometry lives in `internal/client/layout.go` as pure functions of the logical
   size and the font metrics, without Ebitengine, so native tests check it. Portrait stacks
   the scene, dialogue and a full-width control panel. Landscape puts the dialogue and
@@ -1238,7 +1268,7 @@ Other tools:
 - `python tools/screenshots.py [--size=WxH@DPR] DIR` captures every map ID: the 19 regional areas, seven gyms, two
   landmark interiors and the 16 clinics and shops (`<town>-clinic`, `<town>-shop`), in portrait by default or at another viewport, such as `--size=844x390@3` (landscape phone)
   or `--size=1280x800@1` (desktop).
-- `python tools/readme_screenshots.py` captures collection, badge, battle and rematch screens from the compiled game using a temporary database and fake Discord; it also cuts the logo from the in-game top bar.
+- `python tools/readme_screenshots.py` captures Key Largo from the compiled game using a temporary database and fake Discord and cuts the logo from its in-game top bar.
   The README's map pictures (`carmel`, `st-augustine`, `fort-interior` and `tahoe`) are the matching files from
   `tools/screenshots.py`, copied into `docs/screenshots`.
 - After running the browser, appearance, travel, PvP, layout, emblem, challenge and switch smokes above, run

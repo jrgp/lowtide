@@ -11,6 +11,7 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"lowtide/internal/game"
+	"lowtide/internal/scenery"
 )
 
 func draw(dst, src *ebiten.Image, x, y, sx, sy float64) {
@@ -47,10 +48,14 @@ func (c *client) Draw(screen *ebiten.Image) {
 			// The overworld is painted in artwork pixels and scaled once to the canvas, so the
 			// LPC artwork keeps its detail and every pixel of it is the same size.
 			r = c.layout.view
-			c.world = resize(c.world, c.fit.artSize(r))
+			c.worldFit = c.fit
+			if m, ok := c.maps[p.Pos.Map]; ok && !m.Outdoors() {
+				c.worldFit.world = c.fit.mapScale(r, m.W*scenery.Tile, m.H*scenery.Tile)
+			}
+			c.world = resize(c.world, c.worldFit.artSize(r))
 			c.world.Fill(ink)
 			tags := c.drawOverworld(c.world, p, now)
-			c.present(screen, c.world, r, c.fit.world)
+			c.present(screen, c.world, r, c.worldFit.world)
 			for _, t := range tags {
 				px, py := r.Min.X+t.x-smallFont.width(t.name)/2, r.Min.Y+t.y-smallFont.line()
 				smallFont.draw(ui, px+1, py+1, t.name, ink)

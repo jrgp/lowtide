@@ -119,6 +119,8 @@ type client struct {
 	padHidden, padChosen bool
 	// fit is how the UI fills the canvas.
 	fit canvasFit
+	// worldFit is fit with the scale the shown map is drawn at (mapScale).
+	worldFit canvasFit
 	// placeAt is when the rider arrived on placeMap, which the place card names for a moment.
 	placeMap int
 	placeAt  time.Time

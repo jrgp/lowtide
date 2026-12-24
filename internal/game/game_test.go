@@ -229,7 +229,7 @@ func TestDefeatReturnsToLastNurse(t *testing.T) {
 	assert.Equal(t, OutcomeDefeat, result.Outcome)
 	assert.Equal(t, nurse, p.Pos)
 	assert.Equal(t, 3, p.Dir, "facing the nurse")
-	assert.Equal(t, "Nurse Coral healed your party and brought you back to "+World[2].Name+".", result.Text)
+	assert.Equal(t, "You woke up in the Key Largo Clinic. Nurse Coral healed your party.", result.Text)
 	assert.Equal(t, p.Party[0].MaxHP(), p.Party[0].HP)
 	_, npc := p.neighbor("heal")
 	assert.NotNil(t, npc, "the nurse is right there")
@@ -686,4 +686,76 @@ func TestTalkingNamesTheSpeaker(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, result.Speaker)
 	assert.Equal(t, "Bought Snare.", result.Text)
+}
+
+// TestEveryServiceWorksFromWhereRidersStand walks to each nurse, clerk, trainer and gym leader
+// the way a rider would, from the map's ways in, and uses them from the first tile found that
+// reaches them: nurses heal and set the respawn there, clerks open the shop, trainers and
+// leaders offer a battle that can be accepted, and leaders offer a rematch once every badge is
+// won.
+func TestEveryServiceWorksFromWhereRidersStand(t *testing.T) {
+	now := time.Now()
+	used := map[string]int{}
+	for id, m := range World {
+		ok := Standable(id)
+		for i, n := range m.NPCs {
+			if n.Role != "heal" && n.Role != "shop" && n.Role != "trainer" {
+				continue
+			}
+			p := NewPlayer()
+			p.Party = []Monster{createMonster(1, 9, MaxLevel)}
+			found := false
+			for y := range m.H {
+				for x := range m.W {
+					for dir := range DX {
+						if !found && ok(x, y) && m.Reaches(x, y, dir, n) {
+							p.Pos, p.Dir, found = Pos{id, x, y}, dir, true
+						}
+					}
+				}
+			}
+			require.True(t, found, "%s in %s cannot be reached", n.Name, m.Name)
+			p.Party[0].HP = 1
+			result, err := p.Act(ActTalk, 0, 0, now)
+			require.NoError(t, err, "%s in %s from %v", n.Name, m.Name, p.Pos)
+			assert.Equal(t, n.Name, result.Speaker)
+			used[n.Role]++
+			switch n.Role {
+			case "heal":
+				assert.Equal(t, p.Party[0].MaxHP(), p.Party[0].HP, "%s heals", n.Name)
+				require.NotNil(t, p.Respawn)
+				assert.Equal(t, p.Pos, *p.Respawn, "%s's clinic is where riders wake", n.Name)
+			case "shop":
+				assert.Equal(t, "shop", result.Panel, "%s opens the shop", n.Name)
+				_, err := p.Act(ActBuy, 0, p.Turn, now)
+				assert.NoError(t, err, "buying from %s", n.Name)
+			case "trainer":
+				require.NotNil(t, result.Offer, n.Name)
+				require.Empty(t, result.Offer.Reason, n.Name)
+				_, err := p.Act(ActBattle, result.Offer.Arg(), p.Turn, now)
+				require.NoError(t, err, "accepting %s's challenge", n.Name)
+				assert.NotNil(t, p.Battle, n.Name)
+				if b := Trainers[id][i].Badge; b > 0 {
+					p.Battle = nil
+					for j := range p.Badges {
+						p.Badges[j] = true
+					}
+					result, err = p.Act(ActTalk, 0, p.Turn, now)
+					require.NoError(t, err)
+					require.NotNil(t, result.Offer)
+					assert.True(t, result.Offer.Rematch, "%s offers a rematch", n.Name)
+					_, err = p.Act(ActBattle, result.Offer.Arg(), p.Turn, now)
+					require.NoError(t, err, "accepting %s's rematch", n.Name)
+					assert.True(t, p.Battle.Rematch, n.Name)
+				}
+			}
+		}
+	}
+	assert.Equal(t, 8, used["heal"])
+	assert.Equal(t, 8, used["shop"])
+	trainers := 0
+	for _, ts := range Trainers {
+		trainers += len(ts)
+	}
+	assert.Equal(t, trainers, used["trainer"])
 }

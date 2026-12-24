@@ -193,6 +193,19 @@ func worldScale(k float64) float64 {
 	return best
 }
 
+// mapScale is the overworld's scale for a map of w×h artwork pixels shown in the UI rectangle
+// view. A map that fits the view whole at a larger whole scale, such as a clinic, shop or gym,
+// is drawn at the largest such scale, so a small room fills more of the view instead of
+// floating in the middle of it. Every other map uses worldScale. Either way every artwork
+// pixel covers the same whole number of device pixels, so the art stays sharp.
+func (f canvasFit) mapScale(view image.Rectangle, w, h int) float64 {
+	d, s := f.toDevice(view), f.world
+	for next := math.Floor(s + 1); float64(w)*next <= float64(d.Dx()) && float64(h)*next <= float64(d.Dy()); next++ {
+		s = next
+	}
+	return s
+}
+
 // visibleTiles is how many map tiles the UI rectangle view shows across and down.
 func (f canvasFit) visibleTiles(view image.Rectangle) (float64, float64) {
 	d := f.toDevice(view)

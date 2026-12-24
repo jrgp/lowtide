@@ -202,7 +202,10 @@ func TestRelocateMovesSavedPositionsOntoTheCurrentLayout(t *testing.T) {
 	assert.Equal(t, Pos{5, 1, 13}, got, "moved off the rock's base to the nearest ground")
 	// Old town streets now under Sierra Vista's rock ledges and St. Augustine's moat, and ground
 	// south of the compacted towns' new edges, are among the samples.
-	for _, p := range []Pos{{5, 30, 12}, {2, 31, 12}, {0, 0, 11}, {0, 7, 10}, {0, 9, 7}, {3, 500, -3}, {2, 25, 5}, {4, 25, 4}, {6, 1, 9}, {6, 7, 10}, {10, 5, 13}, {11, 9, 10}, {12, 21, 11}, {13, 27, 12}} {
+	for _, p := range []Pos{{5, 30, 12}, {2, 31, 12}, {0, 0, 11}, {0, 7, 10}, {0, 9, 7}, {3, 500, -3}, {2, 25, 5}, {4, 25, 4}, {6, 1, 9}, {6, 7, 10}, {10, 5, 13}, {11, 9, 10}, {12, 21, 11}, {13, 27, 12},
+		// Ground riders could stand on in v0.0.12 that the redesigned towns turned into moat,
+		// sea and cliff.
+		{12, 28, 3}, {2, 30, 20}, {13, 3, 22}} {
 		got := Relocate(p)
 		assert.Equal(t, p.Map, got.Map, "%v", p)
 		assert.True(t, Standable(got.Map)(got.X, got.Y), "%v moved to %v", p, got)
@@ -242,6 +245,12 @@ func TestRespawnPointsStayInFrontOfANurse(t *testing.T) {
 			}
 			got, moved = RelocateRespawn(Pos{town, -1, -1})
 			assert.Equal(t, front, got, World[town].Name)
+			// Until v0.0.12 every town's nurse stood outdoors at 6,11 and riders respawned
+			// beside her.
+			for _, old := range []Pos{{town, 6, 10}, {town, 7, 11}} {
+				got, _ = RelocateRespawn(old)
+				assert.Equal(t, front, got, "%v in %s", old, World[town].Name)
+			}
 		}
 	}
 	assert.Equal(t, 8, nurses)
@@ -793,4 +802,99 @@ func TestPrimaryRoutesAreWide(t *testing.T) {
 			}
 		}
 	}
+}
+
+// reach floods map m (with id's exits) from its arrivals and lists every tile reached.
+func reach(m Map, id int) []bool {
+	seen := make([]bool, m.W*m.H)
+	queue := Arrivals(id)
+	for _, p := range queue {
+		seen[p.Y*m.W+p.X] = true
+	}
+	for ; len(queue) > 0; queue = queue[1:] {
+		for dir := range DX {
+			x, y := queue[0].X+DX[dir], queue[0].Y+DY[dir]
+			if m.Passable(x, y) && !exitAt(m, x, y) && !seen[y*m.W+x] {
+				seen[y*m.W+x] = true
+				queue = append(queue, Pos{id, x, y})
+			}
+		}
+	}
+	return seen
+}
+
+// TestNothingSealsOffGround checks every map, rooms and gyms included. Walkable ground a rider
+// can see is reachable from the ways in, so no furniture or scenery shuts a pocket of floor
+// away; and taking the NPCs away frees only the tiles they stand on, so no NPC cuts off a
+// route or a corner of a room.
+func TestNothingSealsOffGround(t *testing.T) {
+	for id, m := range World {
+		got, over := reach(m, id), m.Overhang(id)
+		for y := range m.H {
+			for x := range m.W {
+				if m.Passable(x, y) && !got[y*m.W+x] && !exitAt(m, x, y) && over[y*m.W+x] < Hidden {
+					t.Errorf("%s: %d,%d looks walkable but cannot be reached", m.Name, x, y)
+				}
+			}
+		}
+		empty := m
+		empty.NPCs = nil
+		free := reach(empty, id)
+		for y := range m.H {
+			for x := range m.W {
+				if free[y*m.W+x] != got[y*m.W+x] && !npcAt(m, x, y) {
+					t.Errorf("%s: an NPC cuts %d,%d off", m.Name, x, y)
+				}
+			}
+		}
+	}
+}
+
+// TestDoorsRoundTrip checks every doorway, into clinics, shops, gyms, the fort and the lodge:
+// walking through a door lands just inside the matching door on the other side, and walking
+// straight back through that one returns to where the rider stood. Rooms and gyms have only
+// the one way out.
+func TestDoorsRoundTrip(t *testing.T) {
+	doors := 0
+	for id, m := range World {
+		for _, e := range m.Exits {
+			if m.Tile(e.X, e.Y) != Door {
+				continue
+			}
+			doors++
+			there := World[e.To.Map]
+			var back []Exit
+			for _, f := range there.Exits {
+				if f.To.Map == id && abs(f.X-e.To.X)+abs(f.Y-e.To.Y) == 1 {
+					back = append(back, f)
+				}
+			}
+			require.Len(t, back, 1, "%s door at %d,%d: one door back beside %v", m.Name, e.X, e.Y, e.To)
+			f := back[0]
+			assert.Equal(t, Door, there.Tile(f.X, f.Y), "%s: the way back is a door", there.Name)
+			require.Equal(t, 1, abs(f.To.X-e.X)+abs(f.To.Y-e.Y), "%s door at %d,%d: leaving %s lands beside it", m.Name, e.X, e.Y, there.Name)
+			in := -1
+			for dir := range DX {
+				if f.To.X+DX[dir] == e.X && f.To.Y+DY[dir] == e.Y {
+					in = dir
+				}
+			}
+			got, ok := Step(f.To, in)
+			assert.True(t, ok && got == e.To, "%s door at %d,%d leads to %v, not %v", m.Name, e.X, e.Y, got, e.To)
+			out := -1
+			for dir := range DX {
+				if e.To.X+DX[dir] == f.X && e.To.Y+DY[dir] == f.Y {
+					out = dir
+				}
+			}
+			got, ok = Step(e.To, out)
+			assert.True(t, ok && got == f.To, "%s: walking back out of %s lands on %v, not %v", m.Name, there.Name, got, f.To)
+		}
+		if !m.Outdoors() && id != 26 && id != 27 {
+			assert.Len(t, m.Exits, 1, "%s has one way out", m.Name)
+		}
+	}
+	// 16 clinics and shops; five gyms, the fort and the lodge entered from town; and the gyms
+	// inside the fort and lodge.
+	assert.Equal(t, 2*(16+5+2+2), doors, "both sides of every door")
 }

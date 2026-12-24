@@ -1,4 +1,4 @@
-"""Capture README screenshots from the compiled game, or curate guide smoke captures.
+"""Capture the README logo from the compiled game, or curate guide smoke captures.
 
 Runs the real server on a temporary database with the test-only fake Discord, seeds a
 mid-game save, and drives the real WASM client in Chromium at a phone-shaped viewport.
@@ -179,55 +179,6 @@ def main():
             keep(g, out, "key-largo")
             logo(out)
             g.page.context.close()
-
-            g = rider(browser, url, db, save("Marisol", 32, (0, 10, 11, 2)))
-            g.can_talk()
-            g.open_menu("Guide")
-            g.page.wait_for_timeout(400)
-            keep(g, out, "badge-guide")
-            g.page.context.close()
-
-            g = rider(browser, url, db, save("Marisol", 32, (0, 10, 11, 2)))
-            g.can_talk()
-            g.open_menu("Collection")
-            g.tap(202, 77)
-            g.tap(202, 77)  # Page to the entry for Buzz, an Electric species
-            g.tap(75, 126)  # Select Buzz
-            g.page.wait_for_timeout(300)
-            keep(g, out, "monster-guide")
-            g.page.context.close()
-
-            state = save("Marisol", 32, (22, 7, 9, 3))
-            state["Party"] = [monster(1, 50, 26, [50, 52, 54, 79])]
-            state["NextID"] = 2
-            state["Badges"] = [True, True, True, False, False, False, False]
-            g = rider(browser, url, db, state)
-            g.can_talk()
-            g.challenge()  # Challenge the Electric Gym's warm-up trainer
-            g.player(lambda p: p.get("Battle"), since=0)
-            g.can_attack()
-            g.page.wait_for_timeout(900)
-            keep(g, out, "electric-battle")
-            g.page.context.close()
-
-            record = (3, 7, 2, 3, 4, ["W", "W", "W", "L", "W", "L", "W", "W", "W"])
-            g = rider(browser, url, db, save("Marisol", 32, (22, 8, 5, 3)), [record])
-            g.can_talk()
-            g.challenge(rematch=True)  # Rematch the Electric Gym leader
-            g.player(lambda p: p.get("Battle"), since=0)
-            g.can_attack()
-            g.page.wait_for_timeout(1100)
-            keep(g, out, "gym-rematch")
-            g.page.context.close()
-
-            state = save("Marisol", 32, (22, 8, 5, 3), Badges=[True, True, True, True, False, False, False])
-            g = rider(browser, url, db, state, [record])
-            g.can_talk()
-            g.talk()  # Hear the record and rematch requirement
-            assert g.offer()["Reason"]
-            smoke.button_color(g, g.prompt("OK"), smoke.GOLD, "only OK closes the unavailable rematch")
-            g.page.wait_for_timeout(300)
-            keep(g, out, "gym-record-summary")
         finally:
             smoke.stop(child)
     print("Wrote", ", ".join(sorted(p.name for p in out.glob("*.png"))))

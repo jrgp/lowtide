@@ -850,3 +850,36 @@ func TestCameraFramesTheMap(t *testing.T) {
 	assert.Equal(t, camera(40*tile, 20*tile, 0, 15), camera(40*tile, 20*tile, inset, 15))
 	assert.Equal(t, camera(10*tile, 20*tile, 0, 1), camera(10*tile, 20*tile, inset, 1))
 }
+
+func TestSmallRoomsFillTheView(t *testing.T) {
+	const tile = scenery.Tile
+	for _, v := range viewports {
+		for _, dpr := range dprs {
+			fit := fitCanvas(float64(v.X), float64(v.Y), dpr)
+			w, h := uiSize(v.X, v.Y)
+			view := screenLayout(w, h, testFonts(), false).view
+			d := fit.toDevice(view)
+			name := fmt.Sprintf("%dx%d@%v", v.X, v.Y, dpr)
+			// Every interior, from the smallest shop to a gym, is crisp, never smaller than the
+			// outdoors, and as large as fits whole.
+			for _, size := range []image.Point{{9 * tile, 8 * tile}, {12 * tile, 9 * tile}, {17 * tile, 15 * tile}} {
+				s := fit.mapScale(view, size.X, size.Y)
+				assert.True(t, s == fit.world || s == math.Trunc(s), "%s: %v", name, s)
+				assert.GreaterOrEqual(t, s, fit.world, name)
+				if s > fit.world {
+					assert.LessOrEqual(t, float64(size.X)*s, float64(d.Dx()), name)
+					assert.LessOrEqual(t, float64(size.Y)*s, float64(d.Dy()), name)
+				}
+				next := math.Floor(s + 1)
+				assert.True(t, float64(size.X)*next > float64(d.Dx()) || float64(size.Y)*next > float64(d.Dy()), "%s: %v could be larger", name, size)
+			}
+			// A town never fits whole, so it keeps the usual scale.
+			assert.Equal(t, fit.world, fit.mapScale(view, 32*tile, 19*tile), name)
+		}
+	}
+	// A phone shows a clinic half as large again as before.
+	fit := fitCanvas(390, 844, 3)
+	w, h := uiSize(390, 844)
+	assert.Equal(t, 2.0, fit.world)
+	assert.Equal(t, 3.0, fit.mapScale(screenLayout(w, h, testFonts(), false).view, 11*tile, 9*tile))
+}

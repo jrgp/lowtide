@@ -698,7 +698,7 @@ def battles(browser, url, db):
                 assert final["Player"]["Party"][0]["Level"] == 6 and final["Player"]["Money"] == 157
             else:
                 assert final["Player"]["Pos"] == KEY_LARGO_CLINIC_COUNTER and final["Player"]["Party"][0]["HP"] == 48
-                assert final["Result"]["Text"].endswith("brought you back to Key Largo."), final["Result"]["Text"]
+                assert final["Result"]["Text"].startswith("You woke up in the Key Largo Clinic. Nurse Coral healed your party."), final["Result"]["Text"]
         assert not a.errors, a.errors
         a.page.context.close()
 

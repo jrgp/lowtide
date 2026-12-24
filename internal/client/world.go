@@ -136,7 +136,7 @@ type tag struct {
 func (c *client) cameraLift(now time.Time) int {
 	target := 0.0
 	if v := c.layout.view; c.said().text != "" && v.Overlaps(c.layout.dialogue) {
-		target = float64(c.fit.uiToArt(v.Max.Y - c.layout.dialogue.Min.Y))
+		target = float64(c.worldFit.uiToArt(v.Max.Y - c.layout.dialogue.Min.Y))
 	}
 	k := 1.0
 	if !c.liftAt.IsZero() {
@@ -271,7 +271,7 @@ func (c *client) drawOverworld(dst *ebiten.Image, p *game.Player, now time.Time)
 		}
 		objects = append(objects, sp)
 		if name != "" {
-			tags = append(tags, tag{id, c.fit.artToUI(sp.X - camX + sp.Src.Dx()/2), c.fit.artToUI(sp.Y - camY + 10), name, a.Battling})
+			tags = append(tags, tag{id, c.worldFit.artToUI(sp.X - camX + sp.Src.Dx()/2), c.worldFit.artToUI(sp.Y - camY + 10), name, a.Battling})
 		}
 	}
 	for id, a := range c.actors {

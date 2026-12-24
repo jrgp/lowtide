@@ -855,7 +855,7 @@ func (p *Player) battleAction(op, a int, now time.Time, xpMultiplier float64) (R
 				p.Dir = North
 			}
 			p.heal()
-			text := nurseName(p.Pos.Map) + " healed your party and brought you back to " + World[districtID(p.Pos.Map)].Name + "."
+			text := "You woke up in the " + World[p.Pos.Map].Name + ". " + nurseName(p.Pos.Map) + " healed your party."
 			if summary != "" {
 				text += " " + summary
 			}
