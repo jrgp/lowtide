@@ -119,12 +119,40 @@ const (
 
 // Sprite is one piece of artwork placed in world pixels.
 type Sprite struct {
-	Sheet  string
-	Src    image.Rectangle
-	X, Y   int
-	Depth  int // the world row of its base, for ordering objects and characters
+	Sheet string
+	Src   image.Rectangle
+	X, Y  int
+	// Depth is the world pixel row of the sprite's base: the bottom of the tile its footprint
+	// or feet stand on. Objects and characters are drawn in Depth order (see Compare).
+	Depth int
+	// Layer breaks ties between sprites whose bases share a row.
+	Layer  int
 	Frames int // animated sprites step through Frames tiles to the right of Src
 }
+
+// Layers order sprites standing on the same row: scenery first, then a door swinging open over
+// its building, then characters, then tall grass over the legs of whoever stands in it.
+const (
+	LayerScenery = iota
+	LayerDoor
+	LayerPerson
+	LayerOverlay
+)
+
+// Compare orders overworld objects and characters for drawing: by the row their base stands
+// on, so whatever stands further south is drawn in front, then by Layer. A character behind
+// a tree or building (a smaller Depth) is drawn first and hidden by its canopy or roof; one in
+// front of it is drawn over its trunk or walls.
+func Compare(a, b Sprite) int {
+	if a.Depth != b.Depth {
+		return a.Depth - b.Depth
+	}
+	return a.Layer - b.Layer
+}
+
+// SortObjects sorts sprites into drawing order in place. The sort is stable, so equal sprites
+// keep the order they were listed in and never flicker; it doesn't allocate.
+func SortObjects(objects []Sprite) { slices.SortStableFunc(objects, Compare) }
 
 // Scene is a map's artwork. Ground is painted once; Water, Foam and Objects are drawn every
 // frame, and Doors over their buildings while they swing.
@@ -156,7 +184,7 @@ const (
 func Rustles(sp Sprite) bool { return sp.Sheet == SwaySheet && sp.Frames == 4 }
 
 // GrassTile is the map tile under a tall grass sprite.
-func GrassTile(sp Sprite) (int, int) { return (sp.X + swayW/2) / Tile, (sp.Depth - 2) / Tile }
+func GrassTile(sp Sprite) (int, int) { return (sp.X + swayW/2) / Tile, (sp.Depth - 1) / Tile }
 
 // Sways reports whether sp is a plant that leans in the breeze.
 func Sways(sp Sprite) bool { return sp.Sheet == SwaySheet && sp.Frames == 2 }
@@ -601,7 +629,9 @@ func (s *Scene) decorate(id int, m game.Map, th theme, urban bool, at func(x, y 
 			case game.Flower:
 				s.Ground = append(s.Ground, decal(pick(th.flowers, id, x, y, 2), px, py))
 			case game.Brush:
-				s.Objects = append(s.Objects, swaying(TallGrass+h%2, px+Tile/2, py+Tile+8, depth+1, 4))
+				grass := swaying(TallGrass+h%2, px+Tile/2, py+Tile+8, depth, 4)
+				grass.Layer = LayerOverlay
+				s.Objects = append(s.Objects, grass)
 			case game.Lawn:
 				if h%100 < 5 {
 					s.Ground = append(s.Ground, decal(pick(th.flowers, id, x, y, 6), px, py))
@@ -635,8 +665,8 @@ func (s *Scene) decorate(id int, m game.Map, th theme, urban bool, at func(x, y 
 }
 
 // buildings replaces each Roof/Wall footprint with its drawn building from the town's sheet.
-// The art is as wide as the footprint and rises game.BuildingRise rows above it; package game
-// blocks the tiles behind the roof.
+// The art is as wide as the footprint and rises game.BuildingRise rows above it. Its depth is
+// the footprint's bottom edge, so the roof hides riders walking behind the building.
 func (s *Scene) buildings(id int, m game.Map) {
 	for _, b := range m.Buildings(id) {
 		w, h := b.W*Tile, (b.H+game.BuildingRise)*Tile
@@ -646,7 +676,7 @@ func (s *Scene) buildings(id int, m game.Map) {
 		if x, y := b.X+b.Door, b.Y+b.H-1; b.Door >= 0 && m.Tile(x, y) == game.Door {
 			// The door piece sits centred in its column, 3px above the building's base.
 			s.Doors = append(s.Doors, Door{X: x, Y: y, Sprite: Sprite{Sheet: DoorSheet, Src: image.Rect(0, 0, doorW, doorH),
-				X: x * Tile, Y: bottom - doorH - 3, Depth: bottom, Frames: 3}})
+				X: x * Tile, Y: bottom - doorH - 3, Depth: bottom, Layer: LayerDoor, Frames: 3}})
 		}
 	}
 }
@@ -772,7 +802,7 @@ func PersonAt(look, x, y, dir, frame int) Sprite {
 func PersonFrame(sheet string, x, y, dir, frame int) Sprite {
 	row := personRow[clamp(dir, 0, 3)]
 	return Sprite{Sheet: sheet, Src: image.Rect(frame*personSize, row*personSize, frame*personSize+personSize, row*personSize+personSize),
-		X: x - (personSize-Tile)/2, Y: y + Tile - personSize + 2, Depth: y + Tile}
+		X: x - (personSize-Tile)/2, Y: y + Tile - personSize + 2, Depth: y + Tile, Layer: LayerPerson}
 }
 
 // Person places a character standing on tile (tx, ty).

@@ -239,12 +239,13 @@ func hiddenShare(t *testing.T, a art, body []image.Point, objects []scenery.Spri
 	return hid * 100 / len(body)
 }
 
-// TestSceneryNeverHidesWalkableTiles renders every map's scenery over a rider on each walkable
-// tile. Art drawn above the rider must not hide most of it, and no single object on the
-// rider's row may overlap most of it, which would look like walking through solid scenery.
-// Tall grass deliberately hides the legs of a rider standing in it, and stepping onto an exit
-// such as a door moves the rider on at once.
-func TestSceneryNeverHidesWalkableTiles(t *testing.T) {
+// TestNoWalkableTileIsInsideScenery renders every map's scenery over a rider on each walkable
+// tile. No single object sorted on the rider's own row may overlap most of it, which would look
+// like walking through solid scenery. Art from rows further down (canopies, roofs, trunks in
+// front) may hide the rider: that is depth sorting at work. Tall grass deliberately hides the
+// legs of a rider standing in it, and stepping onto an exit such as a door moves the rider on
+// at once.
+func TestNoWalkableTileIsInsideScenery(t *testing.T) {
 	a := art{}
 	body := a.body(t)
 	bounds := image.Rectangle{}
@@ -259,21 +260,13 @@ func TestSceneryNeverHidesWalkableTiles(t *testing.T) {
 					continue
 				}
 				dx, dy, depth := x*scenery.Tile, y*scenery.Tile, (y+1)*scenery.Tile
-				var front []scenery.Sprite
 				for _, sp := range objects {
 					near := image.Rect(sp.X, sp.Y, sp.X+sp.Src.Dx(), sp.Y+sp.Src.Dy()).Overlaps(bounds.Add(image.Pt(dx, dy)))
-					if !near || sp.Depth < depth || scenery.Rustles(sp) {
-						continue
-					}
-					if sp.Depth == depth {
+					if near && sp.Depth == depth && !scenery.Rustles(sp) {
 						assert.Less(t, hiddenShare(t, a, body, []scenery.Sprite{sp}, dx, dy), game.Hidden,
 							"%s: a rider at %d,%d stands inside solid scenery", m.Name, x, y)
-						continue
 					}
-					front = append(front, sp)
 				}
-				assert.Less(t, hiddenShare(t, a, body, front, dx, dy), game.Hidden,
-					"%s: scenery hides a rider at %d,%d", m.Name, x, y)
 			}
 		}
 	}

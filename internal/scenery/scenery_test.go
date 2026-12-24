@@ -291,3 +291,21 @@ func TestGrassAndShoreAnimate(t *testing.T) {
 	assert.Positive(t, foam)
 	assert.NotEmpty(t, Build(2, game.World[2]).Foam, "Key Largo's shore has foam")
 }
+
+// Objects draw in order of the row their base stands on, so a rider behind a tree or roof is
+// covered by it and a rider in front covers its trunk or walls.
+func TestObjectsSortByTheirBase(t *testing.T) {
+	const y = 10 * Tile
+	tree := Sprite{Sheet: "tree", Y: y - 3*Tile, Depth: y + Tile}
+	roof := Sprite{Sheet: "building", Y: y - 4*Tile, Depth: y + 3*Tile}
+	door := Sprite{Sheet: "door", Depth: y + 3*Tile, Layer: LayerDoor}
+	grass := Sprite{Sheet: "grass", Depth: y + Tile, Layer: LayerOverlay}
+	behind := PersonAt(1, 0, y-Tile, 0, 0)
+	beside := PersonAt(2, 0, y, 0, 0)
+	walking := PersonAt(3, 0, y+Tile/2, 0, 0)
+	atDoor := PersonAt(4, 0, y+2*Tile, 3, 0)
+	objects := []Sprite{atDoor, grass, door, roof, walking, beside, tree, behind}
+	SortObjects(objects)
+	assert.Equal(t, []Sprite{behind, tree, beside, grass, walking, roof, door, atDoor}, objects)
+	assert.Zero(t, Compare(tree, tree))
+}

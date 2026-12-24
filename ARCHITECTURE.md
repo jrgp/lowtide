@@ -733,7 +733,9 @@ client.
   sign `tint`. `Map.checkBuildings` (run by the tests) requires each footprint to match its
   spec tile for tile, and `tools/assetgen` assembles `town-<id>.png` from the specs. Roof art
   rises `BuildingRise` rows above the footprint: the two rows above are always covered, and
-  the third only under hip and steep roofs, so leave paths clear of them.
+  the third only under hip and steep roofs. Those rows stay walkable (riders pass behind the
+  roof), but keep main paths clear of them so players aren't hidden for long. The footprint
+  itself (roof and wall tiles) is solid apart from its `Door` tile.
 - **Themes:** a map's `Theme` chooses its ground (lawn terrain, path surface, plaza paving,
   rail style) in `internal/scenery` and the procedural flora for `P`, `T`, `F`, `"`, `*` and
   borders in `game.Floras`. Themes 9 (Spanish colonial coast: pale stone lanes, terracotta
@@ -742,17 +744,24 @@ client.
   Authored glyphs place specific objects; flora only fills plain terrain. Floras with
   `Frost` (Tahoe and Alpine Pass) swap every bush, including fence-line hedges, for its
   snow-capped copy (`PropBushSnow`, `PropBushSmallSnow`).
-- **Scenery collision:** `props.go` picks the prop drawn on every tree, rock, fence, sign and
-  map-edge tile (`Map.Prop`), and lists each prop's `Footprints`: the share of a rider's
-  body its art hides on each nearby tile, measured from `props.png`. Town buildings use the
-  measured roof profile of their spec-built art. `buildWorld` adds up the shades drawn over each
-  tile and stores `Map.Covered`: tiles hidden by at least `game.Hidden` (half the body), plus
-  same-row tiles that a big rock's art mostly fills. `Passable` blocks covered tiles, and the
-  grid travels with the map JSON, so server moves, client prediction, landings and saved
-  positions all use one rule and the same prop collides alike on every map. Tall art whose
-  shade would fall on a street, sidewalk, door or map exit is swapped for a low plant or rock,
-  so those stay walkable and in view. Tall grass is meant to hide a rider's legs and isn't
-  counted. `internal/scenery` draws `Map.Prop`'s choice and never decides collision itself.
+- **Scenery collision:** collision follows each object's ground footprint, not the art drawn
+  above it. `props.go` picks the prop drawn on every tree, rock, fence, sign and map-edge
+  tile (`Map.Prop`); almost all of them stand on tiles that are solid by kind (trees, fences,
+  signs, rocks, planters, crates, benches, fountains, statues and the map edge), so a trunk,
+  wall or rock base blocks while the canopy, roof or lamp head above it does not. Flowers,
+  low plants and tall grass are walkable ground. `Footprints` lists the share of a rider's
+  body each prop's art covers on nearby tiles, measured from `props.png`; `buildWorld` stores
+  `Map.Footprint`, the walkable tiles on a prop's own row that its base mostly fills (the
+  flanks of a big rock). `Passable` blocks non-walkable tiles, footprint tiles and NPCs, and
+  the grid travels with the map JSON, so server moves, client prediction, landings and saved
+  positions all use one rule and the same prop collides alike on every map. Town buildings
+  are solid across their footprint except the door; the rows behind them are walkable and
+  the roof is drawn over a rider there. `Map.Overhang` sums the art drawn over each tile
+  (prop shades above plus roof profiles) for the `?collision` overlay and tests only. Tall art
+  whose shade would fall on a street, sidewalk, door or map exit is still swapped for a low
+  plant or rock, so those stay in view. `internal/scenery` draws `Map.Prop`'s choice and
+  never decides collision itself. Prefer intuitive movement to exact collision: leave
+  walkable ground reachable, and don't enclose visible nooks the player can't get into.
 - **Connections:** `links` and `doorways` in `maps.go` are the single source of truth for
   walking between maps; `Map.Exits` is derived from them in both directions, so a connection can't be
   one-way by accident. A link `{A, Side, B}` puts B beyond A's north, south, east or west
@@ -768,13 +777,16 @@ client.
   from, that no border tile is open without an exit, that every map is reachable from the
   start, that NPCs, signs and nurse respawn spots are reachable, that every map's exits,
   doors, arrivals, NPCs, nurse respawn spots and fast-travel landing connect on foot from its
-  spawn, that props and roofs block the tiles they hide, that encounter maps have
+  spawn, that prop bases and building footprints are solid while tiles only covered by
+  canopies or roofs stay walkable (with sample tiles behind buildings in five towns), that
+  each town has at least 15% more reachable ground than under the old rule that blocked
+  every tile art hid, that no visible walkable tile on an outdoor map is out of reach, that encounter maps have
   tall grass, that trainers fit the per-map cooldown slots (`Player.ReadyAt`, 32 maps with eight
   trainer slots each) and that atlas points are distinct. `buildWorld` panics on malformed layouts or
   mismatched openings, so mistakes fail every test run. `internal/web` renders every map's
-  real artwork over a rider on each walkable tile and fails if scenery drawn above hides half
-  of the rider or one object on its row mostly overlaps it, and checks `Footprints` against
-  `props.png`.
+  real artwork over a rider on each walkable tile and fails if one object sorted on its row
+  mostly overlaps it (art from rows in front may hide it: that's depth sorting), and checks
+  `Footprints` against `props.png`.
 - **Saved positions after layout changes:** storage loads every saved position and nurse
   respawn point through `game.Relocate`. A position that is still valid is kept. One that
   is now out of bounds, inside scenery, on an exit or walled off moves to the nearest tile
@@ -958,9 +970,16 @@ client.
     also checks the desktop's compact toolbar at six window sizes, keyboard, mouse and
     touch with the D-pad hidden and shown, and that the choice survives a reload.
 - The overworld is drawn in layers: ground, animated water, shoreline foam and ripples,
-  objects, NPCs, swinging doors and riders
-  sorted by their feet's Y position so people pass just behind trees and buildings without
-  vanishing under them, then falling snow, with name tags and battle markers on top. `internal/scenery` maps gameplay tiles to sprites and
+  then one depth-sorted pass of objects, then falling snow, with name tags and battle markers
+  on top. Every prop, building, tall-grass tuft, swinging door, NPC and rider (local or
+  remote) is a `scenery.Sprite` whose `Depth` is the bottom pixel of the row its base stands
+  on (a building's is its footprint's bottom row; a moving character's is its feet, so it
+  changes smoothly). `scenery.SortObjects` orders them by `Depth`, then `Layer` (scenery,
+  door, person, overlay), so a character behind a tree or building is drawn first and hidden
+  by the canopy or roof, one in front is drawn over the trunk or walls, a door swings over
+  its building but under whoever walks through it, and tall grass covers the legs of a
+  character standing in it. The client reuses one slice of visible objects each frame and
+  sorts only those (a stable sort, so draw order is deterministic). `internal/scenery` maps gameplay tiles to sprites and
   never affects collision. Only the visible part of the prerendered ground is drawn;
   water, props, NPCs, riders, name tags and the collision overlay outside the camera are
   skipped, so the larger view adds little draw work. Sub-images are cached per sheet.
@@ -1112,8 +1131,9 @@ keep the manifests complete.
   with a reachable way back; each town's nurse, clerk and gym leader can be reached from
   its spawn and from every way in (through gym interiors such as the Castillo and lodge);
   every NPC and sign is reachable; fast-travel arrivals are passable; outdoor doors open
-  onto a standable street tile; and building specs, prop footprints and covered tiles
-  agree with the artwork. `internal/web` checks that the ground layer covers every tile
+  onto a standable street tile; building specs and prop footprints agree with the artwork;
+  prop bases and building footprints are solid while canopy and roof-only tiles are walkable;
+  towns gained reachable ground; and no visible walkable ground is cut off. `internal/web` checks that the ground layer covers every tile
   of every map with opaque art, and that prop footprints match `props.png`.
 - Fixed gym rematch teams, campaign unlocking, ordinary rewards and persistent gym records.
 - Roster, move references and obtainability.
@@ -1207,8 +1227,10 @@ the overworld. It's off by default and shows:
 
 **Collision overlay:** open the game with `?collision` (for example
 `http://localhost:8080/?collision`) to tint the overworld by the shared collision rule: green
-tiles are walkable, red ones blocked, amber ones blocked because scenery art covers them, and
-blue ones are exits to another map. It's a developer aid with no setting or key, so players
+tiles are walkable, cyan ones walkable behind a canopy, roof or other tall art (the rider is
+mostly hidden there), red ones blocked, amber ones blocked by the spreading base of a prop
+such as a big rock, and blue ones are exits to another map. `go run ./tools/scenepreview
+-collision` renders the same tints over every map without a browser. It's a developer aid with no setting or key, so players
 never see it.
 
 ## Deployment

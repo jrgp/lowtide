@@ -176,13 +176,13 @@ func TestRelocateMovesSavedPositionsOntoTheCurrentLayout(t *testing.T) {
 	assert.Equal(t, 5, got.Map)
 	assert.True(t, Standable(5)(got.X, got.Y))
 	assert.LessOrEqual(t, abs(got.X-old.X)+abs(got.Y-old.Y), 4, "moved to a nearby tile, not %v", got)
-	// Tiles behind roofs, canopies and rock spills were once walkable; riders saved there come
-	// out beside the scenery instead of hidden under it.
-	for _, p := range []Pos{{2, 18, 3}, {4, 24, 2}, {6, 15, 3}, {5, 1, 12}} {
-		require.True(t, World[p.Map].Covered[p.Y*World[p.Map].W+p.X], "%v", p)
-		got := Relocate(p)
-		assert.LessOrEqual(t, abs(got.X-p.X)+abs(got.Y-p.Y), 3, "%v moved far away to %v", p, got)
+	// Tiles behind roofs and canopies were blocked while collision followed the art; they are
+	// ground again, so riders saved there stay put. A big rock's spreading base stays solid.
+	for _, p := range []Pos{{2, 18, 3}, {4, 24, 2}, {6, 15, 3}} {
+		assert.Equal(t, p, Relocate(p))
 	}
+	got = Relocate(Pos{5, 1, 12})
+	assert.Equal(t, Pos{5, 1, 13}, got, "moved off the rock's base to the nearest ground")
 	// Old town streets now under Carmel's cottages, Sierra Vista's terraces, St. Augustine's moat
 	// and Tahoe's meeting hall are among the samples.
 	for _, p := range []Pos{{5, 30, 12}, {2, 31, 12}, {0, 0, 11}, {0, 7, 10}, {0, 9, 7}, {3, 500, -3}, {2, 25, 5}, {4, 25, 4}, {6, 1, 9}, {6, 7, 10}, {10, 5, 13}, {11, 9, 10}, {12, 21, 11}, {13, 27, 12}} {
@@ -331,31 +331,41 @@ func TestEveryMapConnectsFromItsSpawn(t *testing.T) {
 	}
 }
 
-// TestSceneryCollidesAlikeEverywhere checks the shared collision metadata: wherever a prop or
-// building stands, the tiles its art hides are blocked, on every map.
-func TestSceneryCollidesAlikeEverywhere(t *testing.T) {
+// TestSceneryCollidesAtItsFootprint checks the shared collision metadata on every map: the
+// ground a prop or building stands on is solid, while the ground under a canopy, roof or other
+// tall art above it stays walkable.
+func TestSceneryCollidesAtItsFootprint(t *testing.T) {
 	for id, m := range World {
+		over := m.Overhang(id)
 		for y := range m.H {
 			for x := range m.W {
-				p := m.Prop(id, x, y)
-				if p == NoProp {
-					continue
+				if p := m.Prop(id, x, y); p != NoProp && !walkable(m.Tile(x, y)) {
+					assert.False(t, m.Passable(x, y), "%s: the base of prop %d at %d,%d", m.Name, p, x, y)
 				}
-				for _, d := range Footprints[p] {
-					if d.Pct >= Hidden && !exitAt(m, x+d.DX, y+d.DY) {
-						assert.False(t, m.Passable(x+d.DX, y+d.DY), "%s: prop %d at %d,%d hides %d,%d", m.Name, p, x, y, x+d.DX, y+d.DY)
-					}
+				i := y*m.W + x
+				if walkable(m.Tile(x, y)) && !m.Footprint[i] && over[i] >= Hidden && !npcAt(m, x, y) {
+					assert.True(t, m.Passable(x, y), "%s: %d,%d is only covered by art above", m.Name, x, y)
 				}
 			}
 		}
 		for _, b := range m.Buildings(id) {
-			for x := b.X; x < b.X+b.W; x++ {
-				assert.False(t, m.Passable(x, b.Y-1), "%s: rider hidden behind the roof at %d,%d", m.Name, x, b.Y-1)
+			for y := b.Y; y < b.Y+b.H; y++ {
+				for x := b.X; x < b.X+b.W; x++ {
+					if m.Tile(x, y) != Door {
+						assert.False(t, m.Passable(x, y), "%s: building wall or roof at %d,%d", m.Name, x, y)
+					}
+				}
 			}
 		}
 	}
-	// The same prop casts the same shade wherever it stands: a tall big rock beside a route is
-	// as solid as one in town.
+	// Riders walk behind roofs and tree canopies.
+	for _, p := range []Pos{{2, 15, 3}, {4, 24, 2}, {10, 6, 1}, {12, 12, 1}, {13, 23, 4}} {
+		m := World[p.Map]
+		assert.True(t, Standable(p.Map)(p.X, p.Y), "%s %d,%d", m.Name, p.X, p.Y)
+		assert.GreaterOrEqual(t, m.Overhang(p.Map)[p.Y*m.W+p.X], Hidden, "%s %d,%d is behind scenery", m.Name, p.X, p.Y)
+	}
+	// The same prop spreads the same base wherever it stands: a big rock beside a route is as
+	// wide as one in town.
 	for _, id := range []int{5, 6, 11} {
 		m := World[id]
 		for y := range m.H {
@@ -368,13 +378,58 @@ func TestSceneryCollidesAlikeEverywhere(t *testing.T) {
 	}
 }
 
-func TestCoveredTilesTravelWithTheMap(t *testing.T) {
+func npcAt(m Map, x, y int) bool {
+	for _, n := range m.NPCs {
+		if n.X == x && n.Y == y {
+			return true
+		}
+	}
+	return false
+}
+
+// TestTownsOpenedUp compares each town's reachable ground with the counts recorded while
+// collision still covered every tile the art hid.
+func TestTownsOpenedUp(t *testing.T) {
+	before := map[int]int{0: 373, 2: 211, 4: 303, 6: 272, 10: 267, 11: 306, 12: 180, 13: 223}
+	for id, was := range before {
+		ok, n := Standable(id), 0
+		for y := range World[id].H {
+			for x := range World[id].W {
+				if ok(x, y) {
+					n++
+				}
+			}
+		}
+		assert.GreaterOrEqual(t, n*100, was*115, "%s: %d reachable tiles, %d before", World[id].Name, n, was)
+	}
+}
+
+// TestNoVisibleGroundIsOutOfReach catches enclosed nooks: walkable ground a rider can see on an
+// outdoor map must be reachable. Ground fully hidden under a treeline or roof may stay sealed.
+func TestNoVisibleGroundIsOutOfReach(t *testing.T) {
+	for id, m := range World {
+		if !m.Outdoors() {
+			continue
+		}
+		ok, over := Standable(id), m.Overhang(id)
+		for y := range m.H {
+			for x := range m.W {
+				if m.Passable(x, y) && !ok(x, y) && !exitAt(m, x, y) && over[y*m.W+x] < Hidden {
+					t.Errorf("%s: %d,%d looks walkable but cannot be reached", m.Name, x, y)
+				}
+			}
+		}
+	}
+}
+
+func TestFootprintsTravelWithTheMap(t *testing.T) {
 	raw, err := json.Marshal(World[2])
 	require.NoError(t, err)
 	var m Map
 	require.NoError(t, json.Unmarshal(raw, &m))
-	assert.Equal(t, World[2].Covered, m.Covered)
-	assert.False(t, m.Passable(25, 5), "clients block the tiles behind Key Largo's gym too")
+	assert.Equal(t, World[2].Footprint, m.Footprint)
+	assert.True(t, m.Passable(15, 3), "clients let riders behind Key Largo's houses too")
+	assert.False(t, m.Passable(15, 4), "but not onto their roofs")
 }
 
 // walk lists the tiles reachable on foot from start, staying on maps that keep reports true.

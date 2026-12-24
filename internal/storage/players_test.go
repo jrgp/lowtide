@@ -283,7 +283,7 @@ func TestSaveWritesOnlyChangedRows(t *testing.T) {
 	assert.Equal(t, 5, loaded.Respawn.Map)
 	assert.Equal(t, saved.Visits, loaded.Visits, "discoveries are kept")
 
-	// Saved before roofs blocked: under Key Largo's gym roof the rider was hidden.
+	// Saved inside the walls of Key Largo's gym.
 	roofed := loaded
 	roofed.Pos, roofed.Respawn = game.Pos{Map: 2, X: 25, Y: 5}, &game.Pos{Map: 2, X: 25, Y: 4}
 	require.NoError(t, db.Update(loaded, roofed))

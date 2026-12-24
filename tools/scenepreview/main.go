@@ -1,6 +1,7 @@
-// Command scenepreview renders whole maps with their artwork for visual review.
+// Command scenepreview renders whole maps with their artwork for visual review. With
+// -collision it tints every tile like the game's ?collision overlay.
 //
-//	go run ./tools/scenepreview -assets internal/web/dist/assets -out build/scenes
+//	go run ./tools/scenepreview -assets internal/web/dist/assets -out build/scenes [-collision]
 package main
 
 import (
@@ -21,6 +22,7 @@ import (
 func main() {
 	assets := flag.String("assets", "internal/web/dist/assets", "directory of generated assets")
 	out := flag.String("out", "build/scenes", "output directory")
+	collision := flag.Bool("collision", false, "tint tiles by the shared collision rule")
 	flag.Parse()
 	sheets := map[string]image.Image{}
 	load := func(name string) image.Image {
@@ -62,9 +64,19 @@ func main() {
 		for _, n := range m.NPCs {
 			objects = append(objects, scenery.Person(n.Look, n.X, n.Y, 0, 0))
 		}
-		slices.SortStableFunc(objects, func(a, b scenery.Sprite) int { return a.Depth - b.Depth })
+		scenery.SortObjects(objects)
 		for _, sp := range objects {
 			put(sp)
+		}
+		if *collision {
+			over := m.Overhang(id)
+			for y := range m.H {
+				for x := range m.W {
+					c := scenery.CollisionTint(m, over, x, y)
+					r := image.Rect(x*scenery.Tile+1, y*scenery.Tile+1, (x+1)*scenery.Tile-1, (y+1)*scenery.Tile-1)
+					draw.Draw(dst, r, image.NewUniform(c), image.Point{}, draw.Over)
+				}
+			}
 		}
 		f, err := os.Create(filepath.Join(*out, fmt.Sprintf("map-%d.png", id)))
 		if err != nil {

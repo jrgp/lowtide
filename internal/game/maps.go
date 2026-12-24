@@ -216,8 +216,8 @@ var World = buildWorld([]Map{
 		},
 		layout: `
 ####################::##########
-#T......T.TT.T*T.T.T::.T.......#
-#P.....T*HHH.HHHH*.T::T........#
+#T......TTTT.TTTTT.T::.T.......#
+#.......*HHH.HHHH*.T::T........#
 #.RRRRR*.H******H...::..RRRRRRR#
 #.RRRRR..H**:***H*T.::..RRRRRRR#
 #.WWWWWv.H*:::**H...::T.RRRRRRR#
@@ -295,7 +295,7 @@ var World = buildWorld([]Map{
 #..RRRRR....RRRR.*....WWWWWWW..#
 #P.RRRRRv...WWWW..T...WWWWWWWo.#
 #..WWWWWT..%%%%%%%%%..WWWDWWWT.#
-#.*WWWWW..mm%%%%%%%mm%.v.:v.o.T#
+#.*WWWWW..mm%%%%%%%mm%.v.:vvo.T#
 #...:::::lmm%%%%%%%mml...:.S...#
 #oo.:::::%%%%%uu%%%%%%...:..*..#
 #o.....cc%%%%%uu%%%%%%::::::::::
@@ -385,19 +385,19 @@ var World = buildWorld([]Map{
 			{7, 6, 33, "Painter Lark", "guide", "The light on this point is perfect for painting. The Electric Gym is the pavilion on the boardwalk. Sunline's beach is just south, Mission Road winds east to Palmetto and Red Grade climbs north to Mesa Vista."},
 			{11, 16, 15, "Mica", "trainer", "Storm clouds roll in off the bay and the gym crackles. Show me your best."},
 			{6, 20, 53, "Surfer Coby", "local", "The swell wraps around the point every afternoon. White sand, cold water, no complaints."},
-			{19, 18, 54, "Barista Juno", "local", "Every cottage on this lane has a name instead of a number. Ours is Cypress Cup; take a seat on the patio."},
+			{21, 18, 54, "Barista Juno", "local", "Every cottage on this lane has a name instead of a number. Ours is Cypress Cup; take a seat on the patio."},
 		},
 		layout: `
 ####################::##########
 #~~ooT.....T.T...T.F::F......T.#
 #~~oT.RRRR..T.......::.RRRRRR.T#
-#~~,oTRRRR..F.RRRRR.::.RRRRRR*.#
+#~~ooTRRRR..F.RRRRR.::.RRRRRR*.#
 #~~oo.WWWW..F.RRRRR.::.WWWWWWT.#
 #~~,oT.:..**.*WWWWW*::*WWWWWW..#
 #~~,h:::......::::::::%%%%%%%..#
 #~~,h:::..RRRR..%%%%%%%%%%%%l.T#
 #~~,hnn:..RRRR.l%%v%uu%v%%%%%*.#
-#~~~,,,:..WWWW.%%%%%uu%%%%%%..T#
+#~~,,,,:..WWWW.%%%%%uu%%%%%%..T#
 #~~~,,,::::::::v*%%%%%%%nn%%v.*#
 #~~~,,,:,:::::::::::::::::::::::
 #~~~,,,,,:::::::::::::::::::::::
@@ -428,11 +428,11 @@ var World = buildWorld([]Map{
 #..............T..T.::.RRRRRRR.#
 #..RRRRR.F..........::.RRRRRRR.#
 #T.RRRRR..RRRR..*.*.::*RRRRRRRF#
-#..WWWWW..RRRR.*.*.*::.WWWWWWW.#
+#..WWWWW..RRRR.*.*.*::.WWWWWWWF#
 #.*WWWWW**WWWWF.nn..::*WWWWWWWF#
 #.v::::::::::::::::v::.WWWDWWW.#
 #T..::**..**.ooo....::l%%%%%%%l#
-#.F.::...FF.lv%%M%vl::%M%%%%%M%#
+#...::...FF.lv%%M%vl::%M%%%%%%M#
 #ooo::oooooo%%%%%%%%::oo..ooooo#
 ::::::::::::%%%%%%%%::::::::::::
 ::::::::::::%%%%%%%%::::::::::::
@@ -444,8 +444,8 @@ var World = buildWorld([]Map{
 #.WWWW*WWWWW*.::*WWWW*%%%%%%%%h#
 #.::::::::::::::::::::%%%%%%%lh#
 #.............::......hhhhhhhhh#
-#.HHHH.**.**.H::..c.F.oo.oo.ooo#
-#...F.F...F...::.F.F...o.o.o.o.#
+#.HHHH.**.**.H::..c.F.ooooooooo#
+#...F.F...F...::.F.F...ooooooo.#
 ##############::################
 `},
 	12: {Name: "St. Augustine", Subtitle: "Coquina streets beneath the old Castillo", Theme: 9, Backdrop: 1, Region: &RegionPoint{186, 72}, Landing: &RegionPoint{16, 12},
@@ -459,8 +459,8 @@ var World = buildWorld([]Map{
 		},
 		layout: `
 ################################
-#......T...F................~~~#
-#.....F.....RRRRRR~~~~~~~~~~~~~#
+#......T....................~~~#
+#...........RRRRRR~~~~~~~~~~~~~#
 #RRRRR......RRRRRR~RRRRRRRRR~~~#
 #RRRRR*RRRRFRRRRRR~RRRRRRRRR~~~#
 #WWWWW.RRRR*WWWWWW~RRRRRRRRR~~~#
@@ -494,8 +494,8 @@ var World = buildWorld([]Map{
 		},
 		layout: `
 ################################
-#,,~~~~~~~~~~~~~~~~~~~~~~~~,,,,#
-#,~~~~~~B~~~~bb~~~~~~~~~~~~~~,,#
+#~~~~~~~~~~~~~~~~~~~~~~~~~~,,,,#
+#~~~~~~~B~~~~bb~~~~~~~~~~~~~~,,#
 #,,~~~~~~~~B~bb~~B~~~~~~~~~,,,,#
 #.,,,~~~~~~~~bb~~~~~~~~,,,,,...#
 #...,,,,~~~~~bb~~~~~,,,RRRRR...#
@@ -509,7 +509,7 @@ var World = buildWorld([]Map{
 #o....o.F..%%%%uu%%%.Fo........#
 #..........nn%%uu%nn...o.RRRRR.#
 #TRRRR.RRRR..S::...RRRR.*RRRRR.#
-#.RRRR*RRRRcF.::.o.RRRRccWWWWW.#
+#.RRRR*RRRR.F.::.o.RRRRccWWWWW.#
 #.WWWW*WWWW...::..*WWWW..WWWWW.#
 #.::::::::::::::::::::::::::...#
 #.............::...............#
@@ -618,7 +618,7 @@ var World = buildWorld([]Map{
 #ooo.....:::..*....o...#
 #..ooo...::....ooooo...#
 #....ooo.::.ooo........#
-#.T......::.......T..T.#
+#.T......::.......T...T#
 #..""""..:::...........#
 #.""""""...::::::......#
 #.""""""".....*.::..*..#
@@ -680,7 +680,7 @@ var World = buildWorld([]Map{
 	19: {Name: "Old Spanish Trail", Subtitle: "The old wagon road east", Theme: 5, Backdrop: 3, Region: &RegionPoint{149, 72}, Landing: &RegionPoint{10, 11},
 		layout: `
 ################################
-#..T....T.......T......T....T..#
+#.T.....T.......T......T....T..#
 #.oo.......""""".....**....oo..#
 #..T.....""""""""".........""".#
 #*......"""""""""".....T.""""""#
@@ -915,7 +915,7 @@ func buildWorld(maps []Map) []Map {
 		if err := m.checkBuildings(id); err != nil {
 			panic(err)
 		}
-		m.Covered = m.covered(id)
+		m.Footprint = m.footprint(id)
 	}
 	for _, l := range links {
 		a, b := opening(maps[l.A], l.Side), opening(maps[l.B], 3-l.Side)

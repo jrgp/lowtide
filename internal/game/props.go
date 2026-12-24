@@ -342,16 +342,40 @@ func (m Map) Doorway(x, y int) bool {
 	return m.Tile(x, y) == Stone && m.Tile(x, y+1) == Door && m.Tile(x, y-1) == Wall
 }
 
-// Hidden is the share of a character's body, in percent, that scenery may cover before the
-// tile counts as occupied by that scenery.
+// Hidden is the share of a character's body, in percent, that art may cover before it counts:
+// art on a prop's own row that spreads over most of a neighbouring tile is part of the prop's
+// ground footprint, and tall art is kept from hiding most of a street, doorway or exit.
 const Hidden = 50
 
-// covered marks the tiles where foreground scenery would hide a character, or where solid art
-// spills off its own tile far enough that walking there would look like walking through it.
-// Passable treats them as blocked.
-func (m Map) covered(id int) []bool {
-	const tile = 32
+// footprint marks the otherwise walkable tiles that a prop's base stands on. Collision follows
+// the ground a prop occupies, not its visual extent: the prop's own tile is solid by its tile
+// kind, and art on its row that spreads over most of a neighbouring tile, such as a big rock's
+// flanks, widens its base. Canopies, roofs and other art drawn above the base only overhang
+// the tiles behind it, which stay walkable; depth sorting draws that art over a character
+// standing there. Passable treats footprint tiles as blocked.
+func (m Map) footprint(id int) []bool {
 	out := make([]bool, len(m.Tiles))
+	for y := range m.H {
+		for x := range m.W {
+			p := m.Prop(id, x, y)
+			if p == NoProp {
+				continue
+			}
+			for _, d := range Footprints[p] {
+				if tx, ty := x+d.DX, y+d.DY; d.DY == 0 && d.Pct >= Hidden && walkable(m.Tile(tx, ty)) {
+					out[ty*m.W+tx] = true
+				}
+			}
+		}
+	}
+	return out
+}
+
+// Overhang returns, for every tile of map id, the share of a character's body (in percent,
+// summed over overlapping art and capped at 100) that scenery drawn in front of the tile hides:
+// tree canopies, tall props and building roofs rising above their bases. It never affects
+// collision; the ?collision overlay and the tests use it to show where riders walk behind art.
+func (m Map) Overhang(id int) []int {
 	above := make([]int, len(m.Tiles))
 	in := func(x, y int) bool { return x >= 0 && y >= 0 && x < m.W && y < m.H }
 	for y := range m.H {
@@ -361,13 +385,8 @@ func (m Map) covered(id int) []bool {
 				continue
 			}
 			for _, d := range Footprints[p] {
-				switch tx, ty := x+d.DX, y+d.DY; {
-				case !in(tx, ty):
-				case d.DY < 0:
-					// Shades from several props drawn over the same tile add up.
+				if tx, ty := x+d.DX, y+d.DY; d.DY < 0 && in(tx, ty) {
 					above[ty*m.W+tx] += d.Pct
-				case d.Pct >= Hidden:
-					out[ty*m.W+tx] = true
 				}
 			}
 		}
@@ -379,8 +398,8 @@ func (m Map) covered(id int) []bool {
 			}
 		}
 	}
-	for i, pct := range above {
-		out[i] = out[i] || pct >= Hidden
+	for i := range above {
+		above[i] = min(above[i], 100)
 	}
-	return out
+	return above
 }

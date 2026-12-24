@@ -21,6 +21,8 @@ type scene struct {
 	ground *ebiten.Image
 	sheets []string
 	npcs   []npcSprite
+	// overhang is computed for the ?collision overlay when it is first drawn.
+	overhang []int
 }
 
 // npcSprite is a standing NPC and the offset of its breathing.
@@ -294,7 +296,9 @@ func (c *client) drawOverworld(dst *ebiten.Image, p *game.Player, now time.Time)
 		}
 		return cmp.Compare(a.id, b.id)
 	})
-	slices.SortStableFunc(objects, func(a, b scenery.Sprite) int { return a.Depth - b.Depth })
+	// Scenery, doors, NPCs and riders are drawn in one pass ordered by the row their base
+	// stands on, so canopies and roofs hide whoever walks behind them.
+	scenery.SortObjects(objects)
 	for _, sp := range objects {
 		c.sprite(dst, sp, camX, camY, 0)
 	}
@@ -306,7 +310,7 @@ func (c *client) drawOverworld(dst *ebiten.Image, p *game.Player, now time.Time)
 		}
 	}
 	if m, ok := c.maps[pos.Map]; ok && collisionOverlay {
-		drawCollision(dst, m, camX, camY)
+		drawCollision(dst, s, m, pos.Map, camX, camY)
 	}
 	c.objects, c.tags = objects, tags
 	return tags

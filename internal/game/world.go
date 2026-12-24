@@ -65,9 +65,9 @@ type Map struct {
 	NPCs            []NPC
 	Region          *RegionPoint `json:",omitempty"`
 	Landing         *RegionPoint `json:"-"`
-	// Covered marks otherwise walkable tiles that scenery art occupies or hides; see props.go.
-	Covered []bool `json:",omitempty"`
-	layout  string
+	// Footprint marks otherwise walkable tiles that a prop's base stands on; see props.go.
+	Footprint []bool `json:",omitempty"`
+	layout    string
 }
 
 type Trainer struct {
@@ -135,7 +135,7 @@ func walkable(t int) bool {
 
 func (m Map) Passable(x, y int) bool {
 	if walkable(m.Tile(x, y)) {
-		if i := y*m.W + x; len(m.Covered) == len(m.Tiles) && m.Covered[i] {
+		if i := y*m.W + x; len(m.Footprint) == len(m.Tiles) && m.Footprint[i] {
 			return false
 		}
 		for _, npc := range m.NPCs {
