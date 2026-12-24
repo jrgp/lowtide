@@ -208,12 +208,7 @@ func customizationGeometry(l layout) customizationLayout {
 	}
 }
 
-func streakGeometry(l layout) (indicator, details, close, notice image.Rectangle) {
-	x := headerMargin
-	if wordmark(l) {
-		x = 84
-	}
-	indicator = box(x, headerControlY, 32, headerControlH)
+func streakGeometry(l layout) (details, close, notice image.Rectangle) {
 	m := l.menu
 	w, h := min(304, m.Dx()), 154
 	details = box(m.Min.X+(m.Dx()-w)/2, m.Min.Y+(m.Dy()-h)/2, w, h)
@@ -228,16 +223,14 @@ const (
 	headerHeight   = 24
 	headerControlY = 1
 	headerControlH = headerHeight - 1 - 2*headerControlY
-	headerIcon     = 21
+	headerIcon     = 20
 	headerMargin   = 4
+	headerGap      = 2
+	streakWidth    = 32
 )
 
-// wordmark reports whether the top bar is wide enough for the LOWTIDE wordmark beside the
-// streak, online count and icon buttons. Narrow portrait bars leave it out.
-func wordmark(l layout) bool { return l.bounds.Dx() >= 262 }
-
-// onlineLabel is the widest online count the top bar makes room for.
-const onlineLabel = "Online: 999"
+// onlineText is the top bar's count of riders online.
+func onlineText(n int) string { return fmt.Sprintf("%d online", n) }
 
 type headerLayout struct {
 	// bar is the top bar above its rim.
@@ -246,24 +239,28 @@ type headerLayout struct {
 	dot, label image.Rectangle
 }
 
-// headerGeometry lays out the top bar: the wordmark, when it fits, and streak on the left, the area or
-// rider name (landscape only) in the middle, and the online count, map, settings and sound
-// buttons on the right.
-func headerGeometry(l layout, logo, small *fontMetrics) headerLayout {
+// headerGeometry lays out the top bar for online riders, or a negative count while
+// disconnected: the wordmark and streak on the left, the area or rider name (landscape
+// only) in the middle, and the online count, map, settings and sound buttons on the right.
+// The count keeps the width of "99 online" up to 99 riders so nothing shifts as riders come
+// and go; only when a longer count leaves no room does the bar drop the wordmark.
+func headerGeometry(l layout, logo, small *fontMetrics, online int) headerLayout {
 	w := l.bounds.Dx()
 	g := headerLayout{bar: box(0, 0, w, headerHeight-1)}
-	if wordmark(l) {
-		g.logo = box(8, 0, logo.width("LOWTIDE"), g.bar.Dy())
-	}
-	g.streak, _, _, _ = streakGeometry(l)
 	g.sound = box(w-headerMargin-headerIcon, headerControlY, headerIcon, headerControlH)
-	g.settings = g.sound.Sub(image.Pt(headerIcon+2, 0))
-	g.atlas = g.settings.Sub(image.Pt(headerIcon+2, 0))
-	const pad, dot, gap = 3, 5, 3
-	online := pad + dot + gap + small.width(onlineLabel) + pad
-	g.online = box(g.atlas.Min.X-2-online, headerControlY, online, headerControlH)
+	g.settings = g.sound.Sub(image.Pt(headerIcon+headerGap, 0))
+	g.atlas = g.settings.Sub(image.Pt(headerIcon+headerGap, 0))
+	const pad, dot, gap = 2, 5, 2
+	width := pad + dot + gap + small.width(onlineText(max(online, 99))) + pad
+	g.online = box(g.atlas.Min.X-headerGap-width, headerControlY, width, headerControlH)
 	g.dot = box(g.online.Min.X+pad, (g.bar.Dy()-dot)/2, dot, dot)
 	g.label = image.Rect(g.dot.Max.X+gap, g.online.Min.Y, g.online.Max.X-pad, g.online.Max.Y)
+	x := headerMargin
+	if wordmark := logo.width("LOWTIDE"); x+wordmark+headerGap+streakWidth+headerGap <= g.online.Min.X {
+		g.logo = box(x, 0, wordmark, g.bar.Dy())
+		x = g.logo.Max.X + headerGap
+	}
+	g.streak = box(x, headerControlY, streakWidth, headerControlH)
 	if l.wide {
 		g.area = image.Rect(g.streak.Max.X+8, 0, g.online.Min.X-8, g.bar.Dy())
 	}

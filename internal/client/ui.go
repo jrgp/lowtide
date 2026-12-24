@@ -385,11 +385,19 @@ func (c *client) transitionUI(dst *ebiten.Image, s step) {
 	}
 }
 
+// headerLayout lays out the top bar for the current online count.
+func (c *client) headerLayout() headerLayout {
+	online := -1
+	if c.wire != nil {
+		online = c.online
+	}
+	return headerGeometry(c.layout, &logoFont.fontMetrics, &smallFont.fontMetrics, online)
+}
+
 // header draws the top bar and adds its buttons. The online count opens the player
 // directory and looks like the status text until pressed or focused.
 func (c *client) header(dst *ebiten.Image, p *game.Player, working, movingScene bool) {
-	l := c.layout
-	g := headerGeometry(l, &logoFont.fontMetrics, &smallFont.fontMetrics)
+	g := c.headerLayout()
 	rect(dst, g.bar, plate)
 	rect(dst, box(0, g.bar.Max.Y, g.bar.Dx(), headerHeight-g.bar.Dy()), rim)
 	if !g.logo.Empty() {
@@ -398,7 +406,7 @@ func (c *client) header(dst *ebiten.Image, p *game.Player, working, movingScene 
 	menus := p != nil && len(p.Party) > 0 && p.Battle == nil && !movingScene && c.invite == nil && !c.npcDialogueActive()
 	connection, dot := c.connection, ember
 	if c.wire != nil {
-		connection, dot = fmt.Sprintf("Online: %d", c.online), leaf
+		connection, dot = onlineText(c.online), leaf
 	}
 	b := button{g.online, action(game.ActOnline, 0)}
 	i := &c.input

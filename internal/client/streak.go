@@ -11,7 +11,7 @@ import (
 )
 
 func (c *client) streakHUD(dst *ebiten.Image) {
-	r, _, _, _ := streakGeometry(c.layout)
+	r := c.headerLayout().streak
 	c.button(dst, r, "", named("streak"), true, c.streakOpen)
 	count := fmt.Sprint(c.streak.Current)
 	if c.streak.Current > 999 {
@@ -35,7 +35,7 @@ func (c *client) streakHUD(dst *ebiten.Image) {
 }
 
 func (c *client) streakDetails(dst *ebiten.Image) {
-	_, r, close, _ := streakGeometry(c.layout)
+	r, close, _ := streakGeometry(c.layout)
 	v := c.streak
 	rect(dst, c.layout.bounds, color.NRGBA{0, 0, 0, 130})
 	panel(dst, r)
@@ -76,7 +76,7 @@ func (c *client) streakDetails(dst *ebiten.Image) {
 }
 
 func (c *client) drawStreakNotice(dst *ebiten.Image) {
-	_, _, _, r := streakGeometry(c.layout)
+	_, _, r := streakGeometry(c.layout)
 	panel(dst, r)
 	smallFont.center(dst, r, c.streakNotice, gold)
 }

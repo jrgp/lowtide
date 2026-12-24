@@ -27,9 +27,10 @@ func LayoutReport(cssW, cssH int) map[string]any {
 	for i, r := range battleControls(l.controls, 2, 2, labels, f).tabs {
 		tabs[labels[i]] = r
 	}
-	streak, _, streakClose, _ := streakGeometry(l)
+	_, streakClose, _ := streakGeometry(l)
 	logo := logoSpec.metrics()
-	header := headerGeometry(l, &logo, &small)
+	header := headerGeometry(l, &logo, &small, 1)
+	streak := header.streak
 	chart := atlasChart(l)
 	_, atlasTravel := atlasInfoGeometry(l.menu.Inset(6), chart, l.wide, true)
 	menu := l.menu.Inset(7)

@@ -29,9 +29,8 @@ In the top bar, the folded **map** opens the Pocket Atlas, the **speaker** turns
 or off and the **gear** opens **Settings**: sound, 2× battle speed, the on-screen D-pad,
 **Appearance** (your look and nickname) and **Account** (sign-in, diagnostics, artwork
 credits and Log out). Your browser remembers these choices. With a mouse, hover over the
-map, speaker or gear for its name. Narrow portrait screens leave the LOWTIDE title out to
-make room. Links in the game, such as **How to play** and **Artwork credits**, open in a
-new tab so your game stays connected.
+map, speaker or gear for its name. Links in the game, such as **How to play** and
+**Artwork credits**, open in a new tab so your game stays connected.
 
 [![The Menu with Collection, Records, Learn moves, Map, Guide and Settings above the nearby riders](screenshots/guide-menu.png)](screenshots/guide-menu.png)
 [![Settings with Sound, Battle speed, On-screen D-pad, Appearance and Account](screenshots/guide-settings.png)](screenshots/guide-settings.png)

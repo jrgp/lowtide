@@ -176,8 +176,7 @@ func TestScreenLayoutSeparatesPanels(t *testing.T) {
 
 func TestStreakLayout(t *testing.T) {
 	eachOverworld(t, func(t *testing.T, l layout, f fontSet) {
-		badge, details, close, notice := streakGeometry(l)
-		target(t, "streak", badge)
+		details, close, notice := streakGeometry(l)
 		target(t, "close", close)
 		assert.True(t, details.In(l.menu))
 		assert.True(t, close.In(details))
@@ -188,46 +187,51 @@ func TestStreakLayout(t *testing.T) {
 func TestHeaderLayout(t *testing.T) {
 	logo := logoSpec.metrics()
 	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
-		g := headerGeometry(l, &logo, f.small)
-		assert.Equal(t, box(0, 0, l.bounds.Dx(), headerHeight-1), g.bar)
-		rects := map[string]image.Rectangle{"streak": g.streak, "online": g.online, "atlas": g.atlas, "settings": g.settings, "sound": g.sound}
-		if l.wide {
-			rects["area"] = g.area
-			assert.GreaterOrEqual(t, g.area.Dx(), f.small.width("The Coastal League"), "landscape has room for the area name")
-		} else {
-			assert.True(t, g.area.Empty(), "portrait has no room for the area name")
-		}
-		if l.bounds.Dx() > 240 {
-			rects["logo"] = g.logo
-		} else {
-			assert.True(t, g.logo.Empty(), "narrow portrait bars leave the wordmark out")
-			assert.Equal(t, headerMargin, g.streak.Min.X)
-		}
-		separate(t, g.bar, rects)
-		for name, r := range rects {
-			// Rectangles share the bar's vertical center; odd and even heights differ by half a pixel.
-			assert.InDelta(t, g.bar.Min.Y+g.bar.Max.Y, r.Min.Y+r.Max.Y, 1, "%s %v is off center", name, r)
-		}
-		for _, name := range []string{"streak", "online", "atlas", "settings", "sound"} {
-			target(t, name, rects[name])
-		}
-		assert.Equal(t, g.settings.Size(), g.sound.Size())
-		assert.Equal(t, g.atlas.Size(), g.sound.Size())
-		assert.Equal(t, headerMargin, l.bounds.Max.X-g.sound.Max.X)
-		assert.True(t, g.dot.In(g.online) && g.label.In(g.online) && !g.dot.Overlaps(g.label))
-		assert.LessOrEqual(t, f.small.width(onlineLabel), g.label.Dx())
-		// Capital letters of the wordmark, online count and area name are centered in the bar.
-		for _, text := range []struct {
-			m *fontMetrics
-			r image.Rectangle
-		}{{&logo, g.logo}, {f.small, g.label}, {f.small, g.area}} {
-			if text.r.Empty() {
-				continue
+		for _, online := range []int{-1, 1, 99, 999} {
+			g := headerGeometry(l, &logo, f.small, online)
+			assert.Equal(t, box(0, 0, l.bounds.Dx(), headerHeight-1), g.bar)
+			rects := map[string]image.Rectangle{"streak": g.streak, "online": g.online, "atlas": g.atlas, "settings": g.settings, "sound": g.sound}
+			if online < 100 {
+				require.False(t, g.logo.Empty(), "%d online keeps the wordmark", online)
 			}
-			capTop := text.m.capTop(text.r) + text.m.ascent - text.m.cap
-			assert.InDelta(t, g.bar.Min.Y+g.bar.Max.Y, 2*capTop+text.m.cap, 1, "text in %v is off center", text.r)
+			if !g.logo.Empty() {
+				rects["logo"] = g.logo
+			} else {
+				assert.Equal(t, headerMargin, g.streak.Min.X, "the streak takes the wordmark's place")
+			}
+			if l.wide {
+				rects["area"] = g.area
+				assert.GreaterOrEqual(t, g.area.Dx(), f.small.width("The Coastal League"), "landscape has room for the area name")
+			} else {
+				assert.True(t, g.area.Empty(), "portrait has no room for the area name")
+			}
+			separate(t, g.bar, rects)
+			for name, r := range rects {
+				// Rectangles share the bar's vertical center; odd and even heights differ by half a pixel.
+				assert.InDelta(t, g.bar.Min.Y+g.bar.Max.Y, r.Min.Y+r.Max.Y, 1, "%s %v is off center", name, r)
+			}
+			for _, name := range []string{"streak", "online", "atlas", "settings", "sound"} {
+				target(t, name, rects[name])
+			}
+			assert.Equal(t, g.settings.Size(), g.sound.Size())
+			assert.Equal(t, g.atlas.Size(), g.sound.Size())
+			assert.Equal(t, headerMargin, l.bounds.Max.X-g.sound.Max.X)
+			assert.True(t, g.dot.In(g.online) && g.label.In(g.online) && !g.dot.Overlaps(g.label))
+			assert.LessOrEqual(t, f.small.width(onlineText(max(online, 0))), g.label.Dx(), "%d online isn't truncated", online)
+			// Capital letters of the wordmark, online count and area name are centered in the bar.
+			for _, text := range []struct {
+				m *fontMetrics
+				r image.Rectangle
+			}{{&logo, g.logo}, {f.small, g.label}, {f.small, g.area}} {
+				if text.r.Empty() {
+					continue
+				}
+				capTop := text.m.capTop(text.r) + text.m.ascent - text.m.cap
+				assert.InDelta(t, g.bar.Min.Y+g.bar.Max.Y, 2*capTop+text.m.cap, 1, "text in %v is off center", text.r)
+			}
+			assert.InDelta(t, g.bar.Min.Y+g.bar.Max.Y, g.dot.Min.Y+g.dot.Max.Y, 1, "connection dot")
 		}
-		assert.InDelta(t, g.bar.Min.Y+g.bar.Max.Y, g.dot.Min.Y+g.dot.Max.Y, 1, "connection dot")
+		assert.Equal(t, headerGeometry(l, &logo, f.small, 1), headerGeometry(l, &logo, f.small, 99), "the bar doesn't shift as riders come and go")
 	})
 }
 
@@ -282,7 +286,7 @@ func TestCompactLayoutShowsMoreOfTheMap(t *testing.T) {
 		assert.Equal(t, pad.scene.Min, bar.scene.Min, name)
 		assert.Equal(t, pad.menu, bar.menu, "%s: menus don't move", name)
 		assert.Equal(t, pad.bounds, bar.bounds, name)
-		assert.Equal(t, headerGeometry(pad, &logo, f.small), headerGeometry(bar, &logo, f.small), name)
+		assert.Equal(t, headerGeometry(pad, &logo, f.small, 1), headerGeometry(bar, &logo, f.small, 1), name)
 		// The dialogue gives way to the map: shorter in portrait, narrower in landscape.
 		if pad.wide {
 			assert.Less(t, bar.dialogue.Dx(), pad.dialogue.Dx(), name)

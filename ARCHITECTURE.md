@@ -839,8 +839,9 @@ client.
 - **Navigation:** the toolbar's **Menu** is the gameplay hub: Collection, Records, Learn
   moves, Map, Guide and Settings, with nearby riders below. **Guide** holds only the How to
   play link, keyboard and touch help and a badge summary. The top bar's map button toggles the
-  atlas like `M`; it sits left of the gear, and portrait bars too narrow for it, the online
-  count and the wordmark drop the wordmark (`wordmark` in `layout.go`). The gear opens
+  atlas like `M`; it sits left of the gear. The count reads "N online" and keeps the width of
+  "99 online" up to 99 riders; only a longer count that leaves no room drops the LOWTIDE
+  wordmark (`headerGeometry` in `layout.go`). The gear opens
   **Settings** (sound, battle speed, on-screen D-pad, Appearance, Account), and the online count
   opens the directory. Back (`Esc`) goes to the parent (`parentPanel` in `input.go`):
   Guide, Collection, Learn moves and Records return to Menu; Account and Appearance to
