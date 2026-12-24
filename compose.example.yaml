@@ -10,7 +10,7 @@ services:
   lowtide:
     # Pin a release. To upgrade, change the tag, then run
     # `docker compose pull && docker compose up -d`.
-    image: ghcr.io/jrgp/lowtide:v0.0.8
+    image: ghcr.io/jrgp/lowtide:v0.0.9
     restart: unless-stopped
     ports:
       # Players open PUBLIC_URL, so it must match this port unless a reverse proxy is in front.
