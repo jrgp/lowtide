@@ -26,7 +26,7 @@ PLACES = [
     ("water-gym", 7, 8, 12, 3),
     ("grass-gym", 8, 8, 12, 3),
     ("fire-gym", 9, 8, 12, 3),
-    ("carmel", 10, 3, 3, 1),
+    ("carmel", 10, 25, 12, 3),
     ("sierra-vista", 11, 14, 12, 3),
     ("st-augustine", 12, 20, 14, 0),
     ("tahoe", 13, 14, 4, 3),
