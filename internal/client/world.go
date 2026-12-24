@@ -300,7 +300,7 @@ func (c *client) drawOverworld(dst *ebiten.Image, p *game.Player, now time.Time)
 	}
 	if m, ok := c.maps[pos.Map]; ok && snowy(m) {
 		c.fx.snow.update(now, w, h)
-		c.drawSnow(dst, camX, camY, w, h)
+		c.drawSnow(dst, m, camX, camY, w, h)
 		if fxDebug {
 			c.seen.Flakes = max(c.seen.Flakes, c.fx.snow.n)
 		}
@@ -312,22 +312,36 @@ func (c *client) drawOverworld(dst *ebiten.Image, p *game.Player, now time.Time)
 	return tags
 }
 
-// drawSnow scatters the snowfall's flakes over a w x h view whose corner is camX, camY.
-func (c *client) drawSnow(dst *ebiten.Image, camX, camY, w, h int) {
+// drawSnow scatters the snowfall's flakes over a w x h view whose corner is camX, camY. Each
+// flake has a faint one pixel shadow so it reads against snow and pale stone. Flakes only
+// fall on the map, not on the backdrop around a map smaller than the view.
+func (c *client) drawSnow(dst *ebiten.Image, m game.Map, camX, camY, w, h int) {
 	if c.flake == nil {
-		c.flake = ebiten.NewImage(2, 2)
-		c.flake.Fill(color.NRGBA{246, 250, 255, 255})
+		c.flake = ebiten.NewImage(1, 1)
+		c.flake.Fill(color.White)
 	}
 	op := &c.flakeOp
 	for i := range c.fx.snow.n {
 		x, y := c.fx.snow.at(i, camX, camY, w, h)
-		size := float32(c.fx.snow.flakes[i].size)
-		op.GeoM.Reset()
-		op.GeoM.Scale(float64(size)/2, float64(size)/2)
-		op.GeoM.Translate(float64(x), float64(y))
-		op.ColorScale.Reset()
-		op.ColorScale.ScaleAlpha(.6 + .15*size)
-		dst.DrawImage(c.flake, op)
+		if wx, wy := x+camX, y+camY; wx < 0 || wy < 0 || wx >= m.W*scenery.Tile || wy >= m.H*scenery.Tile {
+			continue
+		}
+		size := float64(c.fx.snow.flakes[i].size)
+		for _, shadow := range []bool{true, false} {
+			op.GeoM.Reset()
+			op.GeoM.Scale(size, size)
+			op.GeoM.Translate(float64(x), float64(y))
+			op.ColorScale.Reset()
+			if shadow {
+				op.GeoM.Translate(1, 1)
+				op.ColorScale.Scale(.2, .25, .36, 1)
+				op.ColorScale.ScaleAlpha(.35)
+			} else {
+				op.ColorScale.Scale(.965, .98, 1, 1)
+				op.ColorScale.ScaleAlpha(float32(.7 + .1*size))
+			}
+			dst.DrawImage(c.flake, op)
+		}
 	}
 }
 

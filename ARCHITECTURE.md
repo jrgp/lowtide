@@ -739,7 +739,9 @@ client.
   borders in `game.Floras`. Themes 9 (Spanish colonial coast: pale stone lanes, terracotta
   squares and rock seawalls) and 10 (highland meadow: dry grass, grey ledges and pale cobbled
   terraces) dress St. Augustine and Sierra Vista; Carmel draws its beaches in white sand.
-  Authored glyphs place specific objects; flora only fills plain terrain.
+  Authored glyphs place specific objects; flora only fills plain terrain. Floras with
+  `Frost` (Tahoe and Alpine Pass) swap every bush, including fence-line hedges, for its
+  snow-capped copy (`PropBushSnow`, `PropBushSmallSnow`).
 - **Scenery collision:** `props.go` picks the prop drawn on every tree, rock, fence, sign and
   map-edge tile (`Map.Prop`), and lists each prop's `Footprints`: the share of a rider's
   body its art hides on each nearby tile, measured from `props.png`. Town buildings use the
@@ -992,10 +994,12 @@ client.
   - **Vegetation**: about a third of the reeds, cattails and potted flowers lean for 450 ms
     once every 3.2 s, each on a phase hashed from its position.
   - **Snow** falls outdoors on alpine maps (Tahoe and Alpine Pass), never indoors: 20 to 40
-    one- and two-pixel flakes (one per 12,000 artwork pixels of view) in a fixed array,
+    two- and three-pixel flakes (one per 12,000 artwork pixels of view) in a fixed array,
     anchored to the world so they drift as the camera moves and wrap around the view. A
-    long frame advances them by at most 100 ms. They are drawn with one reused 2×2 image
-    and `DrawImageOptions`.
+    long frame advances them by at most 100 ms. Each is a translucent white square over a
+    faint 1-pixel shadow, so it reads on snow at high device pixel ratios, drawn with one
+    reused 1×1 image and `DrawImageOptions`. Flakes outside the map's pixel bounds are
+    skipped, so none fall on the backdrop around a map smaller than the view.
   - **NPCs** turn to face a rider talking to them while the rider stands beside them and
     their line is showing, then turn back to their default facing; breathing continues.
   - Opening the game with `?fx` (as `tools/anim_smoke.py` does) exposes
@@ -1004,7 +1008,9 @@ client.
   while it has something to say: a line, a notice, a prompt, a duel challenge or a scene
   transition. Near the bottom of a map the camera eases down far enough (`camera`'s
   inset, `cameraLift`) to keep the rider above the box. Entering a map shows a place card (name and subtitle) at the top of the
-  view for three seconds, then fades it out. Landscape keeps the map's name and subtitle
+  view for three seconds, then fades it out. The subtitle wraps onto a second line rather
+  than shortening; `layout_test.go` checks every map's card shows its whole subtitle in
+  at most two lines at every portrait width down to 320 px. Landscape keeps the map's name and subtitle
   in the idle dialogue column instead, so the name never shows twice.
 - Ebitengine handles touch IDs, mouse and keyboard. Small browser hooks cover touch
   cancel, focus loss and audio unlock. Several fingers can be on the screen at once.
@@ -1102,6 +1108,13 @@ keep the manifests complete.
 `make test` builds everything and runs the race-checked Go tests. They cover:
 
 - Combat, capture, party ownership, item purchases, map connectivity and all seven badges.
+- Map validation (`internal/game/world_test.go`): every exit leads to a passable arrival
+  with a reachable way back; each town's nurse, clerk and gym leader can be reached from
+  its spawn and from every way in (through gym interiors such as the Castillo and lodge);
+  every NPC and sign is reachable; fast-travel arrivals are passable; outdoor doors open
+  onto a standable street tile; and building specs, prop footprints and covered tiles
+  agree with the artwork. `internal/web` checks that the ground layer covers every tile
+  of every map with opaque art, and that prop footprints match `props.png`.
 - Fixed gym rematch teams, campaign unlocking, ordinary rewards and persistent gym records.
 - Roster, move references and obtainability.
 - SQLite WAL reopen, migrations and atomic duel results.
@@ -1170,8 +1183,12 @@ menus. Set `LOWTIDE_SMOKE_HOST` to bind the movement test server to a LAN addres
 
 Other tools:
 
-- `python tools/screenshots.py DIR` captures every map ID: the 19 regional areas, seven gyms and two landmark interiors.
-- `python tools/readme_screenshots.py` captures README map, collection, badge and rematch screens from the compiled game using a temporary database and fake Discord; it also cuts the logo from the in-game top bar.
+- `python tools/screenshots.py [--size=WxH@DPR] DIR` captures every map ID: the 19 regional areas, seven gyms and two
+  landmark interiors, in portrait by default or at another viewport, such as `--size=844x390@3` (landscape phone)
+  or `--size=1280x800@1` (desktop).
+- `python tools/readme_screenshots.py` captures collection, badge, battle and rematch screens from the compiled game using a temporary database and fake Discord; it also cuts the logo from the in-game top bar.
+  The README's map pictures (`carmel`, `st-augustine`, `fort-interior` and `tahoe`) are the matching files from
+  `tools/screenshots.py`, copied into `docs/screenshots`.
 - After running the browser, appearance, travel, PvP, layout, emblem, challenge and switch smokes above, run
   `python tools/readme_screenshots.py --guide` to optimize their selected gameplay
   captures into `docs/screenshots/guide-*.png`. Review the images before committing;
@@ -1406,6 +1423,7 @@ and they don't represent production capacity.
 | 12 authenticated WebSocket clients, 8 steps each, same map | All 96 steps accepted; 32.4 KB of game messages received in total |
 | Held movement, 0–200 ms simulated RTT and ±35 ms jitter (`movement_smoke.py`) | Every unobstructed step accepted; authoritative step gap p95 160–188 ms at fixed latency |
 | Overworld animations, 390×844 idle and walking in Tahoe (40 flakes) and Key Largo (foam, ripples) (`anim_smoke.py --perf`) | Frame intervals unchanged from the build without them: median 33.3 ms at 1× and 116.7 ms at 3× in headless software-rendered Chromium |
+| Overworld overhaul, 390×844 idle and walking in Del Mar, Key Largo and Tahoe (larger, shadowed snow) | Median 33.3 ms (p95 33.4 ms) at 1× and 116.7 ms (p95 133.4 ms) at 3× in every town, idle and walking, in headless software-rendered Chromium; the same as before the overhaul |
 | Saving 64 walking riders (26 monsters each), JSON saves → player tables | 2.2 ms and 264 KB of WAL → 0.16 ms and 4 KB per flush |
 | One trainer battle turn (both monsters' HP, PP, log and turn), JSON saves → player tables | 37 µs and 4 KB of WAL → 113 µs and 16 KB (four rows on four pages) |
 | Loading a rider in a battle on connect, JSON saves → player tables | 70 µs → 240 µs (ten indexed reads) |

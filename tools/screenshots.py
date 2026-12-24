@@ -1,6 +1,10 @@
 """Capture representative overworld screenshots from the compiled game, drawing its artwork 1:1.
 
-Usage: python3 tools/screenshots.py OUTPUT_DIR [PREFIX]
+Usage: python3 tools/screenshots.py [--size=WxH@SCALE] OUTPUT_DIR [PREFIX]
+
+--size takes another viewport and device pixel ratio, such as --size=844x390@3 for a phone held
+sideways or --size=1280x800@1 for a desktop. Viewports 1024 or more pixels wide are captured as a
+desktop browser, without touch.
 """
 import hashlib
 import sqlite3
@@ -69,8 +73,17 @@ def place(game, url, db, where):
 
 
 def main():
-    out = Path(sys.argv[1])
-    prefix = sys.argv[2] if len(sys.argv) > 2 else ""
+    viewport, scale = VIEWPORT, SCALE
+    args = []
+    for a in sys.argv[1:]:
+        if a.startswith("--size="):
+            size, _, dpr = a.removeprefix("--size=").partition("@")
+            w, h = size.split("x")
+            viewport, scale = {"width": int(w), "height": int(h)}, float(dpr or 1)
+        else:
+            args.append(a)
+    out = Path(args[0])
+    prefix = args[1] if len(args) > 1 else ""
     out.mkdir(parents=True, exist_ok=True)
     smoke.DISCORD = smoke.FakeDiscord()
     with TemporaryDirectory() as tmp, sync_playwright() as pw:
@@ -79,12 +92,15 @@ def main():
         try:
             browser = pw.chromium.launch()
             for where in PLACES:
-                g = smoke.Game(browser, scale=SCALE)
-                g.page.set_viewport_size(VIEWPORT)
+                g = smoke.Game(browser, mobile=viewport["width"] < 1024, scale=scale)
+                g.page.set_viewport_size(viewport)
                 place(g, url, db, where)
                 g.launch(url, signed_in=True)
-                g.can_talk()
-                g.page.wait_for_timeout(900)
+                if viewport == VIEWPORT:
+                    g.can_talk()
+                    g.page.wait_for_timeout(900)
+                else:
+                    g.page.wait_for_timeout(2500)
                 g.page.screenshot(path=str(out / f"{prefix}{where[0]}.png"))
                 assert not g.errors, g.errors
                 g.page.context.close()

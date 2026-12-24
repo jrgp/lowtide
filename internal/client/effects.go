@@ -408,7 +408,7 @@ func maxTime(a, b time.Time) time.Time {
 	return b
 }
 
-// Snow falls outdoors on snowy maps: a bounded set of one and two pixel flakes, anchored to
+// Snow falls outdoors on snowy maps: a bounded set of two and three pixel flakes, anchored to
 // the world so they drift past as the camera moves and wrap around the view.
 const (
 	minFlakes   = 20
@@ -438,7 +438,7 @@ func (s *snowfall) update(now time.Time, w, h int) {
 			k := uint64(i + 1)
 			r := func(salt uint64) float64 { return float64(mix(int(k*7919+salt), int(salt*31+k))%10000) / 10000 }
 			s.flakes[i] = flake{x: r(1) * float64(w), y: r(2) * float64(h), speed: 9 + 12*r(3), drift: 2 + 4*r(4),
-				phase: r(5) * 2 * math.Pi, size: 1 + int(mix(int(k), 3)%3)/2}
+				phase: r(5) * 2 * math.Pi, size: 2 + int(mix(int(k), 3)%3)/2}
 		}
 		s.n = n
 	}

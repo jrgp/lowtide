@@ -35,6 +35,8 @@ Settings → Account → Artwork credits.
   leaning) and `shore.png` (shoreline foam and open-water ripples) from the same packs.
 - Derived terrain rows: snow, the turquoise lagoon and Carmel's white sand are recolours of
   LPC terrain sets; pale stone and grey mudstone are upstream terrain-v7 sets.
+- Snowy bushes: Tahoe and Alpine Pass use frosted copies of the LPC trees pack's bushes, with
+  the top two or three pixels of each column whitened, in place of the green ones.
 - `manifest.json`: the attribution manifest for tile and object packs.
 - `CREDITS.md`: generated from the manifest and layer credits by `tools/assetgen/credits.py`.
 

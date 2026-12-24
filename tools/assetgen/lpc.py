@@ -263,6 +263,8 @@ PROPS = [
     ("boat", "lpc-rowboat/rowboat.png", (0, 0, 96, 64), 8),
     ("pot-flowers", None, None, 2),
     ("pot-flowers2", None, None, 2),
+    ("bush-snow", None, None, 6),
+    ("bush-small-snow", None, None, 6),
 ]
 
 
@@ -313,10 +315,30 @@ def potted(pot, flower):
     return im.crop(im.getbbox())
 
 
+def frosted(box):
+    """An LPC bush dusted with snow: the top few pixels of each column turn white, shaded
+    blue-grey where they meet the leaves."""
+    im = trim(sheet("lpc-trees/trees-green.png"), box)
+    px = im.load()
+    for x in range(im.width):
+        depth = 0
+        for y in range(im.height):
+            r, g, b, a = px[x, y]
+            if a < 128:
+                depth = 0
+                continue
+            if depth < 3 and (depth < 2 or (x + y) % 3):
+                lit = (236, 242, 250) if depth == 0 else (214, 224, 238)
+                px[x, y] = lit + (a,) if depth < 2 else (176, 192, 212, a)
+            depth += 1
+    return im
+
+
 SPECIAL = {
     "signpost": signpost, "lamp": lamp,
     "stall-orange": lambda: stall(192), "stall-green": lambda: stall(352), "stall-blue": lambda: stall(32),
     "pot-flowers": lambda: potted(4, (1, 161, 32, 192)), "pot-flowers2": lambda: potted(2, (65, 161, 96, 192)),
+    "bush-snow": lambda: frosted((196, 4, 252, 64)), "bush-small-snow": lambda: frosted((8, 8, 58, 64)),
 }
 
 

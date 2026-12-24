@@ -671,7 +671,8 @@ func (s *Scene) interior(id int, m game.Map) {
 			case t == game.Edge:
 				s.Ground = append(s.Ground, piece(GroundSheet, gTrim+wallTop(room, x, y), px, py))
 			case id == 26 && (t == game.Lawn || t == game.Flower):
-				s.Ground = append(s.Ground, piece(TerrainSheet, Grass, px, py))
+				// Column 16 holds the terrain's full tile; lower columns are edge transitions.
+				s.Ground = append(s.Ground, Sprite{Sheet: TerrainSheet, Src: image.Rect(16*Tile, Grass*Tile, 17*Tile, (Grass+1)*Tile), X: px, Y: py})
 				if t == game.Flower {
 					s.Ground = append(s.Ground, decal(6, px, py))
 				}

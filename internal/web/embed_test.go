@@ -279,6 +279,33 @@ func TestSceneryNeverHidesWalkableTiles(t *testing.T) {
 	}
 }
 
+// TestGroundCoversEveryTile checks that every tile of every map has opaque ground or water
+// art under its centre and corners, so no tile shows through to the black background.
+func TestGroundCoversEveryTile(t *testing.T) {
+	a := art{}
+	const tile = scenery.Tile
+	for id, m := range game.World {
+		scene := scenery.Build(id, m)
+		under := map[image.Point][]scenery.Sprite{}
+		for _, sp := range append(slices.Clone(scene.Ground), scene.Water...) {
+			for ty := sp.Y / tile; ty <= (sp.Y+sp.Src.Dy()-1)/tile; ty++ {
+				for tx := sp.X / tile; tx <= (sp.X+sp.Src.Dx()-1)/tile; tx++ {
+					under[image.Pt(tx, ty)] = append(under[image.Pt(tx, ty)], sp)
+				}
+			}
+		}
+		for y := range m.H {
+			for x := range m.W {
+				for _, p := range []image.Point{{16, 16}, {3, 3}, {28, 3}, {3, 28}, {28, 28}} {
+					wx, wy := x*tile+p.X, y*tile+p.Y
+					assert.True(t, slices.ContainsFunc(under[image.Pt(x, y)], func(sp scenery.Sprite) bool { return a.opaque(t, sp, wx, wy) }),
+						"%s: nothing is drawn under tile %d,%d", m.Name, x, y)
+				}
+			}
+		}
+	}
+}
+
 // TestPropFootprintsMatchArtwork keeps game's collision metadata in step with props.png.
 func TestPropFootprintsMatchArtwork(t *testing.T) {
 	a := art{}

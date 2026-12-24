@@ -812,7 +812,12 @@ func TestPlaceCardFitsEveryMap(t *testing.T) {
 			assert.True(t, c.panel.In(l.view), "%s: %v", m.Name, c.panel)
 			assert.Equal(t, m.Name, c.nameText)
 			assert.LessOrEqual(t, f.title.width(c.nameText), c.name.Dx(), m.Name)
-			assert.LessOrEqual(t, f.small.width(c.subtitleText), c.subtitle.Dx(), m.Name)
+			// The subtitle wraps instead of being cut short: every word is shown.
+			assert.Equal(t, m.Subtitle, strings.Join(c.subtitleLines, " "), m.Name)
+			assert.LessOrEqual(t, len(c.subtitleLines), placeCardLines, m.Name)
+			for _, line := range c.subtitleLines {
+				assert.LessOrEqual(t, f.small.width(line), c.subtitle.Dx(), m.Name)
+			}
 			assert.True(t, c.subtitle.In(c.panel) && c.name.In(c.panel), m.Name)
 		}
 	})

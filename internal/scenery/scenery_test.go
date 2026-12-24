@@ -25,11 +25,11 @@ func TestIndicesMatchAssetPipeline(t *testing.T) {
 	for _, m := range regexp.MustCompile(`\n    \("([a-z0-9-]+)"`).FindAllStringSubmatch(block("PROPS"), -1) {
 		props = append(props, m[1])
 	}
-	require.Len(t, props, game.PropPotFlowers2+1)
+	require.Len(t, props, game.PropBushSmallSnow+1)
 	for i, name := range map[int]string{Palm: "palm", TreeRound: "tree-round", BushSmall: "bush-small", Saguaro: "saguaro",
 		Boulder: "boulder", Cattails: "cattails", TallGrass: "tall-grass", Signpost: "signpost", game.PropBench: "bench",
 		game.PropFountain: "fountain", game.PropUrns: "urns", game.PropStallBlue: "stall-blue", game.PropBoat: "boat",
-		game.PropPotFlowers2: "pot-flowers2"} {
+		game.PropPotFlowers2: "pot-flowers2", game.PropBushSnow: "bush-snow", game.PropBushSmallSnow: "bush-small-snow"} {
 		assert.Equal(t, name, props[i])
 	}
 	terrains := regexp.MustCompile(`"([A-Za-z_]+)"`).FindAllStringSubmatch(regexp.MustCompile(`TERRAINS = \[([^\]]*)\]`).FindStringSubmatch(src)[1], -1)

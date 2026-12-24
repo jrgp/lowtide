@@ -265,21 +265,35 @@ func placeCardAlpha(elapsed time.Duration) float64 {
 }
 
 // placeCard is the card naming the place, centered at the top of the portrait viewport: the
-// name above the subtitle, each a line box, shortened to fit if need be.
+// name above the subtitle, which wraps onto a second line rather than being cut short.
 type placeCard struct {
-	panel, name, subtitle  image.Rectangle
-	nameText, subtitleText string
+	panel, name, subtitle image.Rectangle
+	nameText              string
+	subtitleLines         []string
 }
+
+// placeCardLines is how many lines the subtitle may take; the last is shortened to fit if
+// need be.
+const placeCardLines = 2
 
 func placeCardGeometry(view image.Rectangle, name, subtitle string, f fontSet) placeCard {
 	const pad, margin = 6, 5
 	room := view.Dx() - 2*margin - 2*pad
-	c := placeCard{nameText: f.title.fit(name, room), subtitleText: f.small.fit(subtitle, room)}
-	w := max(f.title.width(c.nameText), f.small.width(c.subtitleText)) + 2*pad
-	h := pad/2 + f.title.line() + f.small.line() + pad/2 + 1
+	c := placeCard{nameText: f.title.fit(name, room), subtitleLines: f.small.wrap(subtitle, room)}
+	if len(c.subtitleLines) > placeCardLines {
+		rest := strings.Join(c.subtitleLines[placeCardLines-1:], " ")
+		c.subtitleLines = append(c.subtitleLines[:placeCardLines-1], f.small.fit(rest, room))
+	}
+	w := f.title.width(c.nameText)
+	for _, l := range c.subtitleLines {
+		w = max(w, f.small.width(l))
+	}
+	w += 2 * pad
+	lines := max(1, len(c.subtitleLines))
+	h := pad/2 + f.title.line() + lines*f.small.line() + pad/2 + 1
 	c.panel = box(view.Min.X+(view.Dx()-w)/2, view.Min.Y+margin, w, h)
 	c.name = box(c.panel.Min.X+pad, c.panel.Min.Y+pad/2, w-2*pad, f.title.line())
-	c.subtitle = box(c.name.Min.X, c.name.Max.Y, c.name.Dx(), f.small.line())
+	c.subtitle = box(c.name.Min.X, c.name.Max.Y, c.name.Dx(), lines*f.small.line())
 	return c
 }
 

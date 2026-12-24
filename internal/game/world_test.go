@@ -3,6 +3,7 @@ package game
 import (
 	"encoding/json"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -374,4 +375,103 @@ func TestCoveredTilesTravelWithTheMap(t *testing.T) {
 	require.NoError(t, json.Unmarshal(raw, &m))
 	assert.Equal(t, World[2].Covered, m.Covered)
 	assert.False(t, m.Passable(25, 5), "clients block the tiles behind Key Largo's gym too")
+}
+
+// walk lists the tiles reachable on foot from start, staying on maps that keep reports true.
+func walk(start Pos, keep func(id int) bool) map[Pos]bool {
+	seen := map[Pos]bool{start: true}
+	for queue := []Pos{start}; len(queue) > 0; queue = queue[1:] {
+		for dir := range DX {
+			to, ok := World[queue[0].Map].Step(queue[0], dir)
+			if ok && keep(to.Map) && !seen[to] {
+				seen[to] = true
+				queue = append(queue, to)
+			}
+		}
+	}
+	return seen
+}
+
+// beside reports whether a rider who reached seen can stand next to tile (x, y) of map id.
+func beside(seen map[Pos]bool, id, x, y int) bool {
+	for dir := range DX {
+		if seen[Pos{id, x + DX[dir], y + DY[dir]}] {
+			return true
+		}
+	}
+	return false
+}
+
+// TestTownServicesAreReachableFromEveryWayIn starts in each town at its spawn and at every
+// arrival from another map, and walks the town and the buildings it leads into. The nurse,
+// the clerk and, outside Del Mar, a gym leader must all be within reach from each of them.
+func TestTownServicesAreReachableFromEveryWayIn(t *testing.T) {
+	gyms := 0
+	for id, m := range World {
+		if !m.Outdoors() || !m.Town() {
+			continue
+		}
+		for _, from := range append([]Pos{spawn(id)}, Arrivals(id)...) {
+			seen := walk(from, func(to int) bool { return to == id || !World[to].Outdoors() })
+			for _, role := range []string{"heal", "shop"} {
+				i := slices.IndexFunc(m.NPCs, func(n NPC) bool { return n.Role == role })
+				require.GreaterOrEqual(t, i, 0, "%s has no %s", m.Name, role)
+				n := m.NPCs[i]
+				assert.True(t, beside(seen, id, n.X, n.Y), "%s: %s cannot be reached from %v", m.Name, n.Name, from)
+			}
+			if id == Start.Map {
+				continue
+			}
+			leader := false
+			for gym, trainers := range Trainers {
+				for i, tr := range trainers {
+					n := World[gym].NPCs[i]
+					leader = leader || tr.Badge > 0 && beside(seen, gym, n.X, n.Y)
+				}
+			}
+			assert.True(t, leader, "%s: no gym leader can be reached from %v", m.Name, from)
+			if from == spawn(id) && leader {
+				gyms++
+			}
+		}
+	}
+	assert.Equal(t, len(BadgeNames), gyms)
+}
+
+// TestEveryConnectionLeadsBack follows each exit and checks that the rider can walk back the
+// way they came, onto the part of the map they left.
+func TestEveryConnectionLeadsBack(t *testing.T) {
+	for id, m := range World {
+		for _, e := range m.Exits {
+			there := walk(e.To, func(to int) bool { return to == e.To.Map })
+			back := false
+			for _, f := range World[e.To.Map].Exits {
+				if f.To.Map != id || !beside(there, e.To.Map, f.X, f.Y) {
+					continue
+				}
+				here := walk(f.To, func(to int) bool { return to == id })
+				back = back || beside(here, id, e.X, e.Y)
+			}
+			assert.True(t, back, "%s exit at %d,%d to %s has no way back", m.Name, e.X, e.Y, World[e.To.Map].Name)
+		}
+	}
+}
+
+// TestOutdoorDoorsOpenOntoTheStreet checks that every building door outdoors is entered from
+// a standable tile in front of it, never only from the side.
+func TestOutdoorDoorsOpenOntoTheStreet(t *testing.T) {
+	for id, m := range World {
+		if !m.Outdoors() {
+			continue
+		}
+		ok := Standable(id)
+		for y := range m.H {
+			for x := range m.W {
+				if m.Tile(x, y) == Door {
+					assert.True(t, exitAt(m, x, y), "%s door at %d,%d leads nowhere", m.Name, x, y)
+					assert.True(t, ok(x, y+1), "%s door at %d,%d is blocked in front", m.Name, x, y)
+				}
+			}
+		}
+	}
 }

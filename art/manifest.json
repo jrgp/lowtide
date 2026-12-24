@@ -24,7 +24,7 @@
       "licenses": ["CC-BY-SA 3.0"],
       "selected": "CC-BY-SA 3.0",
       "used_for": "props.png, scene-*.png",
-      "modifications": "Cropped individual trees and bushes and aligned their bases on a common grid."
+      "modifications": "Cropped individual trees and bushes and aligned their bases on a common grid; frosted copies of the bushes whiten their top edge for snowy towns."
     },
     {
       "id": "lpc-beach-desert",

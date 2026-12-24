@@ -54,6 +54,8 @@ const (
 	PropBoat
 	PropPotFlowers
 	PropPotFlowers2
+	PropBushSnow
+	PropBushSmallSnow
 	NoProp = -1
 )
 
@@ -111,12 +113,16 @@ var Footprints = [...][]Shade{
 	PropBoat:         {{-1, 0, 75}, {1, 0, 81}, {0, -1, 12}},
 	PropPotFlowers:   {{0, -1, 25}},
 	PropPotFlowers2:  {{0, -1, 17}},
+	// Snow-dusted copies of the bushes keep their footprints.
+	PropBushSnow:      {{-1, 0, 17}, {1, 0, 16}, {0, -1, 32}},
+	PropBushSmallSnow: {{0, -1, 20}},
 }
 
 // Flora is a theme's choice of props for each kind of solid tile.
 type Flora struct {
 	Trees, Edge, Rocks, Short []int
 	Reeds                     bool // cattails grow along green water
+	Frost                     bool // bushes wear snow
 	// Authored decorations: the fountain (or well) piece, the containers stacked on Crate
 	// tiles, the market stalls and the potted plants on Planter tiles.
 	Fountain                int
@@ -150,7 +156,7 @@ var Floras = []Flora{
 		Rocks: []int{PropBoulderGray}, Short: []int{PropBush, PropBushSmall},
 		Fountain: PropFountain, Crates: []int{PropBarrels, PropCrates}, Stalls: []int{PropStallGreen, PropStallBlue}, Planter: []int{PropPotFlowers, PropPotFlowers2}},
 	{Trees: []int{PropConifer, PropConiferSlim, PropConifer}, Edge: []int{PropConifer, PropRockBig, PropConiferSlim, PropBoulderGray},
-		Rocks: []int{PropBoulderGray, PropRockPileGray, PropRockRound}, Short: []int{PropBoulderGray, PropRockPileGray},
+		Rocks: []int{PropBoulderGray, PropRockPileGray, PropRockRound}, Short: []int{PropBushSmall, PropBush}, Frost: true,
 		Fountain: PropWell, Crates: []int{PropFirewood, PropCrates}, Stalls: []int{PropStallBlue}, Planter: []int{PropPotFlowers2}},
 	{Trees: []int{PropPalmTall, PropTreeOak, PropPalm2, PropPalmTall2}, Edge: []int{PropTreeOak, PropPalmTall, PropTreeRound, PropPalm, PropBush},
 		Rocks: []int{PropBoulderGray, PropRockPileGray}, Short: []int{PropBushSmall},
@@ -189,6 +195,19 @@ func (m Map) Prop(id, x, y int) int {
 		return NoProp
 	}
 	fl := Floras[m.Theme]
+	p := m.prop(id, x, y, fl)
+	if fl.Frost {
+		switch p {
+		case PropBush:
+			return PropBushSnow
+		case PropBushSmall:
+			return PropBushSmallSnow
+		}
+	}
+	return p
+}
+
+func (m Map) prop(id, x, y int, fl Flora) int {
 	if p, ok := m.decor(id, x, y, fl); ok {
 		return p
 	}

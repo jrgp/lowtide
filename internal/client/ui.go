@@ -290,7 +290,10 @@ func (c *client) placeCard(dst *ebiten.Image, p *game.Player) {
 	rect(dst, g.panel, fade(plate, alpha))
 	rect(dst, box(g.panel.Min.X, g.panel.Max.Y-1, g.panel.Dx(), 1), fade(rim, alpha))
 	titleFont.center(dst, g.name, g.nameText, fade(paper, alpha))
-	smallFont.center(dst, g.subtitle, g.subtitleText, fade(mist, alpha))
+	for i, line := range g.subtitleLines {
+		row := box(g.subtitle.Min.X, g.subtitle.Min.Y+i*uiFonts.small.line(), g.subtitle.Dx(), uiFonts.small.line())
+		smallFont.center(dst, row, line, fade(mist, alpha))
+	}
 }
 
 // fade is tint at opacity alpha.
