@@ -18,8 +18,14 @@ type line struct {
 	role, facts string
 	responses   []response
 	focus       int
-	// armsAt and held keep the press that opened a prompt, its key repeat or a double tap
-	// from also answering it: answers wait until armsAt and until the keys are released.
+	// The guard keeps the press that opened a prompt, its key repeat or a double tap from
+	// also answering it.
+	guard
+}
+
+// guard ignores input until armsAt and, while held, until the keys and pointers that
+// could press are all released.
+type guard struct {
 	armsAt time.Time
 	held   bool
 }
@@ -64,7 +70,7 @@ func (l line) heading(place string) string {
 // Not Now comes first and Challenge, on the right, is focused. Arming, not the default focus,
 // keeps the Talk press, key repeat or a double tap from confirming.
 func challengeLine(o game.BattleOffer, place int, now time.Time, held bool) line {
-	l := line{speaker: o.Name, role: o.Role, place: place, armsAt: now.Add(promptArming), held: held}
+	l := line{speaker: o.Name, role: o.Role, place: place, guard: guard{armsAt: now.Add(promptArming), held: held}}
 	if o.Reason != "" {
 		l.text = o.Reason
 		l.responses = []response{{label: "OK"}}
@@ -113,13 +119,13 @@ func (l *line) cycle(delta int) {
 
 // release records whether the keys and pointers that could answer are down; once all are
 // up, later presses are deliberate.
-func (l *line) release(down bool) {
+func (g *guard) release(down bool) {
 	if !down {
-		l.held = false
+		g.held = false
 	}
 }
 
-func (l line) armed(now time.Time) bool { return !l.held && !now.Before(l.armsAt) }
+func (g guard) armed(now time.Time) bool { return !g.held && !now.Before(g.armsAt) }
 
 // choose answers the prompt with response i, unless it isn't armed yet.
 func (l line) choose(i int, now time.Time) (response, bool) {

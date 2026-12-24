@@ -89,31 +89,33 @@ type client struct {
 	page, selected                int
 	noticePage                    int
 	muted, unlocked, fast         bool
-	soundPrefetched               bool
-	signingOut                    atomic.Bool
-	maps                          map[int]game.Map
-	atlas                         atlasView
-	images                        map[string]*ebiten.Image
-	pending                       map[string]time.Time
-	sounds                        map[string][]byte
-	results                       chan asset
-	audio                         *audio.Context
-	playing                       *audio.Player
-	frame, world, ui              *ebiten.Image
-	scenes                        map[int]*scene
-	actors                        map[int64]remoteActor
-	fx                            effects
-	seen                          fxSeen
-	flake                         *ebiten.Image
-	flakeOp                       ebiten.DrawImageOptions
-	move                          movement
-	diag                          diagnostics
-	sprites                       map[spriteSource]*ebiten.Image
-	objects                       []scenery.Sprite
-	tags                          []tag
-	layout                        layout
-	input                         controls
-	now                           time.Time
+	// autoRead reads battle messages on by themselves instead of waiting for Continue.
+	autoRead         bool
+	soundPrefetched  bool
+	signingOut       atomic.Bool
+	maps             map[int]game.Map
+	atlas            atlasView
+	images           map[string]*ebiten.Image
+	pending          map[string]time.Time
+	sounds           map[string][]byte
+	results          chan asset
+	audio            *audio.Context
+	playing          *audio.Player
+	frame, world, ui *ebiten.Image
+	scenes           map[int]*scene
+	actors           map[int64]remoteActor
+	fx               effects
+	seen             fxSeen
+	flake            *ebiten.Image
+	flakeOp          ebiten.DrawImageOptions
+	move             movement
+	diag             diagnostics
+	sprites          map[spriteSource]*ebiten.Image
+	objects          []scenery.Sprite
+	tags             []tag
+	layout           layout
+	input            controls
+	now              time.Time
 	// padHidden is whether the overworld shows the compact toolbar instead of the D-pad;
 	// padChosen is whether that is the player's saved choice rather than the device default.
 	padHidden, padChosen bool
@@ -145,6 +147,7 @@ func Run() error {
 	c.bindBrowser(doc, canvas)
 	c.loadPreferences()
 	c.bindFXDebug()
+	c.bindDialogueDebug()
 	doc.Call("getElementById", "boot-status").Set("hidden", true)
 	canvas.Call("focus")
 	go c.connect()
@@ -511,11 +514,13 @@ func (c *client) message(m protocol.Message) {
 			c.duelResult, c.panel = m.Result.Duel, "duel-result"
 		}
 		c.preload(c.p)
+		idle := len(c.view.steps) == 0
 		animate := c.view.plan(old, c.p, m.Result)
-		if animate {
+		if animate && idle {
 			c.input.reset()
 			c.notice = line{}
-		} else if r := m.Result; r != nil {
+			c.view.arm(c.now, interactHeld())
+		} else if r := m.Result; r != nil && !animate {
 			if r.Panel != "" {
 				c.panel = r.Panel
 			}
@@ -681,7 +686,11 @@ func (c *client) Update() error {
 			c.input.reset()
 			clear(c.actors)
 			c.p = nil
-			c.view.reset(nil)
+			// Battle messages still to be read, such as a victory's rewards, outlast a
+			// dropped connection: the server sends no result twice.
+			if !c.view.pending() {
+				c.view.reset(nil)
+			}
 			c.panel = ""
 			c.sound = ""
 			c.notice = line{}
@@ -777,7 +786,7 @@ func (c *client) advance(skip bool) {
 		if p := s.show; s.kind == fadeIn && p != nil && before != nil && before.Pos.Map != p.Pos.Map {
 			c.arrived(before.Pos.Map, p)
 		}
-		c.view.start = c.now
+		c.view.start, c.view.pageAt = c.now, c.now
 		c.view.duration = s.duration
 		if c.fast {
 			c.view.duration /= 2
@@ -792,15 +801,60 @@ func (c *client) advance(skip bool) {
 			c.view.damaged = true
 		}
 	}
-	if k == 1 || skip {
-		c.view.finish()
-		if len(c.view.steps) == 0 {
-			c.view.show(c.p)
-			for id, a := range c.actors {
-				if a.Pos.Map != c.p.Pos.Map {
-					delete(c.actors, id)
-				}
+	if !s.reads() {
+		if k == 1 || skip {
+			c.endStep()
+		}
+		return
+	}
+	// A battle message waits, once animated and typed out, for Continue: one press reads one
+	// page, and only once the press that came before it has been let go.
+	pages, waiting := c.reading()
+	if !waiting {
+		return
+	}
+	ready := c.view.settle(c.now)
+	if skip && !c.view.armed(c.now) || !skip && !due(ready, c.now, c.readWait(pages[c.view.page])) {
+		return
+	}
+	if c.view.turn(c.now, len(pages), interactHeld()) {
+		c.endStep()
+	}
+}
+
+func (c *client) endStep() {
+	c.view.finish()
+	if len(c.view.steps) == 0 {
+		c.view.show(c.p)
+		for id, a := range c.actors {
+			if c.p == nil || a.Pos.Map != c.p.Pos.Map {
+				delete(c.actors, id)
 			}
 		}
 	}
+}
+
+// readWait is how long a fully shown battle message waits before reading on by itself:
+// for Continue in the default manual mode, the auto setting's pace, or briefly when a duel
+// turn is close to timing out, so the rider gets back to the moves before it does.
+func (c *client) readWait(text string) time.Duration {
+	switch {
+	case c.duelRush():
+		return rushWait
+	case c.autoRead:
+		return autoWait(text, c.fast)
+	}
+	return -1
+}
+
+// duelRushSeconds is the duel turn time left below which battle messages read on by
+// themselves. The server's turn timer stays the authority.
+const duelRushSeconds = 10
+
+func (c *client) duelRush() bool {
+	if c.p == nil || c.p.Battle == nil {
+		return false
+	}
+	b := c.p.Battle
+	return b.Duel && !b.Waiting && !b.OpponentAway && secondsLeft(c.now, c.duelUntil) <= duelRushSeconds
 }

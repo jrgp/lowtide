@@ -32,6 +32,7 @@ GUIDE_SHOTS = {
     "settings": "settings-mobile",
     "shop": "shop-mobile",
     "wild-battle": "wild-mobile",
+    "battle-text": "battle-dialogue-waiting-for-continue",
     "type-emblem": "emblems-after-tooltip-wild-foe",
     "switch": "switch-after-voluntary-wild-390x844",
     "challenge": "npc-confirm-gym-leader-390x844",

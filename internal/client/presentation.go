@@ -2,7 +2,9 @@ package client
 
 import (
 	"fmt"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"lowtide/internal/game"
 )
@@ -36,6 +38,99 @@ type presentation struct {
 	start    time.Time
 	duration time.Duration
 	damaged  bool
+	// A message that reads waits for Continue once it is fully shown: page is the page of
+	// it on screen, typed from pageAt, and readyAt is when it began waiting. The guard keeps
+	// the press that chose the battle action, a held key or a double tap from reading on.
+	page            int
+	pageAt, readyAt time.Time
+	guard
+	// read counts the pages read since the game started, for the ?fx debug report.
+	read int
+}
+
+// readArming is how long Continue ignores input after it reads a message.
+const readArming = 150 * time.Millisecond
+
+// rushWait is how long a message stays once shown while a duel turn is about to time out.
+const rushWait = 300 * time.Millisecond
+
+// reads is whether the step is a battle message that waits for Continue. The battle's
+// opening "Wild Pogo appeared!" doesn't: the battle menu goes on showing it.
+func (s step) reads() bool {
+	switch s.kind {
+	case battleBeat, recovery:
+		return true
+	case dialogue:
+		return s.text != ""
+	}
+	return false
+}
+
+// arm makes Continue ignore input until promptArming has passed and, if held, until the
+// keys and pointers that could press it are released: it starts a new presentation.
+func (v *presentation) arm(now time.Time, held bool) {
+	v.guard = guard{armsAt: now.Add(promptArming), held: held}
+}
+
+// settle records that the current message is fully shown and returns when it was first.
+func (v *presentation) settle(now time.Time) time.Time {
+	if v.readyAt.IsZero() {
+		v.readyAt = now
+	}
+	return v.readyAt
+}
+
+// turn reads on from the waiting message: to its next page of pages, or reports that the
+// step is done. held is whether the input that read it is still down.
+func (v *presentation) turn(now time.Time, pages int, held bool) (done bool) {
+	v.guard = guard{armsAt: now.Add(readArming), held: held}
+	v.readyAt = time.Time{}
+	v.read++
+	if v.page+1 < pages {
+		v.page++
+		v.pageAt = now
+		return false
+	}
+	return true
+}
+
+// due is whether a message shown since readyAt reads on by itself after wait. A negative
+// wait is manual: it waits for Continue.
+func due(readyAt, now time.Time, wait time.Duration) bool {
+	return wait >= 0 && !readyAt.IsZero() && !now.Before(readyAt.Add(wait))
+}
+
+// autoWait is how long the auto battle-text setting leaves a page of text up once it is
+// shown: long enough to read it, and half that at 2x speed.
+func autoWait(text string, fast bool) time.Duration {
+	wait := min(4*time.Second, 900*time.Millisecond+35*time.Millisecond*time.Duration(utf8.RuneCountInString(text)))
+	if fast {
+		wait /= 2
+	}
+	return wait
+}
+
+// textPages splits wrapped lines into pages of size lines, as the dialogue box shows them.
+// There is always at least one page, if only an empty one.
+func textPages(lines []string, size int) []string {
+	pages := []string{}
+	for from := 0; from < len(lines); from += size {
+		pages = append(pages, strings.Join(lines[from:min(len(lines), from+size)], " "))
+	}
+	if len(pages) == 0 {
+		pages = append(pages, "")
+	}
+	return pages
+}
+
+// pending is whether a message that reads is still to be shown or read.
+func (v *presentation) pending() bool {
+	for _, s := range v.steps {
+		if s.reads() {
+			return true
+		}
+	}
+	return false
 }
 
 func (v *presentation) show(p *game.Player) {
@@ -96,17 +191,34 @@ func (v *presentation) finish() {
 		}
 	}
 	v.steps = v.steps[1:]
-	v.start = time.Time{}
+	v.start, v.readyAt, v.page = time.Time{}, time.Time{}, 0
 }
 
-// Each server result replaces the bounded sequence rather than accumulating
-// stale animations behind a newer state (e.g. a duel disconnect).
+// plan queues the presentation of the change from old to next and reports whether it
+// added steps. Steps still to be shown or read stay ahead of the new ones, so a result
+// that arrives while the rider reads, such as a duel opponent's forfeit, waits its turn
+// and a state without news, such as an opponent dropping out, doesn't cut them short.
 func (v *presentation) plan(old, next *game.Player, res *game.Result) bool {
+	if len(v.steps) != 0 {
+		before := len(v.steps)
+		if old != nil && len(old.Party) != 0 {
+			v.queue(old, next, res)
+		}
+		return len(v.steps) > before
+	}
 	v.reset(old)
 	if old == nil || len(old.Party) == 0 {
 		v.show(next)
 		return false
 	}
+	v.queue(old, next, res)
+	if len(v.steps) == 0 {
+		v.show(next)
+	}
+	return len(v.steps) != 0
+}
+
+func (v *presentation) queue(old, next *game.Player, res *game.Result) {
 	add := func(kind phase, ms int, text, cue string) {
 		v.steps = append(v.steps, step{kind: kind, duration: time.Duration(ms) * time.Millisecond, text: text, cue: cue})
 	}
@@ -173,10 +285,6 @@ func (v *presentation) plan(old, next *game.Player, res *game.Result) bool {
 		add(fadeIn, 235, "", "")
 		v.steps[len(v.steps)-1].show = next
 	}
-	if len(v.steps) == 0 {
-		v.show(next)
-	}
-	return len(v.steps) != 0
 }
 
 func (v *presentation) posed(now time.Time) [2]game.Monster {
@@ -206,22 +314,25 @@ func (s step) message(k float64) string {
 	if s.kind != battleBeat {
 		return s.text
 	}
+	// A beat's detail, such as a critical hit, a catch or a level-up, follows its text
+	// once the animation reaches it, and both stay up until Continue.
 	b := s.beat
+	at := 2.0
 	switch b.Kind {
 	case game.BeatStrike:
-		if k > .66 && b.Detail != "" {
-			return b.Detail
-		}
+		at = .66
 	case game.BeatCapture:
-		if k > .67 {
-			return b.Detail
-		}
+		at = .67
 	case game.BeatXP:
-		if k > .65 && b.Detail != "" {
-			return b.Detail
-		}
+		at = .65
 	}
-	return b.Text
+	if k <= at || b.Detail == "" {
+		return b.Text
+	}
+	if b.Text == "" {
+		return b.Detail
+	}
+	return b.Text + " " + b.Detail
 }
 
 func (s step) soundAt(k float64, old [2]game.Monster) string {

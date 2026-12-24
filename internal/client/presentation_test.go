@@ -136,6 +136,7 @@ func TestTrainerIntroAndCaptureAnticipation(t *testing.T) {
 	assert.Equal(t, "Wild Pogo appeared!", v.steps[1].text)
 	assert.InDelta(t, time.Second.Milliseconds(), (v.steps[0].duration + v.steps[1].duration).Milliseconds(), 150)
 	old.Battle.Wild, old.Battle.Title = false, "Dale"
+	v = presentation{}
 	require.True(t, v.plan(&town, old, &game.Result{Speaker: "Dale", Text: "Up for a practice match?"}))
 	require.Len(t, v.steps, 3)
 	assert.Equal(t, dialogue, v.steps[0].kind)
@@ -147,7 +148,106 @@ func TestTrainerIntroAndCaptureAnticipation(t *testing.T) {
 		capture := step{kind: battleBeat, beat: game.BattleBeat{Kind: game.BeatCapture, Text: "You threw a Snare.", Detail: "Result!", Value: outcome}}
 		assert.Equal(t, "You threw a Snare.", capture.message(.5))
 		assert.Empty(t, capture.soundAt(.5, v.monsters))
-		assert.Equal(t, "Result!", capture.message(.8))
+		assert.Equal(t, "You threw a Snare. Result!", capture.message(.8), "the outcome joins the throw and stays up until Continue")
 		assert.NotEmpty(t, capture.soundAt(.8, v.monsters))
 	}
+}
+
+func TestOnlyBattleMessagesWaitForContinue(t *testing.T) {
+	old := battleView()
+	town := old.Clone()
+	town.Battle = nil
+	var v presentation
+	require.True(t, v.plan(&town, old, &game.Result{Sound: "encounter"}))
+	for _, s := range v.steps {
+		assert.False(t, s.reads(), "the encounter and its opening line don't wait; the battle menu keeps the line")
+	}
+	assert.False(t, v.pending())
+
+	next := old.Clone()
+	next.Pos, next.Battle = game.Start, nil
+	v = presentation{}
+	require.True(t, v.plan(old, &next, &game.Result{Outcome: game.OutcomeDefeat, Text: "You woke up in the clinic.",
+		Beats: []game.BattleBeat{{Kind: game.BeatStrike, Text: "Pogo used Bump."}, {Kind: game.BeatFaint, Text: "Smog fainted."}}}))
+	var reads []phase
+	for _, s := range v.steps {
+		if s.reads() {
+			reads = append(reads, s.kind)
+		}
+	}
+	assert.Equal(t, []phase{battleBeat, battleBeat, dialogue, recovery}, reads, "each beat, the defeat and the recovery wait; the fades don't")
+	assert.True(t, v.pending())
+}
+
+func TestContinueIgnoresTheInputThatCameBefore(t *testing.T) {
+	now := time.Now()
+	var v presentation
+	v.arm(now, true) // the key or touch that chose the attack is still down
+	v.release(true)
+	assert.False(t, v.armed(now.Add(time.Second)), "a held key doesn't read the first message")
+	v.release(false)
+	assert.False(t, v.armed(now.Add(promptArming-time.Millisecond)), "nor does a quick second press")
+	assert.True(t, v.armed(now.Add(promptArming)))
+
+	now = now.Add(time.Second)
+	assert.True(t, v.turn(now, 1, true), "one page: Continue ends the message")
+	assert.False(t, v.armed(now.Add(time.Second)), "the key that read it must be let go before the next")
+	v.release(false)
+	assert.False(t, v.armed(now.Add(readArming-time.Millisecond)), "a double tap reads one message")
+	assert.True(t, v.armed(now.Add(readArming)))
+}
+
+func TestLongMessagesReadAPageAtATime(t *testing.T) {
+	pages := textPages([]string{"Victory! +$40.", "Smog earned 38 XP!", "Smog reached level 6!", "You earned the Tide Badge!", "Smog can learn Ember."}, 2)
+	assert.Equal(t, []string{"Victory! +$40. Smog earned 38 XP!", "Smog reached level 6! You earned the Tide Badge!", "Smog can learn Ember."}, pages)
+	assert.Equal(t, []string{""}, textPages(nil, 3), "a step without text still has a page")
+
+	now := time.Now()
+	v := presentation{steps: []step{{kind: dialogue, text: "Victory!"}}}
+	v.settle(now)
+	assert.False(t, v.turn(now, len(pages), false))
+	assert.Equal(t, 1, v.page)
+	assert.Equal(t, now, v.pageAt, "the next page types out from the press")
+	assert.True(t, v.readyAt.IsZero(), "and waits again once it has")
+	assert.False(t, v.turn(now, len(pages), false))
+	assert.True(t, v.turn(now, len(pages), false), "the last page ends the message")
+	v.finish()
+	assert.Zero(t, v.page)
+}
+
+func TestAutoBattleTextLeavesTimeToRead(t *testing.T) {
+	now := time.Now()
+	var v presentation
+	ready := v.settle(now)
+	assert.Equal(t, ready, v.settle(now.Add(time.Second)), "waiting starts when the message is first fully shown")
+	assert.False(t, due(ready, now.Add(time.Hour), -1), "manual waits for Continue however long it takes")
+	short, long := autoWait("Pogo fainted.", false), autoWait("Victory! +$40. Smog earned 38 XP! Smog reached level 6! You earned the Tide Badge!", false)
+	assert.GreaterOrEqual(t, short, time.Second)
+	assert.Greater(t, long, short, "longer text stays up longer")
+	assert.LessOrEqual(t, long, 4*time.Second)
+	assert.Equal(t, short/2, autoWait("Pogo fainted.", true), "2x speed halves the pace")
+	assert.False(t, due(ready, now.Add(short-time.Millisecond), short))
+	assert.True(t, due(ready, now.Add(short), short))
+}
+
+func TestResultsQueueBehindUnreadMessages(t *testing.T) {
+	old := battleView()
+	old.Battle.Duel, old.Battle.Wild = true, false
+	turn := old.Clone()
+	turn.Battle.Foes[0].HP--
+	var v presentation
+	require.True(t, v.plan(old, &turn, &game.Result{Beats: []game.BattleBeat{{Kind: game.BeatStrike, Side: 1, Monster: turn.Battle.Foes[0], Text: "Smog used Bump."}}}))
+	require.Len(t, v.steps, 1)
+
+	away := turn.Clone()
+	away.Battle.OpponentAway = true
+	assert.False(t, v.plan(&turn, &away, nil), "the opponent dropping out adds nothing")
+	assert.Len(t, v.steps, 1, "and doesn't cut short the message being read")
+
+	over := away.Clone()
+	over.Battle = nil
+	require.True(t, v.plan(&away, &over, &game.Result{Text: "Your opponent forfeited.", Sound: "victory"}))
+	assert.Equal(t, "Smog used Bump.", v.steps[0].message(1), "the unread message stays first")
+	assert.Equal(t, "Your opponent forfeited.", v.steps[1].text)
+	assert.Equal(t, old.Battle.Title, v.shown.Battle.Title, "the battle stays on screen until its messages are read")
 }

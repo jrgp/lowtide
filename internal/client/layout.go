@@ -648,7 +648,7 @@ func moveText(r image.Rectangle) (name, detail image.Rectangle) {
 	return box(r.Min.X, top, r.Dx(), 12), box(r.Min.X, top+12, r.Dx(), 12)
 }
 
-const skipHint = "Tap Continue or press Enter to skip"
+const skipHint = "Tap Continue or press Enter"
 
 // cellText places a name and a detail inside a button: side by side when both fit on one
 // line, otherwise stacked and centered. ok is false when neither arrangement fits.
@@ -935,7 +935,7 @@ func ridersList(r image.Rectangle, f fontSet) (rows []image.Rectangle, prev, nex
 }
 
 // settingsLabels name the settings menu's rows; each also shows its current value.
-var settingsLabels = []string{"Sound", "Battle speed", "On-screen D-pad", "Appearance", "Account"}
+var settingsLabels = []string{"Sound", "Battle speed", "Battle text", "On-screen D-pad", "Appearance", "Account"}
 
 // settingsLayout stacks the settings rows in portrait, and puts the preferences and the
 // rider's own pages in two columns in landscape.
@@ -946,8 +946,8 @@ func settingsLayout(r image.Rectangle, y int, wide bool) []image.Rectangle {
 		half := (r.Dx() - 10) / 2
 		for i := range settingsLabels {
 			x, row := r.Min.X, i
-			if i >= 3 {
-				x, row = r.Max.X-half, i-3
+			if i >= 4 {
+				x, row = r.Max.X-half, i-4
 			}
 			out = append(out, box(x, y+row*(h+gap), half, h))
 		}
@@ -961,8 +961,8 @@ func settingsLayout(r image.Rectangle, y int, wide bool) []image.Rectangle {
 
 // Guide reference text: the keyboard, then touch controls and where things are.
 const (
-	keyboardHelp = "Keyboard: arrows or WASD move, E talks, Enter confirms or skips, Tab picks a button, Esc goes back. M opens the map, P the party and B the bag."
-	touchHelp    = "Touch: the D-pad moves and Talk speaks to whoever you face. The top bar's map button opens the map. Menu holds Collection, Records and Learn moves. The gear opens Settings for sound, battle speed and the D-pad."
+	keyboardHelp = "Keyboard: arrows or WASD move, E talks, Enter confirms or reads on, Tab picks a button, Esc goes back. M opens the map, P the party and B the bag."
+	touchHelp    = "Touch: the D-pad moves and Talk speaks to whoever you face. The top bar's map button opens the map. Menu holds Collection, Records and Learn moves. The gear opens Settings for sound, battle speed, battle text and the D-pad."
 )
 
 // guideLayout places the guide's controls reference and, below it, the badge grid: a

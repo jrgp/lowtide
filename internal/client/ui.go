@@ -404,30 +404,68 @@ func (c *client) npcDialogueActive() bool {
 }
 
 func (c *client) transitionUI(dst *ebiten.Image, s step) {
-	k := c.view.progress(c.now)
-	title := "Coastal League"
-	if p := c.view.shown; p.Battle != nil {
-		title = p.Battle.Title
-	}
-	if s.speaker != "" {
-		title = s.speaker
-	}
-	msg := s.message(k)
+	pages, waiting := c.reading()
+	msg := pages[c.view.page]
 	if msg == "" {
 		msg = "Traveling..."
 	}
-	letters := c.letters(c.now.Sub(c.view.start))
-	if s.kind == battleBeat && msg != s.beat.Text {
-		letters = 1000
+	enabled := !c.view.start.IsZero()
+	if s.reads() {
+		enabled = waiting
 	}
-	c.dialog(dst, title, msg, letters)
 	hint, skip, speed := transitionControls(c.layout, uiFonts)
-	smallFont.paragraph(dst, hint, skipHint, mist, 1000)
-	c.button(dst, skip, continueLabel, named("skip"), !c.view.start.IsZero(), true)
+	if dst == nil {
+		// While a message waits, a tap anywhere on the dialogue box reads on too.
+		if waiting {
+			c.input.buttons = append(c.input.buttons, button{c.layout.dialogue, named("skip")})
+		}
+	} else {
+		c.dialog(dst, c.transitionTitle(s), msg, c.letters(c.now.Sub(c.view.pageAt)))
+		if waiting && c.now.Sub(c.view.readyAt)%time.Second < 650*time.Millisecond {
+			r := c.layout.dialogue.Inset(6)
+			w := bodyFont.width("»")
+			bodyFont.draw(dst, r.Max.X-w, r.Max.Y-bodyFont.line(), "»", gold)
+		}
+		smallFont.paragraph(dst, hint, skipHint, mist, 1000)
+	}
+	c.button(dst, skip, continueLabel, named("skip"), enabled, true)
 	c.speedButton(dst, speed)
-	if p := c.view.shown; p.Battle != nil {
+	if p := c.view.shown; dst != nil && p.Battle != nil {
 		c.battleEmblems(dst)
 	}
+}
+
+// transitionTitle heads the dialogue box during a scene transition: the battle, with a
+// duel's turn timer, or whoever speaks.
+func (c *client) transitionTitle(s step) string {
+	if s.speaker != "" {
+		return s.speaker
+	}
+	b := c.view.shown.Battle
+	if b == nil {
+		return "Coastal League"
+	}
+	if b.Duel && c.p != nil && c.p.Battle != nil && c.p.Battle.Duel && !c.p.Battle.Waiting && !c.p.Battle.OpponentAway {
+		return fmt.Sprintf("%ds · ", secondsLeft(c.now, c.duelUntil)) + b.Title
+	}
+	return b.Title
+}
+
+// reading pages the current step's message to fit the dialogue box, and reports whether
+// it is a battle message that is fully animated and typed out and waits for Continue.
+func (c *client) reading() (pages []string, waiting bool) {
+	s, ok := c.view.current()
+	if !ok {
+		return []string{""}, false
+	}
+	k := c.view.progress(c.now)
+	title := dialogueTitle(c.layout, c.transitionTitle(s), uiFonts)
+	r := dialogueText(c.layout, len(title), uiFonts)
+	pages = textPages(bodyFont.wrap(s.message(k), r.Dx()), bodyFont.lines(r.Dy()))
+	c.view.page = min(c.view.page, len(pages)-1)
+	waiting = s.reads() && !c.view.start.IsZero() && k == 1 &&
+		c.letters(c.now.Sub(c.view.pageAt)) >= utf8.RuneCountInString(pages[c.view.page])
+	return pages, waiting
 }
 
 // headerLayout lays out the top bar for the current online count.
@@ -1108,8 +1146,12 @@ func (c *client) settingsMenu(dst *ebiten.Image, r image.Rectangle, y int) {
 	if c.padHidden {
 		pad = "Hidden"
 	}
-	details := []string{sound, speed, pad, "Look, nickname", "Discord, credits"}
-	commands := []string{"mute", "speed", "controls", "appearance", "account"}
+	text := "Manual"
+	if c.autoRead {
+		text = "Auto"
+	}
+	details := []string{sound, speed, text, pad, "Look, nickname", "Discord, credits"}
+	commands := []string{"mute", "speed", "battle-text", "controls", "appearance", "account"}
 	for j, label := range settingsLabels {
 		c.cell(dst, rows[j], label, details[j], named(commands[j]), true, false)
 	}

@@ -305,7 +305,7 @@ class Game:
     def switch_to(self, slot, name="monster selection"):
         """Wait for the battle's monster selection and choose the party slot's card."""
         card = self.report()["switch"][slot]
-        button_color(self, card, BUTTON, name)
+        self.read_until(lambda: self.pixel(card["Min"]["X"] + 4, card["Min"]["Y"] + 4) == BUTTON, name)
         self.tap(*center(card))
 
     def offer(self, since=0):
@@ -328,8 +328,8 @@ class Game:
     # Portrait (240-wide) Menu destinations and Settings rows; see tools/layoutreport.
     MENU = {"Collection": (65, 78), "Records": (174, 78), "Learn moves": (65, 110),
             "Map": (174, 110), "Guide": (65, 142), "Settings": (174, 142)}
-    SETTINGS = {"Sound": (120, 80), "Battle speed": (120, 117), "On-screen D-pad": (120, 154),
-                "Appearance": (120, 191), "Account": (120, 228)}
+    SETTINGS = {"Sound": (120, 80), "Battle speed": (120, 117), "Battle text": (120, 154),
+                "On-screen D-pad": (120, 191), "Appearance": (120, 228), "Account": (120, 265)}
 
     def open_menu(self, label=None):
         """Open the toolbar's Menu, then optionally one of its destinations (portrait only)."""
@@ -356,10 +356,41 @@ class Game:
             self.up(pid)
 
     def can_talk(self):
-        self.color(115, self.h-95, GOLD, "overworld controls enabled")
+        self.read_until(lambda: self.pixel(115, self.h-95) == GOLD, "overworld controls enabled")
+
+    def dialogue(self):
+        """The battle message on screen and whether it waits for Continue; see lowtideDialogue."""
+        raw = self.page.evaluate("window.lowtideDialogue ? lowtideDialogue() : null")
+        return json.loads(raw) if raw else {"Text": "", "Waiting": False, "Armed": False, "Steps": 0, "Reads": 0, "Read": 0}
+
+    def press_continue(self):
+        """Press the Continue button: a tap on phones, a click on desktops."""
+        self.tap(*center(self.report()["continue"]))
+
+    def read_on(self, name="battle messages read", until=None, timeout=30):
+        """Press Continue once for each battle message as it waits, until the presentation
+        ends or until(report) holds for the lowtideDialogue report, and return the messages read."""
+        texts, end = [], time.monotonic() + timeout
+        while True:
+            d = self.dialogue()
+            if until(d) if until else d["Steps"] == 0:
+                break
+            assert time.monotonic() < end, f"Timed out: {name} after {texts}"
+            if d["Waiting"] and d["Armed"]:
+                texts.append(d["Text"])
+                self.press_continue()
+                wait(self.page, lambda: self.dialogue()["Read"] > d["Read"], f"Continue reads {d['Text']!r}")
+            else:
+                self.page.wait_for_timeout(30)
+        return texts
 
     def can_attack(self):
-        self.color(15, self.h-102, GOLD, "battle controls enabled")
+        self.read_until(lambda: self.pixel(15, self.h-102) == GOLD, "battle controls enabled")
+
+    def read_until(self, pred, name, timeout=30):
+        """Wait for pred(), first reading any battle messages with one Continue each, as a
+        player does before the battle menu or the overworld comes back."""
+        self.read_on(name, until=lambda d: d["Steps"] == 0 and pred(), timeout=timeout)
 
     def bump(self):
         self.tap(56, self.h-89)
@@ -423,13 +454,16 @@ def multiplayer(browser, url):
     b.tap(b.layout()[0]-116, 128)
     a.message(lambda m: m.get("Result", {}).get("Beats"), "both duel moves resolved")
     a.page.bring_to_front()
+    a.read_on("duel turn")
     a.can_attack()
     a.tap(144, a.h-17)  # Forfeit via the battle menu
     a.message(lambda m: m.get("Result", {}).get("Duel", {}).get("Result") == -1, "forfeit summary")
+    a.read_on("forfeit")
     a.color(17, a.h-20, GOLD, "duel results screen with Rematch")
     b.message(lambda m: m.get("Result", {}).get("Duel", {}).get("Result") == 1, "winner summary")
     a.tap(193, a.h-28)  # Done
     b.page.bring_to_front()
+    b.read_on("the turn and the win, read after the duel is over")
     b.page.keyboard.press("Escape")
     a.page.bring_to_front()
     a.can_talk()
@@ -647,16 +681,18 @@ def battles(browser, url, db):
             since = len(a.incoming)
             a.challenge()
             a.message(lambda m: m.get("Player", {}).get("Battle"), "trainer started", since=since)
-            a.color(15, a.h-70, GOLD, "trainer introduction blocks battle controls")
+            a.color(15, a.h-70, GOLD, "trainer introduction waits for Continue")
             before = len(a.outgoing)
             a.bump()
             assert not any(i[0] == 4 for i in a.outgoing[before:])
+            assert a.read_on("trainer introduction"), "the trainer's challenge is read first"
             a.can_attack()
             a.shot("battle-mobile")
             a.tap(147, a.h-16)  # Swap
             since = len(a.incoming)
             a.switch_to(1, "swap list with the benched monster")
             a.message(lambda m: (m.get("Player") or {}).get("Battle", {}).get("Active") == 1, "swapped", since=since)
+            a.read_on("swap messages")
             a.color(126, a.h-102, GOLD, "moves menu after swapping")
             a.color(15, a.h-102, GOLD, "first move enabled")
         elif mode == "capture":
@@ -674,8 +710,9 @@ def battles(browser, url, db):
             beat = res["Result"]["Beats"][0]
             assert beat["Text"] == "You threw a Snare." and res["Player"]["Bag"][0] == 4
             wait(a.page, lambda: a.pixel(15, a.h-102) != GOLD, "capture anticipation blocks battle actions")
-            a.color(15, a.h-70, GOLD, "capture Continue button")
+            a.color(15, a.h-70, GOLD, "capture outcome waits for Continue")
             a.shot("capture-mobile")
+            a.read_on("capture messages")
             if beat["Value"] > 0:
                 a.can_talk()
             elif res["Player"]["Battle"]["Active"] == 0:
@@ -691,8 +728,14 @@ def battles(browser, url, db):
             before = len(a.outgoing)
             a.bump()
             assert not any(i[0] == 4 for i in a.outgoing[before:]), "attack sent during faint/reward sequence"
-            wait(a.page, lambda: max(a.pixel(115, 65)) < 95, f"{mode} fade to black")
+            last = final["Result"]["Text"] if mode == "victory" else "Your party fainted!"
+            read = a.read_on(f"{mode} messages", until=lambda d: d["Waiting"] and d["Text"] == last)
+            assert len(read) == len(beats), read
+            if mode == "defeat":
+                a.read_on("defeat", until=lambda d: d["Waiting"] and d["Text"].startswith("You woke up"))
+                assert max(a.pixel(115, 65)) < 95, "the recovery is told on black"
             a.shot(f"{mode}-mobile")
+            a.read_on(f"{mode} outcome")
             a.can_talk()
             if mode == "victory":
                 assert final["Player"]["Party"][0]["Level"] == 6 and final["Player"]["Money"] == 157
@@ -754,13 +797,14 @@ def still_online(g, name):
 
 
 def settings(c):
-    """Settings holds the preferences and Account; sound and battle speed survive a reload."""
+    """Settings holds the preferences and Account; sound, battle speed and battle text survive a reload."""
     c.can_talk()
     c.open_settings()
     c.color(60, 80, BUTTON, "settings rows")
-    sound, speed = (13, 64, 227, 96), (13, 101, 227, 133)
+    sound, speed, text = (13, 64, 227, 96), (13, 101, 227, 133), (13, 138, 227, 170)
     speaker = (215, 1, 236, 22)
-    on, normal, loud = crop(c, *sound), crop(c, *speed), crop(c, *speaker)
+    on, normal, manual, loud = crop(c, *sound), crop(c, *speed), crop(c, *text), crop(c, *speaker)
+    assert c.page.evaluate("localStorage.getItem('lowtide-battle-text')") is None, "battle text starts manual"
     c.tap(*c.SETTINGS["Sound"])
     wait(c.page, lambda: crop(c, *sound) != on, "sound row shows Off")
     wait(c.page, lambda: crop(c, *speaker) != loud, "speaker shows muted")
@@ -768,8 +812,11 @@ def settings(c):
     c.tap(*c.SETTINGS["Battle speed"])
     wait(c.page, lambda: crop(c, *speed) != normal, "battle speed shows 2x")
     fast = crop(c, *speed)
-    prefs = c.page.evaluate("[localStorage.getItem('lowtide-sound'), localStorage.getItem('lowtide-speed')]")
-    assert prefs == ["off", "2x"], prefs
+    c.tap(*c.SETTINGS["Battle text"])
+    wait(c.page, lambda: crop(c, *text) != manual, "battle text shows Auto")
+    auto = crop(c, *text)
+    prefs = c.page.evaluate("['sound', 'speed', 'battle-text'].map(k => localStorage.getItem('lowtide-' + k))")
+    assert prefs == ["off", "2x", "auto"], prefs
     c.page.reload()
     c.page.locator("canvas").wait_for(timeout=20_000)
     c.can_talk()
@@ -777,21 +824,24 @@ def settings(c):
     c.open_settings()
     same(c, *sound, off, "Sound stays Off after a reload")
     same(c, *speed, fast, "2x battle speed survives a reload")
+    same(c, *text, auto, "auto battle text survives a reload")
     c.tap(*c.SETTINGS["Sound"])
     c.tap(*c.SETTINGS["Battle speed"])
+    c.tap(*c.SETTINGS["Battle text"])
     same(c, *sound, on, "sound back on")
     same(c, *speed, normal, "battle speed back to 1x")
-    rows = crop(c, 13, 64, 227, 244)
+    same(c, *text, manual, "battle text back to manual")
+    rows = crop(c, 13, 64, 227, 281)
 
     # Back returns to the parent menu, not straight to the overworld.
     c.tap(*c.SETTINGS["Account"])
     c.color(30, c.h-58, GOLD, "Log out button")
     c.tap(202, 46)
-    same(c, 13, 64, 227, 244, rows, "Account goes back to Settings")
+    same(c, 13, 64, 227, 281, rows, "Account goes back to Settings")
     c.tap(*c.SETTINGS["Appearance"])
-    wait(c.page, lambda: crop(c, 13, 64, 227, 244) != rows, "Appearance opened")
+    wait(c.page, lambda: crop(c, 13, 64, 227, 281) != rows, "Appearance opened")
     c.page.keyboard.press("Escape")
-    same(c, 13, 64, 227, 244, rows, "Appearance goes back to Settings")
+    same(c, 13, 64, 227, 281, rows, "Appearance goes back to Settings")
     c.page.keyboard.press("Escape")
     c.can_talk()
 
@@ -921,8 +971,8 @@ def main():
         finally:
             stop(child)
     print("Passed: real WASM canvas, keyboard, held touch, multitouch, release/cancel/blur, map fade, pocket atlas, "
-          "shop, wild/trainer intros, capture, fainting, victory, defeat recovery, restart, Discord sign-in, "
-          "Settings, persisted sound and battle speed, Back to parent menus, Menu destinations, in-game links "
+          "shop, wild/trainer intros, capture, fainting, victory, defeat recovery read with Continue, restart, Discord sign-in, "
+          "Settings, persisted sound, battle speed and battle text, Back to parent menus, Menu destinations, in-game links "
           "in new tabs with the game still connected, logout and switching accounts.")
 
 

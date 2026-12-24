@@ -26,14 +26,14 @@ The toolbar's **Menu** leads to **Collection**, **Records**, **Learn moves**, **
 **How to play** link, the controls and your badges.
 
 In the top bar, the folded **map** opens the Pocket Atlas, the **speaker** turns sound on
-or off and the **gear** opens **Settings**: sound, 2× battle speed, the on-screen D-pad,
+or off and the **gear** opens **Settings**: sound, 2× battle speed, battle text, the on-screen D-pad,
 **Appearance** (your look and nickname) and **Account** (sign-in, diagnostics, artwork
 credits and Log out). Your browser remembers these choices. With a mouse, hover over the
 map, speaker or gear for its name. Links in the game, such as **How to play** and
 **Artwork credits**, open in a new tab so your game stays connected.
 
 [![The Menu with Collection, Records, Learn moves, Map, Guide and Settings above the nearby riders](screenshots/guide-menu.png)](screenshots/guide-menu.png)
-[![Settings with Sound, Battle speed, On-screen D-pad, Appearance and Account](screenshots/guide-settings.png)](screenshots/guide-settings.png)
+[![Settings with Sound, Battle speed, Battle text, On-screen D-pad, Appearance and Account](screenshots/guide-settings.png)](screenshots/guide-settings.png)
 
 [![The Del Mar waterfront and the on-screen D-pad and Talk controls](screenshots/guide-del-mar.png)](screenshots/guide-del-mar.png)
 
@@ -83,6 +83,16 @@ Walk through **tall grass** on a route like Sunline to find wild monsters. Battl
 are turn-based: pick a move, swap to another party monster, or open your Bag.
 Faster monsters usually go first, but some moves have priority. Each move has
 limited uses (**PP**). Use **Settings → Battle speed** outside battle to toggle 2× battle speed.
+
+Each battle message waits until you read on: tap **Continue** or the message, click
+it, or press Enter, Space or E. One tap or key press reads one message, and holding a
+key doesn't race through them, so you won't miss XP, level-ups, coins, badges or a
+catch. The battle closes once you've read its result. To have messages read on by
+themselves after a short pause, set **Settings → Battle text** to **Auto**. In a duel
+the title shows your turn's seconds left, and with 10 seconds to go your messages
+read on quickly so you can still pick a move.
+
+[![A battle message waiting with the Continue button below it](screenshots/guide-battle-text.png)](screenshots/guide-battle-text.png)
 
 [![A wild encounter showing the move choices and Bag and Swap buttons](screenshots/guide-wild-battle.png)](screenshots/guide-wild-battle.png)
 

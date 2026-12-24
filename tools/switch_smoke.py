@@ -71,10 +71,12 @@ class Run:
         return g
 
     def moves_ready(self, g, name):
-        button_color(g, self.layout(g)["moves"][0], GOLD, name)
+        r = self.layout(g)["moves"][0]
+        g.read_until(lambda: g.pixel(r["Min"]["X"] + 4, r["Min"]["Y"] + 4) == GOLD, name)
 
     def cards(self, g, party, active, name):
-        """Wait for the selection cards and check which can be chosen."""
+        """Read any battle messages, then wait for the selection cards and check which can be chosen."""
+        g.read_on(f"{name}: messages before the selection")
         cards = self.layout(g)["switch"]
         if self.before:
             smoke.wait(g.page, lambda: g.pixel(cards[active]["Min"]["X"] + 4, cards[active]["Min"]["Y"] + 4) == DISABLED, name)
@@ -190,7 +192,7 @@ class Run:
         g.challenge(rematch)
         g.message(lambda m: (m.get("Player") or {}).get("Battle"), "gym battle", since=since)
         name = "rematch" if rematch else "gym"
-        smoke.wait(g.page, lambda: g.pixel(15, g.h - 102) == GOLD, f"{name} battle controls", timeout=20)
+        g.can_attack()
         self.swap(g, state["Party"], 0, f"{name} swap")
         self.shot(g, f"voluntary-{name}-390x844")
         if not self.before:

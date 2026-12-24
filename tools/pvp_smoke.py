@@ -41,7 +41,7 @@ def attack(g):
 
 
 def results(g):
-    g.color(17, g.h - 20, GOLD, "duel results")
+    g.read_until(lambda: g.pixel(17, g.h - 20) == GOLD, "duel results")
     return g.message(lambda m: m.get("Result", {}).get("Duel"), "duel summary")["Result"]["Duel"]
 
 
@@ -78,8 +78,8 @@ def duel(a, b, b_id, shots=False, again=False):
     attack(b)
     won = a.message(lambda m: m.get("Result", {}).get("Duel"), "winner summary", since=since[0])["Result"]["Duel"]
     lost = b.message(lambda m: m.get("Result", {}).get("Duel"), "loser summary", since=since[1])["Result"]["Duel"]
-    a.color(17, a.h - 20, GOLD, "winner's results")
-    b.color(17, b.h - 20, GOLD, "loser's results")
+    a.read_until(lambda: a.pixel(17, a.h - 20) == GOLD, "winner's results")
+    b.read_until(lambda: b.pixel(17, b.h - 20) == GOLD, "loser's results")
     if shots:
         a.shot("pvp-result-winner")
         b.shot("pvp-result-loser")
@@ -141,7 +141,7 @@ def absent(a, b, b_id, url):
     lost = b.message(lambda m: (m.get("Result") or {}).get("Duel"), "returning rider's results", since=since)["Result"]["Duel"]
     assert lost["Result"] == -1 and lost["Reason"] == "disconnect", lost
     assert lost["Rivalry"]["Losses"] == 3 and lost["Lifetime"]["Losses"] == 3, lost
-    b.color(17, b.h - 20, GOLD, "returning rider's results screen")
+    b.read_until(lambda: b.pixel(17, b.h - 20) == GOLD, "returning rider's results screen")
     b.page.wait_for_timeout(300)
     b.shot("pvp-result-returning")
     since = len(b.incoming)

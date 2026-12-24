@@ -104,14 +104,15 @@ func (c *client) bindBrowser(doc, canvas js.Value) {
 }
 
 // The localStorage keys of the browser's preferences: the D-pad ("compact" or "dpad"),
-// sound ("on" or "off") and battle speed ("1x" or "2x").
+// sound ("on" or "off"), battle speed ("1x" or "2x") and battle text ("manual" or "auto").
 const (
-	controlsKey = "lowtide-controls"
-	soundKey    = "lowtide-sound"
-	speedKey    = "lowtide-speed"
+	controlsKey   = "lowtide-controls"
+	soundKey      = "lowtide-sound"
+	speedKey      = "lowtide-speed"
+	battleTextKey = "lowtide-battle-text"
 )
 
-// loadPreferences restores the saved sound and battle speed, and picks whether the
+// loadPreferences restores the saved sound, battle speed and battle text, and picks whether the
 // overworld starts with the D-pad hidden: the player's saved choice, or else hidden when
 // the primary pointer is a precise one that can hover, which is a mouse or trackpad on a
 // desktop or laptop with a keyboard. Phones and tablets, whose primary pointer is a coarse
@@ -119,6 +120,7 @@ const (
 func (c *client) loadPreferences() {
 	c.muted = storage("getItem", soundKey) == "off"
 	c.fast = storage("getItem", speedKey) == "2x"
+	c.autoRead = storage("getItem", battleTextKey) == "auto"
 	switch saved := storage("getItem", controlsKey); saved {
 	case "compact", "dpad":
 		c.padHidden, c.padChosen = saved == "compact", true
@@ -221,7 +223,9 @@ func (c *client) updateInput() {
 		i.reset()
 		return
 	}
-	c.notice.release(interactHeld())
+	held := interactHeld()
+	c.notice.release(held)
+	c.view.release(held)
 	i.buttons = i.buttons[:0]
 	c.interfaceAt(nil)
 	c.syncLinks()
@@ -515,6 +519,11 @@ func (c *client) activate(cmd command) {
 	case "speed":
 		c.fast = !c.fast
 		storage("setItem", speedKey, map[bool]string{false: "1x", true: "2x"}[c.fast])
+		c.cue("select")
+		return
+	case "battle-text":
+		c.autoRead = !c.autoRead
+		storage("setItem", battleTextKey, map[bool]string{false: "manual", true: "auto"}[c.autoRead])
 		c.cue("select")
 		return
 	case "skip":

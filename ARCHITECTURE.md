@@ -715,8 +715,33 @@ battles and duels use the same `strike`, turn-order and technique code.
 capture and XP events, from the receiving player's perspective (side 0 is always "you").
 The client applies the new state at once, but `internal/client/presentation.go` plays the
 beats, scene fades and encounter transitions in order before showing that state. The
-server never waits for animations. The 2× speed toggle and **Continue** only affect the
-client.
+server never waits for animations or reading: rewards, captures, badges and recovery are
+applied and saved before the result is sent (`battle_rewards_test.go`,
+`TestDuelXPSettlesOnceAndPersists`), and a replayed action is refused by its turn number.
+
+Battle messages (strike, faint, send-out, heal, capture and XP beats, the trainer's intro,
+the final victory, run or capture text and the defeat recovery) wait for the player once
+their animation has played and the text is typed out (`step.reads`). One explicit input reads
+one page: **Continue**, a tap or click on the dialogue box, or `Enter`/`Space`/`E`. Fades,
+the encounter flash and "Wild X appeared!" still play on their own. Each message re-arms
+the shared `guard` used by NPC challenge prompts (`dialogue.go`): it ignores input for
+`promptArming` after the battle action or result arrives and 150 ms after each page, and a
+key held from before stays ignored until it is released. Touch and mouse activate on
+release only for a button registered at press time, and Continue is registered only while
+a message waits, so the tap that picked an action can't dismiss what follows. Long text
+pages to fit the box. A new state that arrives while messages are still unread is queued
+behind them (`plan`/`queue`) rather than replacing them, so the battle closes only after the
+final outcome is read. A reconnect also keeps unread messages; reloading the page loses
+them, but never the saved rewards. **Settings → Battle text → Auto** (off by default) reads
+on after 0.9 s plus 35 ms per character, up to 4 s and halved at 2×.
+
+In duels the server's 30-second turn timer stays the authority and each rider reads alone:
+the opponent can choose while the other is still reading. The duel title in the dialogue
+box shows the seconds left, and with 10 s or less (`duelRushSeconds`) a rider's unread
+messages read on every 300 ms so the move menu returns in time. The 2× speed toggle,
+**Continue** and Battle text only affect the client. Opening the game exposes
+`window.lowtideDialogue()`, which reports the message on screen, whether it waits and is
+armed, the steps left and the pages read, for `tools/battle_dialogue_smoke.py`.
 
 ## World and content
 
@@ -938,12 +963,13 @@ client.
   atlas like `M`; it sits left of the gear. The count reads "N online" and keeps the width of
   "99 online" up to 99 riders; only a longer count that leaves no room drops the LOWTIDE
   wordmark (`headerGeometry` in `layout.go`). The gear opens
-  **Settings** (sound, battle speed, on-screen D-pad, Appearance, Account), and the online count
+  **Settings** (sound, battle speed, battle text, on-screen D-pad, Appearance, Account), and the online count
   opens the directory. Back (`Esc`) goes to the parent (`parentPanel` in `input.go`):
   Guide, Collection, Learn moves and Records return to Menu; Account and Appearance to
   Settings; the directory, rider and profile panels to wherever they were opened from.
 - **Preferences** are client-only `localStorage` keys read at startup: `lowtide-controls`
-  (D-pad), `lowtide-sound` (`on`/`off`) and `lowtide-speed` (`1x`/`2x`).
+  (D-pad), `lowtide-sound` (`on`/`off`), `lowtide-speed` (`1x`/`2x`) and
+  `lowtide-battle-text` (`manual`/`auto`).
 - **External links:** Ebitengine reads input in its update loop, outside the browser's
   user-gesture handling, so `window.open` from Go is blocked (notably by Safari). Each frame,
   `links.go` sends the on-screen link buttons (How to play, Artwork credits) to
@@ -1255,6 +1281,7 @@ python tools/emblem_smoke.py       # type emblems in every battle mode and size,
 python tools/switch_smoke.py       # battle monster selection: forced and voluntary, wild/trainer/gym/rematch/PvP, 390x844, 844x390 and 1280x800
 python tools/challenge_smoke.py    # trainer, gym, rematch and unavailable battle prompts: touch, keyboard and mouse at 390x844, 844x390 and 1280x800
 python tools/interior_smoke.py [dir] # into Del Mar's shop to buy and its clinic to heal beside a second rider, and out
+python tools/battle_dialogue_smoke.py # battle messages wait for one Continue each by touch, mouse and keyboard; held and action-picking input; run/win/capture/loss; Auto; a slow duel reader
 python tools/anim_smoke.py [dir]   # doors on entry and exit, NPC facing, local and remote grass, sway, foam, ripples and snow via ?fx; frame times at 390x844
 # Optional: install Playwright's WebKit browser and its host dependencies, then run:
 python tools/guide_smoke.py --engine webkit  # iPhone emulation, not real iOS Safari
@@ -1271,7 +1298,7 @@ Other tools:
 - `python tools/readme_screenshots.py` captures Key Largo from the compiled game using a temporary database and fake Discord and cuts the logo from its in-game top bar.
   The README's map pictures (`carmel`, `st-augustine`, `fort-interior` and `tahoe`) are the matching files from
   `tools/screenshots.py`, copied into `docs/screenshots`.
-- After running the browser, appearance, travel, PvP, layout, emblem, challenge and switch smokes above, run
+- After running the browser, appearance, travel, PvP, layout, emblem, challenge, switch and battle dialogue smokes above, run
   `python tools/readme_screenshots.py --guide` to optimize their selected gameplay
   captures into `docs/screenshots/guide-*.png`. Review the images before committing;
   the guide and README share the same source files.

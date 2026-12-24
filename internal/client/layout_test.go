@@ -514,7 +514,7 @@ func TestMainMenuAndSettingsFit(t *testing.T) {
 		for i, row := range settingsLayout(r, y, l.wide) {
 			target(t, settingsLabels[i], row)
 			// The longest values each row can show beside or below its name.
-			detail := []string{"Off", "2x", "Hidden", "Look, nickname", "Discord, credits"}[i]
+			detail := []string{"Off", "2x", "Manual", "Hidden", "Look, nickname", "Discord, credits"}[i]
 			_, _, ok := cellText(row, settingsLabels[i], detail, f)
 			assert.True(t, ok, "%s: %s fits %v", settingsLabels[i], detail, row)
 			rects[settingsLabels[i]] = row

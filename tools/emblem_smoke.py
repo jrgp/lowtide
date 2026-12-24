@@ -162,8 +162,8 @@ class Run:
         since = len(g.incoming)
         g.challenge(rematch)
         g.message(lambda m: (m.get("Player") or {}).get("Battle"), "gym battle", since=since)
-        # The leader's challenge plays before the moves are available.
-        smoke.wait(g.page, lambda: g.pixel(15, g.h - 102) == smoke.GOLD, "gym battle controls", timeout=20)
+        # The leader's challenge is read before the moves are available.
+        g.can_attack()
         name = "gym-rematch" if rematch else "gym"
         self.sizes(g, name, ICE, ELECTRIC)
         g.page.context.close()
@@ -189,6 +189,7 @@ class Run:
             pvp_smoke.attack(b)
             a.switch_to(1, "replacement list")
             self.check(a, GRASS, GRASS, "duel after Ana's replacement")
+            b.can_attack()  # Ryan reads the faint and Ana's replacement at his own pace.
             self.check(b, GRASS, GRASS, "rival's duel after Ana's replacement")
             self.shot(b, "pvp-replaced-390x844")
         assert not a.errors and not b.errors, (a.errors, b.errors)
