@@ -24,6 +24,10 @@ const (
 	PropSheet    = "props.png"
 	WaterSheet   = "water.png"
 	FenceSheet   = "fences.png"
+	// Animation frames from tools/assetgen/motion.py.
+	DoorSheet  = "doors.png"
+	SwaySheet  = "sway.png"
+	ShoreSheet = "shore.png"
 )
 
 // Terrain rows in terrain.png, matching tools/assetgen/lpc.py.
@@ -86,7 +90,15 @@ const (
 
 const (
 	propW, propH, propCols = 128, 176, 8
+	// Cells of sway.png crop the bottom middle of a prop cell, as motion.py does.
+	swayW, swayH = 48, 80
+	doorW, doorH = 32, 52
+	// shore.png has a foam row per terrain row of terrain.png, then the ripple row.
+	rippleRow = Mudstone + 1
 )
+
+// swayRows are the props drawn from sway.png's rows, in order.
+var swayRows = []int{TallGrass, TallGrass2, Cattails, Cattails2, Reeds, game.PropPotFlowers, game.PropPotFlowers2}
 
 // Pieces in ground.png and decals.png.
 const (
@@ -114,12 +126,44 @@ type Sprite struct {
 	Frames int // animated sprites step through Frames tiles to the right of Src
 }
 
-// Scene is a map's artwork. Ground is painted once; Water and Objects are drawn every frame.
+// Scene is a map's artwork. Ground is painted once; Water, Foam and Objects are drawn every
+// frame, and Doors over their buildings while they swing.
 type Scene struct {
 	W, H    int
 	Ground  []Sprite
 	Water   []Sprite
+	Foam    []Sprite // shoreline foam and ripples, each animating on its own phase
 	Objects []Sprite
+	Doors   []Door
+}
+
+// Door is an enterable building's door on the Door tile at X, Y. Its Sprite's three frames
+// are shut (as the building is drawn), ajar and open; it shares the building's depth.
+type Door struct {
+	X, Y   int
+	Sprite Sprite
+}
+
+// Frames in sway.png and shore.png.
+const (
+	DoorShut, DoorAjar, DoorOpen = 0, 1, 2
+	// Tall grass: at rest, parted around someone stepping in, then shaking right and left.
+	GrassRest, GrassParted, GrassRight, GrassLeft = 0, 1, 2, 3
+	ShoreFrames                                   = 4
+)
+
+// Rustles reports whether sp is tall grass that rustles as characters walk through it.
+func Rustles(sp Sprite) bool { return sp.Sheet == SwaySheet && sp.Frames == 4 }
+
+// GrassTile is the map tile under a tall grass sprite.
+func GrassTile(sp Sprite) (int, int) { return (sp.X + swayW/2) / Tile, (sp.Depth - 2) / Tile }
+
+// Sways reports whether sp is a plant that leans in the breeze.
+func Sways(sp Sprite) bool { return sp.Sheet == SwaySheet && sp.Frames == 2 }
+
+// Ripple reports whether sp is a ripple on open water rather than shoreline foam.
+func Ripple(sp Sprite) bool {
+	return sp.Sheet == ShoreSheet && sp.Src.Min.X == 0 && sp.Src.Min.Y == rippleRow*Tile
 }
 
 type theme struct {
@@ -184,6 +228,13 @@ func propRect(i int) image.Rectangle {
 // prop places a prop's foot at (fx, fy) in world pixels.
 func prop(i, fx, fy, depth int) Sprite {
 	return Sprite{Sheet: PropSheet, Src: propRect(i), X: fx - propW/2, Y: fy - propH + 8, Depth: depth}
+}
+
+// swaying draws prop i, standing at fx, fy, from sway.png with frames frames.
+func swaying(i, fx, fy, depth, frames int) Sprite {
+	row := slices.Index(swayRows, i)
+	return Sprite{Sheet: SwaySheet, Src: image.Rect(0, row*swayH, swayW, row*swayH+swayH),
+		X: fx - swayW/2, Y: fy - swayH + 8, Depth: depth, Frames: frames}
 }
 
 func piece(sheet string, i, x, y int) Sprite {
@@ -323,7 +374,41 @@ func (s *Scene) paint(id, w, h int, at func(x, y int) int, covered func(x, y int
 				row := map[int]int{Water: 0, WaterGreen: 1, Lagoon: 2}[t]
 				s.Water = append(s.Water, Sprite{Sheet: WaterSheet, Src: image.Rect(0, row*Tile, Tile, row*Tile+Tile),
 					X: x * Tile, Y: y * Tile, Frames: 4})
+				if hash(id, x, y, 17)%11 == 0 {
+					s.Foam = append(s.Foam, Sprite{Sheet: ShoreSheet, Src: image.Rect(0, rippleRow*Tile, Tile, rippleRow*Tile+Tile),
+						X: x * Tile, Y: y * Tile, Frames: ShoreFrames})
+				}
 			}
+		}
+	}
+	s.shore(w, h, at, covered)
+}
+
+// shore laps foam against the land wherever the corner grid mixes water and land. The land's
+// edge there is the lowest land terrain's transition piece, whose mask covers every land
+// corner, so the foam drawn for that piece follows the painted coast. Boardwalks cover it.
+func (s *Scene) shore(w, h int, at func(x, y int) int, covered func(x, y int) bool) {
+	wet := func(t int) bool { return t == Water || t == WaterGreen || t == Lagoon }
+	for j := 0; j <= h; j++ {
+		for i := 0; i <= w; i++ {
+			mask, land, water := 0, -1, false
+			for bit, c := range [4][2]int{{i - 1, j - 1}, {i, j - 1}, {i - 1, j}, {i, j}} {
+				t := at(c[0], c[1])
+				if wet(t) {
+					water = water || !covered(c[0], c[1])
+					continue
+				}
+				mask |= 1 << bit
+				if land < 0 || rank[t] < rank[land] {
+					land = t
+				}
+			}
+			if !water || mask == 0 || covered(i-1, j-1) || covered(i, j-1) || covered(i-1, j) || covered(i, j) {
+				continue
+			}
+			x := mask * ShoreFrames * Tile
+			s.Foam = append(s.Foam, Sprite{Sheet: ShoreSheet, Src: image.Rect(x, land*Tile, x+Tile, land*Tile+Tile),
+				X: i*Tile - Tile/2, Y: j*Tile - Tile/2, Frames: ShoreFrames})
 		}
 	}
 }
@@ -505,13 +590,18 @@ func (s *Scene) decorate(id int, m game.Map, th theme, urban bool, at func(x, y 
 				if t == game.Edge {
 					fx += game.EdgeJitter(id, x, y)
 				}
-				s.Objects = append(s.Objects, prop(p, fx, foot, depth))
+				if slices.Contains(swayRows[2:], p) && h%3 == 0 {
+					// A third of the reeds, cattails and potted flowers lean in the breeze.
+					s.Objects = append(s.Objects, swaying(p, fx, foot, depth, 2))
+				} else {
+					s.Objects = append(s.Objects, prop(p, fx, foot, depth))
+				}
 			}
 			switch t {
 			case game.Flower:
 				s.Ground = append(s.Ground, decal(pick(th.flowers, id, x, y, 2), px, py))
 			case game.Brush:
-				s.Objects = append(s.Objects, prop(TallGrass+h%2, px+Tile/2, py+Tile+8, depth+1))
+				s.Objects = append(s.Objects, swaying(TallGrass+h%2, px+Tile/2, py+Tile+8, depth+1, 4))
 			case game.Lawn:
 				if h%100 < 5 {
 					s.Ground = append(s.Ground, decal(pick(th.flowers, id, x, y, 6), px, py))
@@ -553,6 +643,11 @@ func (s *Scene) buildings(id int, m game.Map) {
 		bottom := (b.Y + b.H) * Tile
 		s.Objects = append(s.Objects, Sprite{Sheet: fmt.Sprintf("town-%d.png", id),
 			Src: image.Rect(b.SheetX, 0, b.SheetX+w, h), X: b.X * Tile, Y: bottom - h, Depth: bottom})
+		if x, y := b.X+b.Door, b.Y+b.H-1; b.Door >= 0 && m.Tile(x, y) == game.Door {
+			// The door piece sits centred in its column, 3px above the building's base.
+			s.Doors = append(s.Doors, Door{X: x, Y: y, Sprite: Sprite{Sheet: DoorSheet, Src: image.Rect(0, 0, doorW, doorH),
+				X: x * Tile, Y: bottom - doorH - 3, Depth: bottom, Frames: 3}})
+		}
 	}
 }
 
@@ -642,12 +737,15 @@ func wallTop(room func(x, y int) bool, x, y int) int {
 // Sheets lists the artwork a scene needs.
 func (s Scene) Sheets() []string {
 	var out []string
-	for _, list := range [][]Sprite{s.Ground, s.Water, s.Objects} {
+	for _, list := range [][]Sprite{s.Ground, s.Water, s.Foam, s.Objects} {
 		for _, sp := range list {
 			if !slices.Contains(out, sp.Sheet) {
 				out = append(out, sp.Sheet)
 			}
 		}
+	}
+	if len(s.Doors) > 0 {
+		out = append(out, DoorSheet)
 	}
 	return out
 }

@@ -700,7 +700,8 @@ LABELS = {"fortress": "FORT", "lodge": "LODGE", "hall": "HALL", "cafe": "CAFE", 
 
 def town_building(spec):
     """Dress a building for its kind: clinics and shops face the street with a counter window,
-    gyms open their doors, and homes get curtained windows and a front door."""
+    and gyms and homes get a front door. Every door is drawn shut; the doors riders can enter
+    swing open over it with frames from doors.png (see motion.py)."""
     w, h, r = spec["w"], spec["h"], spec.get("r", 2)
     aw, ah = w * T, (h + RISE) * T
     door = spec.get("door", w // 2)
@@ -712,10 +713,10 @@ def town_building(spec):
     if kind == "shop":
         return building(spec, windows=[((aw - 90) // 2, ah - 64, WIN_SHOP)], sign=("SHOP", SHOP, 44))
     if kind == "gym":
-        return building(spec, door=(door, DOOR_OPEN), windows=[(8, ah - 64, WIN_SMALL), (aw - 40, ah - 64, WIN_SMALL)],
+        return building(spec, door=(door, DOOR_WOOD), windows=[(8, ah - 64, WIN_SMALL), (aw - 40, ah - 64, WIN_SMALL)],
                         sign=("GYM", TINTS[spec["tint"]], 40))
     if kind == "fortress":
-        return building(spec, door=(door, DOOR_OPEN) if door >= 0 else None,
+        return building(spec, door=(door, DOOR_WOOD) if door >= 0 else None,
                         windows=[(8, ah - 64, WIN_SMALL), (aw - 40, ah - 64, WIN_SMALL)], sign=("FORT", plain, 40))
     # Homes, lodges and halls: curtained windows beside the door, small windows upstairs.
     cols = [c for c in range(w) if c != door and (w <= 4 or 0 < c < w - 1)]
@@ -725,7 +726,7 @@ def town_building(spec):
     if h - r + 1 >= 4:
         wins += [(c * T, ah - 62 - 2 * T, WIN_CURTAIN) for c in cols + ([door] if door >= 0 else [])]
     label = LABELS.get(kind)
-    return building(spec, windows=wins, door=(door, DOOR_OPEN if kind == "lodge" else DOOR_WOOD) if door >= 0 else None,
+    return building(spec, windows=wins, door=(door, DOOR_WOOD) if door >= 0 else None,
                     sign=(label, plain, 44) if label else None)
 
 

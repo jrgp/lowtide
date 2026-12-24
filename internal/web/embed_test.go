@@ -226,10 +226,6 @@ func (a art) body(t *testing.T) []image.Point {
 	return out
 }
 
-func propSprite(sp scenery.Sprite, i int) bool {
-	return sp.Sheet == scenery.PropSheet && sp.Src.Min == image.Pt(i%8*128, i/8*176)
-}
-
 func hiddenShare(t *testing.T, a art, body []image.Point, objects []scenery.Sprite, dx, dy int) int {
 	hid := 0
 	for _, p := range body {
@@ -266,7 +262,7 @@ func TestSceneryNeverHidesWalkableTiles(t *testing.T) {
 				var front []scenery.Sprite
 				for _, sp := range objects {
 					near := image.Rect(sp.X, sp.Y, sp.X+sp.Src.Dx(), sp.Y+sp.Src.Dy()).Overlaps(bounds.Add(image.Pt(dx, dy)))
-					if !near || sp.Depth < depth || propSprite(sp, scenery.TallGrass) || propSprite(sp, scenery.TallGrass2) {
+					if !near || sp.Depth < depth || scenery.Rustles(sp) {
 						continue
 					}
 					if sp.Depth == depth {

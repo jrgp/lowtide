@@ -17,6 +17,7 @@ from PIL import Image, ImageDraw
 import credits
 import favicon
 import lpc
+import motion
 from beasts import draw_beasts
 
 
@@ -262,6 +263,9 @@ lpc.fences(save)
 aerie()
 lpc.water(save)
 lpc.towns(save)
+motion.doors(save)
+motion.sway(save, prop_atlas)
+motion.shore(save, terrain_atlas)
 lpc.battle_scenes(save, terrain_atlas, prop_atlas)
 (ROOT.parent / "credits.html").write_text(credits.page())
 favicon.write(ROOT.parent)

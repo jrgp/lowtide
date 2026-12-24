@@ -30,6 +30,9 @@ Settings → Account → Artwork credits.
   colour, wall material and door column), which `tools/assetgen/lpc.py` assembles into
   `town-<id>.png` from the roofs, walls, windows-doors and floors packs. Fort parapets are
   notched from the stone wall face.
+- Animation sheets: `tools/assetgen/motion.py` derives `doors.png` (each door shut, ajar and
+  open), `sway.png` (tall grass parting and shaking; reeds, cattails and potted flowers
+  leaning) and `shore.png` (shoreline foam and open-water ripples) from the same packs.
 - Derived terrain rows: snow, the turquoise lagoon and Carmel's white sand are recolours of
   LPC terrain sets; pale stone and grey mudstone are upstream terrain-v7 sets.
 - `manifest.json`: the attribution manifest for tile and object packs.

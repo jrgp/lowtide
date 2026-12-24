@@ -55,6 +55,9 @@ func main() {
 		for _, sp := range s.Water {
 			put(sp)
 		}
+		for _, sp := range s.Foam {
+			put(sp)
+		}
 		objects := slices.Clone(s.Objects)
 		for _, n := range m.NPCs {
 			objects = append(objects, scenery.Person(n.Look, n.X, n.Y, 0, 0))

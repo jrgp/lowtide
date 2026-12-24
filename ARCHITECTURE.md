@@ -544,7 +544,9 @@ sequenceDiagram
   adding much delay.
 - Each remote rider keeps up to four queued steps and walks between tiles over one step
   interval using the LPC walk cycle. A jump of more than one tile, such as a map change,
-  teleport or reconnect, resets the rider in place instead of animating.
+  teleport or reconnect, resets the rider in place instead of animating. Queued steps are
+  applied every frame as they fall due, and each one stirs tall grass and doors the same
+  way the local rider's steps do (see Overworld animations below).
 
 ## Multiplayer
 
@@ -953,12 +955,51 @@ client.
     orientations and taps the D-pad and party where `tools/layoutreport` says they are. It
     also checks the desktop's compact toolbar at six window sizes, keyboard, mouse and
     touch with the D-pad hidden and shown, and that the choice survives a reload.
-- The overworld is drawn in layers: ground, animated water, and objects, NPCs and riders
+- The overworld is drawn in layers: ground, animated water, shoreline foam and ripples,
+  objects, NPCs, swinging doors and riders
   sorted by their feet's Y position so people pass just behind trees and buildings without
-  vanishing under them, with name tags and battle markers on top. `internal/scenery` maps gameplay tiles to sprites and
+  vanishing under them, then falling snow, with name tags and battle markers on top. `internal/scenery` maps gameplay tiles to sprites and
   never affects collision. Only the visible part of the prerendered ground is drawn;
   water, props, NPCs, riders, name tags and the collision overlay outside the camera are
   skipped, so the larger view adds little draw work. Sub-images are cached per sheet.
+- **Overworld animations** are cosmetic, client-only and driven by events the client already
+  has; nothing is sent, the protocol is unchanged and collision never depends on them. The
+  timing logic lives in `internal/client/effects.go` (no build tag, so native tests cover
+  it) and draws with frames from `doors.png`, `sway.png` and `shore.png`
+  (`tools/assetgen/motion.py`), picked by offsetting a sprite's source rectangle as NPC
+  breathing does. Per frame they cost a few array scans and draws, with no allocations:
+  - **Doors.** Buildings whose spec has a door (not clinics or shops) get a `scenery.Door`
+    over their closed door art. Stepping into a door opens it (shut, ajar for 60 ms, open)
+    as the walk starts: the rider is drawn stepping into the doorway (`walkIn`) while the
+    server moves them, and the fade out waits at most 90 ms for the door to show open. A
+    rider shown arriving beside a door that leads back where they came from (`arrive`, on
+    the fade in) is drawn walking out of the doorway over one step while the door swings
+    open and shuts behind them, about 300 ms in all. Only the drawn position eases; the
+    predicted position and corrections are untouched, so there is no rubber-banding or
+    second transition. A rejected step cancels the entry. Remote riders use the same rules
+    from replication: a rider who appears on the map beside a door (outside a snapshot
+    reset) walks out of it, and one who leaves the map while standing beside a door is
+    kept as a ghost (at most four) that finishes its queued steps and walks in.
+  - **Tall grass** is drawn per tile (`scenery.Rustles`, `GrassTile`). Each step into or out
+    of it, from local prediction or a remote rider's interpolation step, records a rustle in
+    a ring of 12: the grass a foot enters parts and shakes for 280 ms, the grass it leaves
+    shakes for 180 ms. Rustles belong to the shown map and are dropped on a map change.
+  - **Water** keeps its four-frame drifting highlights and adds foam at shorelines: each
+    point of the corner grid where water meets land gets a four-frame lapping piece in the
+    land terrain's row of `shore.png`, phased along the coast, skipping points under
+    decks. About one open-water tile in eleven gets a ripple that widens over four frames
+    and then rests for the rest of a 3.1 s cycle on its own phase.
+  - **Vegetation**: about a third of the reeds, cattails and potted flowers lean for 450 ms
+    once every 3.2 s, each on a phase hashed from its position.
+  - **Snow** falls outdoors on alpine maps (Tahoe and Alpine Pass), never indoors: 20 to 40
+    one- and two-pixel flakes (one per 12,000 artwork pixels of view) in a fixed array,
+    anchored to the world so they drift as the camera moves and wrap around the view. A
+    long frame advances them by at most 100 ms. They are drawn with one reused 2×2 image
+    and `DrawImageOptions`.
+  - **NPCs** turn to face a rider talking to them while the rider stands beside them and
+    their line is showing, then turn back to their default facing; breathing continues.
+  - Opening the game with `?fx` (as `tools/anim_smoke.py` does) exposes
+    `window.lowtideFX()`, which reports and clears per-frame counts of the effects drawn.
 - In portrait the view reaches under the dialogue box, which is drawn over the map only
   while it has something to say: a line, a notice, a prompt, a duel challenge or a scene
   transition. Near the bottom of a map the camera eases down far enough (`camera`'s
@@ -1119,6 +1160,7 @@ python tools/guide_smoke.py        # public guide links, images and layout at de
 python tools/emblem_smoke.py       # type emblems in every battle mode and size, switches, tap/hover tooltips, monster screens
 python tools/switch_smoke.py       # battle monster selection: forced and voluntary, wild/trainer/gym/rematch/PvP, 390x844, 844x390 and 1280x800
 python tools/challenge_smoke.py    # trainer, gym, rematch and unavailable battle prompts: touch, keyboard and mouse at 390x844, 844x390 and 1280x800
+python tools/anim_smoke.py [dir]   # doors on entry and exit, NPC facing, local and remote grass, sway, foam, ripples and snow via ?fx; frame times at 390x844
 # Optional: install Playwright's WebKit browser and its host dependencies, then run:
 python tools/guide_smoke.py --engine webkit  # iPhone emulation, not real iOS Safari
 ```
@@ -1363,6 +1405,7 @@ and they don't represent production capacity.
 | 64 riders on one map, about 21 moving each tick (`BenchmarkReplicate64Moving`) | 0.49–0.59 ms per replication pass; 20.6 KB sent per tick; about 322 bytes per client update |
 | 12 authenticated WebSocket clients, 8 steps each, same map | All 96 steps accepted; 32.4 KB of game messages received in total |
 | Held movement, 0–200 ms simulated RTT and ±35 ms jitter (`movement_smoke.py`) | Every unobstructed step accepted; authoritative step gap p95 160–188 ms at fixed latency |
+| Overworld animations, 390×844 idle and walking in Tahoe (40 flakes) and Key Largo (foam, ripples) (`anim_smoke.py --perf`) | Frame intervals unchanged from the build without them: median 33.3 ms at 1× and 116.7 ms at 3× in headless software-rendered Chromium |
 | Saving 64 walking riders (26 monsters each), JSON saves → player tables | 2.2 ms and 264 KB of WAL → 0.16 ms and 4 KB per flush |
 | One trainer battle turn (both monsters' HP, PP, log and turn), JSON saves → player tables | 37 µs and 4 KB of WAL → 113 µs and 16 KB (four rows on four pages) |
 | Loading a rider in a battle on connect, JSON saves → player tables | 70 µs → 240 µs (ten indexed reads) |

@@ -11,8 +11,8 @@
       "url": "https://opengameart.org/content/lpc-terrains",
       "licenses": ["CC-BY-SA 3.0", "CC-BY-SA 4.0"],
       "selected": "CC-BY-SA 4.0",
-      "used_for": "terrain.png, water.png, scene-*.png",
-      "modifications": "Cropped the grass, sand, water, dirt and stone transition sets into one atlas; built three missing inner corners from quadrants of neighbouring tiles; lifted water highlights into four drifting animation frames; recoloured the water set into a turquoise lagoon variant and the sand set into a bleached white-sand variant; added the pack's pale stone and grey mudstone transition sets."
+      "used_for": "terrain.png, water.png, shore.png, scene-*.png",
+      "modifications": "Cropped the grass, sand, water, dirt and stone transition sets into one atlas; built three missing inner corners from quadrants of neighbouring tiles; lifted water highlights into four drifting animation frames; recoloured the water set into a turquoise lagoon variant and the sand set into a bleached white-sand variant; added the pack's pale stone and grey mudstone transition sets; drew shoreline foam and open-water ripple frames in the water set's highlight colours."
     },
     {
       "id": "lpc-trees",
@@ -59,8 +59,8 @@
       "url": "https://opengameart.org/content/lpc-flowers-plants-fungi-wood",
       "licenses": ["CC-BY-SA 3.0"],
       "selected": "CC-BY-SA 3.0",
-      "used_for": "props.png, decals.png, scene-*.png",
-      "modifications": "Cropped flowers, tall grass, reeds, cattails and lily pads."
+      "used_for": "props.png, decals.png, sway.png, scene-*.png",
+      "modifications": "Cropped flowers, tall grass, reeds, cattails and lily pads; parted and leaned the tall grass, reeds, cattails and potted flowers into short rustle and sway frames."
     },
     {
       "id": "lpc-roofs",
@@ -84,8 +84,8 @@
       "url": "https://opengameart.org/content/lpc-windows-doors",
       "licenses": ["CC-BY-SA 3.0", "GPL 3.0"],
       "selected": "CC-BY-SA 3.0",
-      "used_for": "town-*.png",
-      "modifications": "Placed windows and an open doorway on building fronts."
+      "used_for": "town-*.png, doors.png",
+      "modifications": "Placed windows and closed doors on building fronts; cut a door ajar and an open doorway into swing frames."
     },
     {
       "id": "lpc-floors",
@@ -143,7 +143,7 @@
       "url": "https://opengameart.org/content/lpc-containers",
       "licenses": ["CC-BY-SA 4.0"],
       "selected": "CC-BY-SA 4.0",
-      "used_for": "props.png",
+      "used_for": "props.png, sway.png",
       "modifications": "Cropped barrels, crates, sacks, urns and clay pots onto the prop grid and planted flowers in the pots."
     },
     {

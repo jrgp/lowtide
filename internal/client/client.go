@@ -102,6 +102,10 @@ type client struct {
 	frame, world, ui              *ebiten.Image
 	scenes                        map[int]*scene
 	actors                        map[int64]remoteActor
+	fx                            effects
+	seen                          fxSeen
+	flake                         *ebiten.Image
+	flakeOp                       ebiten.DrawImageOptions
 	move                          movement
 	diag                          diagnostics
 	sprites                       map[spriteSource]*ebiten.Image
@@ -138,6 +142,7 @@ func Run() error {
 	c.revision = doc.Call("querySelector", `meta[name="assets-version"]`).Get("content").String()
 	c.bindBrowser(doc, canvas)
 	c.loadPreferences()
+	c.bindFXDebug()
 	doc.Call("getElementById", "boot-status").Set("hidden", true)
 	canvas.Call("focus")
 	go c.connect()
@@ -427,7 +432,13 @@ func (c *client) submit(op, arg, turn int) {
 	select {
 	case c.out <- intent:
 		if op == game.ActMove {
-			c.move.predict(dest, arg, now)
+			from := c.move.local.Pos
+			start := c.move.predict(dest, arg, now)
+			if dest.Map != from.Map {
+				c.fx.enter(from, arg, now)
+			} else {
+				c.fx.stepped(from, dest, start)
+			}
 		} else {
 			c.awaiting = now.Add(5 * time.Second)
 		}
@@ -545,6 +556,9 @@ func (c *client) message(m protocol.Message) {
 		if m.Move != nil {
 			rejected := m.Move.Rejected > c.diag.rejected
 			c.diag.ack(*m.Move)
+			if rejected {
+				c.fx.entry = entry{}
+			}
 			if c.p.Battle == nil {
 				c.move.reconcile(c.maps[m.Pos.Map], *m.Pos, m.Dir, *m.Move, c.now, rejected)
 			}
@@ -559,17 +573,21 @@ func (c *client) message(m protocol.Message) {
 			}
 			c.remoteTick, c.remoteAt = m.Tick, at
 			for _, a := range m.Nearby {
-				c.mergeAvatar(a, at)
+				c.mergeAvatar(a, at, m.Reset)
 			}
 			for _, step := range m.Steps {
 				if a, ok := c.actors[step.ID]; ok {
 					next := a.Avatar
 					next.Pos.X, next.Pos.Y, next.Dir = step.X, step.Y, step.Dir
-					c.mergeAvatar(next, at)
+					c.mergeAvatar(next, at, false)
 				}
 			}
 		}
 		for _, id := range m.Left {
+			if a, ok := c.actors[id]; ok {
+				// Someone leaving from beside a door is seen walking in through it.
+				c.fx.depart(id, a, c.now)
+			}
 			delete(c.actors, id)
 		}
 	case protocol.Error:
@@ -668,12 +686,19 @@ func (c *client) Update() error {
 		} else {
 			c.message(e.message)
 		}
-		for id, a := range c.actors {
-			if a.advance(c.now) {
-				c.actors[id] = a
-			}
+	}
+	// Remote riders' queued steps fall due whether or not another message has arrived.
+	if p := c.view.shown; p != nil {
+		if m, ok := c.maps[p.Pos.Map]; ok {
+			c.fx.show(p.Pos.Map, m)
 		}
 	}
+	for id, a := range c.actors {
+		if a.advance(c.now, &c.fx) {
+			c.actors[id] = a
+		}
+	}
+	c.fx.advance(c.now)
 	for len(c.results) > 0 {
 		c.loaded(<-c.results)
 	}
@@ -742,7 +767,14 @@ func (c *client) advance(skip bool) {
 		if s.show != nil && !c.ready(s.show) {
 			return
 		}
+		if s.kind == fadeOut && c.fx.holdFade(c.now) && !skip {
+			return // let the door the rider walks into open first
+		}
+		before := c.view.shown
 		c.view.apply(s)
+		if p := s.show; s.kind == fadeIn && p != nil && before != nil && before.Pos.Map != p.Pos.Map {
+			c.arrived(before.Pos.Map, p)
+		}
 		c.view.start = c.now
 		c.view.duration = s.duration
 		if c.fast {

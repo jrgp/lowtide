@@ -102,7 +102,8 @@ func (m *movement) candidate(world game.Map, dir int, now time.Time) (game.Pos, 
 	return to, ok || dir != m.local.Dir
 }
 
-func (m *movement) predict(to game.Pos, dir int, now time.Time) {
+// predict takes a step to to facing dir and returns when the step starts.
+func (m *movement) predict(to game.Pos, dir int, now time.Time) time.Time {
 	start := now
 	if late := now.Sub(m.next); late >= 0 && late < game.StepInterval/2 {
 		start = m.next
@@ -115,6 +116,7 @@ func (m *movement) predict(to game.Pos, dir int, now time.Time) {
 	if !exit {
 		m.local = m.local.retarget(to, dir, start, game.StepInterval)
 	}
+	return start
 }
 
 func (m *movement) reconcile(world game.Map, p game.Pos, dir int, ack protocol.MoveAck, now time.Time, rejected bool) {
@@ -146,4 +148,48 @@ func (m *movement) reconcile(world game.Map, p game.Pos, dir int, ack protocol.M
 		}
 	}
 	m.local = m.local.retarget(p, dir, now, game.StepInterval/2)
+}
+
+// Remote riders replay the server's steps at their own pace: each step is queued for when it
+// should start and applied once due.
+type remoteStep struct {
+	pos game.Pos
+	dir int
+	at  time.Time
+}
+
+type remoteActor struct {
+	actor
+	target game.Pos
+	steps  [4]remoteStep
+	n      int
+}
+
+func timeClamp(t, lo, hi time.Time) time.Time {
+	if t.Before(lo) {
+		return lo
+	}
+	if t.After(hi) {
+		return hi
+	}
+	return t
+}
+
+// advance applies a's steps that are due by now, letting fx stir the grass they pass.
+func (a *remoteActor) advance(now time.Time, fx *effects) bool {
+	n := 0
+	for n < a.n && !now.Before(a.steps[n].at) {
+		s := a.steps[n]
+		if fx != nil {
+			fx.stepped(a.Pos, s.pos, s.at)
+		}
+		a.actor = a.retarget(s.pos, s.dir, s.at, game.StepInterval)
+		n++
+	}
+	if n == 0 {
+		return false
+	}
+	copy(a.steps[:], a.steps[n:a.n])
+	a.n -= n
+	return true
 }

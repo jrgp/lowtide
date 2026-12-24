@@ -35,6 +35,20 @@ type Building struct {
 	X, Y, W, H int
 	Shape      string
 	SheetX     int // pixel offset of the building's art in town-<id>.png
+	// Door is the column, from the left, of the door drawn on the front wall, or -1.
+	Door int
+}
+
+// door is the drawn door's column, matching tools/assetgen/lpc.py: clinics and shops have
+// none, and the rest default to the middle of the front.
+func (s BuildingSpec) door() int {
+	switch {
+	case s.Kind == "clinic" || s.Kind == "shop":
+		return -1
+	case s.Door != nil:
+		return *s.Door
+	}
+	return s.W / 2
 }
 
 // BuildingRise is how many rows of roof art a building raises above its footprint; the art
@@ -93,6 +107,7 @@ func (m Map) Buildings(id int) []Building {
 			if s.X == b.X && s.Y == b.Y {
 				b.Shape = s.Shape
 				b.SheetX = off
+				b.Door = s.door()
 				out = append(out, b)
 				break
 			}

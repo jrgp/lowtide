@@ -243,3 +243,51 @@ func TestEdgeExitsFollowVisiblePaths(t *testing.T) {
 		}
 	}
 }
+
+// Every door a rider can walk through on a town's buildings can swing open.
+func TestBuildingDoorsCanSwing(t *testing.T) {
+	for _, id := range []int{2, 4, 6, 10, 11, 12, 13} {
+		m := game.World[id]
+		s := Build(id, m)
+		for _, d := range s.Doors {
+			require.Equal(t, DoorSheet, d.Sprite.Sheet)
+			require.Equal(t, game.Door, m.Tile(d.X, d.Y), "town %d door at %d,%d", id, d.X, d.Y)
+		}
+		n := 0
+		for _, b := range m.Buildings(id) {
+			if b.Door < 0 {
+				continue
+			}
+			x, y := b.X+b.Door, b.Y+b.H-1
+			if m.Tile(x, y) == game.Door {
+				n++
+			}
+		}
+		assert.Len(t, s.Doors, n, "town %d", id)
+		assert.Positive(t, n, "town %d has a door with art", id)
+	}
+}
+
+// Tall grass is drawn by tile so the client can rustle the tile a rider steps into, and the
+// coast has foam.
+func TestGrassAndShoreAnimate(t *testing.T) {
+	grass, foam := 0, 0
+	for id, m := range game.World {
+		s := Build(id, m)
+		for _, sp := range s.Objects {
+			if Rustles(sp) {
+				x, y := GrassTile(sp)
+				require.Equal(t, game.Brush, m.Tile(x, y), "map %d grass at %d,%d", id, x, y)
+				grass++
+			}
+		}
+		for _, sp := range s.Foam {
+			require.Equal(t, ShoreSheet, sp.Sheet)
+			require.LessOrEqual(t, sp.Src.Max.Y, (rippleRow+1)*Tile)
+			foam++
+		}
+	}
+	assert.Positive(t, grass)
+	assert.Positive(t, foam)
+	assert.NotEmpty(t, Build(2, game.World[2]).Foam, "Key Largo's shore has foam")
+}

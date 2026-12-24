@@ -5,6 +5,7 @@ package client
 import (
 	"cmp"
 	"image"
+	"image/color"
 	"math"
 	"slices"
 	"time"
@@ -26,6 +27,9 @@ type scene struct {
 type npcSprite struct {
 	scenery.Sprite
 	phase time.Duration
+	at    game.Pos
+	look  int
+	name  string
 }
 
 func (c *client) sceneFor(id int) *scene {
@@ -40,7 +44,7 @@ func (c *client) sceneFor(id int) *scene {
 	s.sheets = s.Sheets()
 	for i, n := range m.NPCs {
 		sp := scenery.Person(n.Look, n.X, n.Y, 0, 0)
-		s.npcs = append(s.npcs, npcSprite{sp, breathPhase(uint64(id)<<8 | uint64(i))})
+		s.npcs = append(s.npcs, npcSprite{sp, breathPhase(uint64(id)<<8 | uint64(i)), game.Pos{Map: id, X: n.X, Y: n.Y}, n.Look, n.Name})
 		if !slices.Contains(s.sheets, sp.Sheet) {
 			s.sheets = append(s.sheets, sp.Sheet)
 		}
@@ -164,6 +168,16 @@ func (c *client) drawOverworld(dst *ebiten.Image, p *game.Player, now time.Time)
 		local = actor{}
 		local.Pos, local.Dir = pos, p.Dir
 	}
+	// A rider walking into a door is drawn stepping into the doorway while the map fades.
+	if a, ok := c.fx.walkIn(local.Pos, now); ok {
+		local = a
+		if fxDebug {
+			c.seen.WalkIn++
+		}
+	}
+	if fxDebug {
+		c.seen.Frames++
+	}
 	x, y = local.point(now)
 	camX, camY := camera(s.W, w, 0, x), camera(s.H, h, c.cameraLift(now), y)
 	visible := image.Rect(camX, camY, camX+w, camY+h)
@@ -175,17 +189,74 @@ func (c *client) drawOverworld(dst *ebiten.Image, p *game.Player, now time.Time)
 	for _, sp := range s.Water {
 		c.sprite(dst, sp, camX, camY, wave)
 	}
+	for _, sp := range s.Foam {
+		frame := 0
+		if scenery.Ripple(sp) {
+			if frame = rippleFrame(now, sp.X, sp.Y); frame < 0 {
+				continue
+			}
+			if fxDebug && visible.Overlaps(image.Rect(sp.X, sp.Y, sp.X+t, sp.Y+t)) {
+				c.seen.Ripple++
+			}
+		} else {
+			frame = foamFrame(now, sp.X, sp.Y)
+			if fxDebug && visible.Overlaps(image.Rect(sp.X, sp.Y, sp.X+t, sp.Y+t)) {
+				c.seen.Foam++
+			}
+		}
+		c.sprite(dst, sp, camX, camY, frame)
+	}
+	frame := func(sp scenery.Sprite, i int) scenery.Sprite {
+		sp.Src = sp.Src.Add(image.Pt(i*sp.Src.Dx(), 0))
+		return sp
+	}
 	objects := c.objects[:0]
 	for _, sp := range s.Objects {
-		if visible.Overlaps(sp.Src.Sub(sp.Src.Min).Add(image.Pt(sp.X, sp.Y))) {
-			objects = append(objects, sp)
+		if !visible.Overlaps(sp.Src.Sub(sp.Src.Min).Add(image.Pt(sp.X, sp.Y))) {
+			continue
 		}
+		switch {
+		case scenery.Rustles(sp):
+			gx, gy := scenery.GrassTile(sp)
+			i := c.fx.grass(gx, gy, now)
+			if fxDebug && i != scenery.GrassRest {
+				c.seen.Rustle++
+			}
+			sp = frame(sp, i)
+		case scenery.Sways(sp):
+			i := swayFrame(now, sp.X, sp.Y)
+			if fxDebug && i != 0 {
+				c.seen.Sway++
+			}
+			sp = frame(sp, i)
+		}
+		objects = append(objects, sp)
 	}
+	// An NPC someone is talking to turns to face them, and back once they step away.
+	speaker := c.said().speaker
 	for _, n := range s.npcs {
 		sp := n.Sprite
+		if speaker != "" && n.name == speaker {
+			if dir := facing(n.at, local.Pos, 0); dir != 0 {
+				sp = scenery.Person(n.look, n.at.X, n.at.Y, dir, 0)
+				if fxDebug {
+					c.seen.Facing[n.name] = dir
+				}
+			}
+		}
 		if visible.Overlaps(sp.Src.Sub(sp.Src.Min).Add(image.Pt(sp.X, sp.Y))) {
-			sp.Src = sp.Src.Add(image.Pt(standingFrame(now, n.phase)*sp.Src.Dx(), 0))
-			objects = append(objects, sp)
+			objects = append(objects, frame(sp, standingFrame(now, n.phase)))
+		}
+	}
+	// Doors swinging open are drawn over their building and under anyone in the doorway.
+	for _, d := range s.Doors {
+		if i := c.fx.door(d.X, d.Y, now); i != scenery.DoorShut && visible.Overlaps(d.Sprite.Src.Sub(d.Sprite.Src.Min).Add(image.Pt(d.Sprite.X, d.Sprite.Y))) {
+			objects = append(objects, frame(d.Sprite, i))
+			if fxDebug && i == scenery.DoorAjar {
+				c.seen.DoorAjar++
+			} else if fxDebug {
+				c.seen.DoorOpen++
+			}
 		}
 	}
 	tags := c.tags[:0]
@@ -206,6 +277,16 @@ func (c *client) drawOverworld(dst *ebiten.Image, p *game.Player, now time.Time)
 			add(id, a.Appearance, a.Name, a.actor)
 		}
 	}
+	// Riders who left through a door are drawn walking into it; the ghost ends early if they
+	// come straight back.
+	for _, g := range c.fx.ghosts {
+		if _, back := c.actors[g.id]; g.id != 0 && !back && g.rider.Pos.Map == pos.Map {
+			add(g.id, g.rider.Appearance, g.rider.Name, g.rider.actor)
+			if fxDebug {
+				c.seen.Ghost++
+			}
+		}
+	}
 	add(p.ID, p.Appearance, "", local)
 	slices.SortFunc(tags, func(a, b tag) int {
 		if a.y != b.y {
@@ -217,9 +298,51 @@ func (c *client) drawOverworld(dst *ebiten.Image, p *game.Player, now time.Time)
 	for _, sp := range objects {
 		c.sprite(dst, sp, camX, camY, 0)
 	}
+	if m, ok := c.maps[pos.Map]; ok && snowy(m) {
+		c.fx.snow.update(now, w, h)
+		c.drawSnow(dst, camX, camY, w, h)
+		if fxDebug {
+			c.seen.Flakes = max(c.seen.Flakes, c.fx.snow.n)
+		}
+	}
 	if m, ok := c.maps[pos.Map]; ok && collisionOverlay {
 		drawCollision(dst, m, camX, camY)
 	}
 	c.objects, c.tags = objects, tags
 	return tags
+}
+
+// drawSnow scatters the snowfall's flakes over a w x h view whose corner is camX, camY.
+func (c *client) drawSnow(dst *ebiten.Image, camX, camY, w, h int) {
+	if c.flake == nil {
+		c.flake = ebiten.NewImage(2, 2)
+		c.flake.Fill(color.NRGBA{246, 250, 255, 255})
+	}
+	op := &c.flakeOp
+	for i := range c.fx.snow.n {
+		x, y := c.fx.snow.at(i, camX, camY, w, h)
+		size := float32(c.fx.snow.flakes[i].size)
+		op.GeoM.Reset()
+		op.GeoM.Scale(float64(size)/2, float64(size)/2)
+		op.GeoM.Translate(float64(x), float64(y))
+		op.ColorScale.Reset()
+		op.ColorScale.ScaleAlpha(.6 + .15*size)
+		dst.DrawImage(c.flake, op)
+	}
+}
+
+// arrived walks the local rider, shown on a new map after coming from map from, out of the
+// door they came through, if they did, under the fade in.
+func (c *client) arrived(from int, p *game.Player) {
+	m, ok := c.maps[p.Pos.Map]
+	if !ok {
+		return
+	}
+	c.fx.show(p.Pos.Map, m)
+	if c.move.local.Pos != p.Pos || c.move.n != 0 {
+		return
+	}
+	if a, ok := c.fx.arrive(c.move.local, from, c.now.Add(arriveDelay), c.now); ok {
+		c.move.local = a
+	}
 }
