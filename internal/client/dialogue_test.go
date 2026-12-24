@@ -32,20 +32,22 @@ func TestDialogueEndsWhenTheRiderLeavesTheMap(t *testing.T) {
 	assert.Equal(t, "Seabreeze Route", said.on(3).heading("Seabreeze Route"))
 }
 
-func TestChallengePromptDefaultsToNotNow(t *testing.T) {
+func TestChallengePromptFocusesChallenge(t *testing.T) {
 	now := time.Unix(1000, 0)
 	offer := game.BattleOffer{Map: 8, NPC: 1, Name: "Gardener Lee", Role: "Grass Gym Leader",
 		Greeting: "Welcome!", Monsters: 3, MinLevel: 13, MaxLevel: 17}
 	l := challengeLine(offer, 8, now, false)
 	require.True(t, l.prompt())
-	assert.Equal(t, []string{"Challenge", "Not Now"}, l.labels())
-	assert.Equal(t, "Not Now", l.responses[l.focus].label, "a stray confirm does nothing")
-	assert.Equal(t, response{label: "Challenge", op: game.ActBattle, arg: offer.Arg()}, l.responses[0])
+	assert.Equal(t, []string{"Not Now", "Challenge"}, l.labels(), "Challenge is on the right")
+	assert.Equal(t, "Challenge", l.responses[l.focus].label)
+	assert.Equal(t, response{label: "Challenge", op: game.ActBattle, arg: offer.Arg()}, l.responses[1])
+	_, ok := l.choose(l.focus, now)
+	assert.False(t, ok, "the focused Challenge can't be confirmed before the prompt is armed")
 	assert.Equal(t, "Team: 3 monsters, levels 13–17", l.facts)
 	assert.Equal(t, "Welcome!", l.text)
 
 	offer.Rematch = true
-	assert.Equal(t, []string{"Rematch", "Not Now"}, challengeLine(offer, 8, now, false).labels())
+	assert.Equal(t, []string{"Not Now", "Rematch"}, challengeLine(offer, 8, now, false).labels())
 
 	assert.Equal(t, "Team: 1 monster, level 5", teamFacts(game.BattleOffer{Monsters: 1, MinLevel: 5, MaxLevel: 5}))
 }
@@ -80,7 +82,7 @@ func TestChallengeIgnoresTheInteractPress(t *testing.T) {
 	assert.False(t, ok)
 
 	l.cycle(1)
-	assert.Equal(t, 0, l.focus, "focus wraps from Not Now to Challenge")
+	assert.Equal(t, 0, l.focus, "focus wraps from Challenge to Not Now")
 	l.cycle(-1)
 	assert.Equal(t, 1, l.focus)
 	l.cycle(1)

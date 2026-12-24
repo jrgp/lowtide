@@ -179,12 +179,13 @@ are recommendations, not requirements; you can travel the roads from the start.
 Talking to a trainer or gym leader never starts a battle by itself. They introduce
 themselves and their role, say a line, and show their team's size and level range
 (never which monsters). Choose **Challenge** to battle or **Not Now** to walk away
-with nothing lost. **Not Now** is selected first, so a stray **Talk** or `E` press
-can't start a fight: use the arrow keys or `Tab` to pick an answer, then `Enter`,
-`Space` or `E`, or press `Escape` to decline. When a battle isn't available yet, the
+with nothing lost. **Challenge** is on the right and already selected, but the prompt
+ignores the **Talk** or `E` press that opened it, so you won't start a fight by accident:
+use the arrow keys or `Tab` to pick an answer, then `Enter`, `Space` or `E`, or press
+`Escape` to decline. When a battle isn't available yet, the
 trainer says why and offers only **OK**.
 
-[![A gym leader's challenge with their greeting, team size and levels, and the Challenge and Not Now buttons](screenshots/guide-challenge.png)](screenshots/guide-challenge.png)
+[![A gym leader's challenge with their greeting, team size and levels, and the Not Now and highlighted Challenge buttons](screenshots/guide-challenge.png)](screenshots/guide-challenge.png)
 
 Once you have **all seven badges**, talk to any leader and choose **Rematch** for
 repeatable rematches against a stronger, fixed six-monster team. Rematches pay XP

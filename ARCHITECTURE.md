@@ -926,10 +926,10 @@ client.
   map's name. A trainer's challenge is headed by the trainer during its intro animation.
 - A line can carry selectable responses, which makes it a prompt (`line.responses` in
   `dialogue.go`): a trainer's offer becomes name, role, quoted greeting, team summary and
-  **Challenge**/**Rematch** and **Not Now**, or **OK** alone when unavailable. A prompt
+  **Not Now** and **Challenge**/**Rematch** (on the right), or **OK** alone when unavailable. A prompt
   covers the dialogue box and controls (`promptGeometry`, growing over the scene when
   needed, with 30-pixel buttons) and blocks movement, menus, the atlas and fast travel until
-  answered. Focus starts on **Not Now**. Answers are ignored for 450 ms after the prompt
+  answered. Focus starts on **Challenge**. Answers are ignored for 450 ms after the prompt
   appears and until every key, button and touch that could answer has been released, so the
   Talk press, key repeat or a double tap can't confirm. Arrows or `Tab` move the focus,
   `Enter`, `Space` or `E` answer, and `Escape` declines; declining sends nothing.

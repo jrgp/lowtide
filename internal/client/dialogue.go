@@ -61,7 +61,8 @@ func (l line) heading(place string) string {
 
 // challengeLine is the prompt for a trainer's battle offer, said on map place at now. held
 // is whether an interact key or pointer is still down from the press that asked for it.
-// Answering focuses Not Now by default, so a stray confirm never starts a battle.
+// Not Now comes first and Challenge, on the right, is focused. Arming, not the default focus,
+// keeps the Talk press, key repeat or a double tap from confirming.
 func challengeLine(o game.BattleOffer, place int, now time.Time, held bool) line {
 	l := line{speaker: o.Name, role: o.Role, place: place, armsAt: now.Add(promptArming), held: held}
 	if o.Reason != "" {
@@ -74,7 +75,7 @@ func challengeLine(o game.BattleOffer, place int, now time.Time, held bool) line
 		label = "Rematch"
 	}
 	l.text, l.facts = o.Greeting, teamFacts(o)
-	l.responses = []response{{label: label, op: game.ActBattle, arg: o.Arg()}, {label: "Not Now"}}
+	l.responses = []response{{label: "Not Now"}, {label: label, op: game.ActBattle, arg: o.Arg()}}
 	l.focus = 1
 	return l
 }

@@ -88,6 +88,7 @@ class Run:
         """Phones: the Talk tap shows the prompt; a quick second tap and Not Now do nothing."""
         g = self.open(scene, size)
         label = SCENES[scene][3]
+        target = center(g.prompt(label))
         offer, since = self.talk(g, size)
         if label == "OK":
             assert offer["Reason"] and "Monsters" not in offer, offer
@@ -104,12 +105,11 @@ class Run:
             return
         assert offer["Greeting"] and offer["Monsters"] > 0 and offer["MinLevel"] <= offer["MaxLevel"], offer
         assert bool(offer.get("Rematch")) == (label == "Rematch"), offer
-        self.shown(g, "Not Now", f"{scene} prompt defaults to Not Now at {key(size)}")
         before = len(g.outgoing)
-        g.tap(*center(g.prompt(label)))  # Straight after the Talk tap, like a double tap.
+        g.tap(*target)  # Straight after the Talk tap, like a double tap.
         g.page.wait_for_timeout(100)
         self.unsent(g, before, "a quick second tap confirmed")
-        self.shown(g, "Not Now", "the prompt survives a quick second tap")
+        self.shown(g, label, f"{scene} prompt survives a quick second tap and focuses {label} at {key(size)}")
         g.page.wait_for_timeout(500)
         g.page.screenshot(path=str(self.out / f"npc-confirm-{scene}-{key(size)}.png"))
         g.tap(*center(g.prompt("Not Now")))
@@ -118,7 +118,7 @@ class Run:
         self.no_battle(g, since, "declining started a battle")
 
         offer, since = self.talk(g, size)
-        self.shown(g, "Not Now", "the prompt opens again")
+        self.shown(g, label, "the prompt opens again")
         g.page.wait_for_timeout(500)
         g.tap(*center(g.prompt(label)))
         self.accepted(g, since, size, scene)
@@ -144,20 +144,20 @@ class Run:
             self.no_battle(g, since, "an unavailable battle started")
             g.page.context.close()
             return
-        self.shown(g, "Not Now", f"{scene} prompt defaults to Not Now at {key(size)}")
+        self.shown(g, label, f"{scene} prompt focuses {label} at {key(size)}")
         before = len(g.outgoing)
-        kb.press("ArrowLeft")
-        self.shown(g, label, "arrows move the focus")
         g.page.wait_for_timeout(600)
         kb.press("Enter")  # Armed by time, but E from the talk is still held.
         g.page.wait_for_timeout(150)
         self.unsent(g, before, "a held interact key confirmed")
         kb.up("e")
+        kb.press("ArrowLeft")
+        self.shown(g, "Not Now", "arrows move the focus")
         kb.press("Tab")
-        self.shown(g, "Not Now", "Tab moves the focus")
+        self.shown(g, label, "Tab moves the focus")
         kb.press("m")
         g.page.wait_for_timeout(200)
-        self.shown(g, "Not Now", "the atlas and fast travel stay closed during a challenge")
+        self.shown(g, label, "the atlas and fast travel stay closed during a challenge")
         g.page.screenshot(path=str(self.out / f"npc-confirm-{scene}-{key(size)}.png"))
         kb.press("Escape")
         self.closed(g, size)
@@ -167,7 +167,6 @@ class Run:
         offer, since = self.talk(g, size)
         before = len(g.outgoing)
         g.page.wait_for_timeout(60)  # One frame for the client to show the prompt.
-        kb.press("ArrowLeft")
         kb.press("Enter")  # Too soon after the prompt appeared.
         g.page.wait_for_timeout(100)
         self.unsent(g, before, "a quick Enter confirmed")

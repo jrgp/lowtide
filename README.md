@@ -127,8 +127,9 @@ results; records are saved separately for each gym.
 Talking to a trainer or gym leader never starts a battle on its own. They introduce
 themselves, say a line of their own, and show how many monsters they have and their level
 range, but not which ones. **Challenge** (or **Rematch**) starts the battle and **Not Now**
-walks away with no penalty; **Not Now** is selected first so a stray tap or key can't start
-a fight. When a battle isn't available, the trainer says why.
+walks away with no penalty. **Challenge** sits on the right and is selected, but the prompt
+ignores the Talk press itself and anything in its first moment, so a stray tap or key can't
+start a fight. When a battle isn't available, the trainer says why.
 
 If your whole party faints, you wake up at the last nurse who healed you.
 

@@ -317,10 +317,11 @@ class Game:
         self.talk()
         offer = self.offer(since)
         assert not offer.get("Reason") and bool(offer.get("Rematch")) == rematch, offer
-        button_color(self, self.prompt("Not Now"), GOLD, "challenge prompt focuses Not Now")
+        label = "Rematch" if rematch else "Challenge"
+        button_color(self, self.prompt(label), GOLD, f"challenge prompt focuses {label}")
         assert not any(m.get("Player", {}).get("Battle") for m in self.incoming[since:]), "talking started a battle"
         self.page.wait_for_timeout(500)
-        self.tap(*center(self.prompt("Rematch" if rematch else "Challenge")))
+        self.tap(*center(self.prompt(label)))
         return offer
 
     # Portrait (240-wide) Menu destinations and Settings rows; see tools/layoutreport.

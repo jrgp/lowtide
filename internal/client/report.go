@@ -61,9 +61,9 @@ func LayoutReport(cssW, cssH int) map[string]any {
 	// A trainer's prompt answers sit at the bottom whatever the trainer says.
 	answers := func(l layout) map[string]image.Rectangle {
 		challenge := promptGeometry(l, line{speaker: "Trainer", text: "Battle?", facts: "Team: 1 monster, level 2",
-			responses: []response{{label: "Challenge", op: game.ActBattle}, {label: "Not Now"}}}, f)
+			responses: []response{{label: "Not Now"}, {label: "Challenge", op: game.ActBattle}}}, f)
 		ok := promptGeometry(l, line{speaker: "Trainer", text: "Later.", responses: []response{{label: "OK"}}}, f)
-		return map[string]image.Rectangle{"Challenge": challenge.buttons[0], "Not Now": challenge.buttons[1], "OK": ok.buttons[0]}
+		return map[string]image.Rectangle{"Not Now": challenge.buttons[0], "Challenge": challenge.buttons[1], "OK": ok.buttons[0]}
 	}
 	return map[string]any{
 		"size": image.Pt(w, h), "wide": l.wide, "controls": l.controls, "menu": l.menu,
