@@ -1,6 +1,7 @@
 package web
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"fmt"
 	"image"
@@ -8,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -144,4 +146,122 @@ func frameAlpha(sheet image.Image, col, row int) [64]string {
 		}
 	}
 	return lines
+}
+
+// art decodes embedded sheets once and reports whether a world pixel of a sprite is opaque.
+type art map[string]image.Image
+
+func (a art) opaque(t *testing.T, sp scenery.Sprite, wx, wy int) bool {
+	x, y := wx-sp.X+sp.Src.Min.X, wy-sp.Y+sp.Src.Min.Y
+	if !(image.Point{x, y}).In(sp.Src) {
+		return false
+	}
+	im, ok := a[sp.Sheet]
+	if !ok {
+		raw, err := dist.ReadFile("dist/assets/" + sp.Sheet)
+		require.NoError(t, err)
+		im, err = png.Decode(bytes.NewReader(raw))
+		require.NoError(t, err)
+		a[sp.Sheet] = im
+	}
+	_, _, _, alpha := im.At(x, y).RGBA()
+	return alpha > 0x8000
+}
+
+// body lists the opaque pixels of a standing rider on tile (0, 0).
+func (a art) body(t *testing.T) []image.Point {
+	sp := scenery.Person(0, 0, 0, 0, 0)
+	var out []image.Point
+	for y := sp.Y; y < sp.Y+sp.Src.Dy(); y++ {
+		for x := sp.X; x < sp.X+sp.Src.Dx(); x++ {
+			if a.opaque(t, sp, x, y) {
+				out = append(out, image.Pt(x, y))
+			}
+		}
+	}
+	require.NotEmpty(t, out)
+	return out
+}
+
+func propSprite(sp scenery.Sprite, i int) bool {
+	return sp.Sheet == scenery.PropSheet && sp.Src.Min == image.Pt(i%8*128, i/8*176)
+}
+
+func hiddenShare(t *testing.T, a art, body []image.Point, objects []scenery.Sprite, dx, dy int) int {
+	hid := 0
+	for _, p := range body {
+		for _, sp := range objects {
+			if a.opaque(t, sp, p.X+dx, p.Y+dy) {
+				hid++
+				break
+			}
+		}
+	}
+	return hid * 100 / len(body)
+}
+
+// TestSceneryNeverHidesWalkableTiles renders every map's scenery over a rider on each walkable
+// tile. Art drawn above the rider must not hide most of it, and no single object on the
+// rider's row may overlap most of it, which would look like walking through solid scenery.
+// Tall grass deliberately hides the legs of a rider standing in it, and stepping onto an exit
+// such as a door moves the rider on at once.
+func TestSceneryNeverHidesWalkableTiles(t *testing.T) {
+	a := art{}
+	body := a.body(t)
+	bounds := image.Rectangle{}
+	for _, p := range body {
+		bounds = bounds.Union(image.Rectangle{p, p.Add(image.Pt(1, 1))})
+	}
+	for id, m := range game.World {
+		objects := scenery.Build(id, m).Objects
+		for y := range m.H {
+			for x := range m.W {
+				if !m.Passable(x, y) || slices.ContainsFunc(m.Exits, func(e game.Exit) bool { return e.X == x && e.Y == y }) {
+					continue
+				}
+				dx, dy, depth := x*scenery.Tile, y*scenery.Tile, (y+1)*scenery.Tile
+				var front []scenery.Sprite
+				for _, sp := range objects {
+					near := image.Rect(sp.X, sp.Y, sp.X+sp.Src.Dx(), sp.Y+sp.Src.Dy()).Overlaps(bounds.Add(image.Pt(dx, dy)))
+					if !near || sp.Depth < depth || propSprite(sp, scenery.TallGrass) || propSprite(sp, scenery.TallGrass2) {
+						continue
+					}
+					if sp.Depth == depth {
+						assert.Less(t, hiddenShare(t, a, body, []scenery.Sprite{sp}, dx, dy), game.Hidden,
+							"%s: a rider at %d,%d stands inside solid scenery", m.Name, x, y)
+						continue
+					}
+					front = append(front, sp)
+				}
+				assert.Less(t, hiddenShare(t, a, body, front, dx, dy), game.Hidden,
+					"%s: scenery hides a rider at %d,%d", m.Name, x, y)
+			}
+		}
+	}
+}
+
+// TestPropFootprintsMatchArtwork keeps game's collision metadata in step with props.png.
+func TestPropFootprintsMatchArtwork(t *testing.T) {
+	a := art{}
+	body := a.body(t)
+	for i, shades := range game.Footprints {
+		if i == scenery.TallGrass || i == scenery.TallGrass2 {
+			continue
+		}
+		var want []game.Shade
+		for dy := 0; dy >= -5; dy-- {
+			for dx := -2; dx <= 2; dx++ {
+				pct := 0
+				for _, jitter := range []int{-4, 0, 4} {
+					sp := scenery.Sprite{Sheet: scenery.PropSheet, Src: image.Rect(i%8*128, i/8*176, i%8*128+128, i/8*176+176),
+						X: scenery.Tile/2 + jitter - 64, Y: scenery.Tile - 4 - 176 + 8}
+					pct = max(pct, hiddenShare(t, a, body, []scenery.Sprite{sp}, dx*scenery.Tile, dy*scenery.Tile))
+				}
+				if (dx != 0 || dy != 0) && pct >= 10 {
+					want = append(want, game.Shade{DX: dx, DY: dy, Pct: pct})
+				}
+			}
+		}
+		assert.Equal(t, want, shades, "prop %d", i)
+	}
 }

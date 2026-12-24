@@ -283,6 +283,17 @@ func TestSaveWritesOnlyChangedRows(t *testing.T) {
 	assert.Equal(t, 5, loaded.Respawn.Map)
 	assert.Equal(t, saved.Visits, loaded.Visits, "discoveries are kept")
 
+	// Saved before roofs blocked: under Key Largo's gym roof the rider was hidden.
+	roofed := loaded
+	roofed.Pos, roofed.Respawn = game.Pos{Map: 2, X: 25, Y: 5}, &game.Pos{Map: 2, X: 25, Y: 4}
+	require.NoError(t, db.Update(loaded, roofed))
+	loaded, err = db.Load(p.ID)
+	require.NoError(t, err)
+	assert.True(t, game.Standable(2)(loaded.Pos.X, loaded.Pos.Y), "loaded at %+v", loaded.Pos)
+	assert.Equal(t, 2, loaded.Pos.Map)
+	require.NotNil(t, loaded.Respawn)
+	assert.True(t, game.Standable(2)(loaded.Respawn.X, loaded.Respawn.Y), "respawn at %+v", *loaded.Respawn)
+
 	gone := p
 	gone.ID, gone.Money = 99, 1
 	assert.ErrorIs(t, db.Update(game.Player{ID: 99}, gone), sql.ErrNoRows)

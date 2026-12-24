@@ -551,8 +551,8 @@ Riders see everyone on the same map, including interiors, regardless of distance
 - On a nickname change, one small name-and-ID delta reaches every connected rider.
   It updates avatars and open social/duel views even on other maps, without resending
   their pages or interrupting an animation. Stored duel teams and participants are not rewritten.
-- Riders don't block each other's movement. Collision only considers terrain and NPCs, so
-  nobody can stand in a doorway and stop others.
+- Riders don't block each other's movement. Collision only considers terrain, scenery and
+  NPCs, so nobody can stand in a doorway and stop others.
 
 **Presence and interaction** (`internal/server/presence.go`): the top bar's online count requests the
 roster (at most once per second). Tapping a rider, selecting one under **Menu**, or pressing
@@ -699,6 +699,17 @@ client.
   also carries its name, NPCs, `Region` point on the Pocket Atlas, scenery `Theme` and
   battle `Backdrop`. Tiles define collision and encounters. The client fetches each map as
   JSON from `/maps/{id}` when needed.
+- **Scenery collision:** `props.go` picks the prop drawn on every tree, rock, fence, sign and
+  map-edge tile (`Map.Prop`), and lists each prop's `Footprints`: the share of a rider's
+  body its art hides on each nearby tile, measured from `props.png`. Town buildings use the
+  measured roof profile of their 5×7-tile art. `buildWorld` adds up the shades drawn over each
+  tile and stores `Map.Covered`: tiles hidden by at least `game.Hidden` (half the body), plus
+  same-row tiles that a big rock's art mostly fills. `Passable` blocks covered tiles, and the
+  grid travels with the map JSON, so server moves, client prediction, landings and saved
+  positions all use one rule and the same prop collides alike on every map. Tall art whose
+  shade would fall on a street, sidewalk, door or map exit is swapped for a low plant or rock,
+  so those stay walkable and in view. Tall grass is meant to hide a rider's legs and isn't
+  counted. `internal/scenery` draws `Map.Prop`'s choice and never decides collision itself.
 - **Connections:** `links` and `doorways` in `maps.go` are the single source of truth for
   walking between maps; `Map.Exits` is derived from them in both directions, so a connection can't be
   one-way by accident. A link `{A, Side, B}` puts B beyond A's north, south, east or west
@@ -712,10 +723,15 @@ client.
 - **Validation:** `world_test.go` checks that every exit leads to an existing map and lands
   on a walkable tile that isn't another exit, that edge exits lead back where they came
   from, that no border tile is open without an exit, that every map is reachable from the
-  start, that NPCs, signs and nurse respawn spots are reachable, that encounter maps have
+  start, that NPCs, signs and nurse respawn spots are reachable, that every map's exits,
+  doors, arrivals, NPCs, nurse respawn spots and fast-travel landing connect on foot from its
+  spawn, that props and roofs block the tiles they hide, that encounter maps have
   tall grass, that trainers fit the per-map cooldown slots (`Player.ReadyAt`, 32 maps with eight
   trainer slots each) and that atlas points are distinct. `buildWorld` panics on malformed layouts or
-  mismatched openings, so mistakes fail every test run.
+  mismatched openings, so mistakes fail every test run. `internal/web` renders every map's
+  real artwork over a rider on each walkable tile and fails if scenery drawn above hides half
+  of the rider or one object on its row mostly overlaps it, and checks `Footprints` against
+  `props.png`.
 - **Saved positions after layout changes:** storage loads every saved position and nurse
   respawn point through `game.Relocate`. A position that is still valid is kept. One that
   is now out of bounds, inside scenery, on an exit or walled off moves to the nearest tile
@@ -850,8 +866,8 @@ client.
     also checks the desktop's compact toolbar at six window sizes, keyboard, mouse and
     touch with the D-pad hidden and shown, and that the choice survives a reload.
 - The overworld is drawn in layers: ground, animated water, and objects, NPCs and riders
-  sorted by their feet's Y position so people walk behind trees and buildings, with name
-  tags and battle markers on top. `internal/scenery` maps gameplay tiles to sprites and
+  sorted by their feet's Y position so people pass just behind trees and buildings without
+  vanishing under them, with name tags and battle markers on top. `internal/scenery` maps gameplay tiles to sprites and
   never affects collision. Off-screen sprites are culled, and sub-images are cached per
   sheet.
 - Ebitengine handles touch IDs, mouse and keyboard. Small browser hooks cover touch
@@ -1017,6 +1033,12 @@ the overworld. It's off by default and shows:
 - WebSocket RTT and message rates.
 - Movement requests, acknowledgments and rejections, pending inputs and corrections.
 - Server receipt-to-processing time.
+
+**Collision overlay:** open the game with `?collision` (for example
+`http://localhost:8080/?collision`) to tint the overworld by the shared collision rule: green
+tiles are walkable, red ones blocked, amber ones blocked because scenery art covers them, and
+blue ones are exits to another map. It's a developer aid with no setting or key, so players
+never see it.
 
 ## Deployment
 

@@ -204,6 +204,9 @@ func (c *client) drawOverworld(dst *ebiten.Image, p *game.Player, now time.Time)
 	for _, sp := range objects {
 		c.sprite(dst, sp, camX, camY, 0)
 	}
+	if m, ok := c.maps[pos.Map]; ok && collisionOverlay {
+		drawCollision(dst, m, camX, camY)
+	}
 	c.objects, c.tags = objects, tags
 	return tags
 }

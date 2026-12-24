@@ -175,7 +175,14 @@ func TestRelocateMovesSavedPositionsOntoTheCurrentLayout(t *testing.T) {
 	assert.Equal(t, 5, got.Map)
 	assert.True(t, Standable(5)(got.X, got.Y))
 	assert.LessOrEqual(t, abs(got.X-old.X)+abs(got.Y-old.Y), 4, "moved to a nearby tile, not %v", got)
-	for _, p := range []Pos{{5, 30, 12}, {2, 31, 12}, {0, 0, 11}, {0, 7, 10}, {0, 9, 7}, {3, 500, -3}} {
+	// Tiles behind roofs, canopies and rock spills were once walkable; riders saved there come
+	// out beside the scenery instead of hidden under it.
+	for _, p := range []Pos{{2, 25, 5}, {4, 25, 4}, {6, 1, 9}, {5, 1, 12}} {
+		require.True(t, World[p.Map].Covered[p.Y*World[p.Map].W+p.X], "%v", p)
+		got := Relocate(p)
+		assert.LessOrEqual(t, abs(got.X-p.X)+abs(got.Y-p.Y), 3, "%v moved far away to %v", p, got)
+	}
+	for _, p := range []Pos{{5, 30, 12}, {2, 31, 12}, {0, 0, 11}, {0, 7, 10}, {0, 9, 7}, {3, 500, -3}, {2, 25, 5}, {6, 1, 9}} {
 		got := Relocate(p)
 		assert.Equal(t, p.Map, got.Map, "%v", p)
 		assert.True(t, Standable(got.Map)(got.X, got.Y), "%v moved to %v", p, got)
@@ -231,4 +238,112 @@ func TestTownStaffHaveDistinctIdentitiesAndRoleCues(t *testing.T) {
 	}
 	assert.GreaterOrEqual(t, towns["heal"], 8)
 	assert.GreaterOrEqual(t, towns["shop"], 8)
+}
+
+// spawn is where a rider first appears on map id: the start, a fast-travel landing or the
+// first arrival.
+func spawn(id int) Pos {
+	if p, ok := MapLanding(id); ok {
+		return p
+	}
+	if Start.Map == id {
+		return Start
+	}
+	return Arrivals(id)[0]
+}
+
+// TestEveryMapConnectsFromItsSpawn walks each map from its spawn point without leaving it, and
+// checks that every exit, door, arrival, NPC, sign, nurse respawn spot and fast-travel landing
+// can be reached on foot.
+func TestEveryMapConnectsFromItsSpawn(t *testing.T) {
+	for id, m := range World {
+		from := spawn(id)
+		require.True(t, m.Passable(from.X, from.Y), "%s spawn %v", m.Name, from)
+		seen := map[Pos]bool{from: true}
+		for queue := []Pos{from}; len(queue) > 0; queue = queue[1:] {
+			for dir := range DX {
+				to, ok := m.Step(queue[0], dir)
+				if ok && to.Map == id && !seen[to] {
+					seen[to] = true
+					queue = append(queue, to)
+				}
+			}
+		}
+		near := func(x, y int) bool {
+			for dir := range DX {
+				if seen[Pos{id, x + DX[dir], y + DY[dir]}] {
+					return true
+				}
+			}
+			return false
+		}
+		for _, e := range m.Exits {
+			assert.True(t, near(e.X, e.Y), "%s exit at %d,%d cannot be reached from %v", m.Name, e.X, e.Y, from)
+		}
+		for _, a := range Arrivals(id) {
+			assert.True(t, seen[a], "%s arrival %v cannot be reached from %v", m.Name, a, from)
+		}
+		for _, n := range m.NPCs {
+			assert.True(t, near(n.X, n.Y), "%s in %s cannot be talked to from %v", n.Name, m.Name, from)
+			if n.Role == "heal" {
+				assert.True(t, seen[Pos{id, n.X, n.Y + 1}], "%s in %s respawns riders on %d,%d", n.Name, m.Name, n.X, n.Y+1)
+			}
+		}
+		for y := range m.H {
+			for x := range m.W {
+				if m.Tile(x, y) == SignTile || m.Tile(x, y) == Door {
+					assert.True(t, near(x, y), "%s %d,%d cannot be reached", m.Name, x, y)
+				}
+			}
+		}
+		if m.Landing != nil {
+			assert.True(t, seen[Pos{id, m.Landing.X, m.Landing.Y}], "%s landing", m.Name)
+		}
+	}
+}
+
+// TestSceneryCollidesAlikeEverywhere checks the shared collision metadata: wherever a prop or
+// building stands, the tiles its art hides are blocked, on every map.
+func TestSceneryCollidesAlikeEverywhere(t *testing.T) {
+	for id, m := range World {
+		for y := range m.H {
+			for x := range m.W {
+				p := m.Prop(id, x, y)
+				if p == NoProp {
+					continue
+				}
+				for _, d := range Footprints[p] {
+					if d.Pct >= Hidden && !exitAt(m, x+d.DX, y+d.DY) {
+						assert.False(t, m.Passable(x+d.DX, y+d.DY), "%s: prop %d at %d,%d hides %d,%d", m.Name, p, x, y, x+d.DX, y+d.DY)
+					}
+				}
+			}
+		}
+		for _, b := range m.Buildings() {
+			for x := b.X; x < b.X+b.W; x++ {
+				assert.False(t, m.Passable(x, b.Y-1), "%s: rider hidden behind the roof at %d,%d", m.Name, x, b.Y-1)
+			}
+		}
+	}
+	// The same prop casts the same shade wherever it stands: a tall big rock beside a route is
+	// as solid as one in town.
+	for _, id := range []int{5, 6, 11} {
+		m := World[id]
+		for y := range m.H {
+			for x := range m.W {
+				if m.Prop(id, x, y) == PropRockBig {
+					assert.False(t, m.Passable(x-1, y) || m.Passable(x+1, y), "%s: rock at %d,%d can be walked through", m.Name, x, y)
+				}
+			}
+		}
+	}
+}
+
+func TestCoveredTilesTravelWithTheMap(t *testing.T) {
+	raw, err := json.Marshal(World[2])
+	require.NoError(t, err)
+	var m Map
+	require.NoError(t, json.Unmarshal(raw, &m))
+	assert.Equal(t, World[2].Covered, m.Covered)
+	assert.False(t, m.Passable(25, 5), "clients block the tiles behind Key Largo's gym too")
 }

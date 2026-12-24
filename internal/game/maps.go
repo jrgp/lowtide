@@ -888,6 +888,7 @@ func buildWorld(maps []Map) []Map {
 				m.Tiles = append(m.Tiles, t)
 			}
 		}
+		m.Covered = m.covered(id)
 	}
 	for _, l := range links {
 		a, b := opening(maps[l.A], l.Side), opening(maps[l.B], 3-l.Side)
