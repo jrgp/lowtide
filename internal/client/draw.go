@@ -27,7 +27,9 @@ func (c *client) Draw(screen *ebiten.Image) {
 	if c.diag.enabled.Load() {
 		defer c.diag.frame(now)
 	}
-	screen.Fill(deep)
+	// The screen is not cleared between frames: the world covers its rectangle opaquely and
+	// fillAround paints the rest, so the full-screen clear and fill are not needed.
+	covered := image.Rectangle{}
 	b := c.layout.bounds
 	if c.ui == nil || c.ui.Bounds().Size() != b.Size() {
 		if c.ui != nil {
@@ -56,6 +58,7 @@ func (c *client) Draw(screen *ebiten.Image) {
 			c.world.Fill(ink)
 			tags := c.drawOverworld(c.world, p, now)
 			c.present(screen, c.world, r, c.worldFit.world)
+			covered = c.fit.toDevice(r)
 			for _, t := range tags {
 				px, py := r.Min.X+t.x-smallFont.width(t.name)/2, r.Min.Y+t.y-smallFont.line()
 				smallFont.draw(ui, px+1, py+1, t.name, ink)
@@ -97,7 +100,28 @@ func (c *client) Draw(screen *ebiten.Image) {
 		c.diag.draw(ui, r)
 	}
 	c.drawTooltip(ui)
+	fillAround(screen, covered, deep)
 	c.present(screen, ui, c.layout.bounds, c.fit.scale)
+}
+
+// fillAround fills dst with clr except for the rectangle covered.
+func fillAround(dst *ebiten.Image, covered image.Rectangle, clr color.Color) {
+	b := dst.Bounds()
+	covered = covered.Intersect(b)
+	if covered.Empty() {
+		dst.Fill(clr)
+		return
+	}
+	for _, r := range []image.Rectangle{
+		image.Rect(b.Min.X, b.Min.Y, b.Max.X, covered.Min.Y),
+		image.Rect(b.Min.X, covered.Max.Y, b.Max.X, b.Max.Y),
+		image.Rect(b.Min.X, covered.Min.Y, covered.Min.X, covered.Max.Y),
+		image.Rect(covered.Max.X, covered.Min.Y, b.Max.X, covered.Max.Y),
+	} {
+		if !r.Empty() {
+			dst.SubImage(r).(*ebiten.Image).Fill(clr)
+		}
+	}
 }
 
 // present draws img, which covers the UI rectangle r at scale device pixels per image pixel,
@@ -106,8 +130,13 @@ func (c *client) Draw(screen *ebiten.Image) {
 func (c *client) present(screen, img *ebiten.Image, r image.Rectangle, scale float64) {
 	at := c.fit.toDevice(r)
 	op := &ebiten.DrawImageOptions{Filter: ebiten.FilterPixelated}
-	if scale == .5 {
+	switch {
+	case scale == .5:
 		op.Filter = ebiten.FilterLinear
+	case scale == math.Trunc(scale):
+		// At a whole scale every device pixel lies inside one image pixel, so nearest
+		// sampling gives the same pixels as the far costlier pixelated filter.
+		op.Filter = ebiten.FilterNearest
 	}
 	op.GeoM.Scale(scale, scale)
 	op.GeoM.Translate(float64(at.Min.X), float64(at.Min.Y))

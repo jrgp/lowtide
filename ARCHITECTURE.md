@@ -1028,10 +1028,14 @@ armed, the steps left and the pages read, for `tools/battle_dialogue_smoke.py`.
   (1.50); 568×320 at 2× 13.0×12.6 → 17.3×16.8 (1.33); 1280×800 at 1× or 2× and
   1920×1080 at 2× about 13×12.6 → 19.5×19.0 (1.50); 1366×768 at 1× → 20.8×20.2 (1.60);
   1920×1080 and 2560×1080 at 1× → 1.12 times (14.6×14.2 and 22.3×14.2). Portrait shows
-  more still down, since the view runs under the dialogue box. Layout tests cover each
-  viewport at device pixel ratios 1 to 3. Maps smaller than the view are centered on
-  dark ink. Indoor maps (clinics, shops, gyms, the Castillo and the lodge) that fit the
-  view whole at a larger whole scale are drawn at the largest such scale
+  more still down, since the view runs under the dialogue box. A whole scale is drawn
+  with nearest sampling, which gives the same pixels as pixelated filtering at a fraction
+  of the GPU cost. The screen isn't cleared between frames
+  (`SetScreenClearedEveryFrame(false)`): the opaque world layer covers its rectangle and
+  only the area around it is filled, so no full-screen clear or fill runs under it.
+  Layout tests cover each viewport at device pixel ratios 1 to 3. Maps smaller than the
+  view are centered on dark ink. Indoor maps (clinics, shops, gyms, the Castillo and the
+  lodge) that fit the view whole at a larger whole scale are drawn at the largest such scale
   (`canvasFit.mapScale`, kept in `client.worldFit` for the frame), so a 9–12 tile room
   fills the view instead of floating in it: a clinic on a 390×844 phone at 3× is drawn at
   3 device pixels per artwork pixel instead of 2, and at 1× at 1 instead of a half. Gyms,

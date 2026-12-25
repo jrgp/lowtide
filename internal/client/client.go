@@ -160,6 +160,8 @@ func Run() error {
 	// would freeze Ebitengine on its first frame. Input pauses while the page is hidden.
 	ebiten.SetRunnableOnUnfocused(true)
 	ebiten.SetTPS(60)
+	// Draw paints every pixel of the screen each frame.
+	ebiten.SetScreenClearedEveryFrame(false)
 	return ebiten.RunGame(c)
 }
 
