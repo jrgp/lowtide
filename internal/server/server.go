@@ -55,6 +55,7 @@ type peer struct {
 	visits          uint64
 	game            *match
 	invite          *invitation
+	trade           *trade
 	nextInvite      time.Time
 	inviteAfter     time.Time
 	nextInteraction time.Time
@@ -246,6 +247,9 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 			if c.invite != nil {
 				c.invite.clear("A rider disconnected.")
 			}
+			if c.trade != nil {
+				c.trade.end(c.p.Name + " left. Nothing was traded.")
+			}
 			if c.game != nil {
 				c.game.detach(c, time.Now())
 			}
@@ -387,15 +391,26 @@ func (s *Server) process(c *peer, i protocol.Intent, now time.Time) (travelled b
 		s.nickname(c, i, now)
 		return
 	}
-	if i.Op == game.ActTravelMap || i.Op == game.ActTravelPlayer {
-		return s.travel(c, i)
-	}
 	if i.Op == game.ActResync {
 		c.state(nil)
 		c.seen = false
+		if c.trade != nil {
+			c.send(protocol.Message{Kind: protocol.Trade, Trade: c.trade.view(c.trade.side(c))})
+		}
 		return
 	}
-	if i.Op >= game.ActChallenge && i.Op <= game.ActDecline || i.Op == game.ActCancelInvite {
+	if i.Op >= game.ActTradeOffer && i.Op <= game.ActTradeCancel {
+		s.tradeAct(c, i, now)
+		return
+	}
+	if c.trade != nil {
+		c.reject("Finish or cancel your trade first.")
+		return
+	}
+	if i.Op == game.ActTravelMap || i.Op == game.ActTravelPlayer {
+		return s.travel(c, i)
+	}
+	if i.Op >= game.ActChallenge && i.Op <= game.ActDecline || i.Op == game.ActCancelInvite || i.Op == game.ActTrade {
 		s.challenge(c, i, now)
 		return
 	}
@@ -647,7 +662,10 @@ func (s *Server) Run(ctx context.Context) {
 			}
 			for _, c := range s.peers {
 				if i := c.invite; i != nil && (!now.Before(i.until) || !canDuel(i.from, i.to)) {
-					i.clear("Challenge no longer available.")
+					i.clear(i.noun() + " no longer available.")
+				}
+				if t := c.trade; t != nil && !now.Before(t.until) {
+					t.end("The trade timed out. Nothing was traded.")
 				}
 			}
 			s.replicate(slot)

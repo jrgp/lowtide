@@ -2,6 +2,7 @@ package storage
 
 import (
 	"database/sql"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
@@ -373,4 +374,46 @@ func TestImportReplacesASave(t *testing.T) {
 	assert.Equal(t, game.Pos{Map: 0, X: 7, Y: 12}, p.Pos)
 	assert.Equal(t, [3]int{5, 0, 3}, p.Bag)
 	assert.ErrorIs(t, db.Import(99, []byte(save)), sql.ErrNoRows)
+}
+
+func TestSaveTradeIsAtomic(t *testing.T) {
+	h := newHistory(t, "Ana", "Ben")
+	saved := [2]game.Player{h.players[0], h.players[1]}
+	for i := range saved {
+		saved[i].Party = []game.Monster{{ID: 1, Species: i, Level: 5, HP: 20, PP: [4]int{30}}, {ID: 2, Species: 10 + i, Level: 9 + i, XP: 7, HP: 11, PP: [4]int{4, 3}, Learned: [4]int{2, 6}}}
+		saved[i].NextID = 3
+		saved[i].BackfillCollection()
+		require.NoError(t, h.db.Save(saved[i]))
+		var err error
+		saved[i], err = h.db.Load(saved[i].ID)
+		require.NoError(t, err)
+	}
+	traded := [2]game.Player{saved[0].Clone(), saved[1].Clone()}
+	require.NoError(t, game.Trade(&traded[0], &traded[1], 2, 2))
+
+	// Fault injection: Ben's new monster can't be written, so Ana's half rolls back too.
+	_, err := h.db.sql.Exec(`CREATE TRIGGER no_trade BEFORE INSERT ON player_monsters WHEN NEW.player_id = ` +
+		fmt.Sprint(saved[1].ID) + ` BEGIN SELECT RAISE(ABORT, 'injected failure'); END`)
+	require.NoError(t, err)
+	require.ErrorContains(t, h.db.SaveTrade(saved[0], traded[0], saved[1], traded[1]), "injected failure")
+	for i := range saved {
+		p, err := h.db.Load(saved[i].ID)
+		require.NoError(t, err)
+		assert.Equal(t, saved[i].Party, p.Party, "neither monster changed owners")
+		assert.Equal(t, saved[i].Caught, p.Caught)
+	}
+
+	_, err = h.db.sql.Exec(`DROP TRIGGER no_trade`)
+	require.NoError(t, err)
+	require.NoError(t, h.db.SaveTrade(saved[0], traded[0], saved[1], traded[1]))
+	for i := range saved {
+		p, err := h.db.Load(saved[i].ID)
+		require.NoError(t, err)
+		assert.Equal(t, traded[i].Party, p.Party)
+		assert.Equal(t, 4, p.NextID)
+		assert.True(t, p.CaughtSpecies(11-i), "the received species is collected")
+		assert.True(t, p.CaughtSpecies(10+i), "the traded-away species stays collected")
+	}
+	assert.Equal(t, 11, traded[0].Party[1].Species)
+	assert.Equal(t, game.Monster{ID: 3, Species: 11, Level: 10, XP: 7, HP: 11, PP: [4]int{4, 3}, Learned: [4]int{2, 6}}, traded[0].Party[1])
 }

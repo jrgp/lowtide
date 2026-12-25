@@ -826,3 +826,30 @@ func decodeSave(raw []byte) (p game.Player, unseenDuel bool, err error) {
 	p.BackfillCollection()
 	return p, len(save.DuelResult) > 0 && string(save.DuelResult) != "null", nil
 }
+
+// SaveTrade stores both riders of a monster trade in one transaction, so either both
+// ownership changes are saved or neither is. Like Update, savedA and savedB must be the
+// states last saved for the two riders.
+func (db *DB) SaveTrade(savedA, a, savedB, b game.Player) error {
+	var old, new [2]record
+	for i, pair := range [][2]game.Player{{savedA, a}, {savedB, b}} {
+		if pair[0].ID != pair[1].ID {
+			return fmt.Errorf("update player %d from player %d's state", pair[1].ID, pair[0].ID)
+		}
+		var err error
+		if old[i], err = toRecord(pair[0]); err != nil {
+			return err
+		}
+		if new[i], err = toRecord(pair[1]); err != nil {
+			return err
+		}
+	}
+	return db.transact(func(tx txn) error {
+		for i := range old {
+			if err := write(tx, old[i], new[i]); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}

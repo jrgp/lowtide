@@ -69,7 +69,7 @@ func Decode(raw []byte) (Intent, error) {
 		fields[i] = int(value)
 	}
 	if _, err := dec.PeekCode(); err != io.EOF || fields[0] < game.ActMove ||
-		fields[0] > game.ActBattle || fields[0] == game.ActNickname ||
+		fields[0] > game.ActTradeCancel || fields[0] == game.ActNickname ||
 		fields[0] == game.ActResetNickname && (fields[1] != 0 || fields[2] != 0) {
 		return Intent{}, bad
 	}
@@ -108,6 +108,8 @@ const (
 	PlayerDirectory
 	GameplayStreak
 	TrainerName
+	// Trade is a monster trade's current state; a nil Trade with Error ends it.
+	Trade
 )
 
 type NameChange struct {
@@ -208,6 +210,22 @@ type Challenge struct {
 	ID          int
 	Outgoing    bool
 	RemainingMS int64
+	// Trade marks an invitation to trade monsters rather than to duel.
+	Trade bool `msgpack:",omitempty"`
+}
+
+// TradeView is a monster trade as one rider sees it. Mine and Theirs are the two offers,
+// nil until chosen; Confirmed is whether this rider and the partner have confirmed this
+// exact pair, which Rev numbers. Confirmations carry Rev, so any change of either offer
+// voids them.
+type TradeView struct {
+	ID        int
+	Rev       int
+	Partner   Presence
+	Initiator bool          `msgpack:",omitempty"`
+	Mine      *game.Monster `msgpack:",omitempty"`
+	Theirs    *game.Monster `msgpack:",omitempty"`
+	Confirmed [2]bool
 }
 
 type Message struct {
@@ -238,4 +256,5 @@ type Message struct {
 	Directory *DirectoryPage     `msgpack:",omitempty"`
 	Streak    *game.StreakStatus `msgpack:",omitempty"`
 	Name      *NameChange        `msgpack:",omitempty"`
+	Trade     *TradeView         `msgpack:",omitempty"`
 }

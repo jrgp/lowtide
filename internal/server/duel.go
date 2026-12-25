@@ -23,6 +23,14 @@ type invitation struct {
 	from, to *peer
 	id       int
 	until    time.Time
+	trade    bool // An offer to trade monsters rather than a duel challenge.
+}
+
+func (i *invitation) noun() string {
+	if i.trade {
+		return "Trade offer"
+	}
+	return "Challenge"
 }
 
 func (i *invitation) clear(reason string) {
@@ -284,7 +292,7 @@ func (m *match) act(s *Server, c *peer, i protocol.Intent, now time.Time) {
 }
 
 func availableForDuel(c *peer) bool {
-	return c != nil && c.online() && c.p.Battle == nil && c.game == nil &&
+	return c != nil && c.online() && c.p.Battle == nil && c.game == nil && c.trade == nil &&
 		slices.ContainsFunc(c.p.Party, func(m game.Monster) bool { return m.HP > 0 })
 }
 
@@ -300,42 +308,46 @@ func (s *Server) challenge(c *peer, i protocol.Intent, now time.Time) {
 		if invite == nil || i.Turn != invite.id ||
 			(i.Op == game.ActDecline && (invite.to != c || invite.from != other)) ||
 			(i.Op == game.ActCancelInvite && (invite.from != c || invite.to != other)) {
-			c.reject("That challenge is no longer available.")
+			c.reject("That invitation is no longer available.")
 			return
 		}
-		reason := "Challenge declined."
+		reason := invite.noun() + " declined."
 		if i.Op == game.ActCancelInvite {
-			reason = "Challenge canceled."
+			reason = invite.noun() + " canceled."
 		}
 		invite.clear(reason)
-	case game.ActChallenge:
+	case game.ActChallenge, game.ActTrade:
 		if !canDuel(c, other) {
 			c.reject("That trainer isn't nearby and available.")
 			return
 		}
 		if invite != nil || other.invite != nil || now.Before(c.nextInvite) || now.Before(other.inviteAfter) {
-			c.reject("Wait before sending another challenge.")
+			c.reject("Wait before sending another invitation.")
 			return
 		}
 		c.nextInvite, other.inviteAfter = now.Add(7*time.Second), now.Add(7*time.Second)
 		s.nextMatch++
-		invite = &invitation{from: c, to: other, id: s.nextMatch, until: now.Add(inviteLife)}
+		invite = &invitation{from: c, to: other, id: s.nextMatch, until: now.Add(inviteLife), trade: i.Op == game.ActTrade}
 		c.invite, other.invite = invite, invite
 		for _, rider := range []*peer{c, other} {
 			target := c
 			if rider == c {
 				target = other
 			}
-			challenge := &protocol.Challenge{Rider: target.presence(), ID: invite.id, Outgoing: rider == c, RemainingMS: inviteLife.Milliseconds()}
+			challenge := &protocol.Challenge{Rider: target.presence(), ID: invite.id, Outgoing: rider == c, RemainingMS: inviteLife.Milliseconds(), Trade: invite.trade}
 			rider.send(protocol.Message{Kind: protocol.Invite, Challenge: challenge})
 		}
 	case game.ActAccept:
 		if invite == nil || invite.to != c || invite.from != other || i.Turn != invite.id ||
 			!now.Before(invite.until) || !canDuel(c, other) {
-			c.reject("That challenge is no longer available.")
+			c.reject("That invitation is no longer available.")
 			return
 		}
 		invite.clear("")
+		if invite.trade {
+			s.startTrade(other, c, invite.id, now)
+			return
+		}
 		m := &match{peers: [2]*peer{c, other}, duel: game.NewDuel(c.p.Party, other.p.Party, s.pvpXP), id: invite.id,
 			key: rand.Text(), started: now, deadline: now.Add(duelTurn), grace: [2]time.Duration{duelGrace, duelGrace}}
 		for _, p := range m.peers {

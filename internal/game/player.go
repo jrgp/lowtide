@@ -51,6 +51,11 @@ const (
 	ActResetNickname
 	// ActBattle accepts an NPC trainer's challenge; see BattleOffer.
 	ActBattle
+	// Monster trades; see internal/server/trade.go.
+	ActTrade
+	ActTradeOffer
+	ActTradeConfirm
+	ActTradeCancel
 )
 
 type Monster struct {
