@@ -212,7 +212,12 @@ func (v *presentation) finish() {
 			if s.beat.Monster.ID == v.monsters[0].ID {
 				v.monsters[0] = s.beat.Monster
 			}
-		case game.BeatStrike, game.BeatHeal:
+		case game.BeatHeal:
+			// A tonic can heal a benched monster, which isn't on screen.
+			if s.beat.Monster.ID == v.monsters[s.beat.Side].ID {
+				v.monsters[s.beat.Side] = s.beat.Monster
+			}
+		case game.BeatStrike:
 			v.monsters[s.beat.Side] = s.beat.Monster
 			if s.beat.SelfHP != 0 {
 				v.monsters[1-s.beat.Side].HP = s.beat.SelfHP
@@ -349,7 +354,9 @@ func (v *presentation) posed(now time.Time) [2]game.Monster {
 				m[1-side].HP += int(float64(b.SelfHP-m[1-side].HP) * k)
 			}
 		case game.BeatHeal:
-			m[side].HP += int(float64(b.Monster.HP-m[side].HP) * k)
+			if b.Monster.ID == m[side].ID {
+				m[side].HP += int(float64(b.Monster.HP-m[side].HP) * k)
+			}
 		case game.BeatXP:
 			if b.Monster.ID == m[0].ID {
 				m[0].Earn(int(float64(b.Value) * min(1, k/.8)))

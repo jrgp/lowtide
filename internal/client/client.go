@@ -516,6 +516,9 @@ func (c *client) message(m protocol.Message) {
 		} else if c.p.Battle != nil && old.Battle.Active != c.p.Battle.Active {
 			// A new monster is out, so offer its moves rather than the swap list.
 			c.sub = "moves"
+		} else if c.p.Battle != nil && c.sub == "tonic" && old.Turn != c.p.Turn {
+			// The tonic was used; a refused one leaves the picker open with the reason.
+			c.sub = "items"
 		}
 		if m.Result != nil && m.Result.Duel != nil {
 			// The results screen follows the battle's closing animation.

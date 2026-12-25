@@ -109,7 +109,18 @@ func LayoutReport(cssW, cssH int) map[string]any {
 		"accountCredits": account.credits, "accountDiagnostics": account.diagnostics,
 		// Party and Storage: a full Party of six, and Storage holding 65, which pages.
 		"roster": map[string]any{"party": rosterReport(l, game.PartyMax, f), "storage": rosterReport(l, 65, f)},
+		// The battle Bag's tonic picker: Party's cards in party order, their HP bars and Back.
+		"tonic": tonicReport(l, f),
 	}
+}
+
+func tonicReport(l layout, f fontSet) map[string]any {
+	g := tonicGeometry(l, f)
+	var cards, bars [game.PartyMax]image.Rectangle
+	for i, k := range g.cards {
+		cards[i], bars[i] = k.card, k.bar
+	}
+	return map[string]any{"cards": cards, "bars": bars, "back": g.back}
 }
 
 // rosterReport is Party or Storage's geometry for n monsters: its tabs, the cards on a

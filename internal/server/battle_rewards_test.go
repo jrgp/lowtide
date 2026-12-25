@@ -64,3 +64,41 @@ func TestWildBattleRewardsPersistOnceWhateverTheClientReads(t *testing.T) {
 	assert.Equal(t, after.Money, saved.Money)
 	assert.Equal(t, after.Party[0].XP, saved.Party[0].XP)
 }
+
+// A tonic used on a benched monster mid-battle is saved with that monster's new HP; a
+// refused target saves and spends nothing.
+func TestBattleTonicOnBenchedMonsterIsSaved(t *testing.T) {
+	w := newWorld(t)
+	r := newChallenger(t, w, ana)
+	w.s.mu.Lock()
+	rider := w.s.peers[r.id]
+	lead, bench := sureMonster(rider.p.Party[0].ID, 1, 20), sureMonster(rider.p.NextID, 2, 20)
+	bench.HP = 5
+	foe := game.Monster{Species: 9, Level: 2}
+	foe.Heal()
+	rider.p.Party = []game.Monster{lead, bench}
+	rider.p.NextID++
+	rider.p.Battle = &game.Battle{Wild: true, Title: "Wild Pogo", Foes: []game.Monster{foe}}
+	turn, tonics := rider.p.Turn, rider.p.Bag[2]
+	w.s.mu.Unlock()
+
+	send(t, r.c, game.ActItem, game.ItemTarget(2, lead.ID), turn)
+	assert.Equal(t, "A tonic needs an injured, conscious monster.", next(t, r.c, protocol.Error).Error)
+	send(t, r.c, game.ActItem, game.ItemTarget(2, 999), turn)
+	assert.Equal(t, "That monster isn't in your Party.", next(t, r.c, protocol.Error).Error)
+	send(t, r.c, game.ActResync, 0, 0)
+	same := next(t, r.c, protocol.State).Player
+	assert.Equal(t, turn, same.Turn)
+	assert.Equal(t, tonics, same.Bag[2])
+
+	send(t, r.c, game.ActItem, game.ItemTarget(2, bench.ID), turn)
+	healed := next(t, r.c, protocol.State)
+	require.NotNil(t, healed.Player.Battle)
+	assert.Equal(t, 35, healed.Player.Party[1].HP)
+	assert.Equal(t, 0, healed.Player.Battle.Active)
+	assert.Equal(t, tonics-1, healed.Player.Bag[2])
+	assert.Equal(t, turn+1, healed.Player.Turn)
+	saved := r.saved()
+	assert.Equal(t, 35, saved.Party[1].HP, "the benched monster's HP is saved")
+	assert.Equal(t, tonics-1, saved.Bag[2])
+}

@@ -157,6 +157,11 @@ func resize(img *ebiten.Image, size image.Point) *ebiten.Image {
 func spriteKey(species int) string { return fmt.Sprintf("beast-%d.png", species) }
 
 func (c *client) beast(dst *ebiten.Image, species int, x, y, scale, flash float64, flip bool) {
+	c.beastAlpha(dst, species, x, y, scale, flash, flip, 1)
+}
+
+// beastAlpha draws like beast, faded to alpha.
+func (c *client) beastAlpha(dst *ebiten.Image, species int, x, y, scale, flash float64, flip bool, alpha float32) {
 	name := spriteKey(species)
 	sprite := c.images[name]
 	if sprite == nil {
@@ -172,6 +177,7 @@ func (c *client) beast(dst *ebiten.Image, species int, x, y, scale, flash float6
 	}
 	op.GeoM.Translate(math.Round(x), math.Round(y))
 	op.ColorScale.Scale(1, float32(1-.55*flash), float32(1-.65*flash), 1)
+	op.ColorScale.ScaleAlpha(alpha)
 	dst.DrawImage(sprite, op)
 }
 

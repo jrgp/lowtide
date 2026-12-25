@@ -118,6 +118,9 @@ anyway. Beyond plain attacks, moves can burn, poison or put the target to sleep.
 also raise your monster's stats, lower the foe's accuracy, heal the user, drain HP or cost
 the attacker some recoil. Each monster has up to four moves, each with limited uses.
 Weaken a wild monster before throwing a snare, since weaker monsters are easier to catch.
+A battle tonic can heal any injured, conscious monster in your Party, including ones on
+the bench: **Bag → Tonic** lists your Party, and **Back** closes the list without using
+anything. Using a tonic takes your turn.
 Every monster that damaged a foe shares the experience when it's knocked out. Monsters
 level up to 50. When one learns a fifth move, you choose which move to replace, or skip
 the new one.

@@ -477,6 +477,9 @@ is unavailable) and changes nothing. The server keeps no pending challenge: at c
 it checks again that the rider is on that map beside that trainer, that the battle is still
 available (badges, rematch eligibility, cooldown), that no battle, duel or duel challenge is
 in progress, and only then starts it. Older clients ignore `Offer` and show its text.
+`ActItem` (6) in a battle takes `monster<<8 | item` (`game.ItemTarget`): a tonic goes to
+the party monster with that ID, which needn't be the one out, and a monster of 0 (older
+clients) means the one out. Snares take no monster.
 `ActTravelMap` (29) uses an outdoor map ID; `ActTravelPlayer` (30) uses an online
 rider ID. They use the normal intent queue and return a `State` result with `Travel`
 on success, including same-map flights.
@@ -683,6 +686,15 @@ battles and duels use the same `strike`, turn-order and technique code.
   percent. The modifier is 100 for a Snare and 150 for a Grip Snare. Every throw uses one
   item. With a full party, catches go to Storage (120 slots). The shop, overworld Bag,
   and battle Bag's **Item info** use descriptions from the same game item definitions.
+- **Battle tonics:** the battle Bag's **Tonic** opens a picker (`tonicGeometry`, reusing
+  Party's `rosterGeometry` page and `rosterCard`s) of the whole Party in party order, with
+  the tonic's count and description; only injured, conscious monsters (`game.TonicTarget`,
+  the rule Party's **Tonic** uses too) are enabled, the rest dimmed. Back or Escape returns
+  to the Bag and sends nothing. Choosing a card sends `ActItem` with that monster's ID; the
+  server checks it is in the Party and eligible before using the tonic, heals it in place
+  (a benched monster stays benched; the battle HUD only animates a heal of the one out),
+  then the opponent acts, and the party is saved with the action as usual. A refused target
+  uses neither the tonic nor the turn. Duels have no items.
 - Nurses restore HP and PP for free and become the respawn point. They stand behind the
   counter inside each town's clinic, and clerks behind the shop counter; Talk reaches them
   across it (`Map.Reaches`). A wipe returns the player, healed, to the clinic floor across
@@ -1432,6 +1444,7 @@ python tools/layout_smoke.py       # live resizing through phone, tablet, deskto
 python tools/travel_smoke.py       # atlas and online rider travel in portrait/landscape, gym artwork, replication and reconnect
 python tools/guide_smoke.py        # public guide links, images and layout at desktop and iPhone sizes
 python tools/emblem_smoke.py       # type emblems in every battle mode and size, switches, tap/hover tooltips, monster screens, caught check
+python tools/tonic_smoke.py        # battle Bag tonic picker: eligible cards only, Back/Escape spend nothing, a benched monster healed and saved, 390x844, 844x390 and 1280x800
 python tools/switch_smoke.py       # battle monster selection: forced and voluntary, wild/trainer/gym/rematch/PvP, 390x844, 844x390 and 1280x800
 python tools/challenge_smoke.py    # trainer, gym, rematch and unavailable battle prompts: touch, keyboard and mouse at 390x844, 844x390 and 1280x800
 python tools/party_smoke.py        # own profile from the top bar name and Menu; Party and Storage pages, Move to Storage and Add to Party at four sizes

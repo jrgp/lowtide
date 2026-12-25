@@ -96,6 +96,25 @@ func TestSharedXPForBenchedMonstersLeavesTheActiveMonsterOnScreen(t *testing.T) 
 	assert.Equal(t, next.Party[0], v.monsters[0])
 }
 
+func TestTonicOnABenchedMonsterLeavesTheActiveMonsterOnScreen(t *testing.T) {
+	old := battleView()
+	bench := game.Monster{ID: 2, Species: 1, Level: 4, HP: 3}
+	old.Party = append(old.Party, bench)
+	next := old.Clone()
+	next.Party[1].HP = 33
+	next.Turn++
+	res := &game.Result{Beats: []game.BattleBeat{{Kind: game.BeatHeal, Monster: next.Party[1], Text: "Used a Tonic on Skim."}}}
+	var v presentation
+	require.True(t, v.plan(old, &next, res))
+	s, ok := v.current()
+	require.True(t, ok)
+	require.Equal(t, game.BeatHeal, s.beat.Kind)
+	v.start, v.duration = time.Now(), s.duration
+	assert.Equal(t, old.Party[0], v.posed(v.start.Add(v.duration))[0], "the benched monster's HP isn't shown on the active card")
+	v.finish()
+	assert.Equal(t, old.Party[0], v.monsters[0])
+}
+
 func TestDefeatAndMapTransitionKeepOldLocationUntilReveal(t *testing.T) {
 	old := battleView()
 	old.Pos = game.Pos{Map: 3, X: 11, Y: 15}

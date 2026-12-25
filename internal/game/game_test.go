@@ -831,3 +831,63 @@ func TestStrikeBeatsNameTheirMove(t *testing.T) {
 	assert.Equal(t, BeatStrike, beat.Kind)
 	assert.Zero(t, beat.Move, "Struggle isn't a move in Moves")
 }
+
+// A battle tonic can go to any injured, conscious party monster, not only the one out;
+// anything else is refused without using the tonic or the turn.
+func TestBattleTonicsHealAnyPartyMonster(t *testing.T) {
+	now := time.Now()
+	p := NewPlayer()
+	p.Party = []Monster{createMonster(1, 0, 30), createMonster(2, 1, 30), createMonster(3, 2, 30), createMonster(4, 0, 30)}
+	p.Storage = []Monster{createMonster(5, 1, 30)}
+	p.Party[0].HP -= 50
+	p.Party[1].HP = 10
+	p.Party[2].HP = 0
+	p.Storage[0].HP = 10
+	p.startBattle("Wild Pogo", true, -1, Trainer{Team: []int{9}, Level: 2})
+	tonics := p.Bag[2]
+	require.Positive(t, tonics)
+
+	for _, bad := range []struct {
+		name string
+		arg  int
+		err  string
+	}{
+		{"not a monster", ItemTarget(2, 99), "That monster isn't in your Party."},
+		{"in Storage", ItemTarget(2, 5), "That monster isn't in your Party."},
+		{"fainted", ItemTarget(2, 3), "A tonic needs an injured, conscious monster."},
+		{"full HP", ItemTarget(2, 4), "A tonic needs an injured, conscious monster."},
+		{"snare at a party monster", ItemTarget(0, 2), "Snares are thrown at the opposing monster."},
+		{"unknown item", ItemTarget(7, 2), "You don't have that item."},
+	} {
+		before := p.Clone()
+		_, err := p.Act(ActItem, bad.arg, p.Turn, now)
+		require.EqualError(t, err, bad.err, bad.name)
+		assert.Equal(t, before, p, "%s changes nothing", bad.name)
+	}
+
+	turn, active := p.Turn, p.Party[0].HP
+	res, err := p.Act(ActItem, ItemTarget(2, 2), turn, now)
+	require.NoError(t, err)
+	assert.Equal(t, 40, p.Party[1].HP, "the benched monster gains the tonic's 30 HP")
+	assert.Equal(t, 0, p.Battle.Active, "without being sent in")
+	assert.Equal(t, tonics-1, p.Bag[2])
+	assert.Equal(t, turn+1, p.Turn)
+	require.Len(t, res.Beats, 2)
+	assert.Equal(t, BeatHeal, res.Beats[0].Kind)
+	assert.Equal(t, p.Party[1], res.Beats[0].Monster)
+	assert.Equal(t, "Used a Tonic on "+Dex[1].Name+".", res.Beats[0].Text)
+	assert.Equal(t, BeatStrike, res.Beats[1].Kind, "then the opponent acts")
+	assert.Equal(t, 0, res.Beats[1].Side)
+	assert.Less(t, p.Party[0].HP, active, "against the monster that is out")
+	assert.Equal(t, 10, p.Storage[0].HP)
+
+	// Naming the active monster, or no monster as older clients do, heals the one out.
+	for i, arg := range []int{ItemTarget(2, 1), 2} {
+		before := p.Party[0].HP
+		res, err = p.Act(ActItem, arg, p.Turn, now)
+		require.NoError(t, err)
+		assert.Equal(t, tonics-2-i, p.Bag[2])
+		assert.Equal(t, "Used a Tonic.", res.Beats[0].Text)
+		assert.Equal(t, min(p.Party[0].MaxHP(), before+30), res.Beats[0].Monster.HP)
+	}
+}

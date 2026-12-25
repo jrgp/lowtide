@@ -537,8 +537,15 @@ func (p *Player) recordGymBattle(b *Battle, win bool) string {
 	return record.summary()
 }
 
+// TonicTarget is whether a tonic can be used on m: it is conscious and injured.
+func TonicTarget(m Monster) bool { return m.HP > 0 && m.HP < m.MaxHP() }
+
+// ItemTarget is ActItem's argument for using item on the party monster with ID monster,
+// or on the active monster when monster is 0.
+func ItemTarget(item, monster int) int { return monster<<8 | item }
+
 func tonic(m *Monster) bool {
-	if m.HP == 0 || m.HP == m.MaxHP() {
+	if !TonicTarget(*m) {
 		return false
 	}
 	m.HP = min(m.MaxHP(), m.HP+Items[2].Heal)
@@ -782,10 +789,14 @@ func (p *Player) battleAction(op, a int, now time.Time, xpMultiplier float64) (R
 			}
 			m = &p.Party[i]
 		case ActItem:
-			if a < 0 || a >= len(Items) || p.Bag[a] == 0 {
+			a, target := a&0xff, a>>8
+			if a >= len(Items) || p.Bag[a] == 0 {
 				return reject("You don't have that item.")
 			}
 			if Items[a].Catch > 0 {
+				if target != 0 {
+					return reject("Snares are thrown at the opposing monster.")
+				}
 				if !b.Wild {
 					return reject("Only wild monsters can be caught.")
 				}
@@ -799,12 +810,23 @@ func (p *Player) battleAction(op, a int, now time.Time, xpMultiplier float64) (R
 				b.Log = []string{"The monster broke free!"}
 				beats = append(beats, BattleBeat{Kind: BeatCapture, Side: 1, Text: "You threw a " + Items[a].Name + ".", Detail: b.Log[0], Value: -1 - a})
 			} else {
-				if !tonic(m) {
+				healed := m
+				if target != 0 {
+					i := find(p.Party, target)
+					if i < 0 {
+						return reject("That monster isn't in your Party.")
+					}
+					healed = &p.Party[i]
+				}
+				if !tonic(healed) {
 					return reject("A tonic needs an injured, conscious monster.")
 				}
 				p.Bag[a]--
 				b.Log = []string{"Used a Tonic."}
-				beats = append(beats, BattleBeat{Kind: BeatHeal, Side: 0, Monster: *m, Text: b.Log[0]})
+				if healed != m {
+					b.Log[0] = "Used a Tonic on " + Dex[healed.Species].Name + "."
+				}
+				beats = append(beats, BattleBeat{Kind: BeatHeal, Side: 0, Monster: *healed, Text: b.Log[0]})
 			}
 		case ActFlee:
 			if !b.Wild {

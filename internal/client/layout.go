@@ -1017,6 +1017,56 @@ func rosterCardLines(card image.Rectangle, f fontSet) rosterCard {
 	return k
 }
 
+// tonicLayout is the battle Bag's tonic picker: Party's monster cards, in party order,
+// under a heading and beside Back, with the tonic's icon, count and description below them
+// where Party shows the selected monster's summary and actions.
+type tonicLayout struct {
+	heading, back, icon, count, desc, notice image.Rectangle
+	cards                                    []rosterCard
+}
+
+const tonicHeading = "Use a Tonic on"
+
+func tonicCount(n int) string { return "Tonic " + ownedItems(n) }
+
+// tonicGeometry lays the picker out on rosterGeometry's whole-party page.
+func tonicGeometry(l layout, f fontSet) tonicLayout {
+	g := rosterGeometry(l, game.PartyMax, f)
+	t := tonicLayout{back: g.back, notice: g.notice, cards: g.cards[:game.PartyMax]}
+	t.heading = image.Rect(g.tabs[0].Min.X, g.tabs[0].Min.Y, g.back.Min.X-4, g.tabs[0].Max.Y)
+	info := g.summary.Union(g.actions)
+	t.icon = box(info.Min.X, info.Min.Y+(info.Dy()-16)/2, 16, 16)
+	text := image.Rect(t.icon.Max.X+5, info.Min.Y, info.Max.X, info.Max.Y)
+	count := f.body.width(tonicCount(game.ItemStackMax))
+	if desc := f.small.width(game.Items[2].Description()); text.Dx() >= count+8+desc {
+		middle := text.Min.Y + text.Dy()/2
+		t.count = image.Rect(text.Min.X, middle-f.body.line()/2, text.Min.X+count, middle-f.body.line()/2+f.body.line())
+		t.desc = image.Rect(t.count.Max.X+8, middle-f.small.line()/2, text.Max.X, middle-f.small.line()/2+f.small.line())
+	} else {
+		t.count = box(text.Min.X, text.Min.Y, text.Dx(), f.body.line())
+		t.desc = image.Rect(text.Min.X, t.count.Max.Y, text.Max.X, text.Max.Y)
+	}
+	return t
+}
+
+// tonicTargets is which party slots can take a tonic, by the server's rule.
+func tonicTargets(party []game.Monster) []bool {
+	ok := make([]bool, len(party))
+	for i, m := range party {
+		ok[i] = game.TonicTarget(m)
+	}
+	return ok
+}
+
+// battleBack is the battle sub-menu that Back or Escape returns to from sub. Leaving the
+// tonic picker this way sends nothing, so it spends neither the tonic nor the turn.
+func battleBack(sub string) string {
+	if sub == "item-info" || sub == "tonic" {
+		return "items"
+	}
+	return "moves"
+}
+
 // accountRects are the account menu's controls. fields is where the rider and Discord
 // names go and text is the paragraph about saving.
 type accountRects struct {

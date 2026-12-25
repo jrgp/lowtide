@@ -505,6 +505,34 @@ func TestRosterFitsTheMenu(t *testing.T) {
 	})
 }
 
+func TestTonicPickerFitsTheMenu(t *testing.T) {
+	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
+		g := tonicGeometry(l, f)
+		require.Len(t, g.cards, game.PartyMax, "the whole party shows on one page")
+		named := map[string]image.Rectangle{"heading": g.heading, "back": g.back, "icon": g.icon, "count": g.count, "desc": g.desc, "notice": g.notice}
+		for i, k := range g.cards {
+			named[fmt.Sprintf("card %d", i)] = k.card
+			target(t, "card", k.card)
+		}
+		separate(t, l.menu.Inset(7), named)
+		assert.GreaterOrEqual(t, g.heading.Dx(), f.title.width(tonicHeading))
+		assert.GreaterOrEqual(t, g.count.Dx(), f.body.width(tonicCount(game.ItemStackMax)))
+		assert.GreaterOrEqual(t, g.count.Dy(), f.body.line())
+		assert.LessOrEqual(t, len(f.small.wrap(game.Items[2].Description(), g.desc.Dx()))*f.small.line(), g.desc.Dy(), "the tonic's description is cut")
+	})
+}
+
+func TestTonicPickerOffersOnlyInjuredConsciousMonsters(t *testing.T) {
+	party := []game.Monster{{ID: 1, Species: 57, Level: 30, HP: 20}, {ID: 2, Species: 51, Level: 24, HP: 0},
+		{ID: 3, Species: 51, Level: 31}, {ID: 4, Species: 57, Level: 12, HP: 1}}
+	party[2].Heal()
+	assert.Equal(t, []bool{true, false, false, true}, tonicTargets(party), "the active monster and the bench alike; not fainted or full")
+	assert.Equal(t, "items", battleBack("tonic"), "leaving the picker returns to the Bag without an intent")
+	assert.Equal(t, "items", battleBack("item-info"))
+	assert.Equal(t, "moves", battleBack("items"))
+	assert.Equal(t, "moves", battleBack("switch"))
+}
+
 // The cards per page at the sizes playtesters use: a whole party everywhere and, on landscape
 // screens and desktops, more than twice the four the old two-row grid showed.
 func TestRosterEntriesPerViewport(t *testing.T) {

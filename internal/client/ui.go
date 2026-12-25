@@ -812,6 +812,10 @@ func (c *client) battleMenu(dst *ebiten.Image, p *game.Player, working bool) {
 		c.itemList(dst, p, "item-info", b.Wild, false)
 		return
 	}
+	if c.sub == "tonic" && !b.Duel && !b.Waiting && active.HP > 0 && p.Bag[2] > 0 {
+		c.tonicMenu(dst, p, working)
+		return
+	}
 	defer c.battleEmblems(dst)
 	sub := c.sub
 	if active.HP == 0 {
@@ -856,7 +860,12 @@ func (c *client) battleMenu(dst *ebiten.Image, p *game.Player, working bool) {
 				if !b.Wild && item.Catch != 0 {
 					continue
 				}
-				c.cell(dst, cell(i), item.Name, ownedItems(p.Bag[j]), action(game.ActItem, j), working && p.Bag[j] > 0 && (item.Heal == 0 || active.HP < active.MaxHP()), true)
+				cmd, enabled := action(game.ActItem, j), working && p.Bag[j] > 0
+				if item.Heal > 0 {
+					// A tonic opens the picker of the party monsters it can heal.
+					cmd, enabled = named("tonic"), enabled && slices.Contains(tonicTargets(p.Party), true)
+				}
+				c.cell(dst, cell(i), item.Name, ownedItems(p.Bag[j]), cmd, enabled, true)
 				i++
 			}
 			c.button(dst, cell(3), "Item info", named("item-info"), true, false)
@@ -1085,7 +1094,7 @@ func (c *client) partyMenu(dst *ebiten.Image, p *game.Player, working bool) {
 	first := page * g.perPage()
 	for j := first; j < min(first+g.perPage(), len(list)); j++ {
 		m := list[j]
-		c.rosterCard(dst, g.cards[j-first], m, choice("select", m.ID), m.ID == c.selected)
+		c.rosterCard(dst, g.cards[j-first], m, choice("select", m.ID), true, m.ID == c.selected)
 	}
 	if len(list) == 0 && dst != nil {
 		empty := "No monsters in Storage yet."
@@ -1123,21 +1132,23 @@ func (c *client) partyMenu(dst *ebiten.Image, p *game.Player, working bool) {
 
 // rosterCard draws a monster's card in Party or Storage, like the battle's selection cards
 // with the collection's sprite in front. The selected card is gold.
-func (c *client) rosterCard(dst *ebiten.Image, k rosterCard, m game.Monster, cmd command, selected bool) {
-	c.button(dst, k.card, "", cmd, true, selected)
+func (c *client) rosterCard(dst *ebiten.Image, k rosterCard, m game.Monster, cmd command, enabled, selected bool) {
+	c.button(dst, k.card, "", cmd, enabled, selected)
 	if dst == nil {
 		return
 	}
-	pressed := c.input.pressed(button{k.card, cmd})
+	pressed := enabled && c.input.pressed(button{k.card, cmd})
 	if pressed {
 		k = rosterCardLines(k.card.Add(image.Pt(0, 1)), uiFonts)
 	}
-	fg, level, numbers, label := buttonText(true, selected, pressed), gold, mist, gold
+	fg, level, numbers, label, alpha := buttonText(enabled, selected, pressed), gold, mist, gold, float32(1)
 	if selected || pressed {
 		level, numbers, label = ink, ink, ink
+	} else if !enabled {
+		level, label, alpha = mist, mist, .45
 	}
 	s := game.Dex[m.Species]
-	c.beast(dst, m.Species, float64(k.sprite.Min.X), float64(k.sprite.Min.Y), rosterSpriteScale, 0, false)
+	c.beastAlpha(dst, m.Species, float64(k.sprite.Min.X), float64(k.sprite.Min.Y), rosterSpriteScale, 0, false, alpha)
 	c.emblem(dst, s.Type, k.emblem.Min.X, k.emblem.Min.Y)
 	titleFont.draw(dst, k.name.Min.X, k.name.Min.Y, titleFont.fit(s.Name, k.name.Dx()), fg)
 	lv := levelText(m.Level)
@@ -1151,6 +1162,27 @@ func (c *client) rosterCard(dst *ebiten.Image, k rosterCard, m game.Monster, cmd
 		}
 	}
 	smallFont.draw(dst, k.hp.Max.X-smallFont.width(hp), k.hp.Min.Y, hp, numbers)
+}
+
+// tonicMenu is the battle Bag's tonic picker: Party's cards, with those a tonic can heal
+// enabled. Choosing one uses the tonic on it, whether or not it is out; Back returns to the
+// Bag without using anything.
+func (c *client) tonicMenu(dst *ebiten.Image, p *game.Player, working bool) {
+	g := tonicGeometry(c.layout, uiFonts)
+	panel(dst, c.layout.menu)
+	titleFont.center(dst, box(g.heading.Min.X, g.heading.Min.Y, titleFont.width(tonicHeading), g.heading.Dy()), tonicHeading, gold)
+	c.button(dst, g.back, "Back", named("back"), true, false)
+	ok := tonicTargets(p.Party)
+	for i, m := range p.Party {
+		c.rosterCard(dst, g.cards[i], m, action(game.ActItem, game.ItemTarget(2, m.ID)), working && ok[i], false)
+	}
+	if dst == nil {
+		return
+	}
+	c.itemIcon(dst, 2, g.icon.Min.X, g.icon.Min.Y, 1)
+	bodyFont.draw(dst, g.count.Min.X, g.count.Min.Y, tonicCount(p.Bag[2]), paper)
+	smallFont.paragraph(dst, g.desc, game.Items[2].Description(), mist, 1000)
+	bodyFont.paragraph(dst, g.notice, c.said().text, gold, 1000)
 }
 
 // rosterSummary shows the selected monster's sprite, name, type and experience.
