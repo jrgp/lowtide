@@ -840,7 +840,10 @@ overworld dialogue line (`Notice`), for `tools/battle_dialogue_smoke.py` and
   its layout with openings on the right edges and add its links. St. Augustine's fort and
   Tahoe's ski lodge are explorable interiors; each is entered through a door on its bottom
   wall, matching the building's front door, so the rider arrives facing up and leaves onto
-  the tile in front of the door facing down, and each has a doorway into its gym.
+  the tile in front of the door facing down. Each gym lies beyond its north wall: a door in
+  the top wall, straight up the hall from the front door, leads to the gym's bottom door, so
+  riders keep walking up into the gym and come back out just inside it facing down. Every
+  doorway keeps the way a rider walks, so the arrival continues in that direction.
 - **Clinic and shop interiors** are defined in `internal/game/rooms.go`: one small ASCII
   plan (9–12 tiles wide) per room, a NPC slot `@` behind a counter and a door on the bottom
   wall. `withRooms` appends them as maps 28–43 with the town's NPC, `Theme` and `Backdrop`
@@ -871,9 +874,12 @@ overworld dialogue line (`Notice`), for `tools/battle_dialogue_smoke.py` and
   any map (rooms, gyms and the fort and lodge included) is out of reach and that removing
   the NPCs frees only the tiles they stand on, so no NPC or furniture cuts ground off
   (`TestNothingSealsOffGround`), that every door, both sides of 25 doorways, leads just
-  inside the matching door and straight back out, and that rooms and gyms have one way out
-  (`TestDoorsRoundTrip`), that the fort and lodge are entered from their bottom edge
-  (`TestBuildingsAreEnteredFromTheBottom`), that each room's shortest walk from the arrival
+  inside the matching door, still heading the way the rider walked in, and straight back
+  out, and that rooms and gyms have one way out (`TestDoorsRoundTrip`), that the fort and
+  lodge are entered from their bottom edge (`TestBuildingsAreEnteredFromTheBottom`), that
+  their gyms are entered walking north through their top wall, with the old east-wall
+  doors walled up and riders saved there moved onto the floor
+  (`TestGymsLieBeyondTheFortAndLodgeNorthWalls`), that each room's shortest walk from the arrival
   tile to the Talk tile has no detour (`TestServiceRoomsHaveADirectAisle`), and that every nurse, clerk, trainer and gym leader works from the
   first tile a rider can reach them from: healing sets the respawn, the shop sells, and
   challenges and, with every badge, leader rematches are accepted
@@ -1429,7 +1435,7 @@ python tools/emblem_smoke.py       # type emblems in every battle mode and size,
 python tools/switch_smoke.py       # battle monster selection: forced and voluntary, wild/trainer/gym/rematch/PvP, 390x844, 844x390 and 1280x800
 python tools/challenge_smoke.py    # trainer, gym, rematch and unavailable battle prompts: touch, keyboard and mouse at 390x844, 844x390 and 1280x800
 python tools/party_smoke.py        # own profile from the top bar name and Menu; Party and Storage pages, Move to Storage and Add to Party at four sizes
-python tools/interior_smoke.py [dir] # into Del Mar's shop to buy and its clinic to heal beside a second rider, its line closing as the rider walks away, and out; into St. Augustine's fort from the bottom
+python tools/interior_smoke.py [dir] # into Del Mar's shop to buy and its clinic to heal beside a second rider, its line closing as the rider walks away, and out; into St. Augustine's fort from the bottom, north through it into the Poison Gym and back
 python tools/battle_dialogue_smoke.py # routine battle messages read on alone, outcomes wait for one Continue by touch, mouse and keyboard; held and action-picking input; run returns with no input; win/capture/loss; Auto; a slow duel reader
 python tools/anim_smoke.py [dir]   # doors on entry and exit, NPC facing, local and remote grass, sway, foam, ripples and snow via ?fx; frame times at 390x844
 python tools/sound_smoke.py        # nothing loads or sounds before a gesture; common cues prefetched then, move sounds at battle start; each move's sound and its layers in a wild battle and for both riders in a duel; at most three voices with jingle priority; cues for menus, errors, encounters, captures, outcomes, money, heal, badge and doors; volume and mute persist at 390x844 and 1280x800

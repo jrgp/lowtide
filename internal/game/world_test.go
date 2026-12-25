@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -173,9 +174,9 @@ func TestRouteAndRegionData(t *testing.T) {
 		assert.Equal(t, levels[1:], []int{lo, hi}, World[levels[0]].Name)
 	}
 	assert.True(t, World[12].Tile(24, 11) == Door, "the St. Augustine fort is entered from town")
-	assert.True(t, World[26].Tile(16, 7) == Door, "the Poison Gym lies inside the fort")
+	assert.True(t, World[26].Tile(8, 0) == Door, "the Poison Gym lies inside the fort")
 	assert.True(t, World[13].Tile(25, 9) == Door, "the Tahoe lodge is entered from town")
-	assert.True(t, World[27].Tile(16, 7) == Door, "the Ice Gym lies inside the lodge")
+	assert.True(t, World[27].Tile(8, 0) == Door, "the Ice Gym lies inside the lodge")
 }
 
 func TestDirectionsFollowLinks(t *testing.T) {
@@ -889,6 +890,7 @@ func TestDoorsRoundTrip(t *testing.T) {
 			}
 			got, ok = Step(e.To, out)
 			assert.True(t, ok && got == f.To, "%s: walking back out of %s lands on %v, not %v", m.Name, there.Name, got, f.To)
+			assert.Equal(t, 3-in, out, "%s door at %d,%d: riders arrive in %s still heading the way they walked in", m.Name, e.X, e.Y, there.Name)
 		}
 		if !m.Outdoors() && id != 26 && id != 27 {
 			assert.Len(t, m.Exits, 1, "%s has one way out", m.Name)
@@ -919,6 +921,50 @@ func TestBuildingsAreEnteredFromTheBottom(t *testing.T) {
 			assert.True(t, ok && out == (Pos{id, e.X, e.Y + 1}), "%s: walking down from %v leaves %s onto %v, not %v",
 				m.Name, e.To, there.Name, out, Pos{id, e.X, e.Y + 1})
 		}
+	}
+}
+
+// TestGymsLieBeyondTheFortAndLodgeNorthWalls walks a rider north through the fort's and the
+// lodge's back door into the gym's bottom edge and south back out, just inside the north
+// doorway, and checks that the old door in the east wall is walled up.
+func TestGymsLieBeyondTheFortAndLodgeNorthWalls(t *testing.T) {
+	now := time.Now()
+	for hall, gym := range map[int]int{26: 24, 27: 25} {
+		m := World[hall]
+		p := NewPlayer()
+		_, err := p.Act(ActStarter, 0, 0, now)
+		require.NoError(t, err)
+		for y := range m.H {
+			assert.Equal(t, Edge, m.Tile(m.W-1, y), "%s: the east wall is solid at row %d", m.Name, y)
+		}
+		for _, e := range m.Exits {
+			assert.NotEqual(t, m.W-1, e.X, "%s: no exit left in the east wall", m.Name)
+		}
+		inside := Pos{hall, 8, 1}
+		p.Enter(inside)
+		for range 2 {
+			_, err = p.Act(ActMove, North, 0, now)
+			require.NoError(t, err)
+			assert.Equal(t, Pos{gym, 8, 13}, p.Pos, "%s: through the north doorway to %s's bottom edge", m.Name, World[gym].Name)
+			assert.Equal(t, North, p.Dir, "%s: still facing north", World[gym].Name)
+			assert.True(t, Standable(gym)(p.Pos.X, p.Pos.Y), "%s: the arrival is floor, not a door", World[gym].Name)
+			_, err = p.Act(ActMove, South, 0, now)
+			require.NoError(t, err)
+			assert.Equal(t, inside, p.Pos, "%s: back out just inside the north doorway", m.Name)
+			assert.Equal(t, South, p.Dir, "%s: facing south", m.Name)
+			assert.True(t, Standable(hall)(p.Pos.X, p.Pos.Y), "%s: the arrival is floor, not a door", m.Name)
+			// Walk away from the door and come back to it before going through again.
+			_, err = p.Act(ActMove, South, 0, now)
+			require.NoError(t, err)
+			assert.Equal(t, Pos{hall, 8, 2}, p.Pos, "%s: riders can walk away from the doorway", m.Name)
+			_, err = p.Act(ActMove, North, 0, now)
+			require.NoError(t, err)
+			require.Equal(t, inside, p.Pos)
+		}
+		// Riders saved where the old east door or the pillar in front of the new one stood.
+		assert.Equal(t, Pos{hall, 15, 7}, Relocate(Pos{hall, 16, 7}), "%s: saved in the old doorway", m.Name)
+		assert.Equal(t, Pos{hall, 8, 2}, Relocate(Pos{hall, 8, 2}), "%s: the old pillar is floor", m.Name)
+		assert.Equal(t, inside, Relocate(Pos{hall, 8, 0}), "%s: saved on the new door", m.Name)
 	}
 }
 

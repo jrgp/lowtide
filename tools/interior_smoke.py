@@ -3,7 +3,8 @@
 The door is drawn ajar and open as the rider steps in, the clerk sells and the nurse heals across
 their counters, a second rider waiting in the clinic and the first see each other, the nurse's
 line closes when the rider walks away, and leaving puts the rider on the doorstep facing down
-while the door shuts behind them. St. Augustine's fort is entered from its bottom edge.
+while the door shuts behind them. St. Augustine's fort is entered from its bottom edge, and its
+Poison Gym through the fort's north wall.
 
 Usage: python3 tools/interior_smoke.py [SHOT_DIR]
 """
@@ -167,10 +168,24 @@ def clinic(browser, url, db):
         g.page.context.close()
 
 
+def step(g, direction, name):
+    """Tap the pad once and return the message with the rider's new position."""
+    pos = next(m["Pos"] for m in reversed(g.incoming) if m.get("Pos"))
+    since = len(g.incoming)
+    g.tap(*g.pad(direction))
+    moved = g.message(lambda m: m.get("Pos") and m["Pos"] != pos, name, since=since, timeout=8)
+    # Going through a door fades the map out and in before the pad moves the rider again.
+    g.page.wait_for_timeout(1200 if moved["Pos"]["Map"] != pos["Map"] else 400)
+    return moved
+
+
 def fort(browser, url, db):
     """St. Augustine's fort door opens at the interior's bottom edge: the rider arrives
-    facing up and leaves onto the tile in front of the door facing down."""
-    town, room, door = 12, 26, (24, 11)
+    facing up and leaves onto the tile in front of the door facing down. The Poison Gym lies
+    beyond the fort's north wall: walking up the fort through its back door arrives at the
+    gym's bottom edge still facing up, and walking down out of the gym arrives just inside
+    the fort's north doorway facing down."""
+    town, room, gym, door = 12, 26, 24, (24, 11)
     g = open_game(browser, url, db, rider(pos=(town, door[0], door[1] + 1)))
     since = len(g.incoming)
     g.tap(*g.pad("up"))
@@ -179,6 +194,27 @@ def fort(browser, url, db):
     g.page.wait_for_timeout(800)
     if OUT:
         g.page.screenshot(path=str(OUT / "fort-entry.png"))
+    for y in range(11, 0, -1):
+        moved = step(g, "up", f"up the fort to row {y}")
+        assert moved["Pos"] == {"Map": room, "X": 8, "Y": y}, moved
+    moved = step(g, "up", "through the north doorway into the gym")
+    assert moved["Pos"] == {"Map": gym, "X": 8, "Y": 13} and moved.get("Dir") == 3, moved
+    if OUT:
+        g.page.screenshot(path=str(OUT / "fort-gym-arrival.png"))
+    moved = step(g, "down", "out of the gym into the fort")
+    assert moved["Pos"] == {"Map": room, "X": 8, "Y": 1} and moved.get("Dir", 0) == 0, moved
+    if OUT:
+        g.page.screenshot(path=str(OUT / "fort-north-doorway.png"))
+    # Walk away from the doorway and back through it, then down and out of the fort.
+    moved = step(g, "down", "away from the north doorway")
+    assert moved["Pos"] == {"Map": room, "X": 8, "Y": 2}, moved
+    step(g, "up", "back to the north doorway")
+    moved = step(g, "up", "into the gym again")
+    assert moved["Pos"] == {"Map": gym, "X": 8, "Y": 13} and moved.get("Dir") == 3, moved
+    step(g, "down", "out of the gym again")
+    for y in range(2, 13):
+        moved = step(g, "down", f"down the fort to row {y}")
+        assert moved["Pos"] == {"Map": room, "X": 8, "Y": y}, moved
     since = len(g.incoming)
     g.tap(*g.pad("down"))
     out = g.message(lambda m: (m.get("Pos") or {}).get("Map") == town, "out of the fort", since=since)
@@ -209,7 +245,8 @@ def main():
                       "the respawn there, her line closed as the rider walked away, and the rider walked "
                       "out onto the doorstep.")
                 fort(browser, url, db)
-                print("Fort: entered from the bottom edge facing up and left facing down.")
+                print("Fort: entered from the bottom edge facing up, walked north through the back door "
+                      "into the Poison Gym's bottom edge facing up, back out facing down and out of the fort.")
             finally:
                 smoke.stop(child)
     finally:
