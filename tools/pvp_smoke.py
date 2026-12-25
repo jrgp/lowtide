@@ -119,6 +119,9 @@ def records(a, b, b_id):
     b.color(60, 78, smoke.BUTTON, "main menu")
     b.tap(*smoke.center(b.report()["nearbyRows"][0]))  # The nearby rider
     b.message(lambda m: m.get("Profile", {}).get("Name") == "Ana", "rider interaction")
+    # The server allows one rider interaction per 250 ms (peer.allowInteraction); a rider
+    # reaching for the next button takes longer than that, so wait it out like they would.
+    b.page.wait_for_timeout(300)
     b.tap(100, 116)  # View trainer profile
     profile = b.message(lambda m: (m.get("Profile") or {}).get("Rivalry"), "profile with rivalry")["Profile"]
     assert profile["Rivalry"]["Losses"] == 2 and profile["Record"]["Wins"] == 2, profile
