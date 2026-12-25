@@ -1299,6 +1299,13 @@ func cardHeader(card image.Rectangle, name, level string, f fontSet) (emblem ima
 	return emblem, nameX, f.title.fit(name, levelX-4-nameX), levelX
 }
 
+// caughtBadge is where the opponent's card checks off a species the rider has caught
+// before: on the type emblem's top right corner, like a badge, short of the name and inside
+// the card's frame, so the card keeps its size and every name still fits.
+func caughtBadge(emblem image.Rectangle) image.Rectangle {
+	return box(emblem.Max.X-caughtSize+2, emblem.Min.Y-4, caughtSize, caughtSize)
+}
+
 // battleEmblem is the area, in UI pixels, that answers a tap or hover on a battle card's
 // emblem: the emblem with a margin, since it is smaller than a fingertip.
 func battleEmblem(scene image.Rectangle, side int, f fontSet) image.Rectangle {

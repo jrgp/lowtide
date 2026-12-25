@@ -128,6 +128,8 @@ select a monster and choose **Move to Storage**, or open **Storage** and choose
 HP, and the screen shows as many cards as fit: the whole Party at once, and pages of
 Storage you can turn with **Next**, **Prev**, Page Up/Down or the mouse wheel. **Menu → Collection**
 tracks which species you've seen and caught, and reveals where each one lives once caught.
+In battle, a green check on the opponent's type emblem means you've caught that species
+before, even if you no longer have one.
 
 After earning all seven badges, you can challenge any gym leader again as often as you like.
 Each rematch uses that leader's fixed, stronger six-monster team, awards normal

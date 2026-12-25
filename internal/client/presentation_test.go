@@ -153,6 +153,44 @@ func TestTrainerIntroAndCaptureAnticipation(t *testing.T) {
 	}
 }
 
+func TestOpponentCaughtFollowsCollectionAndSuccessfulCaptures(t *testing.T) {
+	old := battleView()
+	foe := old.Battle.Foes[0].Species
+	var v presentation
+	v.show(old)
+	now := time.Now()
+	assert.False(t, v.caught(foe, now), "a species never caught has no check")
+
+	// The collection counts, whether or not the rider still has one.
+	collected := old.Clone()
+	collected.Caught |= 1 << foe
+	require.Empty(t, collected.Storage)
+	v.show(&collected)
+	assert.True(t, v.caught(foe, now))
+	assert.False(t, v.caught(foe+1, now))
+
+	for _, outcome := range []int{-1, 1} {
+		next := old.Clone()
+		res := &game.Result{Beats: []game.BattleBeat{{Kind: game.BeatCapture, Side: 1, Text: "You threw a Snare.", Value: outcome}}}
+		if outcome > 0 {
+			next.Battle = nil
+			next.Caught |= 1 << foe
+			res.Text, res.Sound = "Caught Pogo!", "capture"
+		}
+		v = presentation{}
+		require.True(t, v.plan(old, &next, res))
+		v.start, v.duration = now, v.steps[0].duration
+		assert.False(t, v.caught(foe, now), "the check waits for the snare to settle")
+		settled := now.Add(time.Duration(float64(v.duration) * snareSettles))
+		assert.Equal(t, outcome > 0, v.caught(foe, settled), "outcome %d once the snare settles", outcome)
+		v.finish()
+		assert.Equal(t, outcome > 0, v.caught(foe, now), "outcome %d after the catch is read", outcome)
+		if outcome > 0 {
+			require.Same(t, old, v.shown, "the battle stays up until the fade")
+		}
+	}
+}
+
 func TestOnlyBattleMessagesWaitForContinue(t *testing.T) {
 	old := battleView()
 	town := old.Clone()

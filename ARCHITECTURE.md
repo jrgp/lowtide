@@ -1076,6 +1076,14 @@ overworld dialogue line (`Notice`), for `tools/battle_dialogue_smoke.py` and
     shows it for 1.6 s. The `emblem` command only sets that client-side tooltip, so it
     never sends a battle intent. The emblem follows the species the HUD shows, including
     during switch and send-out animations.
+  - The opponent's card puts a pixel-art check (`caughtCheck`, `caughtBadge`) on its
+    emblem's top right corner when the rider has caught that species before, inside the
+    frame and clear of the name and HP row, so the card keeps its size; a test checks it
+    beside every species name at level 50 in every viewport. It reads the collection bits
+    (`Caught`/`CaughtHigh`) of the player state the client already shows, so it adds no
+    state or request: trainer battles and duels use the viewer's own collection. A
+    successful catch shows it once the snare settles (`presentation.caught`), before the
+    state that records the catch replaces the battle.
   - Battle tabs are equal quarter-width slots when their labels fit them (portrait), and
     otherwise each label's width plus an even share of the rest, so Move and Swap are
     never cut. Button rows in menus use the same `labelRow` rule.
@@ -1412,7 +1420,7 @@ python tools/pvp_smoke.py          # repeated duels between two phones, records,
 python tools/layout_smoke.py       # live resizing through phone, tablet, desktop and ultrawide; taps and purchases at reported positions
 python tools/travel_smoke.py       # atlas and online rider travel in portrait/landscape, gym artwork, replication and reconnect
 python tools/guide_smoke.py        # public guide links, images and layout at desktop and iPhone sizes
-python tools/emblem_smoke.py       # type emblems in every battle mode and size, switches, tap/hover tooltips, monster screens
+python tools/emblem_smoke.py       # type emblems in every battle mode and size, switches, tap/hover tooltips, monster screens, caught check
 python tools/switch_smoke.py       # battle monster selection: forced and voluntary, wild/trainer/gym/rematch/PvP, 390x844, 844x390 and 1280x800
 python tools/challenge_smoke.py    # trainer, gym, rematch and unavailable battle prompts: touch, keyboard and mouse at 390x844, 844x390 and 1280x800
 python tools/party_smoke.py        # own profile from the top bar name and Menu; Party and Storage pages, Move to Storage and Add to Party at four sizes

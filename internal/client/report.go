@@ -20,6 +20,7 @@ func LayoutReport(cssW, cssH int) map[string]any {
 	bar := overworldControls(compact, f)
 	labels := battleTabLabels(false, false)
 	picker := switchGeometry(l, labels, f)
+	foeEmblem, _, _, _ := cardHeader(battleCards(l.scene.Size())[1], "", "", f)
 	var cards, bars [game.PartyMax]image.Rectangle
 	for i, k := range picker.cards {
 		cards[i], bars[i] = k.card, k.bar
@@ -79,6 +80,8 @@ func LayoutReport(cssW, cssH int) map[string]any {
 		"view": l.view, "dialogue": l.dialogue,
 		// Battle cards' type emblems, the player's then the opponent's.
 		"battleEmblems": [2]image.Rectangle{battleEmblem(l.scene, 0, f), battleEmblem(l.scene, 1, f)},
+		// The check on the opponent's emblem for a species the rider has caught before.
+		"caughtBadge": caughtBadge(foeEmblem).Add(l.scene.Min),
 		// The overworld with the D-pad hidden, as desktops start.
 		"compact": map[string]any{
 			"scene": compact.scene, "view": compact.view, "dialogue": compact.dialogue, "controls": compact.controls,

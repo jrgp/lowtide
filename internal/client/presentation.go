@@ -38,6 +38,8 @@ type presentation struct {
 	shown    *game.Player
 	monsters [2]game.Monster
 	steps    []step
+	// captured is whether a capture shown since the last state has succeeded.
+	captured bool
 	start    time.Time
 	duration time.Duration
 	damaged  bool
@@ -150,6 +152,7 @@ func (v *presentation) pending() bool {
 
 func (v *presentation) show(p *game.Player) {
 	v.shown = p
+	v.captured = false
 	if p != nil && p.Battle != nil {
 		b := p.Battle
 		v.monsters = [2]game.Monster{p.Party[b.Active], b.Foes[b.Enemy]}
@@ -185,6 +188,21 @@ func (v *presentation) apply(s step) {
 	}
 }
 
+// snareSettles is how far through a capture the snare stops shaking: a monster that broke
+// free reappears and a caught one stays in the snare.
+const snareSettles = .67
+
+// caught is whether the opponent's card checks off species: the rider's collection has
+// it, or a capture shown now succeeded once its snare settled, before the state that
+// records the catch is shown.
+func (v *presentation) caught(species int, now time.Time) bool {
+	if v.captured || v.shown != nil && v.shown.CaughtSpecies(species) {
+		return true
+	}
+	s, ok := v.current()
+	return ok && s.kind == battleBeat && s.beat.Kind == game.BeatCapture && s.beat.Value > 0 && v.progress(now) >= snareSettles
+}
+
 func (v *presentation) finish() {
 	s := v.steps[0]
 	if s.kind == battleBeat {
@@ -202,6 +220,7 @@ func (v *presentation) finish() {
 		case game.BeatCapture:
 			if s.beat.Value > 0 {
 				v.monsters[1].HP = 0
+				v.captured = true
 			}
 		}
 	}
@@ -352,7 +371,7 @@ func (s step) message(k float64) string {
 	case game.BeatStrike:
 		at = .66
 	case game.BeatCapture:
-		at = .67
+		at = snareSettles
 	case game.BeatXP:
 		at = .65
 	}
@@ -377,7 +396,7 @@ func (s step) soundAt(k float64, old [2]game.Monster) []string {
 			return impactSounds(s.beat, old[s.beat.Side])
 		}
 	case game.BeatCapture:
-		if k >= .67 {
+		if k >= snareSettles {
 			if s.beat.Value > 0 {
 				return []string{"capture"}
 			}

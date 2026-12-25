@@ -239,7 +239,7 @@ func (c *client) drawBattle(p *game.Player) {
 				if k <= .24 {
 					t := k / .24
 					c.itemIcon(dst, abs(b.Value)-1, int(38+(x-21)*t), int(float64(h)*.72+(y-float64(h)*.72)*t-40*math.Sin(t*math.Pi)), 1)
-				} else if k < .67 || b.Value > 0 {
+				} else if k < snareSettles || b.Value > 0 {
 					visible = false
 					jiggle := 2 * math.Sin(k*58)
 					c.itemIcon(dst, abs(b.Value)-1, int(x+23+jiggle), int(y+43), 1)
@@ -251,7 +251,7 @@ func (c *client) drawBattle(p *game.Player) {
 		if visible {
 			c.beast(dst, m.Species, x, y, size, flash, i == 1)
 		}
-		c.statusCard(dst, battleCards(image.Pt(w, h))[i], m, cardHP, i == 0)
+		c.statusCard(dst, battleCards(image.Pt(w, h))[i], m, cardHP, i == 0, i == 1 && c.view.caught(m.Species, c.now))
 	}
 }
 
@@ -260,7 +260,8 @@ func abs(n int) int {
 }
 
 // statusCard shows a monster's type emblem, name, level, HP and, for the player's side, XP.
-func (c *client) statusCard(dst *ebiten.Image, card image.Rectangle, m game.Monster, hp int, mine bool) {
+// A check on the emblem marks an opponent whose species the rider has caught before.
+func (c *client) statusCard(dst *ebiten.Image, card image.Rectangle, m game.Monster, hp int, mine, caught bool) {
 	panel(dst, card)
 	left, right, top := card.Min.X+6, card.Max.X-6, card.Min.Y
 	baseline := top + 16
@@ -268,6 +269,13 @@ func (c *client) statusCard(dst *ebiten.Image, card image.Rectangle, m game.Mons
 	level := levelText(m.Level)
 	emblem, nameX, name, levelX := cardHeader(card, s.Name, level, uiFonts)
 	c.emblem(dst, s.Type, emblem.Min.X, emblem.Min.Y)
+	if caught && dst != nil {
+		if c.caughtBadge == nil {
+			c.caughtBadge = ebiten.NewImageFromImage(caughtImage())
+		}
+		at := caughtBadge(emblem)
+		draw(dst, c.caughtBadge, float64(at.Min.X), float64(at.Min.Y), 1, 1)
+	}
 	titleFont.draw(dst, nameX, baseline-titleFont.ascent, name, paper)
 	smallFont.draw(dst, levelX, baseline-smallFont.ascent, level, gold)
 	hpBar(dst, box(left, top+20, right-left, hpBarHeight), hp, m.MaxHP())

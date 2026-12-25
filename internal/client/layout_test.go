@@ -665,11 +665,20 @@ func TestBattleCardsFitEmblemNameAndLevel(t *testing.T) {
 				emblem, nameX, name, levelX := cardHeader(card, s.Name, level, f)
 				require.Equal(t, s.Name, name, "%s fits beside its emblem", s.Name)
 				baseline := card.Min.Y + 16
-				separate(t, card.Inset(1), map[string]image.Rectangle{
-					"emblem": emblem,
-					"name":   image.Rect(nameX, baseline-f.title.cap, nameX+f.title.width(name), baseline),
-					"level":  image.Rect(levelX, baseline-f.small.cap, card.Max.X-6, baseline),
-				})
+				text := map[string]image.Rectangle{
+					"name":  image.Rect(nameX, baseline-f.title.cap, nameX+f.title.width(name), baseline),
+					"level": image.Rect(levelX, baseline-f.small.cap, card.Max.X-6, baseline),
+					"HP":    image.Rect(card.Min.X+6, card.Min.Y+20+hpBarHeight-f.small.cap, card.Max.X-6, card.Min.Y+20+hpBarHeight),
+				}
+				separate(t, card.Inset(1), map[string]image.Rectangle{"emblem": emblem, "name": text["name"], "level": text["level"]})
+				// The caught check overlaps only the emblem's corner and stays clear of the
+				// name and HP bar, so the card keeps its size and the type stays readable.
+				text["caught check"] = caughtBadge(emblem)
+				separate(t, card.Inset(2), text)
+				overlap := emblem.Intersect(text["caught check"])
+				assert.False(t, overlap.Empty())
+				assert.LessOrEqual(t, 2*overlap.Dx(), emblem.Dx())
+				assert.LessOrEqual(t, 2*overlap.Dy(), emblem.Dy())
 			}
 			hit := battleEmblem(l.scene, side, f)
 			assert.True(t, hit.In(l.scene), "side %d emblem %v in scene %v", side, hit, l.scene)

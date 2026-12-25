@@ -3,7 +3,9 @@
 Plays wild, trainer, gym, gym rematch and PvP battles on a temporary database, finds each
 HUD emblem where tools/layoutreport says it is drawn, and checks its type color, that it
 follows a switch, that mouse hover and a tap show the type name, and that a tap sends no
-battle action. Screenshots are written to OUTPUT_DIR (default build/).
+battle action. It also checks the opponent's caught check: shown for a species in the
+rider's collection that isn't in their party, absent for a new one until a snare holds it.
+Screenshots are written to OUTPUT_DIR (default build/).
 
 Usage: python3 tools/emblem_smoke.py [--before] [OUTPUT_DIR]
        --before only captures the battle HUD, for comparing with a build without emblems.
@@ -26,6 +28,8 @@ COLORS = [(231, 138, 108), (123, 197, 216), (135, 205, 151), (170, 201, 188),
 FIRE, WATER, GRASS, NORMAL, ELECTRIC, FLYING, ICE, POISON = range(8)
 SIZES = [(390, 844), (844, 390), (1280, 800)]
 PUNGENT, SAILS, VESPER = 57, 51, 59  # Poison, Flying and Flying; Pungent has the longest name.
+POGO, FOAM = 9, 13  # Normal and Water: readme_screenshots.save has caught Foam but not Pogo.
+CAUGHT = (112, 224, 96)  # internal/client.caughtTint
 
 
 def foe(species, level):
@@ -130,6 +134,71 @@ class Run:
             self.tooltip(g, 1, "Flying type", "wild-foe")
             self.tooltip(g, 0, "Poison type", "wild-mine")
             self.switch(g)
+        g.page.context.close()
+
+    def caught_pixels(self, g):
+        """How many pixels of the caught check the opponent's card shows, allowing for the
+        blending of a canvas scaled by a fraction."""
+        w, h = g.page.viewport_size.values()
+        r = self.layouts[f"{w}x{h}"]["caughtBadge"]
+        img = g.shot()
+        k = img.width // w
+        (x0, y0), (x1, y1) = g.xy(r["Min"]["X"], r["Min"]["Y"]), g.xy(r["Max"]["X"], r["Max"]["Y"])
+        return sum(n for n, c in img.crop((x0 * k, y0 * k, x1 * k, y1 * k)).getcolors(1 << 16)
+                   if all(abs(a - b) <= 24 for a, b in zip(c, CAUGHT)))
+
+    def caught_sizes(self, g, name, shown):
+        for w, h in SIZES:
+            g.page.set_viewport_size({"width": w, "height": h})
+            g.page.wait_for_timeout(500)
+            if not self.before:
+                label = f"{name} at {w}x{h}: caught check {'shown' if shown else 'absent'}"
+                smoke.wait(g.page, lambda: (self.caught_pixels(g) >= 4) == shown, label)
+            self.shot(g, f"caught-{name}-{w}x{h}")
+        g.page.set_viewport_size({"width": 390, "height": 844})
+        g.page.wait_for_timeout(400)
+
+    def caught(self):
+        """The opponent's card checks off species in the rider's collection, and a new one once caught."""
+        state = save("Marisol", 32, (1, 17, 10, 3))
+        state["Party"] = [monster(1, PUNGENT, 30, [0]), monster(2, SAILS, 30, [0])]
+        state["Battle"] = {"Wild": True, "Title": "Wild Foam", "Foes": [foe(FOAM, 28)], "Log": ["Wild Foam appeared!"]}
+        g = self.rider(state)
+        g.can_attack()
+        self.caught_sizes(g, "known", True)
+        g.page.context.close()
+
+        state["Battle"] = {"Wild": True, "Title": "Wild Pogo", "Foes": [dict(foe(POGO, 28), HP=1)], "Log": ["Wild Pogo appeared!"]}
+        g = self.rider(state)
+        g.can_attack()
+        self.caught_sizes(g, "new", False)
+        if self.before:
+            g.page.context.close()
+            return
+        l = self.layouts["390x844"]
+        for throw in range(6):
+            since = len(g.incoming)
+            g.tap(*smoke.center(l["tabs"]["Bag"]))
+            g.page.wait_for_timeout(300)
+            g.tap(*smoke.center(l["moves"][0]))  # Snare
+            res = g.message(lambda m: any(b["Kind"] == 5 for b in (m.get("Result") or {}).get("Beats") or []),
+                            "snare thrown", since=since)
+            held = res["Result"]["Beats"][0]["Value"] > 0
+            # The catch waits for Continue with the battle still up.
+            smoke.wait(g.page, lambda: g.dialogue()["Waiting"], "capture outcome waits for Continue")
+            if held:
+                smoke.wait(g.page, lambda: self.caught_pixels(g) >= 4, "caught check right after the catch")
+                self.shot(g, "caught-captured-390x844")
+                self.turned(g, "caught-captured-844x390")
+                g.read_on("catch read")
+                g.can_talk()
+                break
+            assert self.caught_pixels(g) == 0, "a monster that broke free isn't checked off"
+            g.read_on("escape from the snare read")
+            g.can_attack()
+        else:
+            raise AssertionError("six snares never held a Pogo at 1 HP")
+        assert not g.errors, g.errors
         g.page.context.close()
 
     def switch(self, g):
@@ -268,6 +337,7 @@ def main():
         child, url = smoke.start(db, smoke.free_addr())
         try:
             run = Run(pw.chromium.launch(), url, db, args.output, args.before)
+            run.caught()
             run.wild()
             run.trainer()
             run.gym(rematch=False)
@@ -280,6 +350,7 @@ def main():
         finally:
             smoke.stop(child)
     print("Passed: type emblems in wild, trainer, gym, rematch and PvP battle HUDs at portrait and landscape sizes, "
+          "the opponent's caught check from the collection and right after a catch, "
           "following switches, with tap and hover tooltips that send no battle action, in the monster screens and the /docs type chart.")
 
 
