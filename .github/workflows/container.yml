@@ -32,7 +32,9 @@ jobs:
         with:
           python-version: "3.13"
       - name: Install asset generator dependencies
-        run: python -m pip install -r tools/assetgen/requirements.txt
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends sox libsox-fmt-base
+          python -m pip install -r tools/assetgen/requirements.txt
       - name: Build and test
         run: make test
 

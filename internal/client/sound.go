@@ -7,7 +7,7 @@ import (
 	"lowtide/internal/game"
 )
 
-// cueNames are the sound effects tools/assetgen/sfx.py writes, each served as name.wav.
+// cueNames are the sound effects tools/assetgen/sounds.py converts from art/upstream, each served as name.wav.
 // They are fetched once the first gesture unlocks audio, never before the first frame.
 var cueNames = []string{
 	"select", "back", "error", "door", "money", "heal",

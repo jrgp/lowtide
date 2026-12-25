@@ -280,14 +280,14 @@ proxies are covered in [ARCHITECTURE.md](ARCHITECTURE.md#containers).
   page, also under **Menu → Guide → How to play** in the game.
 - [MONSTERS.md](MONSTERS.md): every species with its sprite, stats, habitats and learnset.
 - [ARCHITECTURE.md](ARCHITECTURE.md): how Lowtide works, plus building, development and hosting details.
-- [Artwork credits](art/CREDITS.md): every artist and source for the overworld and character art.
+- [Artwork credits](art/CREDITS.md): every artist and source for the overworld and character art and the sound effects.
   The running game shows the same credits at `/credits` and under **Settings → Account → Artwork credits**.
 
 ## License
 
 Lowtide's source code is released under the [MIT License](LICENSE). That covers the Go server
-and client, the tools, and the original monster sprites, item icons, map art, interface graphics
-and sound effects that `tools/assetgen` generates.
+and client, the tools, and the original monster sprites, item icons, map art and interface graphics
+that `tools/assetgen` generates.
 
 Other parts keep their own licenses, and the MIT License does not apply to them:
 
@@ -296,6 +296,8 @@ Other parts keep their own licenses, and the MIT License does not apply to them:
   Creative Commons license, Lowtide uses the Creative Commons license. Lowtide's prepared sprite sheets are
   shared under CC-BY-SA 4.0, so changes to them must be shared under the same license with credit.
   See [art/CREDITS.md](art/CREDITS.md), [art/licenses](art/licenses) and [art/README.md](art/README.md).
+- **Sound effects** are converted from Juhani Junkala's "512 Sound Effects (8-bit style)" and
+  Kenney's "Music Jingles", both CC0 (public domain dedication). See [art/CREDITS.md](art/CREDITS.md).
 - **Fonts:** Galmuri and Silkscreen, under the SIL Open Font License 1.1
   ([internal/client/fonts](internal/client/fonts/README.md)).
 

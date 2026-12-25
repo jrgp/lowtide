@@ -1,0 +1,9 @@
+Source: https://kenney.nl/assets/music-jingles
+Author: Kenney (www.kenney.nl)
+License: CC0 (stated in License.txt and on the source page)
+Downloaded: 2026-12-24
+
+Unmodified copies of these files from the pack:
+
+Audio/8-Bit jingles/jingles_NES00.ogg
+Audio/8-Bit jingles/jingles_NES13.ogg

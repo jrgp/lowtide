@@ -38,6 +38,24 @@ def attribution(p):
     return f'"{p["title"]}" by {p["authors"]}. Licensed under {p["selected"]}. {p["url"]}'
 
 
+def pack_sections(packs):
+    out = []
+    for p in packs:
+        out += [f"### {p['title']}", "",
+                f"- **Files:** {', '.join('`art/upstream/' + f + '`' for f in p['files'])}",
+                f"- **Authors:** {p['authors']}",
+                f"- **Source:** {p['url']}",
+                f"- **Licenses offered:** {', '.join(p['licenses'])}; **selected:** {p['selected']}",
+                f"- **Used in:** {p['used_for']}",
+                f"- **Modifications:** {p['modifications']}",
+                f"- **Attribution:** {attribution(p)}"]
+        if "credits" in p:
+            extra = f" and `art/upstream/{p['extra_credits']}`" if "extra_credits" in p else ""
+            out.append(f"- **Per-file credits:** `art/upstream/{p['credits']}`{extra}")
+        out.append("")
+    return out
+
+
 def markdown():
     manifest, layers, people, by_file = data()
     out = ["# Lowtide artwork credits", "", manifest["about"], "",
@@ -51,19 +69,10 @@ def markdown():
     for name, titles in sorted(sheets.items()):
         out.append(f"| `{name}` | {manifest['derived_license']} | {'; '.join(titles)} |")
     out += ["", "## Tiles, buildings and scenery", ""]
-    for p in manifest["packs"]:
-        out += [f"### {p['title']}", "",
-                f"- **Files:** {', '.join('`art/upstream/' + f + '`' for f in p['files'])}",
-                f"- **Authors:** {p['authors']}",
-                f"- **Source:** {p['url']}",
-                f"- **Licenses offered:** {', '.join(p['licenses'])}; **selected:** {p['selected']}",
-                f"- **Used in:** {p['used_for']}",
-                f"- **Modifications:** {p['modifications']}",
-                f"- **Attribution:** {attribution(p)}"]
-        if "credits" in p:
-            extra = f" and `art/upstream/{p['extra_credits']}`" if "extra_credits" in p else ""
-            out.append(f"- **Per-file credits:** `art/upstream/{p['credits']}`{extra}")
-        out.append("")
+    out += pack_sections(manifest["packs"])
+    out += ["## Sound effects", "",
+            "Every sound effect is converted from these CC0 recordings by `tools/assetgen/sounds.py`; the converted cues stay CC0.", ""]
+    out += pack_sections(manifest["sounds"])
     c = manifest["characters"]
     out += ["## Characters", "",
             f"Composited from layers of the [{c['title']}]({c['url']}) at commit `{layers['commit']}`. {c['modifications']}",
@@ -91,12 +100,12 @@ def page():
         url = LICENSE_URLS.get(name)
         return f'<a href="{url}"{NEW_TAB}>{e(name)}</a>' if url else e(name)
 
-    packs = []
-    for p in manifest["packs"]:
-        packs.append(f"""<article><h3><a href="{e(p['url'])}"{NEW_TAB}>{e(p['title'])}</a></h3>
+    def articles(packs):
+        return "".join(f"""<article><h3><a href="{e(p['url'])}"{NEW_TAB}>{e(p['title'])}</a></h3>
 <p>{e(p['authors'])}</p>
 <p class="meta">License: {lic(p['selected'])} (offered: {e(', '.join(p['licenses']))}) · Used in {e(p['used_for'])}</p>
-<p class="meta">Changes: {e(p['modifications'])}</p></article>""")
+<p class="meta">Changes: {e(p['modifications'])}</p></article>""" for p in packs)
+
     chars = []
     for ch in people["characters"]:
         rows = []
@@ -123,15 +132,18 @@ pre{{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;color:#d6c7a6}}
 <p>Lowtide's overworld, characters and battle backdrops use artwork from the
 <a href="https://lpc.opengameart.org/"{NEW_TAB}>Liberated Pixel Cup</a> community. Thank you to every artist below.</p>
 <p class="meta">{e(manifest['about'])} Lowtide's prepared sheets are shared under {lic(manifest['derived_license'])}.
-The monsters, icons, sounds and interface are Lowtide's own.</p>
+The monsters, icons and interface are Lowtide's own.</p>
 <h2>Tiles, buildings and scenery</h2>
-{''.join(packs)}
+{articles(manifest['packs'])}
+<h2>Sound effects</h2>
+<p>Every sound effect is converted from these {lic('CC0')} recordings; the converted cues stay CC0.</p>
+{articles(manifest['sounds'])}
 <h2>Characters</h2>
 <p>Built from layers of the <a href="{e(c['url'])}"{NEW_TAB}>{e(c['title'])}</a> (commit <code>{e(layers['commit'][:12])}</code>). {e(c['modifications'])}</p>
 {''.join(chars)}
 <h2>Fonts</h2><p>{e(manifest['fonts'])}</p>
 <h2>Licenses</h2>
-<p>Lowtide's own code is released under the MIT License. The artwork above and the fonts keep
+<p>Lowtide's own code is released under the MIT License. The artwork and sounds above and the fonts keep
 their own licenses and are not covered by the MIT License.</p>
 <details><summary>Lowtide (MIT License)</summary><pre>{e((REPO / "LICENSE").read_text())}</pre></details>
 <details><summary>Galmuri font (SIL Open Font License 1.1)</summary><pre>{e((FONTS / "OFL-Galmuri.txt").read_text())}</pre></details>

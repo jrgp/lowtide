@@ -15,7 +15,7 @@ import favicon
 import lpc
 import motion
 import rooms
-import sfx
+import sounds
 from beasts import draw_beasts
 
 
@@ -253,7 +253,7 @@ for emblem in sorted((MONSTERS.parent / "emblems").glob("*.png")):
     shutil.copyfile(emblem, ROOT / f"emblem-{emblem.name}")
 details()
 atlas()
-sfx.build(ROOT)
+sounds.build(ROOT)
 
 if len(sys.argv)>2:
     roster = json.loads((Path(__file__).resolve().parents[2] / "internal/game/roster.json").read_text())

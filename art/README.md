@@ -1,12 +1,12 @@
 # Artwork
 
 Lowtide's overworld, characters, buildings, interiors and battle backdrops use artwork from the
-[Liberated Pixel Cup](https://lpc.opengameart.org/) (LPC) community. Monster sprites
-(`assets/monsters`), item icons, the Pocket Atlas map, sounds and the interface are Lowtide's
-own and are drawn by `tools/assetgen`.
+[Liberated Pixel Cup](https://lpc.opengameart.org/) (LPC) community, and its sound effects are
+converted from CC0 retro sound packs. Monster sprites (`assets/monsters`), item icons, the Pocket
+Atlas map and the interface are Lowtide's own and are drawn by `tools/assetgen`.
 
-**Licensing is separate from the code**, which is MIT-licensed ([LICENSE](../LICENSE)). Third-party art keeps its own licenses (CC0, CC-BY,
-OGA-BY and CC-BY-SA; no GPL-only art). Lowtide's prepared sheets are adaptations distributed
+**Licensing is separate from the code**, which is MIT-licensed ([LICENSE](../LICENSE)). Third-party art and sounds keep their own licenses (CC0,
+CC-BY, OGA-BY and CC-BY-SA; no GPL-only art). Lowtide's prepared sheets are adaptations distributed
 under CC-BY-SA 4.0. See [CREDITS.md](CREDITS.md) for every source, author, license and change,
 and `licenses/` for the license texts. Players can read the credits at `/credits` or from
 Settings → Account → Artwork credits.
@@ -40,13 +40,16 @@ Settings → Account → Artwork credits.
   LPC terrain sets; pale stone and grey mudstone are upstream terrain-v7 sets.
 - Snowy bushes: Tahoe and Alpine Pass use frosted copies of the LPC trees pack's bushes, with
   the top two or three pixels of each column whitened, in place of the green ones.
-- Sound effects: none. Every cue is synthesized by `tools/assetgen/sfx.py` from tones, FM
-  bells and filtered noise, with no samples or third-party recordings, and is MIT-licensed
-  with Lowtide's code. `manifest.json`, `CREDITS.md` and `upstream/SHA256SUMS` therefore list no
-  audio. Third-party sounds would have to follow the same rules as art: vendored unmodified
-  under `upstream/` with their license, recorded in `manifest.json`, CC0 preferred and never
-  GPL-only, noncommercial or sampled from commercial games, and converted by `tools/assetgen`.
-- `manifest.json`: the attribution manifest for tile and object packs.
+- Sound effects: every cue is converted from a CC0 recording by `tools/assetgen/sounds.py`, which
+  needs SoX: 20 from Juhani Junkala's "512 Sound Effects (8-bit style)" in
+  `upstream/junkala-retro-sfx/` and the trainer and defeat jingles from Kenney's "Music Jingles"
+  in `upstream/kenney-music-jingles/`. Each directory keeps the pack's license statement
+  (`INFO.txt`, `License.txt`) and a `SOURCE.txt` with its URL and the files' original paths;
+  the converted cues stay CC0. `sounds.py`'s `CUES` maps each cue to its file. New sounds
+  follow the same rules as art: vendored unmodified, recorded in `manifest.json`'s `sounds`,
+  CC0 preferred and never GPL-only, noncommercial or sampled from commercial games.
+- `manifest.json`: the attribution manifest for tile and object packs (`packs`) and sound packs
+  (`sounds`).
 - `CREDITS.md`: generated from the manifest and layer credits by `tools/assetgen/credits.py`.
 
 ## Sources
@@ -57,13 +60,19 @@ Downloaded in December 2026 from OpenGameArt.org (pack pages are linked in CREDI
 `lpc-floors.zip`, `lpc-walls.zip` and `lpc_modern_streets.zip`, plus the
 [LPC] Medieval Village Decorations, [LPC] Containers and LPC Rowboat Recolor packs.
 
+Sound effects: Juhani Junkala's
+[512 Sound Effects (8-bit style)](https://opengameart.org/content/512-sound-effects-8-bit-style)
+from OpenGameArt.org and Kenney's [Music Jingles](https://kenney.nl/assets/music-jingles), both
+CC0. Only the files Lowtide uses are vendored; filenames have no spaces so `make` can track them.
+
 Character layers come from
 [Universal-LPC-Spritesheet-Character-Generator](https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator)
 at the commit recorded in `characters.json`.
 
 ## Rebuilding
 
-`make` turns these files into the game's sheets with Pillow (`tools/assetgen/lpc.py`); no network
+`make` turns these files into the game's sheets with Pillow (`tools/assetgen/lpc.py`) and its sound
+effects with SoX (`tools/assetgen/sounds.py`); no network
 access is needed. To change the characters, edit `CHARACTERS` in `tools/assetgen/vendor_ulpc.py`,
 then refresh the vendored layers from a blobless clone of the generator:
 
@@ -72,6 +81,13 @@ git clone --filter=blob:none --no-checkout \
     https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator.git /tmp/ulpc
 python3 tools/assetgen/vendor_ulpc.py /tmp/ulpc
 python3 tools/assetgen/credits.py md > art/CREDITS.md
+```
+
+After adding or replacing files under `upstream/`, regenerate the credits as above and the
+checksums:
+
+```sh
+cd art/upstream && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
 ```
 
 `go run ./tools/scenepreview -out build/scenes` renders every map with its artwork for review.

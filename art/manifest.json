@@ -159,6 +159,32 @@
       "modifications": "Cropped the moored rowboat onto the prop grid."
     }
   ],
+  "sounds": [
+    {
+      "id": "junkala-retro-sfx",
+      "title": "512 Sound Effects (8-bit style)",
+      "files": ["junkala-retro-sfx/sfx_menu_move4.wav", "junkala-retro-sfx/sfx_sounds_pause2_out.wav", "junkala-retro-sfx/sfx_sounds_error10.wav", "junkala-retro-sfx/sfx_sound_nagger2.wav", "junkala-retro-sfx/sfx_wpn_sword3.wav", "junkala-retro-sfx/sfx_damage_hit8.wav", "junkala-retro-sfx/sfx_sounds_impact12.wav", "junkala-retro-sfx/sfx_damage_hit4.wav", "junkala-retro-sfx/sfx_sounds_high2.wav", "junkala-retro-sfx/sfx_sounds_falling11.wav", "junkala-retro-sfx/sfx_movement_jump4.wav", "junkala-retro-sfx/sfx_sounds_fanfare2.wav", "junkala-retro-sfx/sfx_sounds_impact10.wav", "junkala-retro-sfx/sfx_sounds_powerup15.wav", "junkala-retro-sfx/sfx_sounds_powerup8.wav", "junkala-retro-sfx/sfx_sounds_fanfare3.wav", "junkala-retro-sfx/sfx_sounds_fanfare1.wav", "junkala-retro-sfx/sfx_coin_double1.wav", "junkala-retro-sfx/sfx_sounds_powerup14.wav", "junkala-retro-sfx/sfx_movement_dooropen3.wav"],
+      "credits": "junkala-retro-sfx/INFO.txt",
+      "authors": "Juhani Junkala (SubspaceAudio)",
+      "url": "https://opengameart.org/content/512-sound-effects-8-bit-style",
+      "licenses": ["CC0"],
+      "selected": "CC0",
+      "used_for": "select.wav, back.wav, error.wav, encounter.wav, attack.wav, damage.wav, super.wav, weak.wav, miss.wav, faint.wav, throw.wav, capture.wav, break.wav, xp.wav, level.wav, victory.wav, badge.wav, money.wav, heal.wav, door.wav",
+      "modifications": "Mixed to mono, resampled to 22050 Hz, trimmed leading and trailing silence, matched loudness across cues and added 4 ms fades (tools/assetgen/sounds.py)."
+    },
+    {
+      "id": "kenney-music-jingles",
+      "title": "Music Jingles",
+      "files": ["kenney-music-jingles/jingles_NES13.ogg", "kenney-music-jingles/jingles_NES00.ogg"],
+      "credits": "kenney-music-jingles/License.txt",
+      "authors": "Kenney (Kenney Vleugels, www.kenney.nl)",
+      "url": "https://kenney.nl/assets/music-jingles",
+      "licenses": ["CC0"],
+      "selected": "CC0",
+      "used_for": "trainer.wav, defeat.wav",
+      "modifications": "Mixed to mono, resampled to 22050 Hz, trimmed leading and trailing silence, matched loudness across cues and added 4 ms fades; the trainer jingle is cut to 0.6 s with a 50 ms fade-out (tools/assetgen/sounds.py)."
+    }
+  ],
   "characters": {
     "title": "Universal LPC Spritesheet Character Generator",
     "url": "https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator",
