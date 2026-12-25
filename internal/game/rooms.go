@@ -32,7 +32,7 @@ var rooms = []room{
 #___KKK___#
 #_________#
 #Z_______Z#
-#Z__nn___Z#
+#Z_____nnZ#
 #_________#
 #v_______v#
 #####D#####
@@ -56,7 +56,7 @@ var rooms = []room{
 #Z_______#
 #______nn#
 #v_______#
-####D#####
+######D###
 `},
 	{2, "shop", "Fresh off the boat", NPC{Look: 23, Name: "Clerk Marlin", Role: "shop", Text: "Fresh off the boat! Stock up before the Water Gym."}, `
 #########
@@ -88,7 +88,7 @@ var rooms = []room{
 #YY_cc_tt#
 #________#
 #vv____YY#
-####D#####
+######D###
 `},
 	{6, "clinic", "Thick adobe walls keep it cool", NPC{Look: 28, Name: "Nurse Rosa", Role: "heal", Text: "Drink some water; the mesa sun is no joke. Your party and moves are fully restored."}, `
 ###########
@@ -111,7 +111,7 @@ var rooms = []room{
 #________#
 #cc____YY#
 #________#
-#####D####
+###D######
 `},
 	{10, "clinic", "Quiet as the cypress grove", NPC{Look: 31, Name: "Nurse Pearl", Role: "heal", Text: "Rest a while and listen to the cypress. Your party and moves are fully restored."}, `
 ############
@@ -139,11 +139,11 @@ var rooms = []room{
 #YX@XY_vv#
 #_KKK____#
 #________#
-#Z__Z__Z_#
-#Z__Z__Z_#
+#Z____Z_Z#
+#Z____Z_Z#
 #________#
 #v______v#
-######D###
+###D######
 `},
 	{11, "shop", "Packs, tonics and trail rations", NPC{Look: 35, Name: "Clerk Reyes", Role: "shop", Text: "Heading up the pass? Pack extra tonics; the cold bites."}, `
 #########
@@ -154,25 +154,25 @@ var rooms = []room{
 #_______#
 #YY___cc#
 #_______#
-####D####
+#####D###
 `},
 	{12, "clinic", "Cool coquina and a quiet ward", NPC{Look: 37, Name: "Nurse Marisol", Role: "heal", Text: "Sea air and old stone; sit and rest. Your party and moves are fully restored."}, `
 ############
 #v_YX@XY__v#
 #___KKK____#
 #__________#
-#v_Z_Z_Z_Z_#
-#__Z_Z_Z_Z_#
+#vZ_Z___Z_Z#
+#_Z_Z___Z_Z#
 #__________#
 #vv______vv#
-######D#####
+#####D######
 `},
 	{12, "shop", "Goods behind old stone walls", NPC{Look: 38, Name: "Clerk Pedro", Role: "shop", Text: "Snares and tonics, as dependable as the Castillo's old walls."}, `
 ##########
 #YY_Y@Ycc#
 #___KKK__#
 #________#
-#cc__YY__#
+#ccYY____#
 #________#
 #tt____YY#
 #________#
@@ -184,7 +184,7 @@ var rooms = []room{
 #Z__KKK__Z#
 #_________#
 #_________#
-#cc_nn____#
+#cc____nn_#
 #_________#
 #v_______v#
 #####D#####
@@ -197,7 +197,7 @@ var rooms = []room{
 #cc___YY_#
 #________#
 #v____tt_#
-####D#####
+###D######
 `},
 }
 

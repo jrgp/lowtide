@@ -691,8 +691,9 @@ func strike(m, target *Monster, slot, side int) (line string, beat BattleBeat) {
 func DefeatXP(m Monster) int { return 14 + m.Level*8 }
 
 // shareXP splits a defeated foe's XP evenly, rounding up, between the conscious party
-// monsters that damaged it, starting with the active one.
-func (p *Player) shareXP(xp int, multiplier float64, cue *string) ([]BattleBeat, int) {
+// monsters that damaged it, starting with the active one. It returns the rewards' beats,
+// the total streak bonus and a summary such as "Smog gained 24 XP and reached level 6!".
+func (p *Player) shareXP(xp int, multiplier float64, cue *string) ([]BattleBeat, int, string) {
 	b := p.Battle
 	earners := []int{b.Active}
 	for _, id := range b.Hitters {
@@ -708,21 +709,26 @@ func (p *Player) shareXP(xp int, multiplier float64, cue *string) ([]BattleBeat,
 		b.Log = append(b.Log, fmt.Sprintf("%s fainted. %d monsters shared %d XP.", enemy, len(earners), share*len(earners)))
 	}
 	var beats []BattleBeat
+	var summary []string
 	for _, i := range earners {
 		m := &p.Party[i]
-		reward := BattleBeat{Kind: BeatXP, Text: fmt.Sprintf("%s earned %d XP!", Dex[m.Species].Name, share), Value: share}
+		name := Dex[m.Species].Name
+		reward := BattleBeat{Kind: BeatXP, Text: fmt.Sprintf("%s earned %d XP!", name, share), Value: share}
 		if bonus != 0 {
 			reward.Text += fmt.Sprintf(" (+%d streak bonus)", bonus)
 		}
+		gained := fmt.Sprintf("%s gained %d XP.", name, share)
 		if m.Earn(share) {
-			b.Log = append(b.Log, fmt.Sprintf("%s reached level %d!", Dex[m.Species].Name, m.Level))
+			b.Log = append(b.Log, fmt.Sprintf("%s reached level %d!", name, m.Level))
 			*cue = "level"
 			reward.Detail = b.Log[len(b.Log)-1]
+			gained = fmt.Sprintf("%s gained %d XP and reached level %d!", name, share, m.Level)
 		}
 		reward.Monster = *m
 		beats = append(beats, reward)
+		summary = append(summary, gained)
 	}
-	return beats, bonus * len(earners)
+	return beats, bonus * len(earners), strings.Join(summary, " ")
 }
 
 func (p *Player) battleAction(op, a int, now time.Time, xpMultiplier float64) (Result, error) {
@@ -805,14 +811,14 @@ func (p *Player) battleAction(op, a int, now time.Time, xpMultiplier float64) (R
 				return reject("You can't run from a trainer battle.")
 			}
 			p.Battle = nil
-			return Result{Text: "You got away safely.", Sound: "select"}, nil
+			return Result{Text: "Got away safely!", Sound: "select", Outcome: OutcomeEscape}, nil
 		}
 		hit(enemy, m, chooseMove(enemy, m), 0)
 		cue = "damage"
 	}
 	if enemy.HP == 0 {
 		beats = append(beats, faintBeat(*enemy, 1))
-		rewards, bonus := p.shareXP(DefeatXP(*enemy), xpMultiplier, &cue)
+		rewards, bonus, gained := p.shareXP(DefeatXP(*enemy), xpMultiplier, &cue)
 		beats = append(beats, rewards...)
 		b.Hitters = nil
 		b.Enemy++
@@ -824,7 +830,8 @@ func (p *Player) battleAction(op, a int, now time.Time, xpMultiplier float64) (R
 				p.ReadyAt[p.Pos.Map][b.Trainer] = now.Add(45 * time.Second).Unix()
 			}
 			p.Money += prize
-			text := fmt.Sprintf("Victory! +$%d. %s", prize, b.Log[len(b.Log)-1])
+			// One summary of the rewards, read once at the end, rather than a message each.
+			text := fmt.Sprintf("Victory! +$%d. %s", prize, gained)
 			if bonus != 0 {
 				text += fmt.Sprintf(" Streak bonus: +%d XP.", bonus)
 			}

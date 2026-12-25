@@ -29,6 +29,9 @@ type step struct {
 	beat    game.BattleBeat
 	show    *game.Player
 	enter   bool
+	// outcome marks a message worth stopping for, such as a catch, XP, a level-up or a
+	// battle's result: it waits for Continue, where routine messages read on by themselves.
+	outcome bool
 }
 
 type presentation struct {
@@ -54,8 +57,9 @@ const readArming = 150 * time.Millisecond
 // rushWait is how long a message stays once shown while a duel turn is about to time out.
 const rushWait = 300 * time.Millisecond
 
-// reads is whether the step is a battle message that waits for Continue. The battle's
-// opening "Wild Pogo appeared!" doesn't: the battle menu goes on showing it.
+// reads is whether the step is a battle message that stays up to be read, by itself for a
+// routine message or until Continue for an outcome. The battle's opening "Wild Pogo
+// appeared!" doesn't: the battle menu goes on showing it.
 func (s step) reads() bool {
 	switch s.kind {
 	case battleBeat, recovery:
@@ -81,9 +85,10 @@ func (v *presentation) settle(now time.Time) time.Time {
 }
 
 // turn reads on from the waiting message: to its next page of pages, or reports that the
-// step is done. held is whether the input that read it is still down.
-func (v *presentation) turn(now time.Time, pages int, held bool) (done bool) {
-	v.guard = guard{armsAt: now.Add(readArming), held: held}
+// step is done. held is whether an input that could read on is down, and arming is how long
+// Continue then ignores input.
+func (v *presentation) turn(now time.Time, pages int, held bool, arming time.Duration) (done bool) {
+	v.guard = guard{armsAt: now.Add(arming), held: held}
 	v.readyAt = time.Time{}
 	v.read++
 	if v.page+1 < pages {
@@ -100,8 +105,18 @@ func due(readyAt, now time.Time, wait time.Duration) bool {
 	return wait >= 0 && !readyAt.IsZero() && !now.Before(readyAt.Add(wait))
 }
 
-// autoWait is how long the auto battle-text setting leaves a page of text up once it is
-// shown: long enough to read it, and half that at 2x speed.
+// wait is how long a fully shown page of s's text stays before reading on by itself, or -1
+// for an outcome that waits for Continue. Routine messages, and every message with the auto
+// battle-text setting, stay long enough to read (autoWait).
+func (s step) wait(text string, auto, fast bool) time.Duration {
+	if s.outcome && !auto {
+		return -1
+	}
+	return autoWait(text, fast)
+}
+
+// autoWait is how long a page of text that reads on by itself stays once it is shown: long
+// enough to read it, and half that at 2x speed.
 func autoWait(text string, fast bool) time.Duration {
 	wait := min(4*time.Second, 900*time.Millisecond+35*time.Millisecond*time.Duration(utf8.RuneCountInString(text)))
 	if fast {
@@ -226,7 +241,7 @@ func (v *presentation) queue(old, next *game.Player, res *game.Result) {
 	case old.Battle == nil && next.Battle != nil && res != nil:
 		b := next.Battle
 		if !b.Wild && res.Text != "" {
-			add(dialogue, 520, res.Text, "")
+			add(dialogue, 520, res.Text, "") // the trainer's opening line
 			v.steps[len(v.steps)-1].speaker = res.Speaker
 		}
 		add(encounter, 250, "", "encounter")
@@ -242,6 +257,9 @@ func (v *presentation) queue(old, next *game.Player, res *game.Result) {
 		v.steps[len(v.steps)-1].show = next
 		v.steps[len(v.steps)-1].enter = true
 	case old.Battle != nil && res != nil:
+		// A catch is an outcome. So is XP, unless the battle ends here: then the closing
+		// message sums up the prize, XP and level-ups, or the duel's results screen does.
+		over := next.Battle == nil
 		for _, b := range res.Beats[:min(12, len(res.Beats))] {
 			ms, cue := 350, ""
 			switch b.Kind {
@@ -256,9 +274,10 @@ func (v *presentation) queue(old, next *game.Player, res *game.Result) {
 			case game.BeatXP:
 				ms, cue = 640, "xp"
 			}
-			v.steps = append(v.steps, step{kind: battleBeat, duration: time.Duration(ms) * time.Millisecond, beat: b, cue: cue})
+			v.steps = append(v.steps, step{kind: battleBeat, duration: time.Duration(ms) * time.Millisecond, beat: b, cue: cue,
+				outcome: b.Kind == game.BeatCapture || b.Kind == game.BeatXP && !over})
 		}
-		if next.Battle == nil {
+		if over {
 			defeat := res.Outcome == game.OutcomeDefeat
 			if defeat {
 				add(dialogue, 540, "Your party fainted!", "defeat")
@@ -268,10 +287,13 @@ func (v *presentation) queue(old, next *game.Player, res *game.Result) {
 					cue = "victory"
 				}
 				add(dialogue, 650, res.Text, cue)
+				// Getting away returns to the map once it is read; a victory waits.
+				v.steps[len(v.steps)-1].outcome = res.Outcome != game.OutcomeEscape
 			}
 			add(fadeOut, 210, "", "")
 			if defeat {
 				add(recovery, 850, res.Text, "")
+				v.steps[len(v.steps)-1].outcome = true
 			}
 			add(fadeIn, 250, "", "")
 			v.steps[len(v.steps)-1].show = next

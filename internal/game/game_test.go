@@ -502,7 +502,20 @@ func TestResolvedBattleBeats(t *testing.T) {
 	assert.Equal(t, 30, result.Beats[2].Value)
 	assert.Equal(t, p.Party[0], result.Beats[2].Monster)
 	assert.Contains(t, result.Beats[2].Detail, "level 8")
-	assert.Contains(t, result.Text, "+$14")
+	assert.Equal(t, "Victory! +$14. "+Dex[0].Name+" gained 30 XP and reached level 8!", result.Text,
+		"the prize, XP and level-up are summed up in one message")
+}
+
+func TestEscapingEndsTheBattleAtOnce(t *testing.T) {
+	p := NewPlayer()
+	p.Party = []Monster{createMonster(1, 0, 7)}
+	p.startBattle("Wild Pogo", true, -1, Trainer{Team: []int{9}, Level: 2})
+	result, err := p.Act(ActFlee, 0, p.Turn, time.Now())
+	require.NoError(t, err)
+	assert.Nil(t, p.Battle)
+	assert.Equal(t, OutcomeEscape, result.Outcome)
+	assert.Equal(t, "Got away safely!", result.Text)
+	assert.Empty(t, result.Beats)
 }
 
 // Every conscious party monster that damaged a foe shares its XP; others get none.

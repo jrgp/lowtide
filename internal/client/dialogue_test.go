@@ -93,3 +93,16 @@ func TestChallengeIgnoresTheInteractPress(t *testing.T) {
 func TestOrdinaryLinesAreNotPrompts(t *testing.T) {
 	assert.False(t, line{speaker: "Nurse Jo", text: "Rest well.", place: 2}.prompt())
 }
+
+func TestOrdinaryDialogueEndsWhenTheRiderWalksAway(t *testing.T) {
+	here := game.Pos{Map: 28, X: 5, Y: 3}
+	said := line{speaker: "Nurse Jo", text: "Your party and moves are fully restored.", place: 28, at: here}
+	assert.False(t, said.walkedAway(here), "standing still, or turning, keeps the line")
+	assert.True(t, said.walkedAway(game.Pos{Map: 28, X: 5, Y: 4}), "one step away closes it")
+	assert.True(t, said.walkedAway(game.Pos{Map: 0, X: 5, Y: 3}), "so does another map")
+	assert.True(t, line{speaker: game.SignSpeaker, text: "Del Mar", at: here}.walkedAway(game.Pos{Map: 28, X: 4, Y: 3}), "signs too")
+	assert.False(t, line{}.walkedAway(game.Pos{Map: 28, X: 4, Y: 3}))
+
+	prompt := challengeLine(game.BattleOffer{Name: "Gardener Lee", Greeting: "Welcome!", Monsters: 1, MinLevel: 5, MaxLevel: 5}, 28, time.Unix(1000, 0), false)
+	assert.False(t, prompt.walkedAway(game.Pos{Map: 28, X: 4, Y: 3}), "a prompt waits for an answer")
+}

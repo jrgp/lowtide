@@ -721,29 +721,38 @@ server never waits for animations or reading: rewards, captures, badges and reco
 applied and saved before the result is sent (`battle_rewards_test.go`,
 `TestDuelXPSettlesOnceAndPersists`), and a replayed action is refused by its turn number.
 
-Battle messages (strike, faint, send-out, heal, capture and XP beats, the trainer's intro,
-the final victory, run or capture text and the defeat recovery) wait for the player once
-their animation has played and the text is typed out (`step.reads`). One explicit input reads
-one page: **Continue**, a tap or click on the dialogue box, or `Enter`/`Space`/`E`. Fades,
-the encounter flash and "Wild X appeared!" still play on their own. Each message re-arms
-the shared `guard` used by NPC challenge prompts (`dialogue.go`): it ignores input for
-`promptArming` after the battle action or result arrives and 150 ms after each page, and a
-key held from before stays ignored until it is released. Touch and mouse activate on
-release only for a button registered at press time, and Continue is registered only while
-a message waits, so the tap that picked an action can't dismiss what follows. Long text
-pages to fit the box. A new state that arrives while messages are still unread is queued
+Battle messages are shown once their animation has played and the text is typed out
+(`step.reads`). Routine messages (strike, faint, send-out and heal beats, the trainer's intro,
+XP when the battle ends, "Your party fainted!" and the escape's "Got away safely!") read on
+by themselves after 0.9 s plus 35 ms per character, up to 4 s and halved at 2× (`autoWait`).
+Outcomes (`step.outcome`: capture beats, XP and level-ups mid-battle, the final victory or
+capture text and the defeat recovery) wait for the player. The server folds the victory's
+money, XP and level-ups into one line ("Victory! +$17. Smog gained 24 XP and reached level
+6!", `shareXP`), and a successful run ends the battle at once (`OutcomeEscape`), so the
+rider is back on the map with no input. One explicit input reads one page of either kind:
+**Continue**, a tap or click on the dialogue box, or `Enter`/`Space`/`E`. Fades and the
+encounter flash play on their own. Each message re-arms the shared `guard` used by NPC
+challenge prompts (`dialogue.go`): it ignores input for `promptArming` after the battle
+action or result arrives or a routine message reads on by itself, and 150 ms after a page is
+read with Continue, and a key held from before stays ignored until it is released. Touch and
+mouse activate on release only for a button registered at press time, Continue is
+registered only while a message waits, and a press still down when a message reads on by
+itself is forgotten, so neither the tap that picked an action nor one meant for a routine
+message can dismiss the outcome that follows. Long text pages to fit the box. A new state that arrives while messages are still unread is queued
 behind them (`plan`/`queue`) rather than replacing them, so the battle closes only after the
 final outcome is read. A reconnect also keeps unread messages; reloading the page loses
-them, but never the saved rewards. **Settings → Battle text → Auto** (off by default) reads
-on after 0.9 s plus 35 ms per character, up to 4 s and halved at 2×.
+them, but never the saved rewards. **Settings → Battle text** is **Standard** by default; **Auto**
+reads outcomes on after the same pause as routine messages.
 
 In duels the server's 30-second turn timer stays the authority and each rider reads alone:
 the opponent can choose while the other is still reading. The duel title in the dialogue
 box shows the seconds left, and with 10 s or less (`duelRushSeconds`) a rider's unread
 messages read on every 300 ms so the move menu returns in time. The 2× speed toggle,
 **Continue** and Battle text only affect the client. Opening the game exposes
-`window.lowtideDialogue()`, which reports the message on screen, whether it waits and is
-armed, the steps left and the pages read, for `tools/battle_dialogue_smoke.py`.
+`window.lowtideDialogue()`, which reports the message on screen, whether it is shown and
+armed, whether only Continue reads it on (`Manual`), the steps left, the pages read and the
+overworld dialogue line (`Notice`), for `tools/battle_dialogue_smoke.py` and
+`tools/interior_smoke.py`.
 
 ## World and content
 
@@ -819,7 +828,9 @@ armed, the steps left and the pages read, for `tools/battle_dialogue_smoke.py`.
   and arrives on the door's one open neighbour. A map can have any number of exits. Signs
   read their directions from the links (`game.Directions`). To add a map, append it, draw
   its layout with openings on the right edges and add its links. St. Augustine's fort and
-  Tahoe's ski lodge are explorable interiors; each has a doorway into its gym.
+  Tahoe's ski lodge are explorable interiors; each is entered through a door on its bottom
+  wall, matching the building's front door, so the rider arrives facing up and leaves onto
+  the tile in front of the door facing down, and each has a doorway into its gym.
 - **Clinic and shop interiors** are defined in `internal/game/rooms.go`: one small ASCII
   plan (9–12 tiles wide) per room, a NPC slot `@` behind a counter and a door on the bottom
   wall. `withRooms` appends them as maps 28–43 with the town's NPC, `Theme` and `Backdrop`
@@ -833,7 +844,8 @@ armed, the steps left and the pages read, for `tools/battle_dialogue_smoke.py`.
   floor, wall, counter, shelf, healer and bed tiles per room. Each town picks its own floor,
   wall and counter wood from the vendored LPC interior art (Tahoe logs and plank floors,
   Mesa Vista adobe and terracotta, St. Augustine dressed stone, Key Largo and Palmetto
-  pastel tropical, and so on), and the plans vary the shelving and furnishings.
+  pastel tropical, and so on), and the plans vary the shelving and furnishings along the
+  walls and sides while the door column runs straight up to the tile in front of the counter.
 - **Validation:** `world_test.go` checks that every exit leads to an existing map and lands
   on a walkable tile that isn't another exit, that edge exits lead back where they came
   from, that no border tile is open without an exit, that every map is reachable from the
@@ -850,7 +862,9 @@ armed, the steps left and the pages read, for `tools/battle_dialogue_smoke.py`.
   the NPCs frees only the tiles they stand on, so no NPC or furniture cuts ground off
   (`TestNothingSealsOffGround`), that every door, both sides of 25 doorways, leads just
   inside the matching door and straight back out, and that rooms and gyms have one way out
-  (`TestDoorsRoundTrip`), and that every nurse, clerk, trainer and gym leader works from the
+  (`TestDoorsRoundTrip`), that the fort and lodge are entered from their bottom edge
+  (`TestBuildingsAreEnteredFromTheBottom`), that each room's shortest walk from the arrival
+  tile to the Talk tile has no detour (`TestServiceRoomsHaveADirectAisle`), and that every nurse, clerk, trainer and gym leader works from the
   first tile a rider can reach them from: healing sets the respawn, the shop sells, and
   challenges and, with every badge, leader rematches are accepted
   (`TestEveryServiceWorksFromWhereRidersStand` in `game_test.go`), that every primary route (from
@@ -999,7 +1013,7 @@ armed, the steps left and the pages read, for `tools/battle_dialogue_smoke.py`.
   IDs shown for `tools/party_smoke.py`.
 - **Preferences** are client-only `localStorage` keys read at startup: `lowtide-controls`
   (D-pad), `lowtide-sound` (`on`/`off`), `lowtide-speed` (`1x`/`2x`) and
-  `lowtide-battle-text` (`manual`/`auto`).
+  `lowtide-battle-text` (`manual`, shown as Standard, or `auto`).
 - **External links:** Ebitengine reads input in its update loop, outside the browser's
   user-gesture handling, so `window.open` from Go is blocked (notably by Safari). Each frame,
   `links.go` sends the on-screen link buttons (How to play, Artwork credits) to
@@ -1176,8 +1190,10 @@ armed, the steps left and the pages read, for `tools/battle_dialogue_smoke.py`.
   appears and until every key, button and touch that could answer has been released, so the
   Talk press, key repeat or a double tap can't confirm. Arrows or `Tab` move the focus,
   `Enter`, `Space` or `E` answer, and `Escape` declines; declining sends nothing.
-  Each line remembers the map it was said on (`internal/client/dialogue.go`), so a speaker
-  never follows the rider to another map.
+  Each line remembers the map and tile it was said on (`internal/client/dialogue.go`), so a
+  speaker never follows the rider to another map, and an ordinary line (talk, signs, notices)
+  closes as soon as the rider steps off that tile (`line.walkedAway`). Turning in place keeps
+  it. Prompts never close by walking: they block movement until answered or declined.
 - If the connection drops, the client reconnects with backoff. It returns to the sign-in
   page only when `/auth/session` reports the session has ended.
 
@@ -1315,8 +1331,8 @@ python tools/emblem_smoke.py       # type emblems in every battle mode and size,
 python tools/switch_smoke.py       # battle monster selection: forced and voluntary, wild/trainer/gym/rematch/PvP, 390x844, 844x390 and 1280x800
 python tools/challenge_smoke.py    # trainer, gym, rematch and unavailable battle prompts: touch, keyboard and mouse at 390x844, 844x390 and 1280x800
 python tools/party_smoke.py        # own profile from the top bar name and Menu; Party and Storage pages, Move to Storage and Add to Party at four sizes
-python tools/interior_smoke.py [dir] # into Del Mar's shop to buy and its clinic to heal beside a second rider, and out
-python tools/battle_dialogue_smoke.py # battle messages wait for one Continue each by touch, mouse and keyboard; held and action-picking input; run/win/capture/loss; Auto; a slow duel reader
+python tools/interior_smoke.py [dir] # into Del Mar's shop to buy and its clinic to heal beside a second rider, its line closing as the rider walks away, and out; into St. Augustine's fort from the bottom
+python tools/battle_dialogue_smoke.py # routine battle messages read on alone, outcomes wait for one Continue by touch, mouse and keyboard; held and action-picking input; run returns with no input; win/capture/loss; Auto; a slow duel reader
 python tools/anim_smoke.py [dir]   # doors on entry and exit, NPC facing, local and remote grass, sway, foam, ripples and snow via ?fx; frame times at 390x844
 # Optional: install Playwright's WebKit browser and its host dependencies, then run:
 python tools/guide_smoke.py --engine webkit  # iPhone emulation, not real iOS Safari

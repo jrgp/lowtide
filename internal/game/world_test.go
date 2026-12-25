@@ -898,3 +898,46 @@ func TestDoorsRoundTrip(t *testing.T) {
 	// inside the fort and lodge.
 	assert.Equal(t, 2*(16+5+2+2), doors, "both sides of every door")
 }
+
+// TestBuildingsAreEnteredFromTheBottom checks that walking into a town building's door
+// arrives inside still facing the same way, and that walking straight back out leaves.
+func TestBuildingsAreEnteredFromTheBottom(t *testing.T) {
+	for id, m := range World {
+		if !m.Outdoors() {
+			continue
+		}
+		for _, e := range m.Exits {
+			if m.Tile(e.X, e.Y) != Door {
+				continue
+			}
+			there := World[e.To.Map]
+			assert.Equal(t, Door, there.Tile(e.To.X, e.To.Y+1), "%s: %s's door is below where riders arrive", m.Name, there.Name)
+			got, ok := Step(Pos{id, e.X, e.Y + 1}, North)
+			require.True(t, ok, "%s door at %d,%d is entered walking up", m.Name, e.X, e.Y)
+			assert.Equal(t, e.To, got)
+			out, ok := Step(e.To, South)
+			assert.True(t, ok && out == (Pos{id, e.X, e.Y + 1}), "%s: walking down from %v leaves %s onto %v, not %v",
+				m.Name, e.To, there.Name, out, Pos{id, e.X, e.Y + 1})
+		}
+	}
+}
+
+// TestServiceRoomsHaveADirectAisle checks that every clinic and shop has a clear aisle from
+// where a rider arrives straight up to the counter in front of its nurse or clerk.
+func TestServiceRoomsHaveADirectAisle(t *testing.T) {
+	for i := range rooms {
+		id := FirstRoom + i
+		m := World[id]
+		var arrive Pos
+		for _, e := range World[rooms[i].Town].Exits {
+			if e.To.Map == id {
+				arrive = e.To
+			}
+		}
+		talk := m.ServiceFront(id, m.NPCs[0])
+		require.Equal(t, arrive.X, talk.X, "%s: the door lines up with the counter", m.Name)
+		for y := talk.Y; y <= arrive.Y; y++ {
+			assert.True(t, m.Passable(talk.X, y), "%s: %d,%d on the aisle is clear", m.Name, talk.X, y)
+		}
+	}
+}

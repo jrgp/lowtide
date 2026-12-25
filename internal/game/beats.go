@@ -9,7 +9,12 @@ const (
 	BeatXP
 )
 
-const OutcomeDefeat = 1
+// A Result's Outcome tells the client how a battle ended when it needs to know more than
+// the text: a defeat's recovery, or an escape that returns to the map without a pause.
+const (
+	OutcomeDefeat = iota + 1
+	OutcomeEscape
+)
 
 // BattleBeat describes an already-resolved action, independent of animation timing.
 // Side is the affected side: 0 for the local player, 1 for the opponent.

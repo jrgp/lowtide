@@ -1222,7 +1222,7 @@ func (c *client) settingsMenu(dst *ebiten.Image, r image.Rectangle, y int) {
 	if c.padHidden {
 		pad = "Hidden"
 	}
-	text := "Manual"
+	text := "Standard"
 	if c.autoRead {
 		text = "Auto"
 	}

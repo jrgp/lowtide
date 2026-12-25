@@ -72,7 +72,7 @@ func TestLocalAtlasFollowsTileAndNPCChanges(t *testing.T) {
 	clinic := World[RoomOf(2, "clinic")]
 	n := clinic.NPCs[0]
 	assert.Contains(t, a.Landmarks(clinic), Landmark{float64(n.X) + .5, float64(n.Y) + .5, MarkHeal, "Nurse Coral", "Restores your party for free."})
-	assert.Contains(t, a.Landmarks(clinic), Landmark{4.5, 8.5, MarkDoor, "Key Largo", "Leads to Key Largo."})
+	assert.Contains(t, a.Landmarks(clinic), Landmark{6.5, 8.5, MarkDoor, "Key Largo", "Leads to Key Largo."})
 }
 
 func TestVisitsOnlyRecordEnteredLocations(t *testing.T) {

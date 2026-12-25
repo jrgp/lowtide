@@ -37,19 +37,21 @@ func (c *client) bindFXDebug() {
 }
 
 // dialogueReport is the battle dialogue as window.lowtideDialogue() reports it: the message
-// page on screen, whether it waits for Continue, the steps left and the pages read so far.
+// page on screen, whether it is fully shown and waiting to be read, whether only Continue
+// reads it on (Manual), the steps left and the pages read so far, and the overworld
+// dialogue line (Notice) outside battle.
 type dialogueReport struct {
-	Text           string
-	Waiting, Armed bool
-	Steps, Reads   int
-	Read           int
+	Text, Notice           string
+	Waiting, Armed, Manual bool
+	Steps, Reads           int
+	Read                   int
 }
 
 // bindDialogueDebug lets browser tests follow battle messages, the way the layout report
 // lets them find buttons. It reports, and costs nothing until called.
 func (c *client) bindDialogueDebug() {
 	js.Global().Set("lowtideDialogue", js.FuncOf(func(js.Value, []js.Value) any {
-		r := dialogueReport{Steps: len(c.view.steps), Read: c.view.read, Armed: c.view.armed(c.now)}
+		r := dialogueReport{Steps: len(c.view.steps), Read: c.view.read, Armed: c.view.armed(c.now), Notice: c.notice.text}
 		for _, s := range c.view.steps {
 			if s.reads() {
 				r.Reads++
@@ -58,6 +60,8 @@ func (c *client) bindDialogueDebug() {
 		if r.Steps > 0 && c.view.shown != nil {
 			pages, waiting := c.reading()
 			r.Text, r.Waiting = pages[c.view.page], waiting
+			s, _ := c.view.current()
+			r.Manual = waiting && c.readWait(s, r.Text) < 0
 		}
 		raw, _ := json.Marshal(r)
 		return string(raw)

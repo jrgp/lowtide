@@ -760,16 +760,19 @@ func (c *client) Update() error {
 	}
 	c.relayout()
 	c.updateInput()
+	if c.p != nil && c.notice.walkedAway(c.move.local.Pos) {
+		c.notice = line{}
+	}
 	c.updateDiagnostics()
 	return nil
 }
 
 // say shows text in the dialogue box, said by speaker (empty for system messages), until
-// another line replaces it or the rider leaves the map.
+// another line replaces it or the rider walks off the tile they heard it on.
 func (c *client) say(speaker, text string) {
 	c.notice, c.noticeAt, c.noticePage = line{speaker: speaker, text: text, place: -1}, c.now, 0
 	if c.p != nil {
-		c.notice.place = c.p.Pos.Map
+		c.notice.place, c.notice.at = c.p.Pos.Map, c.move.local.Pos
 	}
 }
 
@@ -826,17 +829,25 @@ func (c *client) advance(skip bool) {
 		}
 		return
 	}
-	// A battle message waits, once animated and typed out, for Continue: one press reads one
-	// page, and only once the press that came before it has been let go.
+	// A battle message, once animated and typed out, reads on by itself after a routine
+	// message's reading time, or waits for Continue on an outcome. One press reads one page,
+	// and only once the press that came before it has been let go. A message that reads on
+	// by itself gives the next the longer prompt arming and forgets Continue presses still
+	// down, so a press meant for it can't skip an outcome that replaces it.
 	pages, waiting := c.reading()
 	if !waiting {
 		return
 	}
 	ready := c.view.settle(c.now)
-	if skip && !c.view.armed(c.now) || !skip && !due(ready, c.now, c.readWait(pages[c.view.page])) {
+	if skip && !c.view.armed(c.now) || !skip && !due(ready, c.now, c.readWait(s, pages[c.view.page])) {
 		return
 	}
-	if c.view.turn(c.now, len(pages), interactHeld()) {
+	arming := readArming
+	if !skip {
+		arming = promptArming
+		c.input.dropContinue()
+	}
+	if c.view.turn(c.now, len(pages), interactHeld(), arming) {
 		c.endStep()
 	}
 }
@@ -853,17 +864,15 @@ func (c *client) endStep() {
 	}
 }
 
-// readWait is how long a fully shown battle message waits before reading on by itself:
-// for Continue in the default manual mode, the auto setting's pace, or briefly when a duel
-// turn is close to timing out, so the rider gets back to the moves before it does.
-func (c *client) readWait(text string) time.Duration {
-	switch {
-	case c.duelRush():
+// readWait is how long a fully shown page of s's text waits before reading on by itself:
+// a routine message's reading time, for Continue on an outcome (any time with the auto
+// battle-text setting), or briefly when a duel turn is close to timing out, so the rider
+// gets back to the moves before it does.
+func (c *client) readWait(s step, text string) time.Duration {
+	if c.duelRush() {
 		return rushWait
-	case c.autoRead:
-		return autoWait(text, c.fast)
 	}
-	return -1
+	return s.wait(text, c.autoRead, c.fast)
 }
 
 // duelRushSeconds is the duel turn time left below which battle messages read on by

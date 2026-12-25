@@ -1,8 +1,9 @@
 """Walk into Del Mar's shop and clinic with the compiled game and back out.
 
 The door is drawn ajar and open as the rider steps in, the clerk sells and the nurse heals across
-their counters, a second rider waiting in the clinic and the first see each other, and leaving
-puts the rider on the doorstep facing down while the door shuts behind them.
+their counters, a second rider waiting in the clinic and the first see each other, the nurse's
+line closes when the rider walks away, and leaving puts the rider on the doorstep facing down
+while the door shuts behind them. St. Augustine's fort is entered from its bottom edge.
 
 Usage: python3 tools/interior_smoke.py [SHOT_DIR]
 """
@@ -155,14 +156,35 @@ def clinic(browser, url, db):
     if OUT:
         a.page.screenshot(path=str(OUT / "del-mar-clinic-two-players.png"))
     a.can_talk()
-    a.talk()  # Dismiss the nurse's line.
-    a.page.wait_for_timeout(300)
+    assert "fully restored" in a.dialogue()["Notice"], a.dialogue()
+    walk(a, room, (5, 4))
+    smoke.wait(a.page, lambda: a.dialogue()["Notice"] == "", "the nurse's line closes when the rider walks away")
     walk(a, room, (arrival["X"], arrival["Y"]))
     leave(a, 0, door)
     b.message(lambda m: ana in (m.get("Left") or []), "the rider who left is gone from the clinic")
     for g in (a, b):
         assert not g.errors, g.errors
         g.page.context.close()
+
+
+def fort(browser, url, db):
+    """St. Augustine's fort door opens at the interior's bottom edge: the rider arrives
+    facing up and leaves onto the tile in front of the door facing down."""
+    town, room, door = 12, 26, (24, 11)
+    g = open_game(browser, url, db, rider(pos=(town, door[0], door[1] + 1)))
+    since = len(g.incoming)
+    g.tap(*g.pad("up"))
+    inside = g.message(lambda m: (m.get("Pos") or {}).get("Map") == room, "into the fort", since=since)
+    assert inside["Pos"] == {"Map": room, "X": 8, "Y": 12} and inside.get("Dir") == 3, inside
+    g.page.wait_for_timeout(800)
+    if OUT:
+        g.page.screenshot(path=str(OUT / "fort-entry.png"))
+    since = len(g.incoming)
+    g.tap(*g.pad("down"))
+    out = g.message(lambda m: (m.get("Pos") or {}).get("Map") == town, "out of the fort", since=since)
+    assert out["Pos"] == {"Map": town, "X": door[0], "Y": door[1] + 1} and out.get("Dir", 0) == 0, out
+    assert not g.errors, g.errors
+    g.page.context.close()
 
 
 def main():
@@ -184,13 +206,16 @@ def main():
                       "and walked out through it onto the doorstep.")
                 clinic(browser, url, db)
                 print("Clinic: two riders saw each other, the nurse healed across the counter and set "
-                      "the respawn there, and the rider walked out onto the doorstep.")
+                      "the respawn there, her line closed as the rider walked away, and the rider walked "
+                      "out onto the doorstep.")
+                fort(browser, url, db)
+                print("Fort: entered from the bottom edge facing up and left facing down.")
             finally:
                 smoke.stop(child)
     finally:
         smoke.DISCORD.shutdown()
         smoke.DISCORD.server_close()
-    print(f"Passed: shop and clinic interiors in {time.monotonic() - started:.0f} s.")
+    print(f"Passed: shop, clinic and fort interiors in {time.monotonic() - started:.0f} s.")
 
 
 if __name__ == "__main__":

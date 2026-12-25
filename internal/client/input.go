@@ -57,6 +57,19 @@ func (i *controls) reset() {
 	i.blockKeys = true
 }
 
+// dropContinue forgets Continue presses still down, so lifting one that began on a battle
+// message that has since read on by itself can't read the message that replaced it.
+func (i *controls) dropContinue() {
+	for id, p := range i.touches {
+		if p.name == "skip" {
+			delete(i.touches, id)
+		}
+	}
+	if i.mouse.name == "skip" {
+		i.mouse = press{}
+	}
+}
+
 func (c *client) bindBrowser(doc, canvas js.Value) {
 	i := &c.input
 	i.touches = make(map[ebiten.TouchID]press)

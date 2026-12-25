@@ -19,7 +19,9 @@ continue on another device.
 
 Stand next to a person or sign, or across a counter from them, and face it before using **Talk**. Nurses heal your
 team, shopkeepers sell supplies, and trainers offer battles you can accept or decline. Try
-talking to someone in Del Mar before heading out.
+talking to someone in Del Mar before heading out. What people and signs say stays in the
+dialogue box until you walk away. A question, such as a trainer's challenge, stays until
+you answer it, and you can't walk off while it's open.
 
 The toolbar's **Menu** leads to **Collection**, **Records**, **Learn moves**, **Map**,
 **Guide**, **Settings** and **My profile**, and lists the riders nearby. **Guide** keeps this help: a
@@ -67,8 +69,8 @@ the [Pocket Atlas](#read-the-maps): the regional map shows the whole coast, and
 
 ## Stock up at the Supply Shop
 
-Walk through the door of a town's shop (the building signed SHOP), stand
-across the counter from the shopkeeper and use **Talk**. The shop shows your cash, how many of
+Walk through the door of a town's shop (the building signed SHOP) and straight up the
+aisle to the counter, across from the shopkeeper, and use **Talk**. The shop shows your cash, how many of
 each item you own, the price for one, and what it does. Descriptions sit below
 the item on a narrow screen. A Buy button is disabled if you can't afford the
 item or already have 99 of it. Open **Bag** to review your supplies away from
@@ -85,15 +87,19 @@ are turn-based: pick a move, swap to another party monster, or open your Bag.
 Faster monsters usually go first, but some moves have priority. Each move has
 limited uses (**PP**). Use **Settings → Battle speed** outside battle to toggle 2× battle speed.
 
-Each battle message waits until you read on: tap **Continue** or the message, click
-it, or press Enter, Space or E. One tap or key press reads one message, and holding a
-key doesn't race through them, so you won't miss XP, level-ups, coins, badges or a
-catch. The battle closes once you've read its result. To have messages read on by
-themselves after a short pause, set **Settings → Battle text** to **Auto**. In a duel
-the title shows your turn's seconds left, and with 10 seconds to go your messages
-read on quickly so you can still pick a move.
+Moves, damage, misses and monsters being sent out read on by themselves after a moment
+to read them; tap **Continue** to move on sooner. Results wait until you read on: a catch
+or a snare that breaks, XP and level-ups during a trainer battle, the victory summary
+with its coins, XP, level-ups and badges ("Victory! +$17. Smog gained 24 XP and reached
+level 6!"), and waking up after a defeat. Tap **Continue** or the message, click it, or
+press Enter, Space or E. One tap or key press reads one message, and holding a key
+doesn't race through them, so you won't miss a result. When you run from a wild
+monster, "Got away safely!" shows briefly and you're back on the map. To have results
+read on by themselves too, set **Settings → Battle text** from **Standard** to **Auto**.
+In a duel the title shows your turn's seconds left, and with 10 seconds to go your
+messages read on quickly so you can still pick a move.
 
-[![A battle message waiting with the Continue button below it](screenshots/guide-battle-text.png)](screenshots/guide-battle-text.png)
+[![A battle result waiting with the Continue button below it](screenshots/guide-battle-text.png)](screenshots/guide-battle-text.png)
 
 [![A wild encounter showing the move choices and Bag and Swap buttons](screenshots/guide-wild-battle.png)](screenshots/guide-wild-battle.png)
 

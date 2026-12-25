@@ -13,6 +13,8 @@ type line struct {
 	// message such as a purchase, a catch or an error.
 	speaker, text string
 	place         int
+	// at is where the rider stood when an ordinary line was said; walking off it closes the line.
+	at game.Pos
 	// A line with responses is a prompt the rider must answer before doing anything else.
 	// role and facts describe the speaker, such as a trainer's title and team size.
 	role, facts string
@@ -50,6 +52,14 @@ func (l line) on(m int) line {
 		return line{}
 	}
 	return l
+}
+
+// walkedAway is whether the rider, now at pos, has stepped off the tile where l was said or
+// onto another map. That ends an ordinary line, such as an NPC's talk, a sign or a notice. A
+// prompt stays until it is answered: walking is blocked while it is open (client.walkable),
+// so a step can never answer or decline it.
+func (l line) walkedAway(pos game.Pos) bool {
+	return l.text != "" && !l.prompt() && pos != l.at
 }
 
 // heading is the dialogue box's title for l: whoever says it, "Notice" for system messages,

@@ -175,7 +175,7 @@ func TestOnlyBattleMessagesWaitForContinue(t *testing.T) {
 			reads = append(reads, s.kind)
 		}
 	}
-	assert.Equal(t, []phase{battleBeat, battleBeat, dialogue, recovery}, reads, "each beat, the defeat and the recovery wait; the fades don't")
+	assert.Equal(t, []phase{battleBeat, battleBeat, dialogue, recovery}, reads, "each beat, the defeat and the recovery stay up; the fades don't")
 	assert.True(t, v.pending())
 }
 
@@ -190,7 +190,7 @@ func TestContinueIgnoresTheInputThatCameBefore(t *testing.T) {
 	assert.True(t, v.armed(now.Add(promptArming)))
 
 	now = now.Add(time.Second)
-	assert.True(t, v.turn(now, 1, true), "one page: Continue ends the message")
+	assert.True(t, v.turn(now, 1, true, readArming), "one page: Continue ends the message")
 	assert.False(t, v.armed(now.Add(time.Second)), "the key that read it must be let go before the next")
 	v.release(false)
 	assert.False(t, v.armed(now.Add(readArming-time.Millisecond)), "a double tap reads one message")
@@ -205,12 +205,12 @@ func TestLongMessagesReadAPageAtATime(t *testing.T) {
 	now := time.Now()
 	v := presentation{steps: []step{{kind: dialogue, text: "Victory!"}}}
 	v.settle(now)
-	assert.False(t, v.turn(now, len(pages), false))
+	assert.False(t, v.turn(now, len(pages), false, readArming))
 	assert.Equal(t, 1, v.page)
 	assert.Equal(t, now, v.pageAt, "the next page types out from the press")
 	assert.True(t, v.readyAt.IsZero(), "and waits again once it has")
-	assert.False(t, v.turn(now, len(pages), false))
-	assert.True(t, v.turn(now, len(pages), false), "the last page ends the message")
+	assert.False(t, v.turn(now, len(pages), false, readArming))
+	assert.True(t, v.turn(now, len(pages), false, readArming), "the last page ends the message")
 	v.finish()
 	assert.Zero(t, v.page)
 }
@@ -250,4 +250,93 @@ func TestResultsQueueBehindUnreadMessages(t *testing.T) {
 	assert.Equal(t, "Smog used Bump.", v.steps[0].message(1), "the unread message stays first")
 	assert.Equal(t, "Your opponent forfeited.", v.steps[1].text)
 	assert.Equal(t, old.Battle.Title, v.shown.Battle.Title, "the battle stays on screen until its messages are read")
+}
+
+// manual lists the messages of the planned steps that wait for Continue (M) or read on by
+// themselves (A), given the auto battle-text setting.
+func manual(v presentation, auto bool) []string {
+	var out []string
+	for _, s := range v.steps {
+		if s.reads() {
+			text := s.message(1)
+			if s.wait(text, auto, false) < 0 {
+				out = append(out, "M "+text)
+			} else {
+				out = append(out, "A "+text)
+			}
+		}
+	}
+	return out
+}
+
+func TestRoutineMessagesReadOnAndOutcomesWait(t *testing.T) {
+	old := battleView()
+	foe := old.Battle.Foes[0]
+	foe.HP = 0
+	won := old.Clone()
+	won.Battle = nil
+	won.Party[0].Earn(38)
+	var v presentation
+	require.True(t, v.plan(old, &won, &game.Result{Sound: "level", Text: "Victory! +$17. Smog gained 38 XP and reached level 6!", Beats: []game.BattleBeat{
+		{Kind: game.BeatStrike, Side: 1, Monster: foe, Text: "Smog used Bump.", Detail: "Super effective!"},
+		{Kind: game.BeatFaint, Side: 1, Text: "Pogo fainted."},
+		{Kind: game.BeatXP, Monster: won.Party[0], Value: 38, Text: "Smog earned 38 XP!", Detail: "Smog reached level 6!"},
+	}}))
+	assert.Equal(t, []string{"A Smog used Bump. Super effective!", "A Pogo fainted.", "A Smog earned 38 XP! Smog reached level 6!",
+		"M Victory! +$17. Smog gained 38 XP and reached level 6!"}, manual(v, false),
+		"the attack, faint and XP animation read on; the victory sums them up and waits")
+	for _, m := range manual(v, true) {
+		assert.Equal(t, "A", m[:1], "the auto setting reads on from everything: %s", m)
+	}
+
+	// A trainer's next monster follows a knockout: its XP and level-up wait, the send-out doesn't.
+	trainer := battleView()
+	trainer.Battle.Wild = false
+	trainer.Battle.Foes = append(trainer.Battle.Foes, trainer.Battle.Foes[0])
+	next := trainer.Clone()
+	next.Battle.Enemy = 1
+	v = presentation{}
+	require.True(t, v.plan(trainer, &next, &game.Result{Beats: []game.BattleBeat{
+		{Kind: game.BeatFaint, Side: 1, Text: "Pogo fainted."},
+		{Kind: game.BeatXP, Monster: next.Party[0], Value: 20, Text: "Smog earned 20 XP!"},
+		{Kind: game.BeatSend, Side: 1, Monster: next.Battle.Foes[1], Text: "Ace sent out Pogo."},
+	}}))
+	assert.Equal(t, []string{"A Pogo fainted.", "M Smog earned 20 XP!", "A Ace sent out Pogo."}, manual(v, false))
+
+	// Catches wait whether the snare holds or not; the foe's reply to a miss doesn't.
+	missed := old.Clone()
+	v = presentation{}
+	require.True(t, v.plan(old, &missed, &game.Result{Beats: []game.BattleBeat{
+		{Kind: game.BeatCapture, Side: 1, Text: "You threw a Snare.", Detail: "The monster broke free!", Value: -1},
+		{Kind: game.BeatStrike, Side: 0, Monster: missed.Party[0], Text: "Pogo used Bump.", Detail: "It missed!"},
+	}}))
+	assert.Equal(t, []string{"M You threw a Snare. The monster broke free!", "A Pogo used Bump. It missed!"}, manual(v, false))
+	caught := old.Clone()
+	caught.Battle = nil
+	v = presentation{}
+	require.True(t, v.plan(old, &caught, &game.Result{Sound: "capture", Text: "Caught Pogo!", Beats: []game.BattleBeat{
+		{Kind: game.BeatCapture, Side: 1, Text: "You threw a Snare.", Detail: "Caught Pogo!", Value: 1},
+	}}))
+	assert.Equal(t, []string{"M You threw a Snare. Caught Pogo!"}, manual(v, false))
+
+	// Getting away goes straight back to the map.
+	v = presentation{}
+	require.True(t, v.plan(old, &caught, &game.Result{Outcome: game.OutcomeEscape, Text: "Got away safely!", Sound: "select"}))
+	assert.Equal(t, []string{"A Got away safely!"}, manual(v, false))
+	assert.Equal(t, []phase{dialogue, fadeOut, fadeIn}, []phase{v.steps[0].kind, v.steps[1].kind, v.steps[2].kind})
+
+	// A defeat: the fainting reads on, the recovery waits.
+	v = presentation{}
+	lost := old.Clone()
+	lost.Battle = nil
+	require.True(t, v.plan(old, &lost, &game.Result{Outcome: game.OutcomeDefeat, Text: "You woke up in the clinic.",
+		Beats: []game.BattleBeat{{Kind: game.BeatFaint, Text: "Smog fainted."}}}))
+	assert.Equal(t, []string{"A Smog fainted.", "A Your party fainted!", "M You woke up in the clinic."}, manual(v, false))
+
+	// A trainer's challenge line opens the battle and reads on.
+	town := old.Clone()
+	town.Battle = nil
+	v = presentation{}
+	require.True(t, v.plan(&town, trainer, &game.Result{Speaker: "Ace", Text: "Let's battle!", Sound: "encounter"}))
+	assert.Equal(t, []string{"A Let's battle!"}, manual(v, false))
 }
