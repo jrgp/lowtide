@@ -803,6 +803,11 @@ overworld dialogue line (`Notice`), for `tools/battle_dialogue_smoke.py` and
   borders in `game.Floras`. Themes 9 (Spanish colonial coast: pale stone lanes, terracotta
   squares and rock seawalls) and 10 (highland meadow: dry grass, grey ledges and pale cobbled
   terraces) dress St. Augustine and Sierra Vista; Carmel draws its beaches in white sand.
+  Plaza paving is painted on the same half-tile-offset corner grid as the terrain, ranked
+  between paths and lawns: lawns overlap its edge with their fringe as they do a route's path,
+  and it meets paths, sand and dirt with rounded edges cut to the `Stone_Tan` transitions
+  (`PAVING_SHAPE` in `tools/assetgen/lpc.py`). Doors and town streets beside a plaza are paved
+  underneath, so no lawn shows between them. Boardwalks keep their square plank edges.
   Authored glyphs place specific objects; flora only fills plain terrain. Floras with
   `Frost` (Tahoe and Alpine Pass) swap every bush, including fence-line hedges, for its
   snow-capped copy (`PropBushSnow`, `PropBushSmallSnow`).

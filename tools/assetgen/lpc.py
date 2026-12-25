@@ -413,18 +413,19 @@ def quarters(src, x0, y0, mask):
 # ground.png: 32px pieces painted under props; indices match internal/scenery.
 G_ASPHALT, G_LANE, G_WALK, G_MAT, G_FLOOR, G_WALL, G_TRIM, G_RUG = 0, 1, 2, 18, 66, 69, 72, 86
 G_ARROW = 87  # road arrows pointing off the map, by game side: south, west, east, north
-G_PLAZA = 96  # three paving styles of 16 autotiles each, then the boardwalk's 16
+G_PLAZA = 96  # three paving styles of 16 corner autotiles each, then the boardwalk's 16
 G_DECK = 144
 G_PLAZA2 = 160  # paving styles from the fourth on
 # Cream pavers, tan cobbles and grey flagstones, then (from G_PLAZA2) terracotta herringbone
 # and pale cobblestones, in floors.png.
+PAVING_SHAPE = "Stone_Tan"  # paving edges follow this terrain's transitions; scenery's foam uses its row too
 PAVING = [(384, 1632), (768, 1728), (704, 1792), (320, 1760), (768, 1664)]
 MATS = [(3, 7), (3, 12), (3, 2)]  # 3x3 carpets in floors.png for the water, grass and fire gyms
 GYM_FLOORS = [(6, 35), (6, 37), (0, 37)]
 GYM_WALLS = [(29, 21), (25, 21), (17, 21)]
 
 
-def ground(save):
+def ground(save, terrain_atlas):
     streets = sheet("lpc-modern-streets/sidewalk_terrain.png")
     floors = sheet("lpc-floors/floors.png")
     walls = sheet("lpc-walls/walls.png")
@@ -457,9 +458,11 @@ def ground(save):
         put(G_TRIM + 9 + i, crop(walls, (1 + i % 2) * T, (5 + i // 2) * T, T, T))
     put(G_TRIM + 13, Image.new("RGBA", (T, T), walls.getpixel((T + 16, 5 * T + 20))))
     put(G_RUG, crop(floors, 5 * T, 27 * T, T, T))
+    row = TERRAINS.index(PAVING_SHAPE) * T
     for k, (px, py) in enumerate(PAVING):
-        for mask in range(16):
-            put((G_PLAZA + 16 * k if k < 3 else G_PLAZA2 + 16 * (k - 3)) + mask, paving(crop(floors, px, py, T, T), mask))
+        for mask in range(1, 16):
+            shape = crop(terrain_atlas, mask * T, row, T, T)
+            put((G_PLAZA + 16 * k if k < 3 else G_PLAZA2 + 16 * (k - 3)) + mask, paving(crop(floors, px, py, T, T), shape))
     for mask in range(16):
         put(G_DECK + mask, deck(floors, mask))
     save(atlas, "ground")
@@ -517,19 +520,33 @@ def shade(c, f):
     return tuple(min(255, int(v * f)) for v in c[:3]) + (255,)
 
 
-def paving(tex, mask):
-    """A paved tile edged with a raised curb on the sides that do not continue (bit 0 N, 1 E, 2 S, 3 W)."""
-    im = tex.copy()
-    px = list(pixels(tex))
-    base = tuple(sum(p[i] for p in px) // len(px) for i in range(3)) + (255,)
-    light, dark = shade(base, 1.12), shade(base, 0.62)
-    for side in range(4):
-        if mask >> side & 1:
-            continue
-        for i in range(T):
-            for d in range(3):
-                x, y = [(i, d), (T - 1 - d, i), (i, T - 1 - d), (d, i)][side]
-                im.putpixel((x, y), dark if d == 0 else light)
+def paving(tex, shape):
+    """Paving cut to a terrain transition piece's outline, edged with a curb along the cut.
+
+    Like terrain pieces, paving pieces sit on the corner grid, half a tile off the map's tiles,
+    so the texture is shifted half a tile to stay aligned with the tiles it paves.
+    """
+    from PIL import ImageChops, ImageFilter
+    tex = ImageChops.offset(tex, T // 2, T // 2)
+    land = shape.getchannel("A").point(lambda a: 255 if a >= 128 else 0)
+    # Close pinholes and drop stray specks, as the shoreline foam does, so the edge is one clean line.
+    land = land.filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.MinFilter(3))
+    land = land.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.MaxFilter(3))
+    # The curb is the texture's own mortar: the average of its darkest fifth, a shade darker.
+    dim = sorted(pixels(tex), key=lambda p: p[0] * 3 + p[1] * 6 + p[2])[:T * T // 5]
+    curb = shade(tuple(sum(p[i] for p in dim) // len(dim) for i in range(3)), 0.85)
+
+    def inside(x, y):
+        # The outline continues into the neighbouring piece; past the border, assume it goes on.
+        return land.getpixel((min(T - 1, max(0, x)), min(T - 1, max(0, y)))) > 0
+
+    im = Image.new("RGBA", (T, T))
+    for y in range(T):
+        for x in range(T):
+            if not inside(x, y):
+                continue
+            edge = not all(inside(x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1))
+            im.putpixel((x, y), curb if edge else tex.getpixel((x, y)))
     return im
 
 

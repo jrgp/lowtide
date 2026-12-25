@@ -52,9 +52,38 @@ const (
 	Mudstone // grey headland rock
 )
 
-// Lower terrains are painted first; higher ones overlap their edges.
-var rank = [...]int{Water: 0, Lagoon: 0, WaterGreen: 1, Sand: 2, SandWhite: 2, Mudstone: 3, EarthCracked: 3, DirtTan: 4,
-	DirtBrown: 5, StoneTan: 6, StoneWhite: 6, GrassDead: 7, GrassLight: 8, Snow: 8, Grass: 9, GrassDark: 10}
+// Paving is painted as a terrain too: Paving+style is a plaza paving style of ground.png. Its
+// pieces are cut to StoneTan's transitions, so StoneTan's foam row edges paved shores.
+const Paving = 32
+
+// Lower terrains are painted first; higher ones overlap their edges. Paving lies over paths
+// and under lawns, so plazas meet grass the way routes' paths do.
+var ranks = [...]int{Water: 0, Lagoon: 0, WaterGreen: 1, Sand: 2, SandWhite: 2, Mudstone: 3, EarthCracked: 3, DirtTan: 4,
+	DirtBrown: 5, StoneTan: 6, StoneWhite: 6, GrassDead: 8, GrassLight: 9, Snow: 9, Grass: 10, GrassDark: 11}
+
+func rank(t int) int {
+	if t >= Paving {
+		return 7
+	}
+	return ranks[t]
+}
+
+// terrainPiece is terrain t's piece for corner mask col (bit 0 NW, 1 NE, 2 SW, 3 SE); a full
+// tile's variants follow in columns 16 on.
+func terrainPiece(t, col int) (string, image.Rectangle) {
+	if t >= Paving {
+		return GroundSheet, piece(GroundSheet, plazaPiece(t-Paving)+min(col, 15), 0, 0).Src
+	}
+	return TerrainSheet, image.Rect(col*Tile, t*Tile, col*Tile+Tile, t*Tile+Tile)
+}
+
+// plazaPiece is the first of paving style k's 16 pieces in ground.png.
+func plazaPiece(k int) int {
+	if k < 3 {
+		return gPlaza + 16*k
+	}
+	return gPlaza2 + 16*(k-3)
+}
 
 // Props in props.png; package game picks which one stands on each tile.
 const (
@@ -294,8 +323,10 @@ func Build(id int, m game.Map) Scene {
 			}
 			v := th.lawn
 			switch t {
-			case game.Path, game.Plaza:
+			case game.Path:
 				v = th.path
+			case game.Plaza:
+				v = Paving + th.plaza
 			case game.Deck:
 				// Boardwalks stand over the water beside them, or on the beach.
 				v = th.sand
@@ -323,8 +354,16 @@ func Build(id int, m game.Map) Scene {
 				v = th.water
 			case game.Stone:
 				v = th.stone
+			case game.Door:
+				if paved(m, x, y) {
+					v = Paving + th.plaza
+				} else if patch(id, x, y) > .6 {
+					v = th.alt
+				}
 			case game.Road, game.RoadLower, game.Walk:
-				if !urban {
+				if urban && paved(m, x, y) {
+					v = Paving + th.plaza
+				} else if !urban {
 					v = th.path
 				} else if patch(id, x, y) > .6 {
 					v = th.alt
@@ -338,7 +377,7 @@ func Build(id int, m game.Map) Scene {
 		}
 	}
 	s.paint(id, m.W, m.H, at, func(x, y int) bool { return surface(m, x, y) == game.Deck })
-	s.pave(m, th)
+	s.pave(m)
 	s.overlay(id, m, urban)
 	s.decorate(id, m, th, urban, at)
 	return s
@@ -355,8 +394,7 @@ func (s *Scene) paint(id, w, h int, at func(x, y int) int, covered func(x, y int
 			}
 		}
 	}
-	slices.SortFunc(present, func(a, b int) int { return rank[a] - rank[b] })
-	src := func(t, col int) image.Rectangle { return image.Rect(col*Tile, t*Tile, col*Tile+Tile, t*Tile+Tile) }
+	slices.SortFunc(present, func(a, b int) int { return rank(a) - rank(b) })
 	variant := func(x, y int) int {
 		if v := hash(id, x, y, 3) % 10; v >= 7 {
 			return 17 + v%3
@@ -366,24 +404,25 @@ func (s *Scene) paint(id, w, h int, at func(x, y int) int, covered func(x, y int
 	base := present[0]
 	for y := range h {
 		for x := range w {
-			s.Ground = append(s.Ground, Sprite{Sheet: TerrainSheet, Src: src(base, variant(x, y)), X: x * Tile, Y: y * Tile})
+			sheet, src := terrainPiece(base, variant(x, y))
+			s.Ground = append(s.Ground, Sprite{Sheet: sheet, Src: src, X: x * Tile, Y: y * Tile})
 		}
 	}
 	for _, t := range present[1:] {
 		for j := 0; j <= h; j++ {
 			for i := 0; i <= w; i++ {
-				mask := 0
+				var tiles [4]int
 				for bit, c := range [4][2]int{{i - 1, j - 1}, {i, j - 1}, {i - 1, j}, {i, j}} {
-					if rank[at(c[0], c[1])] >= rank[t] {
-						mask |= 1 << bit
-					}
+					tiles[bit] = at(c[0], c[1])
 				}
+				mask := cornerMask(t, tiles)
 				col := mask
 				if mask == 15 {
 					col = variant(i, j)
 				}
 				if mask != 0 {
-					s.Ground = append(s.Ground, Sprite{Sheet: TerrainSheet, Src: src(t, col), X: i*Tile - Tile/2, Y: j*Tile - Tile/2})
+					sheet, src := terrainPiece(t, col)
+					s.Ground = append(s.Ground, Sprite{Sheet: sheet, Src: src, X: i*Tile - Tile/2, Y: j*Tile - Tile/2})
 				}
 			}
 		}
@@ -414,6 +453,30 @@ func (s *Scene) paint(id, w, h int, at func(x, y int) int, covered func(x, y int
 	s.shore(w, h, at, covered)
 }
 
+// cornerMask is the corners (bit 0 NW, 1 NE, 2 SW, 3 SE) that terrain t's layer covers where
+// four tiles meet. A layer runs under every higher terrain, whose edge then overlaps it. Paving
+// reaches under a higher terrain only at a plaza's own edge, and not where a lower path also
+// meets it, so paving never shows through a lawn's fringe along a path.
+func cornerMask(t int, tiles [4]int) int {
+	mask, paved, low := 0, false, false
+	for bit, n := range tiles {
+		if rank(n) >= rank(t) {
+			mask |= 1 << bit
+		}
+		paved = paved || n == t
+		low = low || rank(n) < rank(t)
+	}
+	if t >= Paving && (!paved || low) {
+		mask = 0
+		for bit, n := range tiles {
+			if n == t {
+				mask |= 1 << bit
+			}
+		}
+	}
+	return mask
+}
+
 // shore laps foam against the land wherever the corner grid mixes water and land. The land's
 // edge there is the lowest land terrain's transition piece, whose mask covers every land
 // corner, so the foam drawn for that piece follows the painted coast. Boardwalks cover it.
@@ -429,12 +492,15 @@ func (s *Scene) shore(w, h int, at func(x, y int) int, covered func(x, y int) bo
 					continue
 				}
 				mask |= 1 << bit
-				if land < 0 || rank[t] < rank[land] {
+				if land < 0 || rank(t) < rank(land) {
 					land = t
 				}
 			}
 			if !water || mask == 0 || covered(i-1, j-1) || covered(i, j-1) || covered(i-1, j) || covered(i, j) {
 				continue
+			}
+			if land >= Paving {
+				land = StoneTan
 			}
 			x := mask * ShoreFrames * Tile
 			s.Foam = append(s.Foam, Sprite{Sheet: ShoreSheet, Src: image.Rect(x, land*Tile, x+Tile, land*Tile+Tile),
@@ -476,28 +542,31 @@ func surface(m game.Map, x, y int) int {
 	return best
 }
 
-// pave lays plaza paving and boardwalk planks, edged where they meet other ground.
-func (s *Scene) pave(m game.Map, th theme) {
+// paved reports whether a door, street or sidewalk tile at (x, y) borders a plaza. Paving runs
+// under it, so the plaza meets the door or street drawn over it without a strip of lawn.
+func paved(m game.Map, x, y int) bool {
+	for dir := range game.DX {
+		if m.Tile(x+game.DX[dir], y+game.DY[dir]) == game.Plaza {
+			return true
+		}
+	}
+	return false
+}
+
+// pave lays boardwalk planks, edged where they meet other ground. Plazas are painted as terrain.
+func (s *Scene) pave(m game.Map) {
 	for y := range m.H {
 		for x := range m.W {
-			k := surface(m, x, y)
-			if k != game.Plaza && k != game.Deck {
+			if surface(m, x, y) != game.Deck {
 				continue
 			}
 			mask := 0
 			for bit, d := range [4][2]int{{0, -1}, {1, 0}, {0, 1}, {-1, 0}} {
-				n := surface(m, x+d[0], y+d[1])
-				if n == k || k == game.Plaza && n == game.Door || x+d[0] < 0 || y+d[1] < 0 || x+d[0] >= m.W || y+d[1] >= m.H {
+				if surface(m, x+d[0], y+d[1]) == game.Deck || x+d[0] < 0 || y+d[1] < 0 || x+d[0] >= m.W || y+d[1] >= m.H {
 					mask |= 1 << bit
 				}
 			}
-			i := gDeck + mask
-			if k == game.Plaza && th.plaza < 3 {
-				i = gPlaza + 16*th.plaza + mask
-			} else if k == game.Plaza {
-				i = gPlaza2 + 16*(th.plaza-3) + mask
-			}
-			s.Ground = append(s.Ground, piece(GroundSheet, i, x*Tile, y*Tile))
+			s.Ground = append(s.Ground, piece(GroundSheet, gDeck+mask, x*Tile, y*Tile))
 		}
 	}
 }

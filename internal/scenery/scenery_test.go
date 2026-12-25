@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -52,6 +53,9 @@ func TestIndicesMatchAssetPipeline(t *testing.T) {
 	assert.Contains(t, src, fmt.Sprintf("G_PLAZA = %d", gPlaza))
 	assert.Contains(t, src, fmt.Sprintf("G_DECK = %d", gDeck))
 	assert.Contains(t, src, fmt.Sprintf("G_PLAZA2 = %d", gPlaza2))
+	// Paving pieces are cut to StoneTan's outline, so shore() edges paved coasts with its foam.
+	assert.Contains(t, src, `PAVING_SHAPE = "Stone_Tan"`)
+	assert.Equal(t, "Stone_Tan", terrains[StoneTan][1])
 	assert.Contains(t, src, `FENCES = ["hedge", "Fence 4_Picket", "Fence 1_Beam", "Fence 5_Rope", "Fence 8_Rock"]`)
 }
 
@@ -66,6 +70,78 @@ func TestScenesAreStableAndOnlyDecorate(t *testing.T) {
 			assert.True(t, sp.Depth > 0 && sp.Depth <= m.H*Tile+1, "map %d depth %d", id, sp.Depth)
 		}
 	}
+}
+
+// Paving joins the terrain corner grid like a route's path: lawns overlap its edge with their
+// fringe, and it overlaps the paths it meets with its own rounded outline.
+func TestPavingCornersFollowTerrainEdges(t *testing.T) {
+	P, G, D := Paving+4, Grass, DirtBrown
+	for name, c := range map[string]struct {
+		layer int
+		tiles [4]int // NW, NE, SW, SE
+		want  int
+	}{
+		"inside a plaza":                     {P, [4]int{P, P, P, P}, 15},
+		"straight edge under a lawn":         {P, [4]int{P, P, G, G}, 15},
+		"convex corner under a lawn":         {P, [4]int{P, G, G, G}, 15},
+		"lawn over a straight edge":          {G, [4]int{P, P, G, G}, 12},
+		"lawn over a convex corner":          {G, [4]int{P, G, G, G}, 14},
+		"straight edge over a path":          {P, [4]int{P, P, D, D}, 3},
+		"convex corner over a path":          {P, [4]int{D, D, D, P}, 8},
+		"concave corner over a path":         {P, [4]int{P, P, P, D}, 7},
+		"path under a plaza":                 {D, [4]int{P, D, D, D}, 15},
+		"plaza, lawn and path intersection":  {P, [4]int{P, G, D, D}, 1},
+		"path joining a plaza between lawns": {P, [4]int{G, P, G, D}, 2},
+		"no paving along a lawn's fringe":    {P, [4]int{D, G, D, G}, 0},
+		"no paving under open lawn":          {P, [4]int{G, G, G, G}, 0},
+	} {
+		assert.Equal(t, c.want, cornerMask(c.layer, c.tiles), name)
+	}
+}
+
+// Plazas are painted with their town's paving on every corner they touch and nowhere else, and
+// painting them leaves the map's tiles untouched.
+func TestPavingCoversPlazasOnly(t *testing.T) {
+	plazas := 0
+	for id, m := range game.World {
+		if m.Region == nil {
+			continue
+		}
+		tiles := slices.Clone(m.Tiles)
+		s := Build(id, m)
+		require.Equal(t, tiles, m.Tiles, m.Name)
+		style := themes[clamp(m.Theme, 0, len(themes)-1)].plaza
+		first := plazaPiece(style)
+		drawn := map[[2]int]bool{}
+		for _, sp := range s.Ground {
+			if sp.Sheet != GroundSheet || (sp.X+Tile/2)%Tile != 0 || (sp.Y+Tile/2)%Tile != 0 {
+				continue
+			}
+			i := groundIndex(sp)
+			if i >= gPlaza && i < gDeck || i >= gPlaza2 && i < gPlaza2+32 {
+				require.True(t, i > first && i < first+16, "%s: paving style %d", m.Name, i)
+				drawn[[2]int{(sp.X + Tile/2) / Tile, (sp.Y + Tile/2) / Tile}] = true
+			}
+		}
+		for j := 0; j <= m.H; j++ {
+			for i := 0; i <= m.W; i++ {
+				near := false
+				for _, c := range [4][2]int{{i - 1, j - 1}, {i, j - 1}, {i - 1, j}, {i, j}} {
+					x, y := clamp(c[0], 0, m.W-1), clamp(c[1], 0, m.H-1)
+					k := surface(m, x, y)
+					if k == game.Edge {
+						k = surface(m, clamp(x, 1, m.W-2), clamp(y, 1, m.H-2))
+					}
+					near = near || k == game.Plaza || paved(m, x, y) && (k == game.Door || town(m) && (k == game.Road || k == game.RoadLower || k == game.Walk))
+				}
+				assert.Equal(t, near, drawn[[2]int{i, j}], "%s: paving at corner %d,%d", m.Name, i, j)
+				if near {
+					plazas++
+				}
+			}
+		}
+	}
+	assert.Positive(t, plazas)
 }
 
 func TestAlpineMapsUseSnowArtwork(t *testing.T) {
