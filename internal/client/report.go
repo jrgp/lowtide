@@ -1,6 +1,7 @@
 package client
 
 import (
+	"encoding/json"
 	"image"
 
 	"lowtide/internal/game"
@@ -123,12 +124,12 @@ func rosterReport(l layout, n int, f fontSet) map[string]any {
 	}
 }
 
-// soundReport is the sound as window.lowtideSound() reports it: the recent cues asked for
-// and played, the volume step and mute, whether a gesture has unlocked audio and how many
-// cues are sounding.
+// soundReport is the sound as window.lowtideSound() reports it: the recent cues asked for,
+// the volume step and mute, whether a gesture has unlocked audio, and web/sound.js's own
+// report of the cues it played, how many are sounding and how soon each started.
 type soundReport struct {
 	soundLog
 	Volume          int
 	Muted, Unlocked bool
-	Voices          int
+	Audio           json.RawMessage
 }

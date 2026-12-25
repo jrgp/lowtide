@@ -1,0 +1,10 @@
+Source: https://opengameart.org/content/cure-magic
+Title: Cure Magic
+Author: Someoneman
+License: CC0 (listed on the OpenGameArt page)
+Downloaded: 2026-12-25
+
+Unmodified copies of these files from the pack (spaces in names replaced by underscores):
+
+Cure2.wav
+Cure6.wav

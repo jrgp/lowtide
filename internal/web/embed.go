@@ -69,7 +69,7 @@ func Handler() (http.Handler, error) {
 	}
 	index := bytes.ReplaceAll(files["index.html"].data, []byte("ASSETS_REVISION"), []byte(revision))
 	files["index.html"] = file{index, etag(index)}
-	for _, ref := range [][2]string{{"boot.js", "game.wasm"}, {"index.html", "style.css"}, {"index.html", "wasm_exec.js"}, {"index.html", "boot.js"}} {
+	for _, ref := range [][2]string{{"boot.js", "game.wasm"}, {"index.html", "style.css"}, {"index.html", "wasm_exec.js"}, {"index.html", "boot.js"}, {"index.html", "sound.js"}} {
 		if err := versioned(ref[0], ref[1]); err != nil {
 			return nil, err
 		}

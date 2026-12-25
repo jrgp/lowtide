@@ -1,9 +1,15 @@
 Source: https://kenney.nl/assets/music-jingles
-Author: Kenney (www.kenney.nl)
-License: CC0 (stated in License.txt and on the source page)
-Downloaded: 2026-12-24
+Title: Music Jingles
+Author: Kenney (Kenney Vleugels, www.kenney.nl)
+License: CC0 1.0 Universal (stated in License.txt and on the source page)
+Downloaded: 2026-12-25
 
-Unmodified copies of these files from the pack:
+Unmodified copies of these files from the pack (spaces in names replaced by underscores):
 
-Audio/8-Bit jingles/jingles_NES00.ogg
-Audio/8-Bit jingles/jingles_NES13.ogg
+Audio/Hit jingles/jingles_HIT01.ogg
+Audio/Hit jingles/jingles_HIT03.ogg
+Audio/Pizzicato jingles/jingles_PIZZI10.ogg
+Audio/Sax jingles/jingles_SAX02.ogg
+Audio/Sax jingles/jingles_SAX14.ogg
+Audio/Steel jingles/jingles_STEEL02.ogg
+Audio/Steel jingles/jingles_STEEL10.ogg

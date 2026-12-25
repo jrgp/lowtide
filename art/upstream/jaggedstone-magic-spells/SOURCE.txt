@@ -1,0 +1,11 @@
+Source: https://opengameart.org/content/magic-spell-sfx
+Title: Magic Spell SFX
+Author: JaggedStone
+License: CC0 (listed on the OpenGameArt page)
+Downloaded: 2026-12-25
+
+Unmodified copies of these files from the pack (spaces in names replaced by underscores):
+
+magical_1_0.ogg
+magical_3.ogg
+magical_4.ogg

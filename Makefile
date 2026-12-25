@@ -49,7 +49,7 @@ $(DIST)/%: web/%
 	mkdir -p $(DIST)
 	cp $< $@
 
-build/lowtide: $(DIST)/assets/.ready $(GUIDE_OUTPUT) $(DIST)/wasm_exec.js $(DIST)/game.wasm.gz $(DIST)/index.html $(DIST)/style.css $(DIST)/boot.js $(LOGIN_FONTS) $(SERVER) $(CONTENT) go.mod go.sum
+build/lowtide: $(DIST)/assets/.ready $(GUIDE_OUTPUT) $(DIST)/wasm_exec.js $(DIST)/game.wasm.gz $(DIST)/index.html $(DIST)/style.css $(DIST)/boot.js $(DIST)/sound.js $(LOGIN_FONTS) $(SERVER) $(CONTENT) go.mod go.sum
 	mkdir -p build
 	$(GO) build -trimpath -o $@ ./cmd/server
 

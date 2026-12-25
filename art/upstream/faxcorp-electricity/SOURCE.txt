@@ -1,0 +1,9 @@
+Source: https://opengameart.org/content/electricity-game-sound-pack
+Title: Electricity Game Sound Pack
+Author: faxcorp
+License: CC0 (listed on the OpenGameArt page)
+Downloaded: 2026-12-25
+
+Unmodified copies of these files from the pack (spaces in names replaced by underscores):
+
+shieldhit.wav

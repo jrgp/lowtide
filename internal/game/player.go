@@ -633,7 +633,7 @@ func strike(m, target *Monster, slot, side int) (line string, beat BattleBeat) {
 	}()
 	status, asleep := conditionAction(m)
 	if asleep {
-		beat.Text, beat.Detail = name+" fell asleep.", status
+		beat.Text, beat.Detail, beat.Asleep = name+" fell asleep.", status, true
 		return name + ": " + status, beat
 	}
 	if m.Combat.Condition == Burn || m.Combat.Condition == PoisonStatus {
@@ -646,6 +646,7 @@ func strike(m, target *Monster, slot, side int) (line string, beat BattleBeat) {
 	}
 	if slot != 4 {
 		m.PP[slot]--
+		beat.Move = m.Moves()[slot] + 1
 	}
 	if rand.IntN(100) >= min(100, stage(mv.Aim, m.Combat.Aim)) {
 		beat.Detail, beat.Miss = status+"It missed!", true
@@ -663,6 +664,7 @@ func strike(m, target *Monster, slot, side int) (line string, beat BattleBeat) {
 	beat.Detail = status
 	result := fmt.Sprintf("%s used %s (%d damage).", name, mv.Name, dmg)
 	if crit {
+		beat.Crit = true
 		result += " Critical!"
 		beat.Detail += "Critical hit! "
 	}
@@ -737,7 +739,7 @@ func (p *Player) battleAction(op, a int, now time.Time, xpMultiplier float64) (R
 	if m.HP == 0 && op != ActSwitch {
 		return reject("Switch to a conscious monster.")
 	}
-	cue := "attack"
+	cue := "" // the client sounds each beat; this is the battle's outcome, if any
 	var beats []BattleBeat
 	hit := func(attacker, target *Monster, slot, side int) {
 		before := target.HP
@@ -758,11 +760,9 @@ func (p *Player) battleAction(op, a int, now time.Time, xpMultiplier float64) (R
 			hit(m, enemy, a, 1)
 			if enemy.HP > 0 {
 				hit(enemy, m, slot, 0)
-				cue = "damage"
 			}
 		} else {
 			hit(enemy, m, slot, 0)
-			cue = "damage"
 			if m.HP > 0 {
 				hit(m, enemy, a, 1)
 			}
@@ -814,7 +814,6 @@ func (p *Player) battleAction(op, a int, now time.Time, xpMultiplier float64) (R
 			return Result{Text: "Got away safely!", Sound: "select", Outcome: OutcomeEscape}, nil
 		}
 		hit(enemy, m, chooseMove(enemy, m), 0)
-		cue = "damage"
 	}
 	if enemy.HP == 0 {
 		beats = append(beats, faintBeat(*enemy, 1))
@@ -873,7 +872,7 @@ func (p *Player) battleAction(op, a int, now time.Time, xpMultiplier float64) (R
 			if summary != "" {
 				text += " " + summary
 			}
-			return Result{Text: text, Sound: "damage", Outcome: OutcomeDefeat, Beats: beats}, nil
+			return Result{Text: text, Outcome: OutcomeDefeat, Beats: beats}, nil
 		}
 		b.Log = append(b.Log, "Your monster fainted. Choose a replacement.")
 	}

@@ -105,10 +105,8 @@ func (c *client) bindPanelDebug() {
 func (c *client) bindSoundDebug() {
 	js.Global().Set("lowtideSound", js.FuncOf(func(js.Value, []js.Value) any {
 		r := soundReport{soundLog: c.sfxLog, Volume: c.snd.volume, Muted: c.snd.muted, Unlocked: c.unlocked}
-		for _, v := range c.voices {
-			if v.player.IsPlaying() {
-				r.Voices++
-			}
+		if c.audio.Truthy() {
+			r.Audio = json.RawMessage(c.audio.Call("stats").String())
 		}
 		raw, _ := json.Marshal(r)
 		return string(raw)

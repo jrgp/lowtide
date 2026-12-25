@@ -1,0 +1,28 @@
+Source: https://opengameart.org/content/150-combat-sound-effects
+Title: 150 Combat Sound Effects
+Author: untamedpixels (compilation); original sounds by Cosmo Myzrail Gorynych and lentikula
+License: CC0 1.0 Universal (stated in LICENSES.txt and on the source page)
+Downloaded: 2026-12-25
+
+Original sources of the files used (from LICENSES.txt):
+  [s01] Cosmo Myzrail Gorynych (CoMiGo's Bleeps and Bloops, https://comigo.itch.io/bleeps-n-bloops), CC0 1.0
+  [s06] lentikula (Basic Spell Impacts, https://lentikula.itch.io/freecc0-basic-spell-impacts-sfx), CC0 1.0
+  [s07] lentikula (Druid Spell Impacts, https://lentikula.itch.io/druid-spell-impacts), CC0 1.0
+
+Unmodified copies of these files from the pack (spaces in names replaced by underscores):
+
+03_explosions_destruction/BlastImpact_01_s01.wav
+03_explosions_destruction/Break_01_s01.wav
+04_magic_spells/ElectroZap_s01.wav
+04_magic_spells/Fire Spell Impact 4_s06.wav
+04_magic_spells/HeavyZap_s01.wav
+04_magic_spells/Ice Spell Impact 4_s06.wav
+04_magic_spells/Ice Spell Impact 5_s06.wav
+01_combat_melee/Impact_01_s01.wav
+04_magic_spells/Lightning Spell Impact 4_s06.wav
+04_magic_spells/Plant Spell Impact 4_s07.wav
+04_magic_spells/Plant Spell Impact 5_s07.wav
+01_combat_melee/SmallImpact_02_s01.wav
+04_magic_spells/Water Spell Impact 4_s06.wav
+04_magic_spells/Wind Spell Impact 2_s07.wav
+04_magic_spells/Wind Spell Impact 5_s07.wav

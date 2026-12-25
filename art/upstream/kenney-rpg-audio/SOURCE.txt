@@ -1,0 +1,11 @@
+Source: https://kenney.nl/assets/rpg-audio
+Title: RPG Audio
+Author: Kenney (Kenney Vleugels, www.kenney.nl)
+License: CC0 1.0 Universal (stated in License.txt and on the source page)
+Downloaded: 2026-12-25
+
+Unmodified copies of these files from the pack (spaces in names replaced by underscores):
+
+Audio/doorOpen_1.ogg
+Audio/drawKnife2.ogg
+Audio/knifeSlice.ogg

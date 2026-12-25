@@ -1,0 +1,14 @@
+Source: https://opengameart.org/content/80-cc0-rpg-sfx
+Title: 80 CC0 RPG SFX
+Author: rubberduck
+License: CC0 (listed on the OpenGameArt page)
+Downloaded: 2026-12-25
+
+Unmodified copies of these files from the pack (spaces in names replaced by underscores):
+
+blade_02.ogg
+creature_slime_02.ogg
+item_coins_02.ogg
+item_gem_01.ogg
+spell_fire_06.ogg
+spell_fire_07.ogg

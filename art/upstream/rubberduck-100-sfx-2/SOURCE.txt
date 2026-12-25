@@ -1,0 +1,10 @@
+Source: https://opengameart.org/content/100-cc0-sfx-2
+Title: 100 CC0 SFX #2
+Author: rubberduck
+License: CC0 (listed on the OpenGameArt page)
+Downloaded: 2026-12-25
+
+Unmodified copies of these files from the pack (spaces in names replaced by underscores):
+
+sfx100v2_air_02.ogg
+sfx100v2_air_03.ogg

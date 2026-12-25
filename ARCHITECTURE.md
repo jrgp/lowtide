@@ -73,7 +73,7 @@ feels immediate, and reconciles against the server's acknowledgments.
 | `internal/web` | Embeds `internal/web/dist` into the server and serves it with caching |
 | `web/` | `index.html`, `boot.js` and `style.css` for the page that hosts the canvas |
 | `art/` | Third-party LPC artwork, licenses, manifests and generated credits ([art/README.md](art/README.md)) |
-| `tools/assetgen` | Pillow and SoX pipeline that produces every runtime sprite sheet, icon and sound |
+| `tools/assetgen` | Pillow, SoX and LAME pipeline that produces every runtime sprite sheet, icon and sound |
 | `tools/*.py` | Browser smoke tests and screenshot capture (Playwright) |
 | `LICENSE` | MIT license for Lowtide's code |
 | `tools/contentreport`, `tools/scenepreview`, `tools/layoutreport` | Go tools that print the roster, render whole maps and print where controls are drawn |
@@ -91,7 +91,7 @@ Go modules are pinned in `go.mod`:
 
 | Module | Used for |
 |---|---|
-| `github.com/hajimehoshi/ebiten/v2` | Client rendering, input, audio and text |
+| `github.com/hajimehoshi/ebiten/v2` | Client rendering, input and text |
 | `github.com/go-chi/chi/v5` | HTTP routing and middleware |
 | `github.com/coder/websocket` | WebSockets on both server and WASM client |
 | `github.com/vmihailenco/msgpack/v5` | Binary message encoding |
@@ -103,14 +103,15 @@ Go modules are pinned in `go.mod`:
 | `golang.org/x/image` | Font loading for the client |
 | `github.com/stretchr/testify` | Test assertions |
 
-Asset generation uses Python 3 and Pillow (`tools/assetgen/requirements.txt`), and SoX to convert
-the sound effects. Browser tests
+Asset generation uses Python 3 and Pillow (`tools/assetgen/requirements.txt`), and SoX and LAME
+to convert the sound effects. Browser tests
 add Playwright and msgpack.
 
 ## Building
 
-Install **Go 1.26**, **GNU Make**, **gzip**, **Python 3 with Pillow**, and **SoX** with its
-Ogg Vorbis format (`sox` on Fedora; `sox libsox-fmt-base` on Debian and Ubuntu). If Pillow
+Install **Go 1.26**, **GNU Make**, **gzip**, **Python 3 with Pillow**, **SoX** with its
+Ogg Vorbis format (`sox` on Fedora; `sox libsox-fmt-base` on Debian and Ubuntu) and the **LAME**
+MP3 encoder (`lame`). If Pillow
 isn't installed, use a virtual environment:
 
 ```sh
@@ -1222,7 +1223,7 @@ into `internal/web/dist/assets`:
 - **LPC art:** `lpc.py` cuts and composes the vendored Liberated Pixel Cup files in
   `art/upstream` into terrain, water, prop, town and battle-scene sheets. `people.py`
   composes Universal LPC character layers into rider, NPC and appearance sheets.
-- **Sound effects:** `sounds.py` converts 22 vendored CC0 recordings into the game's cues
+- **Sound effects:** `sounds.py` converts vendored CC0 recordings into the game's 58 MP3 cues
   (see [Sound effects](#sound-effects)).
 - No network access is needed. Upstream files and their checksums
   (`art/upstream/SHA256SUMS`) are in the repository.
@@ -1233,7 +1234,7 @@ into `internal/web/dist/assets`:
 |---|---|---|
 | Lowtide's code, tools and generated original art | MIT | [LICENSE](LICENSE) |
 | LPC artwork and Lowtide's prepared sheets made from it | CC0, CC-BY, OGA-BY, CC-BY-SA (sheets: CC-BY-SA 4.0) | `art/`, [art/CREDITS.md](art/CREDITS.md) |
-| Sound effects, converted from Juhani Junkala's and Kenney's packs | CC0 | `art/upstream/junkala-retro-sfx`, `art/upstream/kenney-music-jingles`, [art/CREDITS.md](art/CREDITS.md) |
+| Sound effects, converted from Kenney's and OpenGameArt CC0 packs | CC0 | `art/upstream` (the packs in `art/manifest.json`'s `sounds`), [art/CREDITS.md](art/CREDITS.md) |
 | Galmuri and Silkscreen fonts | SIL OFL 1.1 | `internal/client/fonts/` |
 
 The server executable bundles all of these, but each keeps its own license. The `/credits` page
@@ -1258,7 +1259,7 @@ keep the manifests complete.
 
 - The server embeds `internal/web/dist` (`internal/web/embed.go`). Long-cached URLs carry
   their version in the path, never a query string, so a CDN that ignores query strings can't
-  serve an old build after a deploy. `index.html` loads `style.css`, `wasm_exec.js` and
+  serve an old build after a deploy. `index.html` loads `style.css`, `sound.js`, `wasm_exec.js` and
   `boot.js` as `name.<content hash>.ext`, and `boot.js` loads `game.<content hash>.wasm`.
   The client loads artwork from `/assets/<revision>/`, where the revision is a hash of all
   assets written into `index.html`. Those URLs are served
@@ -1272,47 +1273,74 @@ keep the manifests complete.
 
 ### Sound effects
 
-`tools/assetgen/sounds.py` converts every cue from a CC0 recording vendored unmodified in
-`art/upstream`: 20 from Juhani Junkala's "512 Sound Effects (8-bit style)" and the trainer and
-defeat jingles from the 8-bit set of Kenney's "Music Jingles", so the cues share one chiptune
-style that suits the pixel art. SoX decodes each source, mixes it to mono and resamples it to
-22050 Hz; the script then trims silence, fades both ends over 4 ms and normalizes each cue by
-its loudest 30 ms window, with quieter targets for the frequent ticks and the not-very-effective
-hit, so none is jarring. `CUES` maps each cue to its file. The output is mono 16-bit WAV,
-341 KB in all. There is no music, ambience or footstep sound.
+The cues are short, polished electronic effects in the style of early-2000s Flash games:
+impacts, whooshes, spell and element sounds, and brass, steel-drum and pizzicato jingles.
+`tools/assetgen/sounds.py` converts each from a CC0 recording vendored unmodified in
+`art/upstream`, from Kenney's Impact, Interface, Digital, RPG Audio and Music Jingles packs and
+OpenGameArt CC0 packs (rubberduck's RPG and SFX collections, "150 CC0 combat sounds", and
+single elemental and spell packs). `art/manifest.json` and [art/CREDITS.md](art/CREDITS.md)
+list every file. SoX decodes each source, mixes it to mono, resamples it to 44.1 kHz and
+applies any pitch shift for a lighter variant. The script then keeps a set time before the
+loudest moment, so a move's hit lands as the attacker reaches its target, cuts the cue to
+length, normalizes it by its loudest 30 ms window (quieter for menu ticks and layers) and fades
+both ends. LAME encodes it as VBR MP3 (`-V 4`). `CUES` maps each cue to its file. The 58 cues
+are 350 KB in all; as 16-bit WAV they would be about 2.8 MB (1.4 MB at 22050 Hz). There is no
+music, ambience or footstep sound.
 
 | Cue | Event | Length |
 |---|---|---:|
-| `select`, `back`, `error` | Menu move or confirm; Back, Escape or closing the atlas; a disabled button, a rejected action or "Wait a moment" | 0.05–0.29 s |
-| `encounter`, `trainer` | A wild or trainer (including gym and PvP) battle starts | 0.28–0.60 s |
-| `attack`, `damage`, `super`, `weak`, `miss`, `faint` | A move is used; it lands plainly, super effectively, not very effectively or misses; a monster faints | 0.04–0.75 s |
-| `throw`, `capture`, `break` | A snare is thrown; it holds or the monster breaks out | 0.19–0.35 s |
-| `xp`, `level` | Experience, and a level-up | 0.19–0.39 s |
-| `victory`, `defeat`, `badge` | Jingles that end a battle; a newly earned badge replaces the victory jingle | 0.29–1.69 s |
-| `money`, `heal`, `door` | A purchase; the clinic or a tonic; a door opening as its animation starts | 0.15–0.51 s |
+| `select`, `back`, `error` | Menu move or confirm; Back, Escape or closing the atlas; a disabled button, a rejected action or "Wait a moment" | 0.10–0.24 s |
+| `encounter`, `trainer` | A wild or trainer (including gym and PvP) battle starts | 0.50–0.73 s |
+| Move sounds (below) | A move is used, as the attacker lunges | 0.10–1.04 s |
+| `super`, `weak`, `crit`, `miss` | Layered on the move: super or not very effective (or no effect, `weak` alone), a critical hit, a miss | 0.13–0.39 s |
+| `burn`, `toxic`, `sleep`, `blur`, `buff`, `guard`, `haste`, `focus`, `quick`, `recoil`, `drain` | Layered on a damaging move: a burn, poison or sleep newly applied, the target's aim lowered, or the move's own effect | 0.10–1.04 s |
+| `faint` | A monster faints | 0.60 s |
+| `throw`, `capture`, `break` | A snare is thrown; it holds or the monster breaks out | 0.13–0.81 s |
+| `xp`, `level` | Experience, and a level-up | 0.24–0.84 s |
+| `victory`, `defeat`, `badge` | Jingles that end a battle; a newly earned badge replaces the victory jingle | 0.73–1.33 s |
+| `money`, `heal`, `door` | A purchase; the clinic or a tonic; a door opening as its animation starts | 0.57–0.91 s |
 
-The cues ship as WAV rather than Ogg Vorbis. Vorbis would be about 104–124 KB instead of
-341 KB, but in headless Chromium decoding all 22 took 70 ms against 6 ms for WAV (290 ms
-against 22 ms at 4× CPU throttling). WASM runs those decodes on the game's only thread, so
-prefetching Vorbis held up one frame by about 50 ms (250 ms throttled), while WAV prefetch
-kept every frame under 17 ms. The assets aren't gzipped in transit, so WAV costs about
-240 KB more on the first unlock; the cues are cached after that.
+Every move has its own sound, declared in `internal/client/movesounds.go` rather than per
+move, so a new move sounds right without an entry. A damaging move sounds like its element
+(`fire`, `water`, `grass`, `zap`, `wind`, `ice`, `poison`, or `strike` for Normal), with a
+`-light` variant below power 40 and a `-heavy` one from 65: Warm Snap crackles, Backfire roars.
+A move without power sounds like what it does (`cure`, `buff`, `guard`, `haste`, `focus`,
+`sleep`, `poison-light`, `burn`, `blur`). `moveOverrides` names the few exceptions, such as
+Scratch and Side Swipe (`slash`). Struggle sounds `strike`, and a turn lost to sleep `sleep`.
+`TestEveryMoveHasASound` checks that every move resolves to a built cue and that every cue
+named exists.
 
-Battle cues come from the presentation's beats on the client (`soundAt` and `strikeCue` in
-`sound.go`): `BattleBeat.Element` and the type chart pick the hit's cue and `BattleBeat.Miss`
-marks a miss. Other results carry the server's `Result.Sound` (`money`, `heal`, `badge`), which
-plays only for results the presentation doesn't animate, so a purchase sounds `money` and no
-button `select` as well. The door cue starts with the door effect in `send`.
+Battle cues come from the presentation's beats on the client. `BattleBeat.Move` names the
+move a strike used, `Crit`, `Asleep` and `Miss` mark how it went, and `Element` with the type
+chart gives its effectiveness. The server fills them in the same `strike` for wild, trainer and
+PvP battles, so every battle and both duellists hear the same thing. The step plays the move's
+sound (`strikeSound`); as it lands, `impactSounds` adds at most two layers: effectiveness or a
+miss, a critical hit, then a burn, poison, sleep or lowered aim the strike newly left on its
+target, or the move's own effect. The layers never replace the move's sound. Other results carry the
+server's `Result.Sound` (`money`, `heal`, `badge`), which plays only for results the
+presentation doesn't animate, so a purchase sounds `money` and no button `select` as well. The
+door cue starts with the door effect in `send`.
 
-Nothing loads or sounds before the first gesture unlocks audio for mobile Safari; then the
-cues are prefetched. Up to three cues sound at once, each through its own Ebitengine
-player over the cached PCM (`evict` in `sound.go`): a cue restarts rather than doubling, a new
-jingle replaces a playing one, and when all three play the oldest non-jingle is stopped, so a
-menu tick never cuts off a victory. Settings → Sound steps the volume Off, 25%, 50%, 75% or
-100% and previews it with `select`; the header speaker mutes without forgetting the step. A
-saved `lowtide-sound=off` from before volume steps loads as muted at 75%.
-`window.lowtideSound()` reports the recent cues asked for and played, the volume and mute
-for `tools/sound_smoke.py`.
+The browser plays the cues; the WASM client has no audio code. `web/sound.js`, a small plain
+script served as `sound.<content hash>.js`, exposes `window.lowtideAudio`. The client passes it
+only cue names, jingle flags and the volume. It fetches `/assets/<revision>/<cue>.mp3` (cached
+as immutable), decodes it with `decodeAudioData` off the game's thread, keeps the decoded
+buffer and starts it through one `GainNode`, skipping any leading encoder padding. MP3 is
+chosen over AAC because every browser's `decodeAudioData` supports it, including Firefox on
+Linux without system codecs, and LAME is in every distribution. Decoded, all 58 cues take
+about 6.5 MB, so loaded ones are kept for the session.
+
+Nothing loads or sounds before the first tap, click or key press, which creates and resumes the
+`AudioContext` inside the gesture, as mobile Safari requires. The common cues are then
+prefetched, and the sounds of both sides' moves when a battle starts. A cue that isn't loaded
+yet plays when it arrives, unless that takes more than 1.5 s. Up to three cues sound at once: a
+cue restarts rather than doubling, a new jingle replaces a playing one, and when all three play
+the oldest non-jingle is stopped, so a menu tick never cuts off a victory. Settings → Sound
+steps the volume Off, 25%, 50%, 75% or 100% and previews it with `select`; the header speaker
+mutes without forgetting the step. A saved `lowtide-sound=off` from before volume steps loads
+as muted at 75%. `window.lowtideSound()` reports the recent cues asked for, and from
+`lowtideAudio.stats()` those started, their delay from request to start, what is loaded and
+sounding and the context's latency, for `tools/sound_smoke.py`.
 
 ## Testing and diagnostics
 
@@ -1329,6 +1357,8 @@ for `tools/sound_smoke.py`.
   of every map with opaque art, and that prop footprints match `props.png`.
 - Fixed gym rematch teams, campaign unlocking, ordinary rewards and persistent gym records.
 - Roster, move references and obtainability.
+- Sound: every move resolves to a built cue, strike beats name their move in wild battles
+  and duels, and a strike's cues layer effectiveness, critical hits and effects on its move.
 - SQLite WAL reopen, migrations and atomic duel results.
 - Player tables: migrating every kind of JSON save, writing only changed rows, trading
   party slots, releasing monsters with their moves, batched positions, `import`, and
@@ -1389,7 +1419,7 @@ python tools/party_smoke.py        # own profile from the top bar name and Menu;
 python tools/interior_smoke.py [dir] # into Del Mar's shop to buy and its clinic to heal beside a second rider, its line closing as the rider walks away, and out; into St. Augustine's fort from the bottom
 python tools/battle_dialogue_smoke.py # routine battle messages read on alone, outcomes wait for one Continue by touch, mouse and keyboard; held and action-picking input; run returns with no input; win/capture/loss; Auto; a slow duel reader
 python tools/anim_smoke.py [dir]   # doors on entry and exit, NPC facing, local and remote grass, sway, foam, ripples and snow via ?fx; frame times at 390x844
-python tools/sound_smoke.py        # no sound before a gesture; each cue once for menus, errors, encounters, hits, captures, outcomes, money, heal, badge and doors; volume and mute persist at 390x844 and 1280x800
+python tools/sound_smoke.py        # nothing loads or sounds before a gesture; common cues prefetched then, move sounds at battle start; each move's sound and its layers in a wild battle and for both riders in a duel; at most three voices with jingle priority; cues for menus, errors, encounters, captures, outcomes, money, heal, badge and doors; volume and mute persist at 390x844 and 1280x800
 # Optional: install Playwright's WebKit browser and its host dependencies, then run:
 python tools/guide_smoke.py --engine webkit  # iPhone emulation, not real iOS Safari
 ```
@@ -1455,7 +1485,7 @@ The production image is `ghcr.io/jrgp/lowtide`, built from `Containerfile` for
 
 `Containerfile` has two stages and builds with Docker Buildx or Podman:
 
-- **Build** (`golang:1.26-trixie`, the Go version in `go.mod`) installs SoX and Python, with Pillow from
+- **Build** (`golang:1.26-trixie`, the Go version in `go.mod`) installs SoX, LAME and Python, with Pillow from
   `tools/assetgen/requirements.txt`, downloads modules into a cache mount and runs
   `make build/lowtide`. That generates the assets, builds the WASM client and embeds all of
   it in the server, exactly as a local build does. The server uses `modernc.org/sqlite`, a
@@ -1564,7 +1594,7 @@ that a newer release has migrated can't be opened by an older one, which refuses
 
 `.github/workflows/container.yml` runs for version tags and by hand:
 
-1. **test**: `make test` on Ubuntu with the Go version from `go.mod`, Pillow and SoX.
+1. **test**: `make test` on Ubuntu with the Go version from `go.mod`, Pillow, SoX and LAME.
 2. **image**: Buildx builds both platforms from `Containerfile` with the GitHub Actions
    cache. For tag pushes it logs in to GHCR with the workflow's `GITHUB_TOKEN` and pushes;
    manual runs build both platforms and push nothing. The workflow asks only for

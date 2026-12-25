@@ -1,0 +1,9 @@
+Source: https://opengameart.org/content/ice-breakingshattering
+Title: Ice breaking/shattering
+Author: IgnasD
+License: CC0 (listed on the OpenGameArt page)
+Downloaded: 2026-12-25
+
+Unmodified copies of these files from the pack (spaces in names replaced by underscores):
+
+LedasLuzta2.ogg

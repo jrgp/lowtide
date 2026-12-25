@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"image"
 	_ "image/png"
-	"io"
 	"slices"
 	"strconv"
 	"strings"
@@ -20,8 +19,6 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/hajimehoshi/ebiten/v2"
-	"github.com/hajimehoshi/ebiten/v2/audio"
-	"github.com/hajimehoshi/ebiten/v2/audio/wav"
 	"github.com/vmihailenco/msgpack/v5"
 	"lowtide/internal/game"
 	"lowtide/internal/protocol"
@@ -96,18 +93,20 @@ type client struct {
 	unlocked, fast bool
 	snd            soundPrefs
 	// autoRead reads battle messages on by themselves instead of waiting for Continue.
-	autoRead         bool
-	soundPrefetched  bool
-	signingOut       atomic.Bool
-	maps             map[int]game.Map
-	atlas            atlasView
-	images           map[string]*ebiten.Image
-	pending          map[string]time.Time
-	sounds           map[string][]byte
-	results          chan asset
-	audio            *audio.Context
-	queued           []queuedCue
-	voices           []playingCue
+	autoRead        bool
+	soundPrefetched bool
+	// battleSounds is the battle state whose move sounds were last fetched; a new state may
+	// bring a new foe with other moves.
+	battleSounds *game.Battle
+	signingOut   atomic.Bool
+	maps         map[int]game.Map
+	atlas        atlasView
+	images       map[string]*ebiten.Image
+	pending      map[string]time.Time
+	results      chan asset
+	// audio is web/sound.js's window.lowtideAudio, which fetches, decodes and plays the
+	// cues with Web Audio: only cue names and the volume pass to it.
+	audio            js.Value
 	sfxLog           soundLog
 	frame, world, ui *ebiten.Image
 	scenes           map[int]*scene
@@ -142,8 +141,8 @@ type client struct {
 func Run() error {
 	c := &client{
 		connection: "Connecting", selected: -1, sub: "moves", network: make(chan networkEvent, 32), resume: make(chan struct{}, 1), out: make(chan protocol.Intent, 8),
-		maps: make(map[int]game.Map), images: make(map[string]*ebiten.Image), pending: make(map[string]time.Time), sounds: make(map[string][]byte),
-		results: make(chan asset, 16), audio: audio.NewContext(22050), actors: make(map[int64]remoteActor), scenes: make(map[int]*scene),
+		maps: make(map[int]game.Map), images: make(map[string]*ebiten.Image), pending: make(map[string]time.Time),
+		results: make(chan asset, 16), audio: js.Global().Get("lowtideAudio"), actors: make(map[int64]remoteActor), scenes: make(map[int]*scene),
 	}
 	doc := js.Global().Get("document")
 	canvas := doc.Call("querySelector", "canvas")
@@ -319,7 +318,7 @@ func (c *client) load(key string) {
 	if until, ok := c.pending[key]; ok && (until.IsZero() || time.Now().Before(until)) {
 		return
 	}
-	if c.images[key] != nil || c.sounds[key] != nil {
+	if c.images[key] != nil {
 		return
 	}
 	c.pending[key] = time.Time{}
@@ -339,14 +338,8 @@ func (c *client) load(key string) {
 				var m game.Map
 				r.err = json.Unmarshal(raw, &m)
 				r.data = m
-			} else if strings.HasSuffix(key, ".png") {
-				r.data, _, r.err = image.Decode(bytes.NewReader(raw))
 			} else {
-				w, e := wav.DecodeWithoutResampling(bytes.NewReader(raw))
-				r.err = e
-				if e == nil {
-					r.data, r.err = io.ReadAll(w)
-				}
+				r.data, _, r.err = image.Decode(bytes.NewReader(raw))
 			}
 		}
 		c.results <- r
@@ -364,8 +357,6 @@ func (c *client) loaded(a asset) {
 	case image.Image:
 		c.images[a.key] = ebiten.NewImageFromImage(data)
 		c.diag.textures++
-	case []byte:
-		c.sounds[a.key] = data
 	case game.Map:
 		i, _ := strconv.Atoi(strings.TrimPrefix(a.key, "maps/"))
 		c.maps[i] = data
@@ -722,7 +713,6 @@ func (c *client) Update() error {
 				c.view.reset(nil)
 			}
 			c.panel = ""
-			c.queued = nil
 			c.notice = line{}
 		} else {
 			c.message(e.message)
@@ -745,14 +735,8 @@ func (c *client) Update() error {
 	}
 	c.preload(c.p)
 	c.refreshAtlas()
-	if c.unlocked && !c.snd.silent() && !c.soundPrefetched {
-		c.soundPrefetched = true
-		for _, name := range cueNames {
-			c.load(name + ".wav")
-		}
-	}
+	c.prefetchSounds()
 	c.advance(false)
-	c.playCues()
 	if !c.awaiting.IsZero() && c.now.After(c.awaiting) {
 		c.awaiting = time.Time{}
 		c.say("", "No reply. Try again.")
@@ -793,20 +777,34 @@ func (c *client) refused(speaker string) {
 	}
 }
 
-// queuedCue is a sound effect waiting for its WAV to load or for audio to be ready.
-type queuedCue struct {
-	name string
-	at   time.Time
+// prefetchSounds fetches the common cues once a gesture has unlocked audio, and a battle's
+// move sounds as it starts, so its first strike needn't wait for one.
+func (c *client) prefetchSounds() {
+	if !c.unlocked || c.snd.silent() {
+		return
+	}
+	if !c.soundPrefetched {
+		c.soundPrefetched = true
+		c.prefetch(commonCues)
+	}
+	if c.p == nil || c.p.Battle == c.battleSounds {
+		return
+	}
+	c.battleSounds = c.p.Battle
+	if b := c.p.Battle; b != nil {
+		var moves []int
+		for _, m := range append(slices.Clone(c.p.Party), b.Foes...) {
+			moves = append(moves, m.Moves()...)
+		}
+		c.prefetch(moveSounds(moves))
+	}
 }
 
-// playingCue is a sound effect's player, kept until it is stopped or replaced.
-type playingCue struct {
-	name   string
-	player *audio.Player
+func (c *client) prefetch(names []string) {
+	if c.audio.Truthy() {
+		c.audio.Call("prefetch", strings.Join(names, ","))
+	}
 }
-
-// cueLate is how long a cue may wait to load before it is dropped as no longer timely.
-const cueLate = 1500 * time.Millisecond
 
 // cue plays a sound effect once the first gesture has unlocked audio, unless sound is off.
 func (c *client) cue(name string) {
@@ -814,48 +812,9 @@ func (c *client) cue(name string) {
 		return
 	}
 	c.sfxLog.requested(name)
-	for _, q := range c.queued {
-		if q.name == name {
-			return
-		}
+	if c.audio.Truthy() {
+		c.audio.Call("play", name, jingles[name])
 	}
-	if len(c.queued) < maxVoices {
-		c.queued = append(c.queued, queuedCue{name, c.now})
-		c.load(name + ".wav")
-	}
-}
-
-// playCues starts the queued cues whose sounds have loaded and drops those waiting too long.
-func (c *client) playCues() {
-	ready := c.audio.IsReady()
-	kept := c.queued[:0]
-	for _, q := range c.queued {
-		if pcm := c.sounds[q.name+".wav"]; ready && len(pcm) > 0 {
-			c.play(q.name, pcm)
-		} else if c.now.Sub(q.at) < cueLate {
-			kept = append(kept, q)
-			c.load(q.name + ".wav")
-		}
-	}
-	c.queued = kept
-}
-
-// play starts a cue, first stopping the voices evict picks so at most maxVoices sound.
-func (c *client) play(name string, pcm []byte) {
-	voices := make([]voice, len(c.voices))
-	for i, v := range c.voices {
-		voices[i] = voice{v.name, v.player.IsPlaying()}
-	}
-	stop := evict(voices, name)
-	for i := len(stop) - 1; i >= 0; i-- {
-		c.voices[stop[i]].player.Close()
-		c.voices = slices.Delete(c.voices, stop[i], stop[i]+1)
-	}
-	p := c.audio.NewPlayerFromBytes(pcm)
-	p.SetVolume(c.snd.gain())
-	p.Play()
-	c.voices = append(c.voices, playingCue{name, p})
-	c.sfxLog.played(name)
 }
 
 // setSound saves new sound preferences and applies them to the cues playing.
@@ -864,15 +823,8 @@ func (c *client) setSound(p soundPrefs) {
 	volume, sound := p.saved()
 	storage("setItem", volumeKey, volume)
 	storage("setItem", soundKey, sound)
-	if p.silent() {
-		for _, v := range c.voices {
-			v.player.Close()
-		}
-		c.voices, c.queued = nil, nil
-		return
-	}
-	for _, v := range c.voices {
-		v.player.SetVolume(p.gain())
+	if c.audio.Truthy() {
+		c.audio.Call("setGain", p.gain())
 	}
 }
 
@@ -903,8 +855,10 @@ func (c *client) advance(skip bool) {
 	}
 	k := c.view.progress(c.now)
 	if !c.view.damaged {
-		if cue := s.soundAt(k, c.view.monsters); cue != "" {
-			c.cue(cue)
+		if cues := s.soundAt(k, c.view.monsters); len(cues) > 0 {
+			for _, cue := range cues {
+				c.cue(cue)
+			}
 			c.view.damaged = true
 		}
 	}

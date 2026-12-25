@@ -268,7 +268,7 @@ func (v *presentation) queue(old, next *game.Player, res *game.Result) {
 			ms, cue := 350, ""
 			switch b.Kind {
 			case game.BeatStrike:
-				ms, cue = 495, "attack"
+				ms, cue = 495, strikeSound(b)
 			case game.BeatFaint:
 				ms, cue = 460, "faint"
 			case game.BeatSend:
@@ -365,28 +365,30 @@ func (s step) message(k float64) string {
 	return b.Text + " " + b.Detail
 }
 
-func (s step) soundAt(k float64, old [2]game.Monster) string {
+// soundAt is the cues a step's animation reaches at progress k: a strike's impact layers,
+// a catch or break-out, a level-up. old is the monsters on screen before the step.
+func (s step) soundAt(k float64, old [2]game.Monster) []string {
 	if s.kind != battleBeat {
-		return ""
+		return nil
 	}
 	switch s.beat.Kind {
 	case game.BeatStrike:
 		if k >= .34 {
-			return strikeCue(s.beat, old[s.beat.Side].HP)
+			return impactSounds(s.beat, old[s.beat.Side])
 		}
 	case game.BeatCapture:
 		if k >= .67 {
 			if s.beat.Value > 0 {
-				return "capture"
+				return []string{"capture"}
 			}
-			return "break"
+			return []string{"break"}
 		}
 	case game.BeatXP:
 		if k >= .65 && s.beat.Detail != "" {
-			return "level"
+			return []string{"level"}
 		}
 	}
-	return ""
+	return nil
 }
 
 func battleScene(p *game.Player) string {

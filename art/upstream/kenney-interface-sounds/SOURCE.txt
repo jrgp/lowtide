@@ -1,0 +1,12 @@
+Source: https://kenney.nl/assets/interface-sounds
+Title: Interface Sounds
+Author: Kenney (Kenney Vleugels, www.kenney.nl)
+License: CC0 1.0 Universal (stated in License.txt and on the source page)
+Downloaded: 2026-12-25
+
+Unmodified copies of these files from the pack (spaces in names replaced by underscores):
+
+Audio/back_002.ogg
+Audio/error_006.ogg
+Audio/maximize_004.ogg
+Audio/select_003.ogg

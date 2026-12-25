@@ -3,11 +3,15 @@
 Runs the real server on a temporary database and drives the compiled WASM client in Chromium
 at a 390x844 phone with touch and a 1280x800 desktop with the mouse. Reads the cues asked for
 and started through window.lowtideSound(), so nothing is listened to. Checks that nothing
-sounds before the first gesture; that menus, Back and a disabled button sound select, back and
-error; that a wild and a trainer encounter, an attack with its plain, super-effective and
-not-very-effective hits, a faint, a capture's throw and outcome, victory with a level-up,
-defeat, a purchase, the clinic's heal, a gym badge and a door each sound their own cue once;
-that the Settings volume persists across a reload; and that the header's mute keeps it.
+loads or sounds before the first gesture, which fetches only the common cues, and that a
+battle fetches its moves' sounds as it starts; that menus, Back and a disabled button sound
+select, back and error; that a wild and a trainer encounter, each move's own sound with its
+super-effective or not-very-effective layer (in a wild battle and in a duel, heard alike by
+both riders), a faint, a capture's throw and outcome, victory with a level-up, defeat, a
+purchase, the clinic's heal, a gym badge and a door each sound their own cue once; that at
+most three cues sound at once and a jingle outlasts menu ticks; that the Settings volume
+persists across a reload; and that the header's mute keeps it. Prints how long cues took
+from the request to starting.
 
 Usage: python3 tools/sound_smoke.py   (run from the repository root after `make`)
 """
@@ -19,24 +23,50 @@ from tempfile import TemporaryDirectory
 from playwright.sync_api import sync_playwright
 
 import browser_smoke as smoke
+import pvp_smoke
 from browser_smoke import Game, center, free_addr, seed_save, start, stop, wait
 
 SHOTS = Path.home() / ".copilot/session-state/37dd089f-1799-4d31-986b-6362b0780a54/files/sfx"
 ACT_ATTACK = 4
 SMOG, SKIM, BURR = 0, 1, 2
 OUTCOMES = {"victory", "level", "defeat", "badge", "capture", "break"}
+# The cues the client fetches once unlocked (internal/client/sound.go's commonCues), and
+# the sounds of the moves these battles use (internal/client/movesounds.go), by Move.
+COMMON = {"select", "back", "error", "door", "money", "heal", "encounter", "trainer", "faint", "throw", "capture",
+          "break", "xp", "level", "victory", "defeat", "badge", "super", "weak", "crit", "miss", "quick", "burn",
+          "toxic", "sleep", "drain", "recoil", "blur", "buff", "guard", "haste", "focus", "cure"}
+MOVE_CUES = {1: "strike-light", 3: "fire-light", 5: "water-light", 7: "grass-light"}
+LATENCY, OUTPUT = [], [0, 0]
 
 
 def sound(g):
     return json.loads(g.page.evaluate("lowtideSound()"))
 
 
+def audio(g):
+    return sound(g)["Audio"]
+
+
 def played(g, since):
-    return (sound(g)["Played"] or [])[since:]
+    return audio(g)["Played"][since:]
 
 
 def mark(g):
-    return len(sound(g)["Played"] or [])
+    return len(audio(g)["Played"])
+
+
+def strike_cues(beat):
+    """The move's sound, then the miss, effectiveness or critical layer the beat calls for."""
+    cue = MOVE_CUES.get(beat.get("Move", 0), "strike")
+    return [cue] + (["miss"] if beat.get("Miss") else ["crit"] if beat.get("Crit") else [])
+
+
+def close(g):
+    a = audio(g)
+    LATENCY.extend(a["Latency"])
+    OUTPUT[:] = [a["BaseLatency"], a["OutputLatency"]]
+    assert not g.errors, g.errors
+    g.page.context.close()
 
 
 def heard(g, since, cues, name, timeout=10):
@@ -78,12 +108,14 @@ def unlock(g):
     """Nothing sounds or loads before a gesture; a tap on the empty map unlocks audio."""
     g.page.wait_for_timeout(800)
     s = sound(g)
-    assert not s["Unlocked"] and not s["Requested"] and not s["Played"] and not s["Voices"], s
+    assert not s["Unlocked"] and not s["Requested"] and s["Audio"]["State"] == "none", s
+    assert not s["Audio"]["Played"] and not s["Audio"]["Sounding"] and not s["Audio"]["Loaded"], s
     assert not g.page.evaluate(
-        "performance.getEntriesByType('resource').some(e => e.name.endsWith('.wav'))"), "a sound loaded before a gesture"
+        "performance.getEntriesByType('resource').some(e => e.name.endsWith('.mp3'))"), "a sound loaded before a gesture"
     view = g.report()["view"]
     g.tap(view["Min"]["X"] + 30, view["Min"]["Y"] + 30)
-    wait(g.page, lambda: sound(g)["Unlocked"], "the first gesture unlocks audio")
+    wait(g.page, lambda: sound(g)["Unlocked"] and audio(g)["State"] == "running", "the first gesture unlocks audio")
+    wait(g.page, lambda: COMMON <= set(audio(g)["Loaded"]), "the common cues load after the gesture")
 
 
 def press(g, r):
@@ -141,7 +173,7 @@ def settings(g, mobile):
     since = mark(g)
     press(g, r["sound"])
     wait(g.page, lambda: sound(g)["Muted"], "the speaker mutes")
-    assert sound(g)["Volume"] == 50 and sound(g)["Voices"] == 0, sound(g)
+    assert sound(g)["Volume"] == 50 and not audio(g)["Sounding"], sound(g)
     assert g.page.evaluate("[localStorage.getItem('lowtide-sound'), localStorage.getItem('lowtide-volume')]") == ["off", "50"]
     press(g, r["settings"])
     g.page.wait_for_timeout(400)
@@ -151,7 +183,7 @@ def settings(g, mobile):
     g.page.locator("canvas").wait_for(timeout=20_000)
     g.page.wait_for_timeout(800)
     s = sound(g)
-    assert s["Muted"] and s["Volume"] == 50 and not s["Played"], f"a reload keeps mute and volume: {s}"
+    assert s["Muted"] and s["Volume"] == 50 and not s["Audio"]["Played"], f"a reload keeps mute and volume: {s}"
     press(g, r["sound"])
     wait(g.page, lambda: not sound(g)["Muted"], "the speaker unmutes")
     assert sound(g)["Volume"] == 50
@@ -163,12 +195,29 @@ def settings(g, mobile):
     assert not s["Muted"] and s["Volume"] == 50, f"a reload keeps the volume: {s}"
 
 
+def voices(g):
+    """At most three cues sound at once: the oldest menu tick makes room, a jingle outlasts
+    them, and a new jingle replaces the old one rather than sounding over it."""
+    play = "([n, j]) => window.lowtideAudio.play(n, j)"
+    g.page.evaluate(play, ["victory", True])
+    for name in ("select", "back", "error"):
+        g.page.evaluate(play, [name, False])
+    sounding = audio(g)["Sounding"]
+    assert sounding == ["victory", "back", "error"], sounding
+    g.page.evaluate(play, ["badge", True])
+    sounding = audio(g)["Sounding"]
+    assert "victory" not in sounding and sounding[-1] == "badge" and len(sounding) <= 3, sounding
+    wait(g.page, lambda: not audio(g)["Sounding"], "the cues finish")
+
+
 def menus(browser, url, db, mobile):
     g = open_game(browser, url, db, save((0, 7, 10)), mobile)
     unlock(g)
+    assert not set(audio(g)["Loaded"]) - COMMON, f"move sounds load only for a battle: {audio(g)['Loaded']}"
+    if mobile:
+        voices(g)
     settings(g, mobile)
-    assert not g.errors, g.errors
-    g.page.context.close()
+    close(g)
 
 
 def shop(browser, url, db, mobile):
@@ -191,8 +240,7 @@ def shop(browser, url, db, mobile):
     got = heard(g, since, ["money"], "a purchase")
     g.page.wait_for_timeout(400)
     assert played(g, since) == ["money"], f"a purchase sounds only money: {played(g, since)}"
-    assert not g.errors, g.errors
-    g.page.context.close()
+    close(g)
 
 
 def clinic(browser, url, db):
@@ -205,8 +253,7 @@ def clinic(browser, url, db):
     heard(g, since, ["heal"], "the nurse")
     g.page.wait_for_timeout(500)
     assert played(g, since) == ["heal"], f"the nurse sounds only heal: {played(g, since)}"
-    assert not g.errors, g.errors
-    g.page.context.close()
+    close(g)
 
 
 def door(browser, url, db):
@@ -218,8 +265,7 @@ def door(browser, url, db):
     g.page.wait_for_timeout(800)
     got = played(g, since)
     assert got == ["door"], f"walking in sounds the door once: {got}"
-    assert not g.errors, g.errors
-    g.page.context.close()
+    close(g)
 
 
 def encounter(browser, url, db):
@@ -235,8 +281,7 @@ def encounter(browser, url, db):
     got = heard(g, since, ["encounter"], "a wild encounter")
     once(got, ["encounter"], "a wild encounter")
     assert "trainer" not in got, got
-    assert not g.errors, g.errors
-    g.page.context.close()
+    close(g)
 
 
 def trainer(browser, url, db):
@@ -248,31 +293,69 @@ def trainer(browser, url, db):
     got = heard(g, since, ["trainer"], "a trainer encounter")
     once(got, ["trainer"], "a trainer encounter")
     assert "encounter" not in got, got
-    assert not g.errors, g.errors
-    g.page.context.close()
+    close(g)
 
 
 def battle(browser, url, db, species, slot, hit, mobile=True, name="battle"):
-    """Attack a foe on 1 HP: the hit sounds its cue, unless it missed, and the win sounds once."""
+    """Attack a foe on 1 HP: each strike sounds its move and the hit its layer, unless it
+    missed, and the win sounds once. The battle's move sounds load as it starts."""
     g = open_game(browser, url, db, save((1, 17, 10), battle=wild(foe(species))), mobile)
     unlock(g)
+    moves = {MOVE_CUES[1], MOVE_CUES[3], MOVE_CUES[{SKIM: 5, BURR: 7}[species]]}
+    wait(g.page, lambda: moves <= set(audio(g)["Loaded"]), f"{name}: the battle's move sounds load")
     since = mark(g)
     res = attack(g, slot)["Result"]
     strikes = [b for b in res["Beats"] if b["Kind"] == 1]
-    mine = "miss" if strikes[0].get("Miss") else hit
-    expect = ["attack"] + [mine]
+    assert all(b.get("Move") for b in strikes), strikes
+    mine = strike_cues(strikes[-1] if strikes[-1]["Side"] == 1 else strikes[0])
+    if hit and "miss" not in mine:
+        mine.append(hit)
+    expect = [c for b in strikes for c in strike_cues(b)] + mine[1:]
     if res.get("Sound") in ("level", "victory"):
         expect += ["faint", "xp", "victory"] + (["level"] if res["Sound"] == "level" else [])
     heard(g, since, expect, name, timeout=30)
     g.read_on(f"{name} messages")
     got = played(g, since)
-    assert got.count("attack") == len(strikes), f"{name}: one attack cue per strike: {got}"
-    for cue in expect[1:]:
-        assert got.count(cue) == 1 or cue in ("damage", "miss") and len(strikes) > 1, f"{name}: expected {expect}, got {got}"
+    for b in strikes:
+        assert strike_cues(b)[0] in got, f"{name}: {b} sounds its move: {got}"
+    for cue in mine[1:]:
+        assert cue in got, f"{name}: expected {mine}, got {got}"
     assert not (set(got) & OUTCOMES) - set(expect), f"{name}: extra outcome cue in {got}"
-    assert not g.errors, g.errors
-    g.page.context.close()
+    close(g)
     return mine
+
+
+def duel(browser, url, db):
+    """A duel sounds each move for both riders as a wild battle does: Ana's Smog uses Sparks
+    on Ryan's Burr, a super-effective Fire move, and Burr answers with Bump; both riders
+    hear both moves and the super-effective layer."""
+    a, b = Game(browser), Game(browser)
+    # Both survive the turn, so each rider picks a move.
+    smog = pvp_smoke.monster(1, SMOG, 10, 68) | {"Learned": [3, 0, 0, 0]}
+    pvp_smoke.seed(a, url, db, "Ana", {"Map": 0, "X": 6, "Y": 12}, [smog])
+    b_id = pvp_smoke.seed(b, url, db, "Ryan", {"Map": 0, "X": 7, "Y": 12}, [pvp_smoke.monster(1, BURR, 30, 151)])
+    a.launch(url, signed_in=True)
+    b.launch(url, signed_in=True)
+    for g in (a, b):
+        unlock(g)
+    pvp_smoke.challenge(a, b, b_id)
+    for g in (a, b):
+        wait(g.page, lambda: {"fire-light", "strike-light"} <= set(audio(g)["Loaded"]), "the duel's move sounds load")
+    since = [mark(a), mark(b)]
+    at = [len(a.incoming), len(b.incoming)]
+    pvp_smoke.attack(a)
+    pvp_smoke.attack(b)
+    heard_by = []
+    for g, s, i in zip((a, b), since, at):
+        beats = g.message(lambda m: any(x["Kind"] == 1 for x in (m.get("Result") or {}).get("Beats", [])),
+                          "duel turn", since=i)["Result"]["Beats"]
+        strikes = [x for x in beats if x["Kind"] == 1]
+        sparks = next(x for x in strikes if x.get("Move") == 3)
+        expect = [c for x in strikes for c in strike_cues(x)] + ([] if sparks.get("Miss") else ["super"])
+        heard_by.append(heard(g, s, expect, "duel strikes", timeout=30))
+    for g in (a, b):
+        close(g)
+    return heard_by
 
 
 def capture(browser, url, db):
@@ -291,8 +374,7 @@ def capture(browser, url, db):
     got = played(g, since)
     once(got, ["throw", outcome], "a capture")
     assert ("break" if caught else "capture") not in got and "victory" not in got, got
-    assert not g.errors, g.errors
-    g.page.context.close()
+    close(g)
     return outcome
 
 
@@ -309,8 +391,7 @@ def defeat(browser, url, db):
     got = played(g, since)
     once(got, ["defeat", "faint"], "a defeat")
     assert not {"victory", "level", "badge"} & set(got), got
-    assert not g.errors, g.errors
-    g.page.context.close()
+    close(g)
 
 
 def badge(browser, url, db):
@@ -327,8 +408,7 @@ def badge(browser, url, db):
     got = played(g, since)
     once(got, ["badge", "faint"], "a badge")
     assert "victory" not in got, got
-    assert not g.errors, g.errors
-    g.page.context.close()
+    close(g)
 
 
 def main():
@@ -346,17 +426,23 @@ def main():
             door(browser, url, db)
             encounter(browser, url, db)
             trainer(browser, url, db)
-            hits = [battle(browser, url, db, SKIM, 0, "damage", name="plain hit"),
+            hits = [battle(browser, url, db, SKIM, 0, None, name="plain hit"),
                     battle(browser, url, db, BURR, 1, "super", name="super-effective hit"),
                     battle(browser, url, db, SKIM, 1, "weak", mobile=False, name="not-very-effective hit")]
+            duelled = duel(browser, url, db)
             caught = capture(browser, url, db)
             defeat(browser, url, db)
             badge(browser, url, db)
         finally:
             stop(child)
-    print(f"Passed: no sound before a gesture; select, back and error menus; wild and trainer encounters; "
-          f"hits {hits}; capture ({caught}); defeat; money, heal, badge and door each once; "
-          "volume steps persist across a reload and mute keeps them, at 390x844 and 1280x800.")
+    LATENCY.sort()
+    print(f"Passed: nothing loads or sounds before a gesture; common cues then, move sounds as a battle starts; "
+          f"select, back and error menus; at most three voices with jingle priority; wild and trainer encounters; "
+          f"hits {hits}; duel heard alike {duelled}; capture ({caught}); defeat; money, heal, badge and door each "
+          "once; volume steps persist across a reload and mute keeps them, at 390x844 and 1280x800.")
+    if LATENCY:
+        print(f"Cue request to start: median {LATENCY[len(LATENCY) // 2]} ms, max {LATENCY[-1]} ms over {len(LATENCY)} cues; "
+              f"the browser adds {OUTPUT[0] * 1000:.1f} ms base and {OUTPUT[1] * 1000:.1f} ms output latency.")
 
 
 if __name__ == "__main__":

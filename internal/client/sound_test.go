@@ -1,7 +1,9 @@
 package client
 
 import (
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -19,9 +21,7 @@ func played(v presentation) []string {
 		if s.cue != "" {
 			out = append(out, s.cue)
 		}
-		if cue := s.soundAt(1, v.monsters); cue != "" {
-			out = append(out, cue)
-		}
+		out = append(out, s.soundAt(1, v.monsters)...)
 		v.finish()
 	}
 	return out
@@ -42,7 +42,15 @@ func TestEncounterCuesTellWildFromTrainer(t *testing.T) {
 	assert.Equal(t, []string{"trainer"}, played(v))
 }
 
-func TestStrikeCuesFollowEffectiveness(t *testing.T) {
+func move(t *testing.T, name string) int {
+	i := slices.IndexFunc(game.Moves[:], func(m game.Move) bool { return m.Name == name })
+	require.GreaterOrEqual(t, i, 0, name)
+	return i + 1
+}
+
+// A strike opens with its move's sound, then layers how well it landed, a critical hit and
+// what it left behind, at most two layers.
+func TestStrikeCuesLayerMoveAndEffectiveness(t *testing.T) {
 	grass := slices.IndexFunc(game.Dex, func(s game.Species) bool { return s.Type == game.Grass })
 	require.GreaterOrEqual(t, grass, 0)
 	old := battleView()
@@ -50,24 +58,68 @@ func TestStrikeCuesFollowEffectiveness(t *testing.T) {
 	old.Battle.Foes[0].Heal()
 	hit := old.Battle.Foes[0]
 	hit.HP -= 3
+	burned := hit
+	burned.Combat.Condition = game.Burn
+	asleep := old.Battle.Foes[0]
+	asleep.Combat.Condition = game.Sleep
+	fire, water, normal := int(game.Fire)+1, int(game.Water)+1, int(game.Normal)+1
 	for _, c := range []struct {
 		name string
 		beat game.BattleBeat
 		want []string
 	}{
-		{"super effective", game.BattleBeat{Element: int(game.Fire) + 1, Monster: hit}, []string{"attack", "super"}},
-		{"resisted", game.BattleBeat{Element: int(game.Water) + 1, Monster: hit}, []string{"attack", "weak"}},
-		{"ordinary", game.BattleBeat{Element: int(game.Normal) + 1, Monster: hit}, []string{"attack", "damage"}},
-		{"miss", game.BattleBeat{Miss: true, Monster: old.Battle.Foes[0]}, []string{"attack", "miss"}},
-		{"technique", game.BattleBeat{Monster: old.Battle.Foes[0]}, []string{"attack"}},
+		{"super effective", game.BattleBeat{Move: move(t, "Sparks"), Element: fire, Monster: hit}, []string{"fire-light", "super"}},
+		{"heavy and resisted", game.BattleBeat{Move: move(t, "Torrent"), Element: water, Monster: hit}, []string{"water-heavy", "weak"}},
+		{"neutral", game.BattleBeat{Move: move(t, "Slam"), Element: normal, Monster: hit}, []string{"strike-heavy"}},
+		{"override", game.BattleBeat{Move: move(t, "Scratch"), Element: normal, Monster: hit}, []string{"slash"}},
+		{"critical", game.BattleBeat{Move: move(t, "Kiln"), Element: fire, Crit: true, Monster: hit}, []string{"fire", "super", "crit"}},
+		{"burned", game.BattleBeat{Move: move(t, "Singe"), Element: fire, Monster: burned}, []string{"fire-light", "super", "burn"}},
+		{"at most two layers", game.BattleBeat{Move: move(t, "Singe"), Element: fire, Crit: true, Monster: burned}, []string{"fire-light", "super", "crit"}},
+		{"priority", game.BattleBeat{Move: move(t, "Quickstep"), Element: normal, Monster: hit}, []string{"strike-light", "quick"}},
+		{"miss", game.BattleBeat{Move: move(t, "Sparks"), Miss: true, Monster: old.Battle.Foes[0]}, []string{"fire-light", "miss"}},
+		{"technique", game.BattleBeat{Move: move(t, "Stoke"), Monster: old.Battle.Foes[0]}, []string{"buff"}},
+		{"put to sleep", game.BattleBeat{Move: move(t, "Drowse"), Monster: asleep}, []string{"sleep"}},
+		{"poisoned by a technique", game.BattleBeat{Move: move(t, "Oil Slick"), Monster: func() game.Monster {
+			m := old.Battle.Foes[0]
+			m.Combat.Condition = game.PoisonStatus
+			return m
+		}()}, []string{"poison-light", "toxic"}},
+		{"asleep", game.BattleBeat{Asleep: true, Monster: old.Battle.Foes[0]}, []string{"sleep"}},
+		{"struggle", game.BattleBeat{Element: normal, Monster: hit}, []string{"strike"}},
 	} {
 		next := old.Clone()
 		c.beat.Kind, c.beat.Side, c.beat.Text = game.BeatStrike, 1, "Smog used a move."
 		next.Battle.Foes[0] = c.beat.Monster
 		var v presentation
-		require.True(t, v.plan(old, &next, &game.Result{Sound: "damage", Beats: []game.BattleBeat{c.beat}}), c.name)
+		require.True(t, v.plan(old, &next, &game.Result{Beats: []game.BattleBeat{c.beat}}), c.name)
 		assert.Equal(t, c.want, played(v), c.name)
 	}
+}
+
+// Every move sounds, through its own entry or the fallback by element, power and effect,
+// and every cue is a file the build makes.
+func TestEveryMoveHasASound(t *testing.T) {
+	cues := allCues()
+	assert.Len(t, cues, len(slices.Compact(slices.Sorted(slices.Values(cues)))), "no cue is listed twice")
+	for _, mv := range game.Moves {
+		assert.Contains(t, cues, moveSound(mv), mv.Name)
+	}
+	for name, cue := range moveOverrides {
+		assert.True(t, slices.ContainsFunc(game.Moves[:], func(m game.Move) bool { return m.Name == name }), "override for unknown move %q", name)
+		assert.Contains(t, cues, cue, name)
+	}
+	assert.Equal(t, "ice-heavy", moveSound(game.Move{Name: "New", Type: game.Ice, Power: 90}), "a new move falls back to its element")
+	assert.Equal(t, "guard", moveSound(game.Move{Name: "New", Type: game.Fire, Effect: game.Guard}), "a new technique falls back to its effect")
+	assert.Equal(t, "strike", moveSound(game.Move{Name: "New", Type: game.Element(99), Power: 50}), "an unknown element sounds like a strike")
+
+	built, err := filepath.Glob("../web/dist/assets/*.mp3")
+	require.NoError(t, err)
+	require.NotEmpty(t, built, "build the assets first (make)")
+	var names []string
+	for _, f := range built {
+		names = append(names, strings.TrimSuffix(filepath.Base(f), ".mp3"))
+	}
+	assert.ElementsMatch(t, cues, names, "the client plays exactly the cues tools/assetgen/sounds.py builds")
 }
 
 // Each outcome sounds once: a level-up with its XP and the victory jingle after, a badge's
@@ -86,10 +138,10 @@ func TestOutcomeCuesPlayOnce(t *testing.T) {
 	}
 	var v presentation
 	require.True(t, v.plan(old, &won, &game.Result{Sound: "level", Text: "Victory!", Beats: beats}))
-	assert.Equal(t, []string{"attack", "damage", "faint", "xp", "level", "victory"}, played(v))
+	assert.Equal(t, []string{"strike", "faint", "xp", "level", "victory"}, played(v))
 	v = presentation{}
 	require.True(t, v.plan(old, &won, &game.Result{Sound: "badge", Text: "Victory! You earned the badge!", Beats: beats}))
-	assert.Equal(t, []string{"attack", "damage", "faint", "xp", "level", "badge"}, played(v))
+	assert.Equal(t, []string{"strike", "faint", "xp", "level", "badge"}, played(v))
 
 	caught := old.Clone()
 	caught.Battle = nil
@@ -108,7 +160,7 @@ func TestOutcomeCuesPlayOnce(t *testing.T) {
 	lost := old.Clone()
 	lost.Battle = nil
 	v = presentation{}
-	require.True(t, v.plan(old, &lost, &game.Result{Outcome: game.OutcomeDefeat, Sound: "damage", Text: "You woke up in the clinic.",
+	require.True(t, v.plan(old, &lost, &game.Result{Outcome: game.OutcomeDefeat, Text: "You woke up in the clinic.",
 		Beats: []game.BattleBeat{{Kind: game.BeatFaint, Text: "Smog fainted."}}}))
 	assert.Equal(t, []string{"faint", "defeat"}, played(v))
 }
@@ -140,19 +192,4 @@ func TestSoundPrefsMigrateAndKeepVolumeWhenMuted(t *testing.T) {
 	assert.True(t, off.silent())
 	assert.Equal(t, soundPrefs{volume: defaultVolume}, off.toggled(), "the speaker turns Off back on at the default volume")
 	assert.InDelta(t, .25, soundPrefs{volume: 25}.gain(), 1e-9)
-}
-
-func TestEvictKeepsJinglesAndBoundsVoices(t *testing.T) {
-	victory := voice{"victory", true}
-	assert.Empty(t, evict([]voice{victory}, "select"), "a menu tick plays over a jingle")
-	assert.Equal(t, []int{0}, evict([]voice{victory}, "badge"), "a new jingle replaces the old one")
-	assert.Equal(t, []int{1}, evict([]voice{victory, {"select", true}}, "select"), "the same cue restarts")
-	assert.Equal(t, []int{0}, evict([]voice{{"attack", false}, victory}, "damage"), "finished voices are dropped")
-	full := []voice{{"attack", true}, victory, {"damage", true}}
-	assert.Equal(t, []int{0}, evict(full, "select"), "the oldest non-jingle makes room")
-	assert.Equal(t, []int{1}, evict(full, "level"), "a jingle replacing a jingle needs no other room")
-	for _, name := range cueNames {
-		stop := evict(full, name)
-		assert.LessOrEqual(t, len(full)-len(stop), maxVoices-1, name)
-	}
 }

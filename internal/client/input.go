@@ -133,6 +133,9 @@ const (
 // finger that can't hover, start with the D-pad.
 func (c *client) loadPreferences() {
 	c.snd = loadSoundPrefs(storage("getItem", volumeKey), storage("getItem", soundKey))
+	if c.audio.Truthy() {
+		c.audio.Call("setGain", c.snd.gain())
+	}
 	c.fast = storage("getItem", speedKey) == "2x"
 	c.autoRead = storage("getItem", battleTextKey) == "auto"
 	switch saved := storage("getItem", controlsKey); saved {

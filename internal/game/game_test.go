@@ -514,6 +514,7 @@ func TestResolvedBattleBeats(t *testing.T) {
 	require.Len(t, result.Beats, 3)
 	assert.Equal(t, BeatStrike, result.Beats[0].Kind)
 	assert.Equal(t, 1, result.Beats[0].Side)
+	assert.Equal(t, p.Party[0].Moves()[0]+1, result.Beats[0].Move, "the client plays the move's sound")
 	assert.Zero(t, result.Beats[0].Monster.HP)
 	assert.Equal(t, BeatFaint, result.Beats[1].Kind)
 	assert.Equal(t, BeatXP, result.Beats[2].Kind)
@@ -611,6 +612,7 @@ func TestDuelBeatsUseEachRidersPerspective(t *testing.T) {
 		beats := d.Beats(side)
 		require.Len(t, beats, 2)
 		assert.Equal(t, BeatStrike, beats[0].Kind)
+		assert.Equal(t, a[0].Moves()[0]+1, beats[0].Move, "both riders hear the move, as in a wild battle")
 		assert.Equal(t, BeatFaint, beats[1].Kind)
 		assert.Equal(t, 1-side, beats[0].Side)
 		assert.Equal(t, 1-side, beats[1].Side)
@@ -802,4 +804,30 @@ func TestEveryServiceWorksFromWhereRidersStand(t *testing.T) {
 		trainers += len(ts)
 	}
 	assert.Equal(t, trainers, used["trainer"])
+}
+
+// A strike's beat names its move, a critical hit and a turn lost to sleep, for the client's
+// sounds; Struggle names no move.
+func TestStrikeBeatsNameTheirMove(t *testing.T) {
+	m, target := createMonster(1, 0, 10), createMonster(2, 2, 10)
+	_, beat := strike(&m, &target, 0, 1)
+	assert.Equal(t, m.Moves()[0]+1, beat.Move)
+	for range 200 {
+		if target.HP = target.MaxHP(); beat.Crit {
+			break
+		}
+		m.PP[0] = 10
+		_, beat = strike(&m, &target, 0, 1)
+	}
+	assert.True(t, beat.Crit, "a critical hit is marked")
+
+	m.Combat.Condition = Sleep
+	_, beat = strike(&m, &target, 0, 1)
+	assert.True(t, beat.Asleep)
+	assert.Zero(t, beat.Move, "a sleeping monster uses no move")
+
+	clear(m.PP[:])
+	_, beat = strike(&m, &target, 4, 1)
+	assert.Equal(t, BeatStrike, beat.Kind)
+	assert.Zero(t, beat.Move, "Struggle isn't a move in Moves")
 }

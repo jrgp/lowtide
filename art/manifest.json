@@ -5,11 +5,17 @@
     {
       "id": "lpc-terrains",
       "title": "[LPC] Terrains",
-      "files": ["lpc-terrains/terrain-v7.png", "lpc-terrains/terrain-v7.tsx"],
+      "files": [
+        "lpc-terrains/terrain-v7.png",
+        "lpc-terrains/terrain-v7.tsx"
+      ],
       "credits": "lpc-terrains/CREDITS-terrain.txt",
       "authors": "bluecarrot16, Lanea Zimmerman (Sharm), Daniel Eddeland (Daneeklu), Richard Kettering (Jetrel), Zachariah Husiar (Zabin), Hyptosis, Casper Nilsson, Buko Studios, Nushio, ZaPaper, billknye, William Thompson, caeles, Redshrike, Bertram, and Rayane Félix (RayaneFLX)",
       "url": "https://opengameart.org/content/lpc-terrains",
-      "licenses": ["CC-BY-SA 3.0", "CC-BY-SA 4.0"],
+      "licenses": [
+        "CC-BY-SA 3.0",
+        "CC-BY-SA 4.0"
+      ],
       "selected": "CC-BY-SA 4.0",
       "used_for": "terrain.png, water.png, shore.png, scene-*.png",
       "modifications": "Cropped the grass, sand, water, dirt and stone transition sets into one atlas; built three missing inner corners from quadrants of neighbouring tiles; lifted water highlights into four drifting animation frames; recoloured the water set into a turquoise lagoon variant and the sand set into a bleached white-sand variant; added the pack's pale stone and grey mudstone transition sets; drew shoreline foam and open-water ripple frames in the water set's highlight colours."
@@ -17,11 +23,15 @@
     {
       "id": "lpc-trees",
       "title": "[LPC] Trees",
-      "files": ["lpc-trees/trees-green.png"],
+      "files": [
+        "lpc-trees/trees-green.png"
+      ],
       "credits": "lpc-trees/CREDITS-trees.txt",
       "authors": "bluecarrot16, Jetrel, Zabin, Hyptosis, Surt, Buch, Johann Charlot, Stephen Challener and the Open Surge team, Gaurav Munjal, Ivan Voirol (Silver IV)",
       "url": "https://opengameart.org/content/lpc-trees",
-      "licenses": ["CC-BY-SA 3.0"],
+      "licenses": [
+        "CC-BY-SA 3.0"
+      ],
       "selected": "CC-BY-SA 3.0",
       "used_for": "props.png, scene-*.png",
       "modifications": "Cropped individual trees and bushes and aligned their bases on a common grid; frosted copies of the bushes whiten their top edge for snowy towns."
@@ -29,11 +39,15 @@
     {
       "id": "lpc-beach-desert",
       "title": "[LPC] Beach / Desert",
-      "files": ["lpc-beach-desert/beach-desert.png"],
+      "files": [
+        "lpc-beach-desert/beach-desert.png"
+      ],
       "credits": "lpc-beach-desert/CREDITS-beach-desert.txt",
       "authors": "bluecarrot16, Guillaume Lecollinet, Johann Charlot, cynicmusic, Surt, vk, Yar, Michele Bucelli (Buch), Richard Kettering (Jetrel), Zachariah Husiar (Zabin), Hyptosis, Lanea Zimmerman (Sharm), Frode Lindeijer (Modanung)",
       "url": "https://opengameart.org/content/lpc-beach-desert",
-      "licenses": ["CC-BY-SA 3.0"],
+      "licenses": [
+        "CC-BY-SA 3.0"
+      ],
       "selected": "CC-BY-SA 3.0",
       "used_for": "props.png, decals.png, scene-*.png",
       "modifications": "Cropped palms, cacti and shells and aligned their bases on a common grid."
@@ -41,11 +55,16 @@
     {
       "id": "lpc-rocks",
       "title": "[LPC] Rocks",
-      "files": ["lpc-rocks/rocks.png"],
+      "files": [
+        "lpc-rocks/rocks.png"
+      ],
       "credits": "lpc-rocks/CREDITS-rocks.txt",
       "authors": "bluecarrot16, Johann Charlot, Yar, Hyptosis, Evert, Lanea Zimmerman (Sharm), Guillaume Lecollinet, Richard Kettering (Jetrel), Zachariah Husiar (Zabin), Redshrike, Rayane Félix (RayaneFLX), Michele Bucelli (Buch)",
       "url": "https://opengameart.org/content/lpc-rocks",
-      "licenses": ["CC-BY-SA 3.0", "CC-BY-SA 4.0"],
+      "licenses": [
+        "CC-BY-SA 3.0",
+        "CC-BY-SA 4.0"
+      ],
       "selected": "CC-BY-SA 4.0",
       "used_for": "props.png, decals.png, scene-*.png",
       "modifications": "Cropped boulders, rock piles and pebbles."
@@ -53,11 +72,15 @@
     {
       "id": "lpc-flowers-plants-fungi-wood",
       "title": "[LPC] Flowers / Plants / Fungi / Wood",
-      "files": ["lpc-flowers-plants-fungi-wood/plants.png"],
+      "files": [
+        "lpc-flowers-plants-fungi-wood/plants.png"
+      ],
       "credits": "lpc-flowers-plants-fungi-wood/CREDITS-plants.txt",
       "authors": "bluecarrot16, Guido Bos, Ivan Voirol (Silver IV), SpiderDave, William.Thompsonj, Yar, Stephen Challener and the Open Surge team, Gaurav Munjal, Johann Charlot, Casper Nilsson, Jetrel, Zabin, Hyptosis, Surt, Lanea Zimmerman, George Bailey, ansimuz, Buch, and the Open Pixel Project contributors",
       "url": "https://opengameart.org/content/lpc-flowers-plants-fungi-wood",
-      "licenses": ["CC-BY-SA 3.0"],
+      "licenses": [
+        "CC-BY-SA 3.0"
+      ],
       "selected": "CC-BY-SA 3.0",
       "used_for": "props.png, decals.png, sway.png, scene-*.png",
       "modifications": "Cropped flowers, tall grass, reeds, cattails and lily pads; parted and leaned the tall grass, reeds, cattails and potted flowers into short rustle and sway frames."
@@ -65,12 +88,18 @@
     {
       "id": "lpc-roofs",
       "title": "[LPC] Roofs (including its [LPC] Colonial Buildings preview tileset)",
-      "files": ["lpc-roofs/roofs.png", "lpc-roofs/colonial.png"],
+      "files": [
+        "lpc-roofs/roofs.png",
+        "lpc-roofs/colonial.png"
+      ],
       "credits": "lpc-roofs/CREDITS-roofs.txt",
       "extra_credits": "lpc-roofs/CREDITS-colonial.txt",
       "authors": "bluecarrot16, Lanea Zimmerman (Sharm), Michele Bucelli (Buch), Casper Nilsson, Xenodora, keith karnage, NaRNeRZz, Talon (Talosaurus); colonial walls by bluecarrot16, Lanea Zimmerman (Sharm), Wolthera van Hövell tot Westerflier (TheraHedwig) and Guido Bos",
       "url": "https://opengameart.org/content/lpc-roofs",
-      "licenses": ["CC-BY-SA 3.0", "GPL 3.0"],
+      "licenses": [
+        "CC-BY-SA 3.0",
+        "GPL 3.0"
+      ],
       "selected": "CC-BY-SA 3.0",
       "used_for": "town-*.png, rooms.png",
       "modifications": "Assembled roofs and siding into clinic, shop, gym, lodge and fortress sprites of any size from per-town building specs, using the tile arrangements from the pack's preview map. Used the colonial siding as clinic and shop back walls."
@@ -78,11 +107,16 @@
     {
       "id": "lpc-windows-doors",
       "title": "[LPC] Windows & Doors",
-      "files": ["lpc-windows-doors/windows-doors.png"],
+      "files": [
+        "lpc-windows-doors/windows-doors.png"
+      ],
       "credits": "lpc-windows-doors/CREDITS-windows-doors.txt",
       "authors": "bluecarrot16, Lanea Zimmerman (Sharm), Daniel Armstrong (HughSpectrum), Casper Nilsson, Anamaris, Krusmira, Keith Karnage, Guido Bos, Talosaurus",
       "url": "https://opengameart.org/content/lpc-windows-doors",
-      "licenses": ["CC-BY-SA 3.0", "GPL 3.0"],
+      "licenses": [
+        "CC-BY-SA 3.0",
+        "GPL 3.0"
+      ],
       "selected": "CC-BY-SA 3.0",
       "used_for": "town-*.png, doors.png",
       "modifications": "Placed windows and closed doors on building fronts; cut a door ajar and an open doorway into swing frames."
@@ -90,11 +124,15 @@
     {
       "id": "lpc-floors",
       "title": "[LPC] Floors",
-      "files": ["lpc-floors/floors.png"],
+      "files": [
+        "lpc-floors/floors.png"
+      ],
       "credits": "lpc-floors/CREDITS-floors.txt",
       "authors": "bluecarrot16, Lanea Zimmerman (Sharm), William Thompson (William.Thompsonj), Hyptosis, SpiderDave, Cougarmint, Stephen Challener (Redshrike), Bonsaiheldin, Tyler Olsen (Roots), Jetrel, jestan, The Open Surge team, Gaurav Munjal, Reemax, Silveira Neto, bleutailfly, Casper Nilsson, NaRNeRZz, Buch, keith karnage, Arthur Carvalho, Guilherme Vieira (n2liquid), Chris Hamons",
       "url": "https://opengameart.org/content/lpc-floors",
-      "licenses": ["CC-BY-SA 4.0"],
+      "licenses": [
+        "CC-BY-SA 4.0"
+      ],
       "selected": "CC-BY-SA 4.0",
       "used_for": "ground.png, town-*.png, rooms.png",
       "modifications": "Cropped wooden floors, carpets and a doormat; used a plank as the backing for building signs, with lettering added; cut cream, tan, grey flagstone, terracotta herringbone and pale cobblestone paving into plaza autotiles and a fort's rampart walk. Cut wood, marble, slate, coquina and tile floors for the clinics and shops, and assembled counters and shelves from their planks and stone."
@@ -102,11 +140,15 @@
     {
       "id": "lpc-walls",
       "title": "[LPC] Walls",
-      "files": ["lpc-walls/walls.png"],
+      "files": [
+        "lpc-walls/walls.png"
+      ],
       "credits": "lpc-walls/CREDITS-walls.txt",
       "authors": "bluecarrot16, Lanea Zimmerman (Sharm), Daniel Armstrong (HughSpectrum), William Thompson (William.Thompsonj), Hyptosis, Zabin, Daniel Cook, Guido Bos, SpiderDave, Cougarmint, Stephen Challener (Redshrike), Matthew Nash, Wolthera van Hövell tot Westerflier (TheraHedwig), Reemax, bleutailfly, NaRNeRZz, Sir Spummington, Casper Nilsson, KnoblePersona",
       "url": "https://opengameart.org/content/lpc-walls",
-      "licenses": ["CC-BY-SA 3.0"],
+      "licenses": [
+        "CC-BY-SA 3.0"
+      ],
       "selected": "CC-BY-SA 3.0",
       "used_for": "ground.png, town-*.png, rooms.png",
       "modifications": "Cropped wall faces and wall-top trim; added a plain fill tile sampled from the trim's shadow; used adobe, stucco, plaster, arched, brick, timber, log and dressed-stone faces as building walls, and notched the stone into crenellated fort parapets. Used adobe, stucco, plaster, log and stone faces as clinic and shop back walls."
@@ -114,10 +156,19 @@
     {
       "id": "lpc-modern-streets",
       "title": "LPC Modern Streets",
-      "files": ["lpc-modern-streets/sidewalk_terrain.png", "lpc-modern-streets/base_road_tile.png", "lpc-modern-streets/traffic_markings.png", "lpc-modern-streets/sign_poles.png", "lpc-modern-streets/traffic_sign_base.png", "lpc-modern-streets/traffic_signs_pictograms.png"],
+      "files": [
+        "lpc-modern-streets/sidewalk_terrain.png",
+        "lpc-modern-streets/base_road_tile.png",
+        "lpc-modern-streets/traffic_markings.png",
+        "lpc-modern-streets/sign_poles.png",
+        "lpc-modern-streets/traffic_sign_base.png",
+        "lpc-modern-streets/traffic_signs_pictograms.png"
+      ],
       "authors": "Faufilage",
       "url": "https://opengameart.org/content/lpc-modern-streets",
-      "licenses": ["CC0"],
+      "licenses": [
+        "CC0"
+      ],
       "selected": "CC0",
       "used_for": "ground.png, props.png, town-*.png",
       "modifications": "Built sidewalk tiles from the sidewalk terrain's quadrants; combined a pole, sign plate and pictograms into a signpost and a clinic sign."
@@ -125,11 +176,18 @@
     {
       "id": "lpc-medieval-decorations",
       "title": "[LPC] Medieval Village Decorations",
-      "files": ["lpc-medieval-decorations/decorations-medieval.png", "lpc-medieval-decorations/fence_medieval.png", "lpc-medieval-decorations/fence_medieval.tsx"],
+      "files": [
+        "lpc-medieval-decorations/decorations-medieval.png",
+        "lpc-medieval-decorations/fence_medieval.png",
+        "lpc-medieval-decorations/fence_medieval.tsx"
+      ],
       "credits": "lpc-medieval-decorations/CREDITS-decorations-medieval.txt",
       "authors": "bluecarrot16, Lanea Zimmerman (Sharm), Tuomo Untinen (Reemax), Xenodora, Johann Charlot, Johannes Sjölund, Hyptosis, HughSpectrum, Redshrike, William Thompson, wulax, Casper Nilsson, Daniel Cook, Rayane Félix (RayaneFLX), Wolthera van Hövell tot Westerflier (TheraHedwig), mold, Zachariah Husiar (Zabin), Clint Bellanger and the other authors in the pack's credits file",
       "url": "https://opengameart.org/content/lpc-medieval-village-decorations",
-      "licenses": ["CC-BY-SA 3.0", "GPL 3.0"],
+      "licenses": [
+        "CC-BY-SA 3.0",
+        "GPL 3.0"
+      ],
       "selected": "CC-BY-SA 3.0",
       "used_for": "props.png, fences.png, town-*.png, rooms.png",
       "modifications": "Cropped benches, tables, a fountain, a statue, lanterns, market stalls, banners, hay and firewood onto the prop grid; combined a lantern with a street pole; split the fence wang sets into autotile pieces. Cut cloth rolls into clinic bed blankets."
@@ -137,11 +195,15 @@
     {
       "id": "lpc-containers",
       "title": "[LPC] Containers",
-      "files": ["lpc-containers/container.png"],
+      "files": [
+        "lpc-containers/container.png"
+      ],
       "credits": "lpc-containers/CREDITS-container.txt",
       "authors": "bluecarrot16, Lanea Zimmerman (Sharm), William Thompson, Tuomo Untinen (Reemax), Evert, Buch, Blarumyrran, n2liquid, Jetrel, Guido Bos, Hyptosis, Bonsaiheldin, NaRNeRZz, PriorBlue, Jerom, 7Soul and Wolthera van Hövell tot Westerflier (TheraHedwig)",
       "url": "https://opengameart.org/content/lpc-containers",
-      "licenses": ["CC-BY-SA 4.0"],
+      "licenses": [
+        "CC-BY-SA 4.0"
+      ],
       "selected": "CC-BY-SA 4.0",
       "used_for": "props.png, sway.png, rooms.png",
       "modifications": "Cropped barrels, crates, sacks, urns and clay pots onto the prop grid and planted flowers in the pots. Stocked clinic and shop shelves with potions, jars, bottles and sacks, and built a healing machine from white metal chests and glowing orbs."
@@ -149,11 +211,16 @@
     {
       "id": "lpc-rowboat",
       "title": "LPC Rowboat Recolor",
-      "files": ["lpc-rowboat/rowboat.png"],
+      "files": [
+        "lpc-rowboat/rowboat.png"
+      ],
       "credits": "lpc-rowboat/CREDITS-rowboat.txt",
       "authors": "Daniel Eddeland (daneeklu); recolors by AntumDeluge",
       "url": "https://opengameart.org/content/lpc-rowboat-recolor",
-      "licenses": ["CC-BY-SA 3.0", "GPL 3.0"],
+      "licenses": [
+        "CC-BY-SA 3.0",
+        "GPL 3.0"
+      ],
       "selected": "CC-BY-SA 3.0",
       "used_for": "props.png",
       "modifications": "Cropped the moored rowboat onto the prop grid."
@@ -161,28 +228,323 @@
   ],
   "sounds": [
     {
-      "id": "junkala-retro-sfx",
-      "title": "512 Sound Effects (8-bit style)",
-      "files": ["junkala-retro-sfx/sfx_menu_move4.wav", "junkala-retro-sfx/sfx_sounds_pause2_out.wav", "junkala-retro-sfx/sfx_sounds_error10.wav", "junkala-retro-sfx/sfx_sound_nagger2.wav", "junkala-retro-sfx/sfx_wpn_sword3.wav", "junkala-retro-sfx/sfx_damage_hit8.wav", "junkala-retro-sfx/sfx_sounds_impact12.wav", "junkala-retro-sfx/sfx_damage_hit4.wav", "junkala-retro-sfx/sfx_sounds_high2.wav", "junkala-retro-sfx/sfx_sounds_falling11.wav", "junkala-retro-sfx/sfx_movement_jump4.wav", "junkala-retro-sfx/sfx_sounds_fanfare2.wav", "junkala-retro-sfx/sfx_sounds_impact10.wav", "junkala-retro-sfx/sfx_sounds_powerup15.wav", "junkala-retro-sfx/sfx_sounds_powerup8.wav", "junkala-retro-sfx/sfx_sounds_fanfare3.wav", "junkala-retro-sfx/sfx_sounds_fanfare1.wav", "junkala-retro-sfx/sfx_coin_double1.wav", "junkala-retro-sfx/sfx_sounds_powerup14.wav", "junkala-retro-sfx/sfx_movement_dooropen3.wav"],
-      "credits": "junkala-retro-sfx/INFO.txt",
-      "authors": "Juhani Junkala (SubspaceAudio)",
-      "url": "https://opengameart.org/content/512-sound-effects-8-bit-style",
-      "licenses": ["CC0"],
+      "id": "kenney-impact-sounds",
+      "title": "Impact Sounds",
+      "files": [
+        "kenney-impact-sounds/impactSoft_heavy_001.ogg"
+      ],
+      "credits": "kenney-impact-sounds/License.txt",
+      "authors": "Kenney (Kenney Vleugels, www.kenney.nl)",
+      "url": "https://kenney.nl/assets/impact-sounds",
+      "licenses": [
+        "CC0"
+      ],
       "selected": "CC0",
-      "used_for": "select.wav, back.wav, error.wav, encounter.wav, attack.wav, damage.wav, super.wav, weak.wav, miss.wav, faint.wav, throw.wav, capture.wav, break.wav, xp.wav, level.wav, victory.wav, badge.wav, money.wav, heal.wav, door.wav",
-      "modifications": "Mixed to mono, resampled to 22050 Hz, trimmed leading and trailing silence, matched loudness across cues and added 4 ms fades (tools/assetgen/sounds.py)."
+      "used_for": "weak.mp3",
+      "modifications": "Mixed to mono, resampled to 44100 Hz, trimmed of leading and trailing silence (moves keep only a short lead-in before their loudest moment), cut to length with a fade-out, matched loudness across cues, added 4 ms fades and encoded as MP3 with LAME (tools/assetgen/sounds.py).",
+      "extra_credits": "kenney-impact-sounds/SOURCE.txt"
+    },
+    {
+      "id": "kenney-interface-sounds",
+      "title": "Interface Sounds",
+      "files": [
+        "kenney-interface-sounds/back_002.ogg",
+        "kenney-interface-sounds/error_006.ogg",
+        "kenney-interface-sounds/maximize_004.ogg",
+        "kenney-interface-sounds/select_003.ogg"
+      ],
+      "credits": "kenney-interface-sounds/License.txt",
+      "authors": "Kenney (Kenney Vleugels, www.kenney.nl)",
+      "url": "https://kenney.nl/assets/interface-sounds",
+      "licenses": [
+        "CC0"
+      ],
+      "selected": "CC0",
+      "used_for": "select.mp3, back.mp3, error.mp3, haste.mp3",
+      "modifications": "Mixed to mono, resampled to 44100 Hz, trimmed of leading and trailing silence (moves keep only a short lead-in before their loudest moment), cut to length with a fade-out, matched loudness across cues, added 4 ms fades and encoded as MP3 with LAME (tools/assetgen/sounds.py).",
+      "extra_credits": "kenney-interface-sounds/SOURCE.txt"
+    },
+    {
+      "id": "kenney-digital-audio",
+      "title": "Digital Audio",
+      "files": [
+        "kenney-digital-audio/lowDown.ogg"
+      ],
+      "credits": "kenney-digital-audio/License.txt",
+      "authors": "Kenney (Kenney Vleugels, www.kenney.nl)",
+      "url": "https://kenney.nl/assets/digital-audio",
+      "licenses": [
+        "CC0"
+      ],
+      "selected": "CC0",
+      "used_for": "faint.mp3",
+      "modifications": "Mixed to mono, resampled to 44100 Hz, trimmed of leading and trailing silence (moves keep only a short lead-in before their loudest moment), cut to length with a fade-out, matched loudness across cues, added 4 ms fades and encoded as MP3 with LAME (tools/assetgen/sounds.py).",
+      "extra_credits": "kenney-digital-audio/SOURCE.txt"
+    },
+    {
+      "id": "kenney-rpg-audio",
+      "title": "RPG Audio",
+      "files": [
+        "kenney-rpg-audio/doorOpen_1.ogg",
+        "kenney-rpg-audio/drawKnife2.ogg",
+        "kenney-rpg-audio/knifeSlice.ogg"
+      ],
+      "credits": "kenney-rpg-audio/License.txt",
+      "authors": "Kenney (Kenney Vleugels, www.kenney.nl)",
+      "url": "https://kenney.nl/assets/rpg-audio",
+      "licenses": [
+        "CC0"
+      ],
+      "selected": "CC0",
+      "used_for": "door.mp3, crit.mp3, slash.mp3",
+      "modifications": "Mixed to mono, resampled to 44100 Hz, trimmed of leading and trailing silence (moves keep only a short lead-in before their loudest moment), cut to length with a fade-out, matched loudness across cues, added 4 ms fades and encoded as MP3 with LAME (tools/assetgen/sounds.py).",
+      "extra_credits": "kenney-rpg-audio/SOURCE.txt"
     },
     {
       "id": "kenney-music-jingles",
       "title": "Music Jingles",
-      "files": ["kenney-music-jingles/jingles_NES13.ogg", "kenney-music-jingles/jingles_NES00.ogg"],
+      "files": [
+        "kenney-music-jingles/jingles_HIT01.ogg",
+        "kenney-music-jingles/jingles_HIT03.ogg",
+        "kenney-music-jingles/jingles_PIZZI10.ogg",
+        "kenney-music-jingles/jingles_SAX02.ogg",
+        "kenney-music-jingles/jingles_SAX14.ogg",
+        "kenney-music-jingles/jingles_STEEL02.ogg",
+        "kenney-music-jingles/jingles_STEEL10.ogg"
+      ],
       "credits": "kenney-music-jingles/License.txt",
       "authors": "Kenney (Kenney Vleugels, www.kenney.nl)",
       "url": "https://kenney.nl/assets/music-jingles",
-      "licenses": ["CC0"],
+      "licenses": [
+        "CC0"
+      ],
       "selected": "CC0",
-      "used_for": "trainer.wav, defeat.wav",
-      "modifications": "Mixed to mono, resampled to 22050 Hz, trimmed leading and trailing silence, matched loudness across cues and added 4 ms fades; the trainer jingle is cut to 0.6 s with a 50 ms fade-out (tools/assetgen/sounds.py)."
+      "used_for": "encounter.mp3, trainer.mp3, capture.mp3, level.mp3, victory.mp3, defeat.mp3, badge.mp3",
+      "modifications": "Mixed to mono, resampled to 44100 Hz, trimmed of leading and trailing silence (moves keep only a short lead-in before their loudest moment), cut to length with a fade-out, matched loudness across cues, added 4 ms fades and encoded as MP3 with LAME (tools/assetgen/sounds.py).",
+      "extra_credits": "kenney-music-jingles/SOURCE.txt"
+    },
+    {
+      "id": "combat-150-cc0",
+      "title": "150 Combat Sound Effects",
+      "files": [
+        "combat-150-cc0/BlastImpact_01_s01.wav",
+        "combat-150-cc0/Break_01_s01.wav",
+        "combat-150-cc0/ElectroZap_s01.wav",
+        "combat-150-cc0/Fire_Spell_Impact_4_s06.wav",
+        "combat-150-cc0/HeavyZap_s01.wav",
+        "combat-150-cc0/Ice_Spell_Impact_4_s06.wav",
+        "combat-150-cc0/Ice_Spell_Impact_5_s06.wav",
+        "combat-150-cc0/Impact_01_s01.wav",
+        "combat-150-cc0/Lightning_Spell_Impact_4_s06.wav",
+        "combat-150-cc0/Plant_Spell_Impact_4_s07.wav",
+        "combat-150-cc0/Plant_Spell_Impact_5_s07.wav",
+        "combat-150-cc0/SmallImpact_02_s01.wav",
+        "combat-150-cc0/Water_Spell_Impact_4_s06.wav",
+        "combat-150-cc0/Wind_Spell_Impact_2_s07.wav",
+        "combat-150-cc0/Wind_Spell_Impact_5_s07.wav"
+      ],
+      "credits": "combat-150-cc0/LICENSES.txt",
+      "authors": "untamedpixels (compilation); original sounds by Cosmo Myzrail Gorynych and lentikula",
+      "url": "https://opengameart.org/content/150-combat-sound-effects",
+      "licenses": [
+        "CC0"
+      ],
+      "selected": "CC0",
+      "used_for": "break.mp3, super.mp3, strike-light.mp3, strike-heavy.mp3, fire-heavy.mp3, water-heavy.mp3, grass.mp3, grass-heavy.mp3, zap-light.mp3, zap.mp3, zap-heavy.mp3, wind.mp3, wind-heavy.mp3, ice.mp3, ice-heavy.mp3",
+      "modifications": "Mixed to mono, resampled to 44100 Hz, trimmed of leading and trailing silence (moves keep only a short lead-in before their loudest moment), cut to length with a fade-out, matched loudness across cues, added 4 ms fades and encoded as MP3 with LAME (tools/assetgen/sounds.py).",
+      "extra_credits": "combat-150-cc0/SOURCE.txt"
+    },
+    {
+      "id": "rubberduck-water-splash-slime",
+      "title": "40 CC0 water / splash / slime SFX",
+      "files": [
+        "rubberduck-water-splash-slime/bubble_03.ogg",
+        "rubberduck-water-splash-slime/slime_12.ogg",
+        "rubberduck-water-splash-slime/slime_15.ogg",
+        "rubberduck-water-splash-slime/splash_03.ogg",
+        "rubberduck-water-splash-slime/splash_04.ogg"
+      ],
+      "credits": "rubberduck-water-splash-slime/SOURCE.txt",
+      "authors": "rubberduck",
+      "url": "https://opengameart.org/content/40-cc0-water-splash-slime-sfx",
+      "licenses": [
+        "CC0"
+      ],
+      "selected": "CC0",
+      "used_for": "toxic.mp3, water-light.mp3, water.mp3, poison-light.mp3, poison.mp3",
+      "modifications": "Mixed to mono, resampled to 44100 Hz, trimmed of leading and trailing silence (moves keep only a short lead-in before their loudest moment), cut to length with a fade-out, matched loudness across cues, added 4 ms fades and encoded as MP3 with LAME (tools/assetgen/sounds.py)."
+    },
+    {
+      "id": "rubberduck-rpg-sfx",
+      "title": "80 CC0 RPG SFX",
+      "files": [
+        "rubberduck-rpg-sfx/blade_02.ogg",
+        "rubberduck-rpg-sfx/creature_slime_02.ogg",
+        "rubberduck-rpg-sfx/item_coins_02.ogg",
+        "rubberduck-rpg-sfx/item_gem_01.ogg",
+        "rubberduck-rpg-sfx/spell_fire_06.ogg",
+        "rubberduck-rpg-sfx/spell_fire_07.ogg"
+      ],
+      "credits": "rubberduck-rpg-sfx/SOURCE.txt",
+      "authors": "rubberduck",
+      "url": "https://opengameart.org/content/80-cc0-rpg-sfx",
+      "licenses": [
+        "CC0"
+      ],
+      "selected": "CC0",
+      "used_for": "money.mp3, xp.mp3, fire-light.mp3, fire.mp3, grass-light.mp3, poison-heavy.mp3",
+      "modifications": "Mixed to mono, resampled to 44100 Hz, trimmed of leading and trailing silence (moves keep only a short lead-in before their loudest moment), cut to length with a fade-out, matched loudness across cues, added 4 ms fades and encoded as MP3 with LAME (tools/assetgen/sounds.py)."
+    },
+    {
+      "id": "rubberduck-100-sfx",
+      "title": "100 CC0 SFX",
+      "files": [
+        "rubberduck-100-sfx/hit_03.ogg",
+        "rubberduck-100-sfx/hit_04.ogg"
+      ],
+      "credits": "rubberduck-100-sfx/SOURCE.txt",
+      "authors": "rubberduck",
+      "url": "https://opengameart.org/content/100-cc0-sfx",
+      "licenses": [
+        "CC0"
+      ],
+      "selected": "CC0",
+      "used_for": "recoil.mp3, strike.mp3",
+      "modifications": "Mixed to mono, resampled to 44100 Hz, trimmed of leading and trailing silence (moves keep only a short lead-in before their loudest moment), cut to length with a fade-out, matched loudness across cues, added 4 ms fades and encoded as MP3 with LAME (tools/assetgen/sounds.py)."
+    },
+    {
+      "id": "rubberduck-100-sfx-2",
+      "title": "100 CC0 SFX #2",
+      "files": [
+        "rubberduck-100-sfx-2/sfx100v2_air_02.ogg",
+        "rubberduck-100-sfx-2/sfx100v2_air_03.ogg"
+      ],
+      "credits": "rubberduck-100-sfx-2/SOURCE.txt",
+      "authors": "rubberduck",
+      "url": "https://opengameart.org/content/100-cc0-sfx-2",
+      "licenses": [
+        "CC0"
+      ],
+      "selected": "CC0",
+      "used_for": "blur.mp3, wind-light.mp3",
+      "modifications": "Mixed to mono, resampled to 44100 Hz, trimmed of leading and trailing silence (moves keep only a short lead-in before their loudest moment), cut to length with a fade-out, matched loudness across cues, added 4 ms fades and encoded as MP3 with LAME (tools/assetgen/sounds.py)."
+    },
+    {
+      "id": "artisticdude-swishes",
+      "title": "Swishes Sound Pack",
+      "files": [
+        "artisticdude-swishes/swish-11.wav",
+        "artisticdude-swishes/swish-3.wav",
+        "artisticdude-swishes/swish-6.wav"
+      ],
+      "credits": "artisticdude-swishes/SOURCE.txt",
+      "authors": "artisticdude",
+      "url": "https://opengameart.org/content/swishes-sound-pack",
+      "licenses": [
+        "CC0"
+      ],
+      "selected": "CC0",
+      "used_for": "throw.mp3, miss.mp3, quick.mp3",
+      "modifications": "Mixed to mono, resampled to 44100 Hz, trimmed of leading and trailing silence (moves keep only a short lead-in before their loudest moment), cut to length with a fade-out, matched loudness across cues, added 4 ms fades and encoded as MP3 with LAME (tools/assetgen/sounds.py). The quick cue is also pitched up three semitones."
+    },
+    {
+      "id": "themightyglider-catching-fire",
+      "title": "Catching fire",
+      "files": [
+        "themightyglider-catching-fire/flame_0.ogg"
+      ],
+      "credits": "themightyglider-catching-fire/SOURCE.txt",
+      "authors": "themightyglider",
+      "url": "https://opengameart.org/content/catching-fire",
+      "licenses": [
+        "CC0"
+      ],
+      "selected": "CC0",
+      "used_for": "burn.mp3",
+      "modifications": "Mixed to mono, resampled to 44100 Hz, trimmed of leading and trailing silence (moves keep only a short lead-in before their loudest moment), cut to length with a fade-out, matched loudness across cues, added 4 ms fades and encoded as MP3 with LAME (tools/assetgen/sounds.py)."
+    },
+    {
+      "id": "someoneman-cure-magic",
+      "title": "Cure Magic",
+      "files": [
+        "someoneman-cure-magic/Cure2.wav",
+        "someoneman-cure-magic/Cure6.wav"
+      ],
+      "credits": "someoneman-cure-magic/SOURCE.txt",
+      "authors": "Someoneman",
+      "url": "https://opengameart.org/content/cure-magic",
+      "licenses": [
+        "CC0"
+      ],
+      "selected": "CC0",
+      "used_for": "heal.mp3, cure.mp3",
+      "modifications": "Mixed to mono, resampled to 44100 Hz, trimmed of leading and trailing silence (moves keep only a short lead-in before their loudest moment), cut to length with a fade-out, matched loudness across cues, added 4 ms fades and encoded as MP3 with LAME (tools/assetgen/sounds.py)."
+    },
+    {
+      "id": "jaggedstone-magic-spells",
+      "title": "Magic Spell SFX",
+      "files": [
+        "jaggedstone-magic-spells/magical_1_0.ogg",
+        "jaggedstone-magic-spells/magical_3.ogg",
+        "jaggedstone-magic-spells/magical_4.ogg"
+      ],
+      "credits": "jaggedstone-magic-spells/SOURCE.txt",
+      "authors": "JaggedStone",
+      "url": "https://opengameart.org/content/magic-spell-sfx",
+      "licenses": [
+        "CC0"
+      ],
+      "selected": "CC0",
+      "used_for": "sleep.mp3, buff.mp3, focus.mp3",
+      "modifications": "Mixed to mono, resampled to 44100 Hz, trimmed of leading and trailing silence (moves keep only a short lead-in before their loudest moment), cut to length with a fade-out, matched loudness across cues, added 4 ms fades and encoded as MP3 with LAME (tools/assetgen/sounds.py)."
+    },
+    {
+      "id": "qubodup-power-drain",
+      "title": "Energy Drain",
+      "files": [
+        "qubodup-power-drain/qubodup-PowerDrain.ogg"
+      ],
+      "credits": "qubodup-power-drain/SOURCE.txt",
+      "authors": "Iwan 'qubodup' Gabovitch",
+      "url": "https://opengameart.org/content/energy-drain",
+      "licenses": [
+        "CC0"
+      ],
+      "selected": "CC0",
+      "used_for": "drain.mp3",
+      "modifications": "Mixed to mono, resampled to 44100 Hz, trimmed of leading and trailing silence (moves keep only a short lead-in before their loudest moment), cut to length with a fade-out, matched loudness across cues, added 4 ms fades and encoded as MP3 with LAME (tools/assetgen/sounds.py)."
+    },
+    {
+      "id": "ignasd-ice-shatters",
+      "title": "Ice breaking/shattering",
+      "files": [
+        "ignasd-ice-shatters/LedasLuzta2.ogg"
+      ],
+      "credits": "ignasd-ice-shatters/SOURCE.txt",
+      "authors": "IgnasD",
+      "url": "https://opengameart.org/content/ice-breakingshattering",
+      "licenses": [
+        "CC0"
+      ],
+      "selected": "CC0",
+      "used_for": "ice-light.mp3",
+      "modifications": "Mixed to mono, resampled to 44100 Hz, trimmed of leading and trailing silence (moves keep only a short lead-in before their loudest moment), cut to length with a fade-out, matched loudness across cues, added 4 ms fades and encoded as MP3 with LAME (tools/assetgen/sounds.py)."
+    },
+    {
+      "id": "faxcorp-electricity",
+      "title": "Electricity Game Sound Pack",
+      "files": [
+        "faxcorp-electricity/shieldhit.wav"
+      ],
+      "credits": "faxcorp-electricity/SOURCE.txt",
+      "authors": "faxcorp",
+      "url": "https://opengameart.org/content/electricity-game-sound-pack",
+      "licenses": [
+        "CC0"
+      ],
+      "selected": "CC0",
+      "used_for": "guard.mp3",
+      "modifications": "Mixed to mono, resampled to 44100 Hz, trimmed of leading and trailing silence (moves keep only a short lead-in before their loudest moment), cut to length with a fade-out, matched loudness across cues, added 4 ms fades and encoded as MP3 with LAME (tools/assetgen/sounds.py)."
     }
   ],
   "characters": {

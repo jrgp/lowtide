@@ -1,0 +1,12 @@
+Source: https://opengameart.org/content/energy-drain
+Title: Energy Drain
+Author: Iwan 'qubodup' Gabovitch
+License: CC0 (listed on the OpenGameArt page)
+Downloaded: 2026-12-25
+
+The page states: "2024-06-23: terms changed to CC0. Restrictions in the 7z file can be
+ignored." The 7z's older CC-BY-SA 3.0 license.txt is therefore not vendored.
+
+Unmodified copies of these files from the pack (spaces in names replaced by underscores):
+
+qubodup-PowerDrain.ogg

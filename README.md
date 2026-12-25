@@ -296,8 +296,8 @@ Other parts keep their own licenses, and the MIT License does not apply to them:
   Creative Commons license, Lowtide uses the Creative Commons license. Lowtide's prepared sprite sheets are
   shared under CC-BY-SA 4.0, so changes to them must be shared under the same license with credit.
   See [art/CREDITS.md](art/CREDITS.md), [art/licenses](art/licenses) and [art/README.md](art/README.md).
-- **Sound effects** are converted from Juhani Junkala's "512 Sound Effects (8-bit style)" and
-  Kenney's "Music Jingles", both CC0 (public domain dedication). See [art/CREDITS.md](art/CREDITS.md).
+- **Sound effects** are converted from Kenney's sound packs and CC0 packs on OpenGameArt.org,
+  all CC0 (public domain dedication). See [art/CREDITS.md](art/CREDITS.md).
 - **Fonts:** Galmuri and Silkscreen, under the SIL Open Font License 1.1
   ([internal/client/fonts](internal/client/fonts/README.md)).
 

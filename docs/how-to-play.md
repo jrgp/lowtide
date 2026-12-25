@@ -171,7 +171,9 @@ the Party, the Collection, and the guide's badges:
 
 Match the move's element against the defender's: Water hits Fire for double damage, Fire hits Grass for double, and
 Grass hits Water for double. Flying is strong against Grass and Poison, but
-Electric and Ice hit Flying hard.
+Electric and Ice hit Flying hard. With sound on, each move sounds like its element, bigger
+moves sound bigger, and an extra sting marks a super-effective, not very effective or
+critical hit.
 
 See the [type chart](../MONSTERS.md#type-effectiveness) for every matchup and the
 [monster catalog](../MONSTERS.md) for stats, habitats, and learnsets.

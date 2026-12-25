@@ -1,0 +1,13 @@
+Source: https://opengameart.org/content/40-cc0-water-splash-slime-sfx
+Title: 40 CC0 water / splash / slime SFX
+Author: rubberduck
+License: CC0 (listed on the OpenGameArt page)
+Downloaded: 2026-12-25
+
+Unmodified copies of these files from the pack (spaces in names replaced by underscores):
+
+bubble_03.ogg
+slime_12.ogg
+slime_15.ogg
+splash_03.ogg
+splash_04.ogg

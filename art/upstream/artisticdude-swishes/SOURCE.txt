@@ -1,0 +1,11 @@
+Source: https://opengameart.org/content/swishes-sound-pack
+Title: Swishes Sound Pack
+Author: artisticdude
+License: CC0 (listed on the OpenGameArt page)
+Downloaded: 2026-12-25
+
+Unmodified copies of these files from the pack (spaces in names replaced by underscores):
+
+swish-11.wav
+swish-3.wav
+swish-6.wav
