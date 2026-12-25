@@ -249,7 +249,7 @@ can also tap a nearby rider or use **Talk** next to them.
 
 ## Duel and view battle history
 
-Challenge a nearby rider to a **friendly duel** and wait for them to accept.
+Open a nearby rider, choose **Offer to Duel** and wait for them to accept the **friendly duel**.
 Each turn, both players pick a move or swap in secret within 30 seconds. Knockouts
 earn XP even if you lose (half the usual battle XP by default). You keep XP,
 levels, and new moves; your party's battle damage and spent PP don't carry over.
@@ -259,6 +259,30 @@ The results show your head-to-head score and let you **Rematch**. Go to
 and then a past battle to see both teams and the result.
 
 [![Duel results showing earned XP and the Rematch button](screenshots/guide-duel.png)](screenshots/guide-duel.png)
+
+## Trade monsters
+
+Open a nearby rider (tap them, use **Talk** beside them, or pick them under **Menu**) and
+choose **Offer to Trade**. Once they accept, your **Party** opens: pick the monster you
+want to give and press **Offer this monster**. You can also switch to the **Storage** tab.
+
+[![A trade offer with Accept trade and Decline buttons](screenshots/guide-trade-invite.png)](screenshots/guide-trade-invite.png)
+
+[![Picking a Party monster to offer in a trade](screenshots/guide-trade-pick.png)](screenshots/guide-trade-pick.png)
+
+The trade screen shows what **You give** and what **You receive**. Each card has the
+monster's sprite, type, level, HP and moves with their PP. The line under the title says
+whose turn it is. The rider who receives the offer picks a monster to give back with
+**Pick monster**, or presses **Cancel** to decline. The rider who offered first presses
+**Confirm trade**, then the other rider reviews the same pair and confirms to finish.
+If either rider changes their offer, both have to confirm again.
+
+[![The trade review screen with You give, You receive and Confirm trade](screenshots/guide-trade-confirm.png)](screenshots/guide-trade-confirm.png)
+
+Traded monsters keep their level, XP, moves, HP and PP. A new species counts toward your
+**Collection**, and the species you gave away stays in it. Each rider must keep a conscious
+monster in their Party, so you can't trade away your last conscious one. If either rider cancels or
+disconnects before the last confirmation, nothing is traded.
 
 ## Build a daily streak
 

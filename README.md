@@ -7,9 +7,9 @@ world with everyone else on your server. It's live and playable at
 nothing to install.
 
 You see other players walking the same towns and routes in real time, and you can check
-their trainer profiles or challenge them to a friendly duel. There's a full single-player
-adventure alongside them: wild monsters to catch, trainers to challenge, and seven gyms
-whose leaders guard their badges.
+their trainer profiles, challenge them to a friendly duel or trade monsters with them.
+There's a full single-player adventure alongside them: wild monsters to catch, trainers
+to challenge, and seven gyms whose leaders guard their badges.
 
 The world is an invented stretch of coast that borrows from California and Florida: eight
 towns and 28 connected maps across beach roads, dune routes, sawgrass wetlands, red-rock
@@ -179,14 +179,37 @@ to find riders by when they were last seen and open their trainer profiles, even
 they're offline. Older accounts may show **Last seen unknown** until they return.
 
 Tap a nearby rider, or press **Talk** next to them, to view their trainer profile (badges,
-collection progress and duel record) or challenge them to a **friendly duel**. They have
-to accept. Each turn, you both choose a move or a switch without seeing the other's
-choice, with 30 seconds per turn. Duels use your real teams as they are. Every monster
+collection progress and duel record) or challenge them to a **friendly duel** with
+**Offer to Duel**. They have to accept. Each turn, you both choose a move or a switch
+without seeing the other's choice, with 30 seconds per turn. Duels use your real teams as they are. Every monster
 you knock out earns your team half the XP it would be worth in the wild, whether you win
 or lose, so an evening of duels with friends trains your team too. Levels and new moves
 stick; everything else is put back as it was, so nobody loses HP, PP or items. If someone
 drops out, the duel waits briefly for them to reconnect. If they don't make it back in
 time, they still get the XP they earned and see the results the next time they play.
+
+Riders can also **trade monsters**, one for one. Choose **Offer to Trade** on a nearby
+rider. Once they accept, you pick a monster from your Party or Storage, and they pick one
+in return. The trade screen shows exactly what you give and what you receive: sprite,
+type, level, HP and moves. The rider who offered confirms first, then the other confirms the same pair. Changing
+either monster means both confirm again. Either of you can cancel at any point. The swap
+is saved in one step, so a canceled trade or a lost connection never leaves a monster
+missing or duplicated. Traded monsters keep their levels, XP and moves. New species are
+added to your collection, and the ones you trade away stay in it. You always keep at
+least one conscious monster in your Party.
+
+<table>
+  <tr>
+    <td><a href="docs/screenshots/guide-trade-invite.png"><img src="docs/screenshots/guide-trade-invite.png" width="200" alt="A trade offer from a nearby rider with Accept trade and Decline"></a></td>
+    <td><a href="docs/screenshots/guide-trade-pick.png"><img src="docs/screenshots/guide-trade-pick.png" width="200" alt="Choosing a Party monster to offer"></a></td>
+  </tr>
+  <tr>
+    <td align="center">Trade offer</td>
+    <td align="center">Pick a monster</td>
+  </tr>
+</table>
+
+<a href="docs/screenshots/guide-trade-confirm.png"><img src="docs/screenshots/guide-trade-confirm.png" width="420" alt="The trade review screen showing the monster you give and the one you receive, with Confirm trade"></a>
 
 Every finished duel is kept for good. The results screen shows your head-to-head score
 and streak against that rider, and a **Rematch** button. **Menu → Records** opens your

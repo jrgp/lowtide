@@ -65,7 +65,7 @@ feels immediate, and reconciles against the server's acknowledgments.
 | `cmd/client` | WASM entry point (`client.Run`) |
 | `internal/game` | Rules and content: maps, collision, monsters, moves, combat, capture, progression, duels, the atlas, appearances. Shared by server and client. |
 | `internal/game/roster.json`, `appearances.json` | Data for species 10–79 and the 24 rider looks |
-| `internal/server` | HTTP routes, Discord OAuth2, sessions, WebSocket connections, simulation loop, replication, presence, duels |
+| `internal/server` | HTTP routes, Discord OAuth2, sessions, WebSocket connections, simulation loop, replication, presence, duels, trades |
 | `internal/protocol` | Wire format: intents and server messages |
 | `internal/storage` | SQLite schema, migrations, player load/save, sessions, duel records and statistics |
 | `internal/client` | Ebitengine client: networking, prediction, rendering, UI, atlas, presentation, diagnostics, fonts |
@@ -365,6 +365,9 @@ When saves happen:
   `ON CONFLICT(match_key) DO NOTHING`. If a retry finds the key already there, `SaveDuel`
   returns `ErrDuelRecorded` and the server reloads both players instead of applying the
   result twice.
+- A completed trade saves both players in one transaction (`SaveTrade`), diffing each
+  against its last saved state like `Update`. Either both monsters change owner or neither
+  does. See [Trades](#trades).
 
 ### Daily gameplay streaks
 
@@ -480,6 +483,10 @@ in progress, and only then starts it. Older clients ignore `Offer` and show its 
 `ActItem` (6) in a battle takes `monster<<8 | item` (`game.ItemTarget`): a tonic goes to
 the party monster with that ID, which needn't be the one out, and a monster of 0 (older
 clients) means the one out. Snares take no monster.
+`ActTrade` (34) offers a nearby rider a trade (arg: rider ID) through the same invitation
+path as `ActChallenge`; `ActAccept`, `ActDecline` and `ActCancelInvite` answer it. Inside a
+trade, `ActTradeOffer` (35, arg: monster ID), `ActTradeConfirm` (36, arg: the trade's
+`Rev`) and `ActTradeCancel` (37) carry the trade ID as their turn.
 `ActTravelMap` (29) uses an outdoor map ID; `ActTravelPlayer` (30) uses an online
 rider ID. They use the normal intent queue and return a `State` result with `Travel`
 on success, including same-map flights.
@@ -493,7 +500,8 @@ connection.
 | `State` | After actions, battle turns, resyncs | The player's own full state, and optional `Result` (text, speaker, sound, battle beats, and a trainer's battle `Offer`) |
 | `World` | Replication, at most once per tick per client | Own position and facing, movement ack, other riders, online count |
 | `Error` | Rejected action | Message text, and the speaker when an NPC refuses |
-| `Invite` | Duel challenge sent, received, canceled or expired | Challenger summary, invitation ID, time left |
+| `Invite` | Duel challenge or trade offer sent, received, canceled or expired | Challenger summary, invitation ID, time left, and `Trade` for a trade offer |
+| `Trade` | A trade opens, an offer or confirmation changes, or it ends | A `TradeView` (trade ID, `Rev`, partner, whether this rider offered first, both offered monsters, both confirmations); nil with `Error` when it ends |
 | `Replaced` | The rider connected elsewhere | Nothing. The client pauses. |
 | `ProbeReply` | Diagnostics round trip | Probe ID |
 | `OnlineList` | Tapping the top bar's online count | Name, look, badge count and map for each connected rider |
@@ -658,6 +666,57 @@ stateDiagram-v2
   or awarding XP.
 - The duel result is saved as described in [Persistence](#persistence). If the save fails,
   the server keeps retrying every second rather than reporting an unsaved result.
+
+### Trades
+
+`internal/server/trade.go`, `internal/game/trade.go`, `storage.SaveTrade`. A trade is a
+one-for-one exchange of monsters between two nearby riders.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Invited: ActTrade (same rules as a duel challenge)
+    Invited --> [*]: decline / cancel / 22 s / rider unavailable
+    Invited --> Picking: ActAccept (eligibility rechecked)
+    Picking --> Answering: initiator offers (rev+1)
+    Answering --> Review: partner offers (rev+1)
+    Review --> Review: either rider changes their offer (rev+1, confirmations cleared)
+    Review --> Confirmed: initiator confirms rev
+    Confirmed --> Review: either rider changes their offer
+    Confirmed --> Saved: partner confirms rev, both riders saved in one transaction
+    Picking --> [*]: cancel / disconnect / 2 min idle
+    Answering --> [*]: cancel / disconnect / 2 min idle
+    Review --> [*]: cancel / disconnect / 2 min idle
+    Confirmed --> [*]: cancel / disconnect / 2 min idle / save fails
+    Saved --> [*]: both riders get their new state and "Traded X for Y!"
+```
+
+- Invitations reuse the duel invitation code (`invitation.trade`), with the same 22-second
+  life, 7-second cooldown, proximity checks and IDs. Accepting starts a trade whose ID is
+  the invitation ID. While it is open, both riders are held: the server rejects movement and
+  every other action except resync and nickname changes, and other riders can't invite them.
+- The trade lives in memory on both peers. It has a revision, `rev`, which every offer
+  change increments, clearing both confirmations. `ActTradeConfirm` must carry the current
+  `rev`, so a confirmation applies only to the exact pair the rider saw. A stale or repeated
+  confirmation is rejected. Offers are rate-limited like other rider interactions
+  (250 ms), and all trade intents must carry the trade's ID, so replays from a finished
+  trade are rejected.
+- The initiator offers first, and the partner can offer only after that. The initiator then
+  confirms, and the partner confirms last. The partner's confirmation completes the trade
+  on the simulation loop, so no other action for either rider can run in between.
+- `game.CheckTrade` validates each offer and the final exchange. Neither rider may be in a
+  battle or duel, each monster must still belong to its rider (in Party or Storage), and
+  each rider must keep a conscious monster in their Party afterwards.
+- `game.Trade` swaps the two monsters in place: each takes the other's slot in Party or
+  Storage, so neither container grows and capacity can't overflow. A received monster gets
+  its new owner's next monster ID (IDs are per rider) and keeps its species, level, XP, HP,
+  PP, learned moves, pending lessons and status. Each rider's collection gains the received
+  species, and caught bits are never cleared, so the species traded away stays collected.
+- The exchange is applied to clones of both riders, then `SaveTrade` writes both in one
+  SQLite transaction. Only after it commits does the server replace the in-memory riders,
+  close the trade and send each rider their new state with a result notice. If the save
+  fails, neither rider changes and both are told nothing was traded.
+- Canceling, disconnecting, two minutes without a change, or a server restart end the trade
+  without changing either rider.
 
 ## Battles
 
@@ -1408,6 +1467,12 @@ sounding and the context's latency, for `tools/sound_smoke.py`.
   exactly-once settlement and persistence across restarts.
 - Duel history end to end: wins, forfeits, draws, declined and restart-canceled duels,
   offline renamed rivals, history requests and their authorization.
+- Trades (`internal/game/trade_test.go`, `internal/server/trade_test.go`,
+  `storage.TestSaveTradeIsAtomic`): in-place exchanges that keep every monster attribute,
+  collection updates, ownership, battle and conscious-party checks, declined and canceled
+  invitations, confirmations bound to the current offers, stale and replayed requests,
+  concurrent offers and confirmations, actions held during a trade, disconnects, timeouts,
+  and a failing save (an SQLite trigger) that leaves both riders and the database unchanged.
 - A 12-socket movement load test.
 
 Discord sign-in tests use a fake Discord that checks client credentials, the redirect URI,
@@ -1440,6 +1505,7 @@ python tools/movement_smoke.py     # held movement at 0/50/100/200 ms simulated 
 python tools/appearance_smoke.py   # appearance, nickname controls and persistence
 python tools/content_smoke.py      # collection and move-lesson screens
 python tools/pvp_smoke.py          # repeated duels between two phones, records, paged directory, offline profiles and rivalry
+python tools/trade_smoke.py        # trades between two browser contexts at 390x844, 844x390 and 1280x800: Offer to Trade, a declined invitation, a canceled trade, Party and Storage offers, both confirmations, ownership in both clients and the saved database; TRADE_SHOTS=dir also copies its screenshots there
 python tools/layout_smoke.py       # live resizing through phone, tablet, desktop and ultrawide; taps and purchases at reported positions
 python tools/travel_smoke.py       # atlas and online rider travel in portrait/landscape, gym artwork, replication and reconnect
 python tools/guide_smoke.py        # public guide links, images and layout at desktop and iPhone sizes
@@ -1467,7 +1533,7 @@ Other tools:
 - `python tools/readme_screenshots.py` captures Key Largo from the compiled game using a temporary database and fake Discord and cuts the logo from its in-game top bar.
   The README's map pictures (`carmel`, `st-augustine`, `fort-interior` and `tahoe`) are the matching files from
   `tools/screenshots.py`, copied into `docs/screenshots`.
-- After running the browser, appearance, travel, PvP, layout, emblem, challenge, switch and battle dialogue smokes above, run
+- After running the browser, appearance, travel, PvP, trade, layout, emblem, challenge, switch and battle dialogue smokes above, run
   `python tools/readme_screenshots.py --guide` to optimize their selected gameplay
   captures into `docs/screenshots/guide-*.png`. Review the images before committing;
   the guide and README share the same source files.

@@ -6,7 +6,7 @@ The 480x1041 viewport at a device pixel ratio of 4/3 draws the map's artwork 1:1
 pixel is resampled.
 
 Usage: python3 tools/readme_screenshots.py [--guide] [OUTPUT_DIR]
-       (default docs/screenshots; --guide uses fresh browser, appearance, travel, PvP, layout, emblem, challenge and switch smokes)
+       (default docs/screenshots; --guide uses fresh browser, appearance, travel, PvP, trade, layout, emblem, challenge and switch smokes)
 """
 import argparse
 import hashlib
@@ -43,6 +43,9 @@ GUIDE_SHOTS = {
     "nickname": "nickname-landscape",
     "directory": "directory-portrait",
     "duel": "pvp-result-winner-landscape",
+    "trade-invite": "trade-invite-390x844",
+    "trade-pick": "trade-pick-390x844",
+    "trade-confirm": "trade-confirm-844x390",
     "streak": "layout-streak-390x844",
     "player-travel": "travel-online-landscape",
 }
