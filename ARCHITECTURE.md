@@ -263,7 +263,9 @@ sequenceDiagram
 - Each rider has one active connection. A new connection for the same player sends the old
   one a `Replaced` message, closes it, waits for it to save, then loads the player. The old
   client shows **Play here** instead of reconnecting automatically, so two devices don't
-  keep taking the rider from each other.
+  keep taking the rider from each other. A connection replaced before its own WebSocket
+  handshake finished still gets `Replaced` once the handshake completes, so two tabs
+  connecting at the same moment settle on one.
 
 ### Riders from before Discord sign-in
 
@@ -1197,8 +1199,11 @@ overworld dialogue line (`Notice`), for `tools/battle_dialogue_smoke.py` and
   speaker never follows the rider to another map, and an ordinary line (talk, signs, notices)
   closes as soon as the rider steps off that tile (`line.walkedAway`). Turning in place keeps
   it. Prompts never close by walking: they block movement until answered or declined.
-- If the connection drops, the client reconnects with backoff. It returns to the sign-in
-  page only when `/auth/session` reports the session has ended.
+- If the connection drops, the client reconnects with backoff: 300 ms, doubling to 4 s.
+  Only a connection that lasted 5 s resets it (`retry` in `internal/client/retry.go`), so a
+  socket that keeps closing at once backs off instead of reconnecting several times a
+  second. It returns to the sign-in page only when `/auth/session` reports the session has
+  ended.
 
 ## Assets
 

@@ -256,6 +256,65 @@ func TestNewestConnectionWins(t *testing.T) {
 	w.s.mu.Unlock()
 }
 
+// Two tabs connecting at once must not both reconnect forever: whichever connection loses is
+// told it was replaced, even when the newer one arrives before the older one's handshake ends.
+func TestSimultaneousConnectionsTellTheLoser(t *testing.T) {
+	w := newWorld(t)
+	first, second := w.login(ana), w.login(ana)
+	// ending reads c until it is replaced, closes, or stays open past the deadline.
+	ending := func(c *websocket.Conn) string {
+		ctx, cancel := context.WithTimeout(context.Background(), 400*time.Millisecond)
+		defer cancel()
+		for {
+			_, raw, err := c.Read(ctx)
+			if ctx.Err() != nil {
+				return "open"
+			}
+			if err != nil {
+				return "closed"
+			}
+			var m protocol.Message
+			if msgpack.Unmarshal(raw, &m) == nil && m.Kind == protocol.Replaced {
+				return "replaced"
+			}
+		}
+	}
+	for range 20 {
+		var conns [2]*websocket.Conn
+		var errs [2]error
+		var wg sync.WaitGroup
+		for i, session := range []*http.Cookie{first, second} {
+			wg.Go(func() {
+				ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+				defer cancel()
+				h := http.Header{}
+				h.Set("Origin", w.url)
+				h.Set("Cookie", session.Name+"="+session.Value)
+				conns[i], _, errs[i] = websocket.Dial(ctx, "ws"+w.url[4:]+"/play", &websocket.DialOptions{HTTPHeader: h})
+			})
+		}
+		wg.Wait()
+		require.NoError(t, errs[0])
+		require.NoError(t, errs[1])
+		var endings [2]string
+		for i, c := range conns {
+			wg.Go(func() { endings[i] = ending(c) })
+		}
+		wg.Wait()
+		assert.NotContains(t, endings, "closed", "a replaced connection closed without being told why")
+		assert.Contains(t, endings, "open", "one connection stays")
+		for _, c := range conns {
+			c.CloseNow()
+		}
+		// Let the server forget the closed connection before the next pair.
+		require.Eventually(t, func() bool {
+			w.s.mu.Lock()
+			defer w.s.mu.Unlock()
+			return len(w.s.peers) == 0
+		}, 3*time.Second, 10*time.Millisecond)
+	}
+}
+
 func dial(t *testing.T, url string, c *http.Cookie) *websocket.Conn {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)

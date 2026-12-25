@@ -171,8 +171,7 @@ func Run() error {
 }
 
 func (c *client) connect() {
-	wait := 300 * time.Millisecond
-	failures := 0
+	pace := newRetry()
 	for {
 		// The server authenticates the WebSocket too; this check only lets an expired
 		// session return to the sign-in page instead of retrying forever.
@@ -202,10 +201,10 @@ func (c *client) connect() {
 				<-c.out
 			}
 			c.network <- networkEvent{status: &status{wire, "Online", "", account.Discord}}
+			began := time.Now()
 			err = c.connected(wire)
 			wire.CloseNow()
-			wait = 300 * time.Millisecond
-			failures = 0
+			pace.lasted(time.Since(began))
 			if errors.Is(err, errReplaced) {
 				// Reconnecting automatically would take the rider back from the newer tab or device.
 				select {
@@ -217,21 +216,22 @@ func (c *client) connect() {
 				continue
 			}
 		}
-		failures++
+		wait := pace.failed()
 		js.Global().Get("console").Call("warn", "Lowtide connection: "+err.Error())
 		detail := ""
-		if failures >= 3 {
+		if pace.failures >= 3 {
 			reason := "Can't reach the server. Check that this device is on the same network."
 			if errors.Is(err, errRefused) {
 				reason = "The server refused the game connection."
 			} else if errors.Is(err, errSilent) {
 				reason = "The server stopped responding."
+			} else if wire != nil {
+				reason = "The connection keeps closing."
 			}
-			detail = fmt.Sprintf("%s Still trying (attempt %d).", reason, failures)
+			detail = fmt.Sprintf("%s Still trying (attempt %d).", reason, pace.failures)
 		}
 		c.network <- networkEvent{status: &status{nil, "Reconnecting", detail, ""}}
 		time.Sleep(wait)
-		wait = min(4*time.Second, wait*2)
 	}
 }
 

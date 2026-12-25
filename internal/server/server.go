@@ -266,7 +266,17 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 	ws.SetReadLimit(protocol.MaxPacket)
 	s.mu.Lock()
 	if s.closed || c.closing || ctx.Err() != nil {
+		replaced := c.closing && !s.closed
 		s.mu.Unlock()
+		if replaced {
+			// A newer connection took over before this handshake finished, so it couldn't be
+			// told then; say it now, or this tab would reconnect and take the rider back.
+			if raw, err := msgpack.Marshal(protocol.Message{Kind: protocol.Replaced}); err == nil {
+				wctx, wcancel := context.WithTimeout(context.Background(), 2*time.Second)
+				ws.Write(wctx, websocket.MessageBinary, raw)
+				wcancel()
+			}
+		}
 		return
 	}
 	c.ws = ws
