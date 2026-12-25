@@ -140,8 +140,9 @@ func TestInventoryAndPartyOwnership(t *testing.T) {
 	assert.Error(t, err, "purchase at the shop door")
 	shop := RoomOf(0, "shop")
 	p.Pos = World[shop].ServiceFront(shop, World[shop].NPCs[0])
-	_, err = p.Act(ActBuy, 0, 0, now)
+	bought, err := p.Act(ActBuy, 0, 0, now)
 	require.NoError(t, err)
+	assert.Equal(t, "money", bought.Sound, "a purchase sounds the till, not a menu tick as well")
 	assert.Equal(t, 110, p.Money)
 	assert.Equal(t, 6, p.Bag[0])
 	p.Party[0].HP--
@@ -229,6 +230,7 @@ func TestDefeatReturnsToLastNurse(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, World[clinic].NPCs[0].Text, result.Text)
 	require.Contains(t, result.Text, "Your party and moves are fully restored.")
+	assert.Equal(t, "heal", result.Sound)
 
 	p.Enter(Pos{Map: 3, X: 1, Y: 12})
 	p.Dir = 2
@@ -257,16 +259,32 @@ func TestAllGymsAwardDistinctBadges(t *testing.T) {
 	for _, id := range []int{7, 8, 9, 22, 23, 24, 25} {
 		p.Pos = Pos{Map: id, X: 8, Y: 5}
 		accept(t, &p, now)
+		var result Result
 		for p.Battle != nil {
 			for i := range p.Battle.Foes {
 				p.Battle.Foes[i].HP = 1
 			}
-			_, err := p.Act(ActAttack, 0, p.Turn, now)
+			var err error
+			result, err = p.Act(ActAttack, 0, p.Turn, now)
 			require.NoError(t, err)
 		}
 		assert.True(t, p.Badges[Trainers[id][1].Badge-1], "%s awarded no badge", World[id].Name)
+		assert.Equal(t, "badge", result.Sound, "%s's badge has its fanfare", World[id].Name)
 		p.heal()
 	}
+	p.Pos = Pos{Map: 7, X: 8, Y: 5}
+	accept(t, &p, now)
+	for p.Battle != nil {
+		for i := range p.Battle.Foes {
+			p.Battle.Foes[i].HP = 1
+		}
+		result, err := p.Act(ActAttack, 0, p.Turn, now)
+		require.NoError(t, err)
+		if p.Battle == nil {
+			assert.Equal(t, "victory", result.Sound, "a rematch awards no badge, so no fanfare")
+		}
+	}
+	p.Pos = Pos{Map: 25, X: 8, Y: 5}
 	accept(t, &p, now)
 	assert.True(t, p.Battle.Rematch, "completed campaign unlocks leader rematches")
 	assert.True(t, p.Badges[6], "rematches do not remove or re-award badges")

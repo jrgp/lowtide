@@ -100,3 +100,17 @@ func (c *client) bindPanelDebug() {
 		return string(raw)
 	}))
 }
+
+// bindSoundDebug lets browser tests check which cues played without listening.
+func (c *client) bindSoundDebug() {
+	js.Global().Set("lowtideSound", js.FuncOf(func(js.Value, []js.Value) any {
+		r := soundReport{soundLog: c.sfxLog, Volume: c.snd.volume, Muted: c.snd.muted, Unlocked: c.unlocked}
+		for _, v := range c.voices {
+			if v.player.IsPlaying() {
+				r.Voices++
+			}
+		}
+		raw, _ := json.Marshal(r)
+		return string(raw)
+	}))
+}

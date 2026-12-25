@@ -11,6 +11,7 @@ import (
 	"image"
 	_ "image/png"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -75,7 +76,7 @@ type client struct {
 	resume                      chan struct{}
 	out                         chan protocol.Intent
 	awaiting, noticeAt          time.Time
-	panel, sub, sound           string
+	panel, sub                  string
 	notice                      line
 	tooltip                     tooltip
 	// tapped is the battle card whose type emblem was last tapped, named until tappedUntil.
@@ -89,10 +90,11 @@ type client struct {
 	page, selected                int
 	// rosterPages is how many pages Party or Storage took when last drawn, and rosterWheel
 	// the mouse wheel's travel toward the next page, so the wheel and Page Up/Down can page.
-	rosterPages           int
-	rosterWheel           float64
-	noticePage            int
-	muted, unlocked, fast bool
+	rosterPages    int
+	rosterWheel    float64
+	noticePage     int
+	unlocked, fast bool
+	snd            soundPrefs
 	// autoRead reads battle messages on by themselves instead of waiting for Continue.
 	autoRead         bool
 	soundPrefetched  bool
@@ -104,7 +106,9 @@ type client struct {
 	sounds           map[string][]byte
 	results          chan asset
 	audio            *audio.Context
-	playing          *audio.Player
+	queued           []queuedCue
+	voices           []playingCue
+	sfxLog           soundLog
 	frame, world, ui *ebiten.Image
 	scenes           map[int]*scene
 	actors           map[int64]remoteActor
@@ -153,6 +157,7 @@ func Run() error {
 	c.bindFXDebug()
 	c.bindDialogueDebug()
 	c.bindPanelDebug()
+	c.bindSoundDebug()
 	doc.Call("getElementById", "boot-status").Set("hidden", true)
 	canvas.Call("focus")
 	go c.connect()
@@ -447,7 +452,9 @@ func (c *client) submit(op, arg, turn int) {
 			from := c.move.local.Pos
 			start := c.move.predict(dest, arg, now)
 			if dest.Map != from.Map {
-				c.fx.enter(from, arg, now)
+				if c.fx.enter(from, arg, now) {
+					c.cue("door")
+				}
 			} else {
 				c.fx.stepped(from, dest, start)
 			}
@@ -456,6 +463,7 @@ func (c *client) submit(op, arg, turn int) {
 		}
 	default:
 		c.say("", "Connection busy. Try again.")
+		c.cue("error")
 	}
 }
 
@@ -465,6 +473,7 @@ func (c *client) message(m protocol.Message) {
 		if m.Error != "" {
 			c.awaiting = time.Time{}
 			c.nicknameStatus(m.Error)
+			c.cue("error")
 		} else if m.Name != nil {
 			c.applyNickname(*m.Name)
 		}
@@ -607,6 +616,7 @@ func (c *client) message(m protocol.Message) {
 	case protocol.Error:
 		c.awaiting = time.Time{}
 		c.say(m.Speaker, m.Error)
+		c.refused(m.Speaker)
 	case protocol.Invite:
 		c.awaiting = time.Time{}
 		c.invite = m.Challenge
@@ -616,6 +626,7 @@ func (c *client) message(m protocol.Message) {
 		}
 		if m.Error != "" {
 			c.say("", m.Error)
+			c.cue("error")
 		}
 		c.closeAtlas()
 	case protocol.OnlineList:
@@ -711,7 +722,7 @@ func (c *client) Update() error {
 				c.view.reset(nil)
 			}
 			c.panel = ""
-			c.sound = ""
+			c.queued = nil
 			c.notice = line{}
 		} else {
 			c.message(e.message)
@@ -734,29 +745,18 @@ func (c *client) Update() error {
 	}
 	c.preload(c.p)
 	c.refreshAtlas()
-	if c.unlocked && !c.muted && !c.soundPrefetched {
+	if c.unlocked && !c.snd.silent() && !c.soundPrefetched {
 		c.soundPrefetched = true
-		for _, name := range []string{"select", "encounter", "attack", "damage", "faint", "defeat", "throw", "break", "capture", "xp", "level", "victory"} {
+		for _, name := range cueNames {
 			c.load(name + ".wav")
 		}
 	}
 	c.advance(false)
-	if c.sound != "" && c.audio.IsReady() {
-		if pcm := c.sounds[c.sound+".wav"]; len(pcm) > 0 {
-			if c.playing != nil {
-				c.playing.Close()
-			}
-			c.playing = c.audio.NewPlayerFromBytes(pcm)
-			c.playing.SetVolume(.6)
-			c.playing.Play()
-			c.sound = ""
-		} else {
-			c.load(c.sound + ".wav")
-		}
-	}
+	c.playCues()
 	if !c.awaiting.IsZero() && c.now.After(c.awaiting) {
 		c.awaiting = time.Time{}
 		c.say("", "No reply. Try again.")
+		c.cue("error")
 	}
 	c.relayout()
 	c.updateInput()
@@ -784,10 +784,95 @@ func (c *client) said() line {
 	return c.notice.on(c.p.Pos.Map)
 }
 
+// refused sounds a turned-down action: an error, or an NPC's reply like any other line.
+func (c *client) refused(speaker string) {
+	if speaker != "" {
+		c.cue("select")
+	} else {
+		c.cue("error")
+	}
+}
+
+// queuedCue is a sound effect waiting for its WAV to load or for audio to be ready.
+type queuedCue struct {
+	name string
+	at   time.Time
+}
+
+// playingCue is a sound effect's player, kept until it is stopped or replaced.
+type playingCue struct {
+	name   string
+	player *audio.Player
+}
+
+// cueLate is how long a cue may wait to load before it is dropped as no longer timely.
+const cueLate = 1500 * time.Millisecond
+
+// cue plays a sound effect once the first gesture has unlocked audio, unless sound is off.
 func (c *client) cue(name string) {
-	if name != "" && c.unlocked && !c.muted {
-		c.sound = name
+	if name == "" || !c.unlocked || c.snd.silent() {
+		return
+	}
+	c.sfxLog.requested(name)
+	for _, q := range c.queued {
+		if q.name == name {
+			return
+		}
+	}
+	if len(c.queued) < maxVoices {
+		c.queued = append(c.queued, queuedCue{name, c.now})
 		c.load(name + ".wav")
+	}
+}
+
+// playCues starts the queued cues whose sounds have loaded and drops those waiting too long.
+func (c *client) playCues() {
+	ready := c.audio.IsReady()
+	kept := c.queued[:0]
+	for _, q := range c.queued {
+		if pcm := c.sounds[q.name+".wav"]; ready && len(pcm) > 0 {
+			c.play(q.name, pcm)
+		} else if c.now.Sub(q.at) < cueLate {
+			kept = append(kept, q)
+			c.load(q.name + ".wav")
+		}
+	}
+	c.queued = kept
+}
+
+// play starts a cue, first stopping the voices evict picks so at most maxVoices sound.
+func (c *client) play(name string, pcm []byte) {
+	voices := make([]voice, len(c.voices))
+	for i, v := range c.voices {
+		voices[i] = voice{v.name, v.player.IsPlaying()}
+	}
+	stop := evict(voices, name)
+	for i := len(stop) - 1; i >= 0; i-- {
+		c.voices[stop[i]].player.Close()
+		c.voices = slices.Delete(c.voices, stop[i], stop[i]+1)
+	}
+	p := c.audio.NewPlayerFromBytes(pcm)
+	p.SetVolume(c.snd.gain())
+	p.Play()
+	c.voices = append(c.voices, playingCue{name, p})
+	c.sfxLog.played(name)
+}
+
+// setSound saves new sound preferences and applies them to the cues playing.
+func (c *client) setSound(p soundPrefs) {
+	c.snd = p
+	volume, sound := p.saved()
+	storage("setItem", volumeKey, volume)
+	storage("setItem", soundKey, sound)
+	if p.silent() {
+		for _, v := range c.voices {
+			v.player.Close()
+		}
+		c.voices, c.queued = nil, nil
+		return
+	}
+	for _, v := range c.voices {
+		v.player.SetVolume(p.gain())
 	}
 }
 

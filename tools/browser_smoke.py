@@ -797,7 +797,8 @@ def still_online(g, name):
 
 
 def settings(c):
-    """Settings holds the preferences and Account; sound, battle speed and battle text survive a reload."""
+    """Settings holds the preferences and Account; sound volume and mute, battle speed and
+    battle text survive a reload."""
     c.can_talk()
     c.open_settings()
     c.color(60, 80, BUTTON, "settings rows")
@@ -806,8 +807,12 @@ def settings(c):
     on, normal, manual, loud = crop(c, *sound), crop(c, *speed), crop(c, *text), crop(c, *speaker)
     assert c.page.evaluate("localStorage.getItem('lowtide-battle-text')") is None, "battle text starts manual"
     c.tap(*c.SETTINGS["Sound"])
-    wait(c.page, lambda: crop(c, *sound) != on, "sound row shows Off")
+    wait(c.page, lambda: crop(c, *sound) != on, "sound row shows 100%")
+    louder = crop(c, *sound)
+    same(c, *speaker, loud, "a volume step leaves the speaker unmuted")
+    c.tap(215 + 10, 11)
     wait(c.page, lambda: crop(c, *speaker) != loud, "speaker shows muted")
+    wait(c.page, lambda: crop(c, *sound) != louder, "sound row shows Muted (100%)")
     off, muted = crop(c, *sound), crop(c, *speaker)
     c.tap(*c.SETTINGS["Battle speed"])
     wait(c.page, lambda: crop(c, *speed) != normal, "battle speed shows 2x")
@@ -815,20 +820,25 @@ def settings(c):
     c.tap(*c.SETTINGS["Battle text"])
     wait(c.page, lambda: crop(c, *text) != manual, "battle text shows Auto")
     auto = crop(c, *text)
-    prefs = c.page.evaluate("['sound', 'speed', 'battle-text'].map(k => localStorage.getItem('lowtide-' + k))")
-    assert prefs == ["off", "2x", "auto"], prefs
+    prefs = c.page.evaluate("['volume', 'sound', 'speed', 'battle-text'].map(k => localStorage.getItem('lowtide-' + k))")
+    assert prefs == ["100", "off", "2x", "auto"], prefs
     c.page.reload()
     c.page.locator("canvas").wait_for(timeout=20_000)
     c.can_talk()
     same(c, *speaker, muted, "mute survives a reload")
     c.open_settings()
-    same(c, *sound, off, "Sound stays Off after a reload")
+    same(c, *sound, off, "Sound stays Muted (100%) after a reload")
     same(c, *speed, fast, "2x battle speed survives a reload")
     same(c, *text, auto, "auto battle text survives a reload")
-    c.tap(*c.SETTINGS["Sound"])
+    c.tap(215 + 10, 11)
+    same(c, *sound, louder, "unmuting keeps 100%")
+    for _ in range(4):  # 100% steps through Off, 25% and 50% back to 75%.
+        c.tap(*c.SETTINGS["Sound"])
+        c.page.wait_for_timeout(100)
     c.tap(*c.SETTINGS["Battle speed"])
     c.tap(*c.SETTINGS["Battle text"])
-    same(c, *sound, on, "sound back on")
+    same(c, *sound, on, "sound back to 75%")
+    same(c, *speaker, loud, "speaker back on")
     same(c, *speed, normal, "battle speed back to 1x")
     same(c, *text, manual, "battle text back to manual")
     rows = crop(c, 13, 64, 227, 281)

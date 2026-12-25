@@ -348,7 +348,7 @@ func (p *Player) ActWithXP(op, a, turn int, now time.Time, xpMultiplier float64)
 			p.heal()
 			spot := p.Pos
 			p.Respawn, p.RespawnDir = &spot, p.Dir
-			return Result{Speaker: npc.Name, Text: npc.Text, Sound: "select"}, nil
+			return Result{Speaker: npc.Name, Text: npc.Text, Sound: "heal"}, nil
 		case "shop":
 			return Result{Speaker: npc.Name, Text: npc.Text, Panel: "shop", Sound: "select"}, nil
 		case "trainer":
@@ -372,14 +372,14 @@ func (p *Player) ActWithXP(op, a, turn int, now time.Time, xpMultiplier float64)
 		}
 		p.Bag[a]++
 		p.Money -= Items[a].Price
-		return Result{Text: "Bought " + Items[a].Name + ".", Panel: "shop", Sound: "select"}, nil
+		return Result{Text: "Bought " + Items[a].Name + ".", Panel: "shop", Sound: "money"}, nil
 	case ActUse:
 		i := find(p.Party, a)
 		if i < 0 || p.Bag[2] == 0 || !tonic(&p.Party[i]) {
 			return reject("A tonic needs an injured, conscious party monster.")
 		}
 		p.Bag[2]--
-		return Result{Text: "Used a Tonic.", Panel: "party", Sound: "select"}, nil
+		return Result{Text: "Used a Tonic.", Panel: "party", Sound: "heal"}, nil
 	case ActLead, ActDeposit:
 		i := find(p.Party, a)
 		if i < 0 {
@@ -648,7 +648,7 @@ func strike(m, target *Monster, slot, side int) (line string, beat BattleBeat) {
 		m.PP[slot]--
 	}
 	if rand.IntN(100) >= min(100, stage(mv.Aim, m.Combat.Aim)) {
-		beat.Detail = status + "It missed!"
+		beat.Detail, beat.Miss = status+"It missed!", true
 		return name + " missed with " + mv.Name + ".", beat
 	}
 	if mv.Power == 0 {
@@ -838,6 +838,7 @@ func (p *Player) battleAction(op, a int, now time.Time, xpMultiplier float64) (R
 			if b.Badge > 0 && !p.Badges[b.Badge-1] {
 				p.Badges[b.Badge-1] = true
 				text += " You earned the " + BadgeNames[b.Badge-1] + " badge!"
+				cue = "badge"
 			}
 			if summary := p.recordGymBattle(b, true); summary != "" {
 				text += " " + summary
@@ -846,7 +847,7 @@ func (p *Player) battleAction(op, a int, now time.Time, xpMultiplier float64) (R
 				text += " A move is ready to learn in Menu."
 			}
 			p.Battle = nil
-			if cue != "level" {
+			if cue != "level" && cue != "badge" {
 				cue = "victory"
 			}
 			return Result{Text: text, Sound: cue, Beats: beats}, nil

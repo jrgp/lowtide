@@ -25,6 +25,8 @@ type BattleBeat struct {
 	Value        int
 	SelfHP       int `msgpack:",omitempty"`
 	Element      int `msgpack:",omitempty"`
+	// Miss marks a strike that missed its target, for the client's sound.
+	Miss bool `msgpack:",omitempty"`
 }
 
 func faintBeat(m Monster, side int) BattleBeat {

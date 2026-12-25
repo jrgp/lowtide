@@ -57,7 +57,7 @@ func (c *client) closeAtlas() {
 	if c.panel == "atlas" && a.closed.IsZero() {
 		a.closed = c.now
 		c.input.reset()
-		c.cue("select")
+		c.cue("back")
 	}
 }
 

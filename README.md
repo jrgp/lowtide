@@ -216,7 +216,7 @@ The toolbar's **Menu** opens your **Collection**, **Records**, **Learn moves**, 
 the **Guide** (controls, badges and How to play), **Settings** and **My profile**, and lists
 nearby riders. **My profile**, or your name in the top bar on wider screens, opens your own
 trainer profile.
-The top bar's map button opens the Pocket Atlas, its speaker mutes sound and its gear opens **Settings**: sound, 2× battle speed,
+The top bar's map button opens the Pocket Atlas, its speaker mutes sound and its gear opens **Settings**: sound volume, 2× battle speed,
 the on-screen D-pad, **Appearance** and **Account**. The browser remembers these choices.
 Desktops start with the D-pad hidden for a wider map. The camera shows a wide stretch of the
 world around you, and draws small rooms such as clinics and shops larger, still pixel-sharp,

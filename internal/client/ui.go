@@ -86,6 +86,8 @@ func (c *client) button(dst *ebiten.Image, r image.Rectangle, label string, cmd 
 	if dst == nil {
 		if enabled {
 			i.buttons = append(i.buttons, b)
+		} else {
+			i.disabled = append(i.disabled, r)
 		}
 		return
 	}
@@ -517,7 +519,7 @@ func (c *client) header(dst *ebiten.Image, p *game.Player, working, movingScene 
 		}
 	}
 	sound, soundTip := speakerIcon, "Mute sound"
-	if c.muted {
+	if c.snd.silent() {
 		sound, soundTip = mutedIcon, "Unmute sound"
 	}
 	c.iconButton(dst, g.atlas, mapIcon, "Map", named("atlas"), menus && !c.streakOpen)
@@ -1212,10 +1214,7 @@ func (c *client) mainMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle, 
 // settingsMenu holds the browser's preferences and leads to the rider's appearance and account.
 func (c *client) settingsMenu(dst *ebiten.Image, r image.Rectangle, y int) {
 	rows := settingsLayout(r, y, c.layout.wide)
-	sound, speed, pad := "On", "1x", "Shown"
-	if c.muted {
-		sound = "Off"
-	}
+	sound, speed, pad := c.snd.label(), "1x", "Shown"
 	if c.fast {
 		speed = "2x"
 	}
@@ -1227,7 +1226,7 @@ func (c *client) settingsMenu(dst *ebiten.Image, r image.Rectangle, y int) {
 		text = "Auto"
 	}
 	details := []string{sound, speed, text, pad, "Look, nickname", "Discord, credits"}
-	commands := []string{"mute", "speed", "battle-text", "controls", "appearance", "account"}
+	commands := []string{"volume", "speed", "battle-text", "controls", "appearance", "account"}
 	for j, label := range settingsLabels {
 		c.cell(dst, rows[j], label, details[j], named(commands[j]), true, false)
 	}

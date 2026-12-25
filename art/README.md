@@ -40,6 +40,12 @@ Settings → Account → Artwork credits.
   LPC terrain sets; pale stone and grey mudstone are upstream terrain-v7 sets.
 - Snowy bushes: Tahoe and Alpine Pass use frosted copies of the LPC trees pack's bushes, with
   the top two or three pixels of each column whitened, in place of the green ones.
+- Sound effects: none. Every cue is synthesized by `tools/assetgen/sfx.py` from tones, FM
+  bells and filtered noise, with no samples or third-party recordings, and is MIT-licensed
+  with Lowtide's code. `manifest.json`, `CREDITS.md` and `upstream/SHA256SUMS` therefore list no
+  audio. Third-party sounds would have to follow the same rules as art: vendored unmodified
+  under `upstream/` with their license, recorded in `manifest.json`, CC0 preferred and never
+  GPL-only, noncommercial or sampled from commercial games, and converted by `tools/assetgen`.
 - `manifest.json`: the attribution manifest for tile and object packs.
 - `CREDITS.md`: generated from the manifest and layer credits by `tools/assetgen/credits.py`.
 

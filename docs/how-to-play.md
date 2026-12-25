@@ -28,8 +28,9 @@ The toolbar's **Menu** leads to **Collection**, **Records**, **Learn moves**, **
 **How to play** link, the controls and your badges. **My profile** opens your own trainer
 profile, as other riders see it; on wider screens, tapping your **name** in the top bar opens it too.
 
-In the top bar, the folded **map** opens the Pocket Atlas, the **speaker** turns sound on
-or off and the **gear** opens **Settings**: sound, 2× battle speed, battle text, the on-screen D-pad,
+In the top bar, the folded **map** opens the Pocket Atlas, the **speaker** mutes or unmutes
+sound effects and the **gear** opens **Settings**: sound volume (tap to step Off, 25%, 50%, 75%
+and 100%; muting keeps the level), 2× battle speed, battle text, the on-screen D-pad,
 **Appearance** (your look and nickname) and **Account** (sign-in, diagnostics, artwork
 credits and Log out). Your browser remembers these choices. With a mouse, hover over the
 map, speaker or gear for its name. Links in the game, such as **How to play** and

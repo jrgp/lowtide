@@ -244,7 +244,11 @@ func (v *presentation) queue(old, next *game.Player, res *game.Result) {
 			add(dialogue, 520, res.Text, "") // the trainer's opening line
 			v.steps[len(v.steps)-1].speaker = res.Speaker
 		}
-		add(encounter, 250, "", "encounter")
+		cue := "trainer"
+		if b.Wild {
+			cue = "encounter"
+		}
+		add(encounter, 250, "", cue)
 		foe := game.Dex[b.Foes[b.Enemy].Species].Name
 		message := "Wild " + foe + " appeared!"
 		if !b.Wild {
@@ -267,8 +271,10 @@ func (v *presentation) queue(old, next *game.Player, res *game.Result) {
 				ms, cue = 495, "attack"
 			case game.BeatFaint:
 				ms, cue = 460, "faint"
-			case game.BeatSend, game.BeatHeal:
+			case game.BeatSend:
 				ms, cue = 350, "select"
+			case game.BeatHeal:
+				ms, cue = 350, "heal"
 			case game.BeatCapture:
 				ms, cue = 980, "throw"
 			case game.BeatXP:
@@ -282,6 +288,8 @@ func (v *presentation) queue(old, next *game.Player, res *game.Result) {
 			if defeat {
 				add(dialogue, 540, "Your party fainted!", "defeat")
 			} else if res.Sound != "capture" {
+				// A level-up already sounded with its XP; the battle closes with the victory
+				// jingle, or the badge fanfare when it won one.
 				cue := res.Sound
 				if cue == "level" {
 					cue = "victory"
@@ -363,8 +371,8 @@ func (s step) soundAt(k float64, old [2]game.Monster) string {
 	}
 	switch s.beat.Kind {
 	case game.BeatStrike:
-		if k >= .34 && old[s.beat.Side].HP > s.beat.Monster.HP {
-			return "damage"
+		if k >= .34 {
+			return strikeCue(s.beat, old[s.beat.Side].HP)
 		}
 	case game.BeatCapture:
 		if k >= .67 {

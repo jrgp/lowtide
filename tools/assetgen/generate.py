@@ -3,13 +3,9 @@
     generate.py OUT              build every runtime asset into OUT
     generate.py --draw-monsters  redraw the committed monster sprites in assets/monsters
 """
-import math
 import json
-import random
 import shutil
-import struct
 import sys
-import wave
 from pathlib import Path
 
 from PIL import Image, ImageDraw
@@ -19,6 +15,7 @@ import favicon
 import lpc
 import motion
 import rooms
+import sfx
 from beasts import draw_beasts
 
 
@@ -162,28 +159,6 @@ def details():
     save(im,"details")
 
 
-def audio():
-    cues = {
-        "select": [520, 760], "encounter": [180, 277, 413, 490],
-        "attack": [320, 180], "damage": [145, 95], "capture": [340, 480, 610, 840],
-        "level": [392, 523, 659, 784], "victory": [392, 392, 494, 587, 784],
-        "faint": [240, 180, 95], "defeat": [440, 392, 329, 261, 196],
-        "throw": [260, 440], "break": [660, 220, 310], "xp": [540, 625, 730],
-    }
-    for cue, pitches in cues.items():
-        pcm = bytearray()
-        for i, pitch in enumerate(pitches):
-            n = 2800 if i == len(pitches)-1 else 1700
-            for t in range(n):
-                envelope = min(1,t/96) * (1-t/n)**1.5
-                phase = (t*pitch/22050) % 1
-                signal = (.68 if phase<.34 else -.38) + .25*math.sin(phase*math.tau)
-                pcm.extend(struct.pack("<h", round(6500*envelope*signal)))
-        with wave.open(str(ROOT / (cue+".wav")), "wb") as w:
-            w.setparams((1,2,22050,0,"NONE","not compressed"))
-            w.writeframes(pcm)
-
-
 def atlas():
     # Region art for the Pocket Atlas; keep its size in step with game.AtlasW x AtlasH.
     im, d = art(224, 208, "#498e99")
@@ -278,7 +253,7 @@ for emblem in sorted((MONSTERS.parent / "emblems").glob("*.png")):
     shutil.copyfile(emblem, ROOT / f"emblem-{emblem.name}")
 details()
 atlas()
-audio()
+sfx.build(ROOT)
 
 if len(sys.argv)>2:
     roster = json.loads((Path(__file__).resolve().parents[2] / "internal/game/roster.json").read_text())

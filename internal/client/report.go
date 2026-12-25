@@ -122,3 +122,13 @@ func rosterReport(l layout, n int, f fontSet) map[string]any {
 		"actions": labelRow(g.actions, partyActions, 2, f), "add": g.actions,
 	}
 }
+
+// soundReport is the sound as window.lowtideSound() reports it: the recent cues asked for
+// and played, the volume step and mute, whether a gesture has unlocked audio and how many
+// cues are sounding.
+type soundReport struct {
+	soundLog
+	Volume          int
+	Muted, Unlocked bool
+	Voices          int
+}

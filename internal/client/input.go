@@ -34,7 +34,9 @@ type press struct {
 }
 
 type controls struct {
-	buttons    []button
+	buttons []button
+	// disabled are the buttons drawn greyed out; pressing one sounds an error.
+	disabled   []image.Rectangle
 	touchIDs   []ebiten.TouchID
 	pressedIDs []ebiten.TouchID
 	restarted  []ebiten.TouchID
@@ -117,21 +119,20 @@ func (c *client) bindBrowser(doc, canvas js.Value) {
 }
 
 // The localStorage keys of the browser's preferences: the D-pad ("compact" or "dpad"),
-// sound ("on" or "off"), battle speed ("1x" or "2x") and battle text ("manual" or "auto").
+// battle speed ("1x" or "2x") and battle text ("manual" or "auto"). Sound's are in sound.go.
 const (
 	controlsKey   = "lowtide-controls"
-	soundKey      = "lowtide-sound"
 	speedKey      = "lowtide-speed"
 	battleTextKey = "lowtide-battle-text"
 )
 
-// loadPreferences restores the saved sound, battle speed and battle text, and picks whether the
+// loadPreferences restores the saved sound volume and mute, battle speed and battle text, and picks whether the
 // overworld starts with the D-pad hidden: the player's saved choice, or else hidden when
 // the primary pointer is a precise one that can hover, which is a mouse or trackpad on a
 // desktop or laptop with a keyboard. Phones and tablets, whose primary pointer is a coarse
 // finger that can't hover, start with the D-pad.
 func (c *client) loadPreferences() {
-	c.muted = storage("getItem", soundKey) == "off"
+	c.snd = loadSoundPrefs(storage("getItem", volumeKey), storage("getItem", soundKey))
 	c.fast = storage("getItem", speedKey) == "2x"
 	c.autoRead = storage("getItem", battleTextKey) == "auto"
 	switch saved := storage("getItem", controlsKey); saved {
@@ -178,7 +179,7 @@ func (c *client) promptKeys() {
 	case inpututil.IsKeyJustPressed(ebiten.KeyEscape):
 		c.notice = line{}
 		c.input.reset()
-		c.cue("select")
+		c.cue("back")
 	case inpututil.IsKeyJustPressed(ebiten.KeyTab):
 		if ebiten.IsKeyPressed(ebiten.KeyShift) {
 			l.cycle(-1)
@@ -205,6 +206,16 @@ func (i *controls) at(x, y int) button {
 		}
 	}
 	return button{}
+}
+
+// refusedAt is whether x, y is on a disabled button and no enabled one.
+func (i *controls) refusedAt(x, y int) bool {
+	for _, r := range i.disabled {
+		if image.Pt(x, y).In(r) {
+			return i.at(x, y) == button{}
+		}
+	}
+	return false
 }
 
 func (i *controls) pressAt(x, y int) press {
@@ -239,7 +250,7 @@ func (c *client) updateInput() {
 	held := interactHeld()
 	c.notice.release(held)
 	c.view.release(held)
-	i.buttons = i.buttons[:0]
+	i.buttons, i.disabled = i.buttons[:0], i.disabled[:0]
 	c.interfaceAt(nil)
 	c.syncLinks()
 	if c.nicknameInput() {
@@ -261,6 +272,8 @@ func (c *client) updateInput() {
 			if p := i.pressAt(x, y); p.command != (command{}) {
 				i.touches[id] = p
 				i.focus = -1
+			} else if i.refusedAt(x, y) {
+				c.cue("error")
 			}
 		}
 	}
@@ -277,6 +290,9 @@ func (c *client) updateInput() {
 	if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) && len(i.touchIDs) == 0 {
 		i.mouse = i.pressAt(mx, my)
 		i.focus = -1
+		if i.mouse.command == (command{}) && i.refusedAt(mx, my) {
+			c.cue("error")
+		}
 	}
 	if !c.streakOpen {
 		c.atlasPointer()
@@ -521,16 +537,13 @@ func (c *client) activate(cmd command) {
 		}()
 		return
 	case "mute":
-		c.muted = !c.muted
-		storage("setItem", soundKey, map[bool]string{false: "on", true: "off"}[c.muted])
-		if c.muted {
-			c.sound = ""
-			if c.playing != nil {
-				c.playing.Pause()
-			}
-		} else {
-			c.cue("select")
-		}
+		c.setSound(c.snd.toggled())
+		c.cue("select")
+		return
+	case "volume":
+		// The new volume previews with the menu tick.
+		c.setSound(c.snd.stepped())
+		c.cue("select")
 		return
 	case "speed":
 		c.fast = !c.fast
@@ -604,7 +617,11 @@ func (c *client) activate(cmd command) {
 		return
 	}
 	c.input.reset()
-	c.cue("select")
+	if cmd.name == "back" {
+		c.cue("back")
+	} else {
+		c.cue("select")
+	}
 }
 
 // parentPanel is where Back leads from the open panel outside battles, and whether one is open.
