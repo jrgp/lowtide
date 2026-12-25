@@ -42,6 +42,12 @@ func LayoutReport(cssW, cssH int) map[string]any {
 		onlineRows[i], riderTravel[i] = onlineRiderGeometry(menu, menuY+31, i, l.wide)
 	}
 	_, profileSide := riderColumns(menu, menuY, profileHeader+profileStats, l.wide)
+	_, riderSide := riderColumns(menu, menuY, riderHeader, l.wide)
+	riderMenu := map[string]image.Rectangle{}
+	for i, r := range riderActions(riderSide) {
+		riderMenu[riderActionLabels[i]] = r
+	}
+	trade := tradeGeometry(l, f)
 	shop := itemListGeometry(l, "shop", true, f)
 	var buys [len(game.Items)]image.Rectangle
 	for i, row := range shop.rows {
@@ -111,6 +117,10 @@ func LayoutReport(cssW, cssH int) map[string]any {
 		"roster": map[string]any{"party": rosterReport(l, game.PartyMax, f), "storage": rosterReport(l, 65, f)},
 		// The battle Bag's tonic picker: Party's cards in party order, their HP bars and Back.
 		"tonic": tonicReport(l, f),
+		// A nearby rider's buttons, by label, and a trade's review screen.
+		"riderMenu": riderMenu,
+		"trade": map[string]any{"cancel": trade.cancel, "offer": trade.offer, "confirm": trade.confirm,
+			"give": trade.cards[0].card, "receive": trade.cards[1].card},
 	}
 }
 

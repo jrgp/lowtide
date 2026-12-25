@@ -176,11 +176,13 @@ func (c *client) riderMenu(dst *ebiten.Image, r image.Rectangle, y int, working 
 		}
 	} else {
 		target, visible := c.actors[a.ID]
-		y = side.Min.Y
-		c.button(dst, box(side.Min.X, y, side.Dx(), 26), "View trainer profile", action(game.ActProfile, int(a.ID)), working, false)
-		c.button(dst, box(side.Min.X, y+30, side.Dx(), 26), "Challenge to duel", action(game.ActChallenge, int(a.ID)), working && !a.Battling && (!visible || !target.Battling), true)
-		c.button(dst, box(side.Min.X, y+60, side.Dx(), 26), "Battle history", history, working, false)
-		c.button(dst, box(side.Min.X, y+90, side.Dx(), 26), "Cancel", named("back"), true, false)
+		free := working && !a.Battling && (!visible || !target.Battling)
+		b := riderActions(side)
+		c.button(dst, b[0], riderActionLabels[0], action(game.ActProfile, int(a.ID)), working, false)
+		c.button(dst, b[1], riderActionLabels[1], action(game.ActChallenge, int(a.ID)), free, true)
+		c.button(dst, b[2], riderActionLabels[2], action(game.ActTrade, int(a.ID)), free, true)
+		c.button(dst, b[3], riderActionLabels[3], history, working, false)
+		c.button(dst, b[4], riderActionLabels[4], named("back"), true, false)
 	}
 	c.menuNotice(dst, r)
 }

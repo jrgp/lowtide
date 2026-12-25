@@ -51,7 +51,7 @@ func (c *client) Layout(w, h int) (int, int) {
 // Only the plain overworld is compact: battles and duel invites keep their controls.
 func (c *client) relayout() {
 	p := c.view.shown
-	compact := c.padHidden && p != nil && len(p.Party) > 0 && p.Battle == nil && c.invite == nil
+	compact := c.padHidden && p != nil && len(p.Party) > 0 && p.Battle == nil && c.invite == nil && c.trade == nil
 	switch {
 	case c.layout.bounds.Size() != c.fit.ui:
 		c.input.reset()
@@ -203,6 +203,14 @@ func (c *client) interfaceAt(dst *ebiten.Image) {
 		}
 		defer c.drawAtlas(dst)
 	}
+	if c.trade != nil && !movingScene && p.Battle == nil {
+		if c.panel == "party" || c.panel == "storage" {
+			c.menu(dst, p, working)
+		} else {
+			c.tradeMenu(dst, working)
+		}
+		return
+	}
 	if c.panel != "" && c.panel != "atlas" && !movingScene && p.Battle == nil && c.invite == nil {
 		c.menu(dst, p, working)
 		return
@@ -220,15 +228,19 @@ func (c *client) interfaceAt(dst *ebiten.Image) {
 	c.placeCard(dst, p)
 	if c.invite != nil {
 		i := c.invite
-		title := fmt.Sprintf("Duel challenge · %ds", secondsLeft(c.now, c.inviteUntil))
+		kind, wants, cancel, accept := "Duel challenge", " wants a friendly duel.", "Cancel challenge", "Accept duel"
+		if i.Trade {
+			kind, wants, cancel, accept = "Trade offer", " wants to trade monsters.", "Cancel offer", "Accept trade"
+		}
+		title := fmt.Sprintf("%s · %ds", kind, secondsLeft(c.now, c.inviteUntil))
 		r := l.controls.Inset(6)
 		panel(dst, l.dialogue)
 		if i.Outgoing {
 			c.dialog(dst, title, "Waiting for "+i.Rider.Name+" to answer.", 1000)
-			c.button(dst, box(r.Min.X, r.Min.Y+12, r.Dx(), 30), "Cancel challenge", action(game.ActCancelInvite, int(i.Rider.ID)), working, false)
+			c.button(dst, box(r.Min.X, r.Min.Y+12, r.Dx(), 30), cancel, action(game.ActCancelInvite, int(i.Rider.ID)), working, false)
 		} else {
-			c.dialog(dst, title, i.Rider.Name+" wants a friendly duel.", 1000)
-			c.button(dst, box(r.Min.X, r.Min.Y+12, r.Dx(), 30), "Accept duel", action(game.ActAccept, int(i.Rider.ID)), working, true)
+			c.dialog(dst, title, i.Rider.Name+wants, 1000)
+			c.button(dst, box(r.Min.X, r.Min.Y+12, r.Dx(), 30), accept, action(game.ActAccept, int(i.Rider.ID)), working, true)
 			c.button(dst, box(r.Min.X, r.Min.Y+48, r.Dx(), 30), "Decline", action(game.ActDecline, int(i.Rider.ID)), working, false)
 		}
 		return
@@ -372,7 +384,7 @@ func (c *client) promptUI(dst *ebiten.Image, said line, working bool) {
 
 // prompting is whether a prompt is on screen and takes the rider's input.
 func (c *client) prompting() bool {
-	return c.p != nil && c.p.Battle == nil && c.invite == nil && c.panel == "" && !c.streakOpen &&
+	return c.p != nil && c.p.Battle == nil && c.invite == nil && c.trade == nil && c.panel == "" && !c.streakOpen &&
 		len(c.view.steps) == 0 && c.said().prompt()
 }
 
@@ -493,7 +505,7 @@ func (c *client) header(dst *ebiten.Image, p *game.Player, working, movingScene 
 	if !g.logo.Empty() {
 		logoFont.draw(dst, g.logo.Min.X, logoFont.capTop(g.logo), "LOWTIDE", gold)
 	}
-	menus := p != nil && len(p.Party) > 0 && p.Battle == nil && !movingScene && c.invite == nil && !c.npcDialogueActive()
+	menus := p != nil && len(p.Party) > 0 && p.Battle == nil && !movingScene && c.invite == nil && c.trade == nil && !c.npcDialogueActive()
 	connection, dot := c.connection, ember
 	if c.wire != nil {
 		connection, dot = onlineText(c.online), leaf
@@ -1115,7 +1127,10 @@ func (c *client) partyMenu(dst *ebiten.Image, p *game.Player, working bool) {
 			continue
 		}
 		c.rosterSummary(dst, g.summary, m)
-		if c.panel == "storage" {
+		if t := c.trade; t != nil {
+			offered := t.Mine != nil && t.Mine.ID == m.ID
+			c.button(dst, g.actions, tradeOfferLabel, action(game.ActTradeOffer, m.ID), working && !offered && tradeCanOffer(*t), true)
+		} else if c.panel == "storage" {
 			c.button(dst, g.actions, addLabel, action(game.ActWithdraw, m.ID), working && len(p.Party) < game.PartyMax, true)
 		} else {
 			b := labelRow(g.actions, partyActions, 2, uiFonts)
@@ -1126,7 +1141,11 @@ func (c *client) partyMenu(dst *ebiten.Image, p *game.Player, working bool) {
 		return
 	}
 	if len(list) > 0 && dst != nil {
-		smallFont.draw(dst, g.summary.Min.X, smallFont.capTop(g.summary), "Select a monster to see its actions.", mist)
+		hint := "Select a monster to see its actions."
+		if c.trade != nil {
+			hint = "Select a monster to offer " + c.trade.Partner.Name + "."
+		}
+		smallFont.draw(dst, g.summary.Min.X, smallFont.capTop(g.summary), smallFont.fit(hint, g.summary.Dx()), mist)
 	}
 }
 

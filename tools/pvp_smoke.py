@@ -51,7 +51,7 @@ def challenge(a, b, b_id):
     a.color(60, 78, smoke.BUTTON, "main menu")
     a.tap(*smoke.center(a.report()["nearbyRows"][0]))  # The nearby rider
     a.message(lambda m: m["Kind"] == 8 and m["Profile"]["ID"] == b_id, "rider interaction")
-    a.tap(100, 147)  # Challenge to duel
+    a.tap(*smoke.center(a.report()["riderMenu"]["Offer to Duel"]))
     b.message(lambda m: m.get("Challenge"), "challenge")
     b.color(20, b.h - 85, GOLD, "accept button")
     b.tap(120, b.h - 78)
@@ -122,7 +122,7 @@ def records(a, b, b_id):
     # The server allows one rider interaction per 250 ms (peer.allowInteraction); a rider
     # reaching for the next button takes longer than that, so wait it out like they would.
     b.page.wait_for_timeout(300)
-    b.tap(100, 116)  # View trainer profile
+    b.tap(*smoke.center(b.report()["riderMenu"]["View trainer profile"]))
     profile = b.message(lambda m: (m.get("Profile") or {}).get("Rivalry"), "profile with rivalry")["Profile"]
     assert profile["Rivalry"]["Losses"] == 2 and profile["Record"]["Wins"] == 2, profile
     b.page.wait_for_timeout(300)

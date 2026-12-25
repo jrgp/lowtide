@@ -101,6 +101,9 @@ func (c *client) applyNickname(change protocol.NameChange) {
 	if c.profile != nil {
 		presence(&c.profile.Presence)
 	}
+	if c.trade != nil {
+		presence(&c.trade.Partner)
+	}
 	if c.invite != nil {
 		presence(&c.invite.Rider)
 	}

@@ -40,7 +40,7 @@ const (
 )
 
 func (c *client) openAtlas() {
-	if c.p == nil || len(c.p.Party) == 0 || c.p.Battle != nil || c.invite != nil || !c.awaiting.IsZero() || len(c.view.steps) != 0 || c.npcDialogueActive() {
+	if c.p == nil || len(c.p.Party) == 0 || c.p.Battle != nil || c.invite != nil || c.trade != nil || !c.awaiting.IsZero() || len(c.view.steps) != 0 || c.npcDialogueActive() {
 		return
 	}
 	a := &c.atlas

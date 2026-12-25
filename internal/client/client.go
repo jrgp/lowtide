@@ -49,6 +49,7 @@ type client struct {
 	p                           *game.Player
 	view                        presentation
 	invite                      *protocol.Challenge
+	trade                       *protocol.TradeView
 	inviteUntil, duelUntil      time.Time
 	online                      int
 	riders                      []protocol.Presence
@@ -407,7 +408,7 @@ func (c *client) submit(op, arg, turn int) {
 		return
 	}
 	if (op == game.ActTravelMap || op == game.ActTravelPlayer) &&
-		(c.p.Battle != nil || c.invite != nil || c.npcDialogueActive()) {
+		(c.p.Battle != nil || c.invite != nil || c.trade != nil || c.npcDialogueActive()) {
 		return
 	}
 	now := c.now
@@ -418,6 +419,11 @@ func (c *client) submit(op, arg, turn int) {
 			return
 		}
 		intent.Turn = c.invite.ID
+	case game.ActTradeOffer, game.ActTradeConfirm, game.ActTradeCancel:
+		if c.trade == nil {
+			return
+		}
+		intent.Turn = c.trade.ID
 	case game.ActAttack, game.ActSwitch, game.ActFlee:
 		if b := c.p.Battle; b != nil && b.Duel {
 			intent.Match = b.MatchID
@@ -624,6 +630,9 @@ func (c *client) message(m protocol.Message) {
 			c.cue("error")
 		}
 		c.closeAtlas()
+	case protocol.Trade:
+		c.awaiting = time.Time{}
+		c.tradeUpdate(m.Trade, m.Error)
 	case protocol.OnlineList:
 		c.awaiting = time.Time{}
 		c.notice = line{}
@@ -706,6 +715,7 @@ func (c *client) Update() error {
 			c.move = movement{corrections: c.move.corrections}
 			c.diag.reconnect()
 			c.invite = nil
+			c.tradeUpdate(nil, "")
 			c.online, c.remoteTick, c.riders, c.profile = 0, 0, nil, nil
 			c.directory = nil
 			c.input.reset()

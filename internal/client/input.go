@@ -161,7 +161,7 @@ func storage(method string, args ...any) (value string) {
 }
 
 func (c *client) walkable() bool {
-	return c.p != nil && len(c.p.Party) > 0 && c.p.Battle == nil && c.panel == "" && !c.streakOpen && c.invite == nil && len(c.view.steps) == 0 && !c.said().prompt()
+	return c.p != nil && len(c.p.Party) > 0 && c.p.Battle == nil && c.panel == "" && !c.streakOpen && c.invite == nil && c.trade == nil && len(c.view.steps) == 0 && !c.said().prompt()
 }
 
 // interactHeld is whether any key, button or touch that could answer a prompt is down.
@@ -598,6 +598,10 @@ func (c *client) activate(cmd command) {
 	case "back":
 		if c.p.Battle != nil {
 			c.sub = battleBack(c.sub)
+		} else if c.trade != nil && c.panel != "" {
+			c.panel, c.page, c.selected = "", 0, -1
+		} else if c.trade != nil {
+			c.send(game.ActTradeCancel, c.trade.ID)
 		} else if parent, ok := c.parentPanel(); ok {
 			c.panel, c.selected = parent, -1
 			if parent == "main" || parent == "settings" {

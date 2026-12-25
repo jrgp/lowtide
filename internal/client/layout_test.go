@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"lowtide/internal/game"
+	"lowtide/internal/protocol"
 	"lowtide/internal/scenery"
 )
 
@@ -645,16 +646,23 @@ func TestRiderMenusFitAboveTheNotice(t *testing.T) {
 			notice = f.body.line()
 		}
 		bottom := r.Max.Y - notice
-		// A nearby rider's four buttons, and a profile's rivalry card and its button.
-		for details, height := range map[int]int{riderHeader: 116, profileHeader + profileStats: 118} {
+		// A nearby rider's five buttons, and a profile's rivalry card and its button.
+		_, side := riderColumns(r, r.Min.Y+29, riderHeader, l.wide)
+		actions := riderActions(side)
+		for details, height := range map[int]int{riderHeader: actions[4].Max.Y - side.Min.Y, profileHeader + profileStats: 118} {
 			info, side := riderColumns(r, r.Min.Y+29, details, l.wide)
 			controls := box(side.Min.X, side.Min.Y, side.Dx(), height)
 			assert.LessOrEqual(t, controls.Max.Y, bottom, "controls run into the notice")
 			assert.False(t, controls.Overlaps(box(info.Min.X, info.Min.Y, info.Dx(), details)))
-			for _, label := range []string{"View trainer profile", "Challenge to duel", "Rivalry history"} {
-				fits(t, f, controls, label)
-			}
+			fits(t, f, controls, "Rivalry history")
 		}
+		buttons := map[string]image.Rectangle{}
+		for i, label := range riderActionLabels {
+			buttons[label] = actions[i]
+			target(t, label, actions[i])
+			fits(t, f, actions[i], label)
+		}
+		separate(t, side, buttons)
 	})
 }
 
@@ -996,4 +1004,75 @@ func TestSmallRoomsFillTheView(t *testing.T) {
 	w, h := uiSize(390, 844)
 	assert.Equal(t, 2.0, fit.world)
 	assert.Equal(t, 3.0, fit.mapScale(screenLayout(w, h, testFonts(), false).view, 11*tile, 9*tile))
+}
+
+func TestTradeScreenFits(t *testing.T) {
+	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
+		r := l.menu.Inset(7)
+		g := tradeGeometry(l, f)
+		separate(t, r, map[string]image.Rectangle{"title": g.title, "Cancel": g.cancel, "status": g.status,
+			"give": g.cards[0].card, "receive": g.cards[1].card, "offer": g.offer, "confirm": g.confirm, "notice": g.notice})
+		for _, b := range []image.Rectangle{g.cancel, g.offer, g.confirm} {
+			target(t, "trade button", b)
+		}
+		fits(t, f, g.cancel, "Cancel")
+		for _, label := range tradeLabels[1:] {
+			fits(t, f, g.offer, label)
+			fits(t, f, g.confirm, label)
+		}
+		assert.GreaterOrEqual(t, g.title.Dx(), f.title.width("Trade with ")+f.title.width("Rider 99999"))
+		name := 0
+		for _, s := range game.Dex {
+			name = max(name, f.title.width(s.Name))
+		}
+		for side, k := range g.cards {
+			parts := map[string]image.Rectangle{"label": k.label, "sprite": k.sprite, "emblem": k.emblem,
+				"name": k.name, "level": k.level, "bar": k.bar, "hp": k.hp}
+			move := 0
+			for _, m := range game.Moves {
+				move = max(move, f.small.width(m.Name))
+			}
+			need := emblemBox + emblemGap + move
+			if k.pp {
+				need += 4 + f.small.width("99/99")
+			}
+			for i, m := range k.moves {
+				parts[fmt.Sprint("move ", i)] = m
+				assert.GreaterOrEqual(t, m.Dx(), need, "move %d", i)
+			}
+			separate(t, k.card.Inset(4), parts)
+			assert.Equal(t, k.sprite.Dx(), int(64*k.scale), "card %d sprite", side)
+			assert.GreaterOrEqual(t, k.name.Dx(), name, "card %d fits every species name", side)
+			assert.GreaterOrEqual(t, k.label.Dx(), f.small.width("You receive")+f.small.width("Confirmed")+6)
+		}
+		picker := rosterGeometry(l, game.StorageMax, f)
+		fits(t, f, picker.actions, tradeOfferLabel)
+	})
+}
+
+func TestTradeTurns(t *testing.T) {
+	gift, reply := &game.Monster{ID: 1, Species: 0}, &game.Monster{ID: 4, Species: 1}
+	ana := protocol.TradeView{Initiator: true, Partner: protocol.Presence{Name: "Ben"}}
+	ben := protocol.TradeView{Partner: protocol.Presence{Name: "Ana"}}
+	assert.Equal(t, "Pick a monster to offer Ben.", tradeStatus(ana))
+	assert.Equal(t, "Waiting for Ana to pick a monster.", tradeStatus(ben))
+	assert.True(t, tradeCanOffer(ana))
+	assert.False(t, tradeCanOffer(ben), "Ben answers Ana's offer")
+
+	ana.Mine, ben.Theirs = gift, gift
+	assert.Equal(t, "Waiting for Ben to pick a monster.", tradeStatus(ana))
+	assert.Contains(t, tradeStatus(ben), "Ana offers "+game.Dex[0].Name)
+	assert.True(t, tradeCanOffer(ben))
+	assert.False(t, tradeCanConfirm(ana))
+
+	ana.Theirs, ben.Mine = reply, reply
+	assert.True(t, tradeCanConfirm(ana))
+	assert.False(t, tradeCanConfirm(ben), "Ana confirms first")
+	assert.Equal(t, "Waiting for Ana to confirm first.", tradeStatus(ben))
+
+	ana.Confirmed[0], ben.Confirmed[1] = true, true
+	assert.False(t, tradeCanConfirm(ana), "no second confirmation")
+	assert.Equal(t, "Waiting for Ben to confirm.", tradeStatus(ana))
+	assert.True(t, tradeCanConfirm(ben))
+	assert.Equal(t, "Ana confirmed. Review, then confirm to trade.", tradeStatus(ben))
 }

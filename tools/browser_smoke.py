@@ -432,12 +432,12 @@ def multiplayer(browser, url):
     a.color(60, 78, BUTTON, "main menu")
     a.tap(*center(a.report()["nearbyRows"][0]))  # The main menu's first nearby rider
     a.message(lambda m: m["Kind"] == 8 and m["Profile"]["ID"] == two["ID"], "rider interaction")
-    a.tap(100, 116)  # View trainer profile
+    a.tap(*center(a.report()["riderMenu"]["View trainer profile"]))
     a.message(lambda m: m["Kind"] == 9 and m["Profile"]["Caught"] == 1, "trainer profile")
     a.shot("profile-mobile")
     a.landscape_shot("profile-landscape")
     a.tap(193, 46)
-    a.tap(100, 147)  # Challenge to duel
+    a.tap(*center(a.report()["riderMenu"]["Offer to Duel"]))
     b.message(lambda m: m.get("Challenge", {}).get("Rider", {}).get("ID") == one["ID"], "duel invite")
     b.page.bring_to_front()
     b.color(b.layout()[0]-153, 126, GOLD, "accept duel button drawn")

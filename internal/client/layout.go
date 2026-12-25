@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"lowtide/internal/game"
+	"lowtide/internal/protocol"
 	"lowtide/internal/scenery"
 )
 
@@ -1362,3 +1363,135 @@ func battleEmblem(scene image.Rectangle, side int, f fontSet) image.Rectangle {
 	emblem, _, _, _ := cardHeader(battleCards(scene.Size())[side], "", "", f)
 	return emblem.Add(scene.Min).Inset(-4)
 }
+
+// riderActions are a nearby rider's menu buttons, from the top of its controls column:
+// View trainer profile, Offer to Duel, Offer to Trade, Battle history and Cancel.
+func riderActions(side image.Rectangle) [5]image.Rectangle {
+	var b [5]image.Rectangle
+	for i := range b {
+		b[i] = box(side.Min.X, side.Min.Y+i*riderActionStep, side.Dx(), riderActionStep-4)
+	}
+	return b
+}
+
+const riderActionStep = 28
+
+var riderActionLabels = [5]string{"View trainer profile", "Offer to Duel", "Offer to Trade", "Battle history", "Cancel"}
+
+// tradeLayout is a monster trade's review screen: its title and Cancel, a status line
+// saying whose turn it is, the monster given and the monster received, stacked in portrait
+// and side by side in landscape, and the offer and confirm buttons above the notice.
+type tradeLayout struct {
+	title, cancel, status image.Rectangle
+	cards                 [2]tradeCard // The monster given, then the one received.
+	offer, confirm        image.Rectangle
+	notice                image.Rectangle
+}
+
+// tradeCard is one offered monster: a label naming the side, the sprite with the type
+// emblem, name and level beside it, the HP bar and numbers, and up to four moves. Tall
+// cards list the moves in a column with their PP under a larger sprite; short ones show
+// two columns of move names.
+type tradeCard struct {
+	card, label, sprite, emblem, name, level, bar, hp image.Rectangle
+	scale                                             float64
+	moves                                             [4]image.Rectangle
+	pp                                                bool
+}
+
+var tradeLabels = []string{"Cancel", "Pick monster", "Change offer", "Confirm trade"}
+
+const tradeOfferLabel = "Offer this monster"
+
+func tradeGeometry(l layout, f fontSet) tradeLayout {
+	r := l.menu.Inset(7)
+	var g tradeLayout
+	cancel := max(backWidth, f.body.width("Cancel")+2*buttonPad+2)
+	g.cancel = box(r.Max.X-cancel, r.Min.Y, cancel, 23)
+	g.title = image.Rect(r.Min.X, r.Min.Y, g.cancel.Min.X-4, r.Min.Y+23)
+	lines := 2
+	if l.wide {
+		lines = 1
+	}
+	g.notice = box(r.Min.X, r.Max.Y-lines*f.body.line(), r.Dx(), lines*f.body.line())
+	g.status = box(r.Min.X, g.title.Max.Y+3, r.Dx(), lines*f.body.line())
+	y := g.notice.Min.Y - 4 - 26
+	half := (r.Dx() - 6) / 2
+	g.offer = box(r.Min.X, y, half, 26)
+	g.confirm = image.Rect(r.Max.X-half, y, r.Max.X, y+26)
+	top, bottom := g.status.Max.Y+3, y-5
+	if l.wide {
+		g.cards[0] = tradeCardLines(image.Rect(r.Min.X, top, r.Min.X+half, bottom), f)
+		g.cards[1] = tradeCardLines(image.Rect(r.Max.X-half, top, r.Max.X, bottom), f)
+	} else {
+		h := (bottom - top - 5) / 2
+		g.cards[0] = tradeCardLines(box(r.Min.X, top, r.Dx(), h), f)
+		g.cards[1] = tradeCardLines(image.Rect(r.Min.X, bottom-h, r.Max.X, bottom), f)
+	}
+	return g
+}
+
+func tradeCardLines(card image.Rectangle, f fontSet) tradeCard {
+	k := tradeCard{card: card, scale: .5}
+	in := card.Inset(5)
+	k.label = box(in.Min.X, in.Min.Y, in.Dx(), f.small.line())
+	line := f.small.line()
+	for _, s := range []float64{1, .75, .5} {
+		if k.label.Dy()+2+int(56*s)+2+4*line <= in.Dy() {
+			k.scale, k.pp = s, true
+			break
+		}
+	}
+	k.sprite = box(in.Min.X, k.label.Max.Y+2, int(64*k.scale), int(56*k.scale))
+	left := k.sprite.Max.X + 5
+	baseline := k.sprite.Min.Y + (k.sprite.Dy()-(f.title.cap+5+hpBarHeight))/2 + f.title.cap
+	k.emblem = box(left, baseline+1-emblemBox, emblemBox, emblemBox)
+	level := f.small.width(levelText(game.MaxLevel))
+	k.level = image.Rect(in.Max.X-level, baseline-f.small.ascent, in.Max.X, baseline-f.small.ascent+f.small.line())
+	k.name = image.Rect(k.emblem.Max.X+2, baseline-f.title.ascent, k.level.Min.X-4, baseline-f.title.ascent+f.title.line())
+	hp := f.small.width(hpNumbers(maxHP(), maxHP()))
+	k.bar = image.Rect(left, baseline+5, in.Max.X-hp-4, baseline+5+hpBarHeight)
+	numbers := k.bar.Min.Y + (hpBarHeight-f.small.cap)/2 - (f.small.ascent - f.small.cap)
+	k.hp = image.Rect(in.Max.X-hp, numbers, in.Max.X, numbers+f.small.line())
+	for i := range k.moves {
+		if k.pp {
+			k.moves[i] = box(in.Min.X, k.sprite.Max.Y+2+i*line, in.Dx(), line)
+			continue
+		}
+		w := (in.Dx() - 6) / 2
+		k.moves[i] = box(in.Min.X+i%2*(w+6), k.sprite.Max.Y+2+i/2*line, w, line)
+	}
+	return k
+}
+
+// tradeStatus says whose choice or confirmation a trade is waiting for.
+func tradeStatus(t protocol.TradeView) string {
+	partner := t.Partner.Name
+	switch {
+	case t.Initiator && t.Mine == nil:
+		return "Pick a monster to offer " + partner + "."
+	case t.Theirs == nil:
+		return "Waiting for " + partner + " to pick a monster."
+	case t.Mine == nil:
+		return partner + " offers " + game.Dex[t.Theirs.Species].Name + ". Pick one to give in return, or Cancel."
+	case t.Initiator && !t.Confirmed[0]:
+		return "Review both monsters, then confirm the trade."
+	case t.Initiator:
+		return "Waiting for " + partner + " to confirm."
+	case !t.Confirmed[1]:
+		return "Waiting for " + partner + " to confirm first."
+	case !t.Confirmed[0]:
+		return partner + " confirmed. Review, then confirm to trade."
+	}
+	return "Trading..."
+}
+
+// tradeCanConfirm is whether the rider can confirm now: both monsters are offered, they
+// haven't confirmed yet, and the offering rider confirms first.
+func tradeCanConfirm(t protocol.TradeView) bool {
+	return t.Mine != nil && t.Theirs != nil && !t.Confirmed[0] && (t.Initiator || t.Confirmed[1])
+}
+
+// tradeCanOffer is whether the rider can pick (or change) their monster: the offering
+// rider at any time, their partner once they have seen what is offered.
+func tradeCanOffer(t protocol.TradeView) bool { return t.Initiator || t.Theirs != nil }
