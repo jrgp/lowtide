@@ -1585,3 +1585,7 @@ Design choices that keep it light:
 
 The gzipped WASM is the largest download and exceeds the roughly 3 MB target. There is no
 background music.
+
+`tools/perf_bench.py` compares builds in the browser: loads, map transitions under network
+profiles, walking frame times, input latency and memory. [docs/performance.md](docs/performance.md)
+describes the method and compares v0.0.12, the world overhaul and the optimized build.
