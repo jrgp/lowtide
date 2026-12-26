@@ -171,7 +171,7 @@ and all but Normal monsters also learn moves of their own element:
 | <img src="../assets/emblems/electric.png" width="22" height="22" alt=""> **Electric** (bolt) | <img src="../assets/emblems/flying.png" width="22" height="22" alt=""> **Flying** (feather) | <img src="../assets/emblems/ice.png" width="22" height="22" alt=""> **Ice** (snowflake) | <img src="../assets/emblems/poison.png" width="22" height="22" alt=""> **Poison** (skull) |
 
 Match the move's element against the defender's: Water hits Fire for double damage, Fire hits Grass for double, and
-Grass hits Water for double. Flying is strong against Grass and Poison, but
+Grass hits Water and Electric for double. Flying is strong against Grass and Poison, but
 Electric and Ice hit Flying hard. With sound on, each move sounds like its element, bigger
 moves sound bigger, and an extra sting marks a super-effective, not very effective or
 critical hit.

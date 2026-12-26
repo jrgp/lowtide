@@ -1007,7 +1007,7 @@ battle menu's tab (`Menu`) and the overworld dialogue line (`Notice`), for `tool
   |---|---:|---:|---:|---:|---:|---:|---:|---:|
   | Fire | 50 | 50 | 200 | 100 | 100 | 100 | 200 | 100 |
   | Water | 200 | 50 | 50 | 100 | 100 | 100 | 100 | 100 |
-  | Grass | 50 | 200 | 50 | 100 | 50 | 50 | 50 | 50 |
+  | Grass | 50 | 200 | 50 | 100 | 200 | 50 | 100 | 50 |
   | Normal | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 |
   | Electric | 100 | 200 | 50 | 100 | 50 | 200 | 100 | 100 |
   | Flying | 100 | 100 | 200 | 100 | 50 | 100 | 50 | 200 |
@@ -1016,7 +1016,9 @@ battle menu's tab (`Menu`) and the overworld dialogue line (`Notice`), for `tool
 
   Values mean percent of ordinary damage: 200 is super effective, 50 resisted,
   and 100 neutral. The original 4×4 block is
-  unchanged. `Player.Seen` and `Player.Caught` retain the original low 64 species bits;
+  unchanged. Grass beats Electric, so every element but Normal has a weakness, and Grass
+  is neutral against Ice, so no element is resisted by more than four others
+  (`TestTypeChartBalance`). `Player.Seen` and `Player.Caught` retain the original low 64 species bits;
   companion high-word fields hold IDs 64–127. SQLite already stores collection flags as
   one row per species ID, so expanding the in-memory bitsets needs no database migration.
 - **Type emblems:** `internal/game/emblems.go` holds each element's color

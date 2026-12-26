@@ -14,7 +14,7 @@ Damage percentages: 200 is super effective, 50 is resisted, 0 has no effect, and
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | <img src="assets/emblems/fire.png" width="22" height="22" alt=""> Fire | 50 | 50 | 200 | 100 | 100 | 100 | 200 | 100 |
 | <img src="assets/emblems/water.png" width="22" height="22" alt=""> Water | 200 | 50 | 50 | 100 | 100 | 100 | 100 | 100 |
-| <img src="assets/emblems/grass.png" width="22" height="22" alt=""> Grass | 50 | 200 | 50 | 100 | 50 | 50 | 50 | 50 |
+| <img src="assets/emblems/grass.png" width="22" height="22" alt=""> Grass | 50 | 200 | 50 | 100 | 200 | 50 | 100 | 50 |
 | <img src="assets/emblems/normal.png" width="22" height="22" alt=""> Normal | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 |
 | <img src="assets/emblems/electric.png" width="22" height="22" alt=""> Electric | 100 | 200 | 50 | 100 | 50 | 200 | 100 | 100 |
 | <img src="assets/emblems/flying.png" width="22" height="22" alt=""> Flying | 100 | 100 | 200 | 100 | 50 | 100 | 50 | 200 |

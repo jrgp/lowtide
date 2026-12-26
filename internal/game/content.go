@@ -155,11 +155,13 @@ var legacyDex = [...]Species{
 }
 
 // Effect is row=attacking element, column=defending element; values are percentages.
-// The original Fire/Water/Grass/Normal interactions remain unchanged.
+// The original Fire/Water/Grass/Normal interactions remain unchanged. Grass beats
+// Electric and is neutral against Ice, so Electric has a weakness and Grass isn't
+// resisted by most elements.
 var Effect = [8][8]int{
 	{50, 50, 200, 100, 100, 100, 200, 100},   // Fire
 	{200, 50, 50, 100, 100, 100, 100, 100},   // Water
-	{50, 200, 50, 100, 50, 50, 50, 50},       // Grass
+	{50, 200, 50, 100, 200, 50, 100, 50},     // Grass
 	{100, 100, 100, 100, 100, 100, 100, 100}, // Normal
 	{100, 200, 50, 100, 50, 200, 100, 100},   // Electric
 	{100, 100, 200, 100, 50, 100, 50, 200},   // Flying

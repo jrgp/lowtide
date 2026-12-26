@@ -128,7 +128,7 @@ func TestFlyingElementInteractions(t *testing.T) {
 	want := [8][8]int{
 		{50, 50, 200, 100, 100, 100, 200, 100},
 		{200, 50, 50, 100, 100, 100, 100, 100},
-		{50, 200, 50, 100, 50, 50, 50, 50},
+		{50, 200, 50, 100, 200, 50, 100, 50},
 		{100, 100, 100, 100, 100, 100, 100, 100},
 		{100, 200, 50, 100, 50, 200, 100, 100},
 		{100, 100, 200, 100, 50, 100, 50, 200},
@@ -148,6 +148,35 @@ func TestFlyingElementInteractions(t *testing.T) {
 	electric := createMonster(1, 50, 5)
 	ground := createMonster(2, 51, 5)
 	require.Greater(t, Damage(electric, ground, Moves[50], 100, false), 0)
+}
+
+// Normal is neutral both ways, and every other element has a weakness, a target it beats
+// and no more than four elements that resist it.
+func TestTypeChartBalance(t *testing.T) {
+	assert.Equal(t, 200, Effect[Grass][Electric], "Grass beats Electric")
+	assert.Equal(t, 50, Effect[Electric][Grass], "Grass still resists Electric")
+	for e := range Elements {
+		assert.Equal(t, 100, Effect[Normal][e])
+		assert.Equal(t, 100, Effect[e][Normal])
+		if Element(e) == Normal {
+			continue
+		}
+		var weak, strong, resisted int
+		for other := range Elements {
+			if Effect[other][e] == 200 {
+				weak++
+			}
+			switch Effect[e][other] {
+			case 200:
+				strong++
+			case 50, 0:
+				resisted++
+			}
+		}
+		assert.Positive(t, weak, "%s has no weakness", Elements[e])
+		assert.Positive(t, strong, "%s beats nothing", Elements[e])
+		assert.LessOrEqual(t, resisted, 4, "%s is resisted too widely", Elements[e])
+	}
 }
 
 func TestCollectionAndPendingMoveHighBits(t *testing.T) {
