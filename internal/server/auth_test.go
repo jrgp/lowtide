@@ -294,6 +294,7 @@ func TestSignedOutVisitorsOnlyReachTheSignInPage(t *testing.T) {
 	assert.Equal(t, "game file /assets/beast-12.png", body(t, w.do(http.MethodGet, "/assets/beast-12.png")), "the guide's monster sprites are public")
 	assert.Equal(t, "game file /assets/emblem-flying.png", body(t, w.do(http.MethodGet, "/assets/emblem-flying.png")), "the guide's type emblems are public")
 	assert.Equal(t, "game file /landing/coast.0123abcd.png", body(t, w.do(http.MethodGet, "/landing/coast.0123abcd.png")), "the sign-in page's artwork is public")
+	assert.Contains(t, html, fmt.Sprintf("%d monsters to discover", len(game.Dex)), "the monster count comes from the game's content")
 	assert.Contains(t, html, `href="/credits"`)
 	assert.Contains(t, html, `href="/docs"`)
 	assert.Contains(t, html, `href="https://github.com/jrgp/lowtide"`)

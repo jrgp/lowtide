@@ -259,7 +259,12 @@ sequenceDiagram
 - Without a session, `/` serves the sign-in page (`internal/server/login.html`): a single
   responsive `html/template`, parsed once, with no JavaScript and no WASM. It's sent with
   `Cache-Control: no-store` and shows "N players online" from the connected-player gauge
-  only when at least three riders are connected. Its scenery, icons and brand marks come from
+  only when at least three riders are connected. On wide screens the two screenshots stack
+  in a column sized to the viewport height so both stay above the fold, beside the hero and a
+  sign-in panel that stretches to match; narrower screens get one column. Headings use the
+  pixel fonts and descriptions a system sans-serif for legibility. Its scenery, icons, brand
+  and device marks, and a strip of eight of the game's own monster sprites (with the species
+  count from `game.Dex`) come from
   `tools/assetgen/landing.py` (original, code-drawn) and its two screenshots from
   `docs/screenshots/landing-*.png`; `make` copies them to `dist/landing`, and the server
   serves them at content-hashed, immutable `/landing/` URLs. Only `/landing/`, `/credits`, the `/docs` player

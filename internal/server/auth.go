@@ -167,6 +167,8 @@ type loginData struct {
 	// Online is the connected player count at render time, zero when below minOnline.
 	Online int64
 	Art    map[string]string
+	// Species is how many monsters there are to catch.
+	Species int
 }
 
 func (s *Server) loginPage(w http.ResponseWriter, status int, problem string) {
@@ -175,7 +177,7 @@ func (s *Server) loginPage(w http.ResponseWriter, status int, problem string) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'")
 	w.WriteHeader(status)
-	data := loginData{Login: s.origin + "/auth/discord/login", Error: problem, Art: s.landing}
+	data := loginData{Login: s.origin + "/auth/discord/login", Error: problem, Art: s.landing, Species: len(game.Dex)}
 	if n := s.connected.Load(); n >= minOnline {
 		data.Online = n
 	}

@@ -11,16 +11,15 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <style>
     @font-face { font-family: Silkscreen; src: url("/fonts/Silkscreen-Regular.ttf"); }
-    @font-face { font-family: Galmuri; src: url("/fonts/Galmuri11.ttf"); }
     @font-face { font-family: Galmuri; font-weight: bold; src: url("/fonts/Galmuri11-Bold.ttf"); }
-    /* Galmuri is drawn at multiples of its native 12px and Silkscreen of 8px, and the
-       artwork at whole multiples of --px, so every pixel stays square. */
-    :root { color-scheme: dark; background: #172932; --px: 3px; }
+    /* Headings use the game's pixel fonts, drawn at multiples of their native size (Galmuri
+       12px, Silkscreen 8px) and the artwork at whole multiples of --px, so every pixel stays
+       square. Descriptions and fine print use the system's own legible sans-serif. */
+    :root { color-scheme: dark; background: #172932; --px: 3px; --pixel: bold 12px/1.5 Galmuri, system-ui, sans-serif; }
     html, body { margin: 0; }
     body {
       display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh;
-      font: 12px/1.5 Galmuri, system-ui, sans-serif; color: #ffecd0;
-      -webkit-font-smoothing: none; font-smooth: never;
+      font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif; color: #ffecd0;
       /* The sky deepens toward the top and warms toward the horizon at the top of the sea. */
       background:
         url("{{index .Art "clouds.png"}}") left -8px top 96px / calc(var(--px) * 128) auto no-repeat,
@@ -28,65 +27,92 @@
         linear-gradient(to top, #6d6577 calc(var(--px) * 56), #4d5468 calc(var(--px) * 70), #33445a calc(var(--px) * 100),
           #23384a calc(var(--px) * 150), #1b2f3c calc(var(--px) * 220), #172932 calc(var(--px) * 300));
     }
+    .brand, nav a, h1, .tagline, .free, .button, .features strong, .lineup p { -webkit-font-smoothing: none; font-smooth: never; }
     a { color: #8fd3c7; }
     a:focus-visible { outline: 3px solid #ffecd0; outline-offset: 2px; }
-    img, .icon { image-rendering: pixelated; }
+    img, .icon, .lineup i { image-rendering: pixelated; }
     .mark { display: inline-block; width: 16px; height: 16px; flex: none; background: currentColor; vertical-align: -3px;
       -webkit-mask: var(--mark) center / 100% 100% no-repeat; mask: var(--mark) center / 100% 100% no-repeat; }
     .github { --mark: url("{{index .Art "github.png"}}"); }
     .discord { --mark: url("{{index .Art "discord.png"}}"); width: 32px; height: 24px; }
-    .wrap { width: min(100% - 48px, 1160px); margin: 0 auto; }
+    .phone { --mark: url("{{index .Art "phone.png"}}"); }
+    .desktop { --mark: url("{{index .Art "desktop.png"}}"); }
+    .wrap { width: min(100% - 48px, 1400px); margin: 0 auto; }
 
     header { border-bottom: 2px solid #2c4a4f; }
-    header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 24px; height: 56px; }
+    header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 24px; height: 48px; }
     .brand { font: 16px/1 Silkscreen, monospace; letter-spacing: 2px; color: #f5bc79; text-decoration: none; }
     nav { display: flex; flex-wrap: wrap; gap: 8px 32px; }
-    nav a { display: inline-flex; align-items: center; gap: 8px; color: #ffecd0; font-weight: bold; text-decoration: none; }
+    nav a { display: inline-flex; align-items: center; gap: 8px; font: var(--pixel); color: #ffecd0; text-decoration: none; }
     nav a:hover { color: #f5bc79; }
 
-    .hero { text-align: center; padding: 40px 0 36px; }
-    h1 { margin: 0; font: 80px/1 Silkscreen, monospace; letter-spacing: 8px; margin-right: -8px; color: #f5bc79;
-      text-shadow: 0 4px 0 #8c3b36, 0 8px 0 #101d26; }
-    .tagline { margin: 28px 0 0; font-size: 24px; font-weight: bold; line-height: 1.25; }
-    .about { margin: 10px auto 0; max-width: 560px; color: #aac9bc; }
-    .browser { margin: 6px 0 0; color: #f5bc79; }
-
-    /* The sign-in panel stands beside the overworld, as tall as it, with the battle below. */
-    main { display: grid; grid-template-columns: 55fr 45fr; grid-template-areas: "overworld panel" "battle ."; gap: 24px 32px; align-items: start; }
-    .overworld { grid-area: overworld; }
-    .battle { grid-area: battle; }
+    /* Desktops: both screenshots fill the left column, sized so they fit the window's
+       height, and the introduction and sign-in panel fill the column beside them. */
+    main { display: flex; gap: 32px; padding: 20px 0 0; }
+    .shots { flex: none; display: flex; flex-direction: column; justify-content: space-between; gap: 16px;
+      width: clamp(440px, (100vh - 126px) / 1.2352 + 12px, min(56%, 720px)); }
+    .side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
     figure { margin: 0; padding: 4px; background: #101d26; border: 2px solid #578077; border-radius: 6px; box-shadow: 0 6px 0 #0d1820; }
     figure img { display: block; width: 100%; height: auto; border-radius: 2px; }
-    .panel { grid-area: panel; align-self: stretch; display: flex; flex-direction: column; padding: 28px 28px 8px; box-sizing: border-box; background: #253a41; border: 2px solid #578077; border-radius: 6px; box-shadow: 0 6px 0 #0d1820; }
+
+    .hero { text-align: center; }
+    h1 { margin: 0; font: 64px/1 Silkscreen, monospace; letter-spacing: 8px; margin-right: -8px; color: #f5bc79;
+      text-shadow: 0 4px 0 #8c3b36, 0 8px 0 #101d26; }
+    .tagline { margin: 20px 0 0; font: var(--pixel); font-size: 24px; line-height: 1.25; text-wrap: balance; }
+    .tagline em { font-style: normal; color: #f5bc79; }
+    /* "No ads" is a pennant of the sunset's amber across the page, unlike anything else on it. */
+    .free { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 20px; margin: 16px 0 0; padding: 6px 12px;
+      font: 16px/1.5 Silkscreen, monospace; text-transform: uppercase; color: #f5bc79; background: #101d26; border: 2px solid #f5bc79; border-radius: 4px;
+      box-shadow: 0 4px 0 #8c3b36; }
+    .free span { white-space: nowrap; }
+    .free span::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 10px 0 0; vertical-align: 4px; background: #e78a6c; transform: rotate(45deg); }
+    .browser { margin: 14px 0 0; color: #ffecd0; font-weight: 600; text-wrap: balance; }
+    .browser .mark { color: #f5bc79; margin-right: 4px; }
+
+    .panel { flex: 1; display: flex; flex-direction: column; padding: 24px 24px 20px; box-sizing: border-box; background: #253a41; border: 2px solid #578077; border-radius: 6px; box-shadow: 0 6px 0 #0d1820; }
     .signin { text-align: center; }
     .error { margin: 0 0 18px; padding: 10px 12px; text-align: left; background: #101d26; border-left: 4px solid #e78a6c; }
-    .error strong { display: block; color: #e78a6c; }
+    .error strong { display: block; color: #ff9f80; }
     .button {
       display: flex; align-items: center; justify-content: center; gap: 16px; min-height: 64px; padding: 8px 16px; box-sizing: border-box;
-      font-weight: bold; font-size: 24px; line-height: 1.25; text-decoration: none;
+      font: var(--pixel); font-size: 24px; line-height: 1.25; text-decoration: none;
       color: #101d26; background: #f5bc79; border: 2px solid #101d26; border-radius: 4px; box-shadow: inset 0 -4px 0 #d9925a, 0 4px 0 #101d26;
       -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
     }
     .button:hover { background: #ffc98c; }
     .button:active { transform: translateY(3px); box-shadow: inset 0 -4px 0 #d9925a, 0 1px 0 #101d26; }
-    .note { margin: 18px 0 0; color: #aac9bc; }
-    .online { display: inline-flex; align-items: center; gap: 8px; margin: 14px 0 0; padding: 4px 12px;
+    .note { margin: 14px 0 0; color: #c9ddd4; text-wrap: balance; }
+    .online { display: inline-flex; align-items: center; gap: 8px; margin: 12px 0 0; padding: 2px 12px;
       background: #172932; border: 2px solid #2c4a4f; border-radius: 4px; }
     .online::before { content: ""; width: 8px; height: 8px; background: #7ed37a; box-shadow: 0 0 0 2px #2f5f3a; }
-    .features { flex: 1; display: flex; flex-direction: column; list-style: none; margin: 24px 0 0; padding: 0; border-top: 2px solid #2c4a4f; }
-    .features li { flex: 1; display: flex; align-items: center; gap: 18px; padding: 18px 0; }
+    .features { flex: 1; display: flex; flex-direction: column; list-style: none; margin: 20px 0 0; padding: 0; border-top: 2px solid #2c4a4f; }
+    .features li { flex: 1; display: flex; align-items: center; gap: 18px; padding: 12px 0; }
     .features li + li { border-top: 2px solid #2c4a4f; }
     .icon { flex: none; width: 48px; height: 48px; background: url("{{index .Art "icons.png"}}") 0 0 / 144px 48px; }
     .icon.badge { background-position: -48px 0; }
     .icon.duel { background-position: -96px 0; }
-    .features strong { display: block; font-size: 12px; color: #ffecd0; }
-    .features span { color: #aac9bc; }
+    .features strong { display: block; font: var(--pixel); color: #ffecd0; }
+    .features span { display: block; color: #c9ddd4; line-height: 1.4; }
+    /* A few of the game's own monster sprites, one per element, at their native size. */
+    .lineup { margin: 0; padding: 16px 0 0; border-top: 2px solid #2c4a4f; text-align: center; }
+    /* Monsters that don't fit on one row wrap out of sight. */
+    .lineup ul { display: flex; flex-wrap: wrap; justify-content: center; height: 56px; overflow: hidden; list-style: none; margin: 0; padding: 0 4px; }
+    .lineup i { display: block; width: 64px; height: 56px; margin: 0 -4px; background: url("{{index .Art "lineup.png"}}") 0 0 / 512px 56px; }
+    /* The cells of lineup.png, in landing.py's LINEUP order. */
+    .lineup li:nth-child(2) i { background-position: -64px 0; }
+    .lineup li:nth-child(3) i { background-position: -128px 0; }
+    .lineup li:nth-child(4) i { background-position: -192px 0; }
+    .lineup li:nth-child(5) i { background-position: -256px 0; }
+    .lineup li:nth-child(6) i { background-position: -320px 0; }
+    .lineup li:nth-child(7) i { background-position: -384px 0; }
+    .lineup li:nth-child(8) i { background-position: -448px 0; }
+    .lineup p { margin: 6px 0 0; font: var(--pixel); color: #f5bc79; }
 
-    footer { text-align: center; padding: 48px 0 24px; }
+    footer { text-align: center; padding: 40px 0 24px; }
     footer nav { justify-content: center; gap: 12px 40px; }
     footer nav a { color: #8fd3c7; }
-    .legal { margin: 18px auto 0; max-width: 640px; color: #8aa49b; }
-    .legal a { color: #aac9bc; }
+    .legal { margin: 16px auto 0; max-width: 680px; font-size: 14px; color: #aac9bc; }
+    .legal a { color: #c9ddd4; }
 
     /* The coast: an endless sea, the sunset with its islands, and the headland. */
     .coast { flex: 1 0 auto; display: flex; align-items: flex-end; }
@@ -97,31 +123,51 @@
         url("{{index .Art "sea.png"}}") left bottom / calc(var(--px) * 64) auto repeat-x;
       image-rendering: pixelated; }
 
-    @media (max-width: 1000px) {
-      main { gap: 24px; }
-      .panel { padding: 24px 20px 4px; }
+    /* Shorter desktop windows tighten the side column so it stays as tall as the screenshots. */
+    @media (min-width: 1240px) and (max-height: 860px) {
+      h1 { font-size: 56px; }
+      .tagline { margin-top: 16px; }
+      .free, .browser { margin-top: 12px; }
+      .side { gap: 14px; }
+      .panel { padding: 18px 20px 12px; }
+      .note { margin-top: 10px; }
+      .features { margin-top: 16px; }
+      .features li { padding: 6px 0; }
+      .features span { line-height: 1.35; }
+      .online { margin-top: 8px; }
+      .lineup { padding-top: 8px; }
+      .lineup p { margin-top: 0; }
     }
-    /* Phones: one column ordered hero, overworld, highlights, sign-in, battle, links. */
+    /* Narrower windows: one column ordered introduction, overworld, highlights, sign-in,
+       battle, monsters, links. */
+    @media (max-width: 1239px) {
+      .wrap { width: min(100% - 48px, 640px); }
+      main { flex-direction: column; gap: 0; padding: 32px 0 0; }
+      .shots, .side, .panel { display: contents; }
+      .hero { order: 0; margin-bottom: 24px; }
+      .overworld { order: 1; }
+      .features { order: 2; flex: none; margin: 20px 0 0; }
+      .signin { order: 3; margin: 24px 0 28px; }
+      .battle { order: 4; }
+      .lineup { order: 5; margin-top: 28px; border: 0; }
+    }
+    /* Phones: smaller artwork, and highlights as three captioned icons. */
     @media (max-width: 760px) {
       :root { --px: 2px; }
       header { display: none; }
       .wrap { width: min(100% - 32px, 560px); }
-      .hero { padding: 32px 0 20px; }
+      main { padding-top: 28px; }
       h1 { font-size: 48px; letter-spacing: 6px; margin-right: -6px; text-shadow: 0 3px 0 #8c3b36, 0 6px 0 #101d26; }
-      .tagline { margin-top: 22px; }
-      main { display: flex; flex-direction: column; gap: 0; }
-      .panel { display: contents; }
-      .overworld { order: 1; }
-      .features { order: 2; }
-      .signin { order: 3; }
-      .battle { order: 4; }
+      .tagline { margin-top: 18px; }
+      .free { gap: 0 12px; margin-top: 14px; padding: 4px 8px; font: var(--pixel); letter-spacing: 1px; }
+      .free span::before { margin-right: 6px; vertical-align: 2px; }
+      .browser { margin-top: 12px; }
       .features { display: grid; grid-template-columns: repeat(3, 1fr); margin: 16px 0 0; border: 0; }
       .features li { flex-direction: column; gap: 8px; padding: 4px 6px; text-align: center; }
       .features li + li { border-top: 0; border-left: 2px solid #2c4a4f; }
       .features span { display: none; }
-      .signin { margin: 24px 0 28px; }
       .coast div { background-position: right bottom, left calc(50% + 66px) bottom, left bottom; }
-      footer { padding-top: 36px; }
+      footer { padding-top: 32px; }
       footer nav { gap: 0 24px; }
       footer nav a { min-height: 44px; }
     }
@@ -141,27 +187,44 @@
       </nav>
     </div>
   </header>
-  <div class="hero wrap">
-    <h1>LOWTIDE</h1>
-    <p class="tagline">A free, open-source multiplayer monster RPG.</p>
-    <p class="about">Explore towns, catch and train monsters, challenge gyms, and battle and trade with other players online.</p>
-    <p class="browser">Plays right in your browser. Nothing to install.</p>
-  </div>
   <main class="wrap">
-    <figure class="overworld"><img src="{{index .Art "landing-overworld.png"}}" width="822" height="609" alt="A rider in the town of Palmetto, with its clinic, shop, fountain and gym, and another player nearby"></figure>
-    <figure class="battle"><img src="{{index .Art "landing-battle.png"}}" width="1232" height="609" alt="A wild monster battle on the beach, choosing a move" loading="lazy"></figure>
-    <div class="panel">
-      <div class="signin">
-        {{if .Error}}<p class="error" role="alert"><strong>Sign-in didn't finish</strong>{{.Error}}</p>{{end}}
-        <a class="button" href="{{.Login}}"><span class="mark discord" aria-hidden="true"></span>{{if .Error}}Try again with Discord{{else}}Sign in with Discord{{end}}</a>
-        <p class="note">Your progress is saved automatically. Discord is used only to identify your account.</p>
-        {{if .Online}}<p class="online">{{.Online}} players online</p>{{end}}
+    <div class="shots">
+      <figure class="overworld"><img src="{{index .Art "landing-overworld.png"}}" width="822" height="609" alt="A rider in the town of Palmetto, with its clinic, shop, fountain and gym, and another player nearby"></figure>
+      <figure class="battle"><img src="{{index .Art "landing-battle.png"}}" width="1232" height="609" alt="A wild monster battle on the beach, choosing a move"></figure>
+    </div>
+    <div class="side">
+      <div class="hero">
+        <h1>LOWTIDE</h1>
+        <p class="tagline">A <em>free</em>, open-source multiplayer monster RPG.</p>
+        <p class="free"><span>No ads.</span> <span>No microtransactions.</span> <span>No downloads.</span></p>
+        <p class="browser"><span class="mark phone" aria-hidden="true"></span><span class="mark desktop" aria-hidden="true"></span> The whole game runs in your browser, on phone or desktop.</p>
       </div>
-      <ul class="features">
-        <li><i class="icon" aria-hidden="true"></i><div><strong>Catch and train monsters</strong><span>Snare wild monsters, level them up and teach them new moves.</span></div></li>
-        <li><i class="icon badge" aria-hidden="true"></i><div><strong>Challenge gyms and earn badges</strong><span>Beat each town's gym leader to win its badge.</span></div></li>
-        <li><i class="icon duel" aria-hidden="true"></i><div><strong>Battle and trade with other players</strong><span>Duel the riders you meet and swap monsters with them.</span></div></li>
-      </ul>
+      <div class="panel">
+        <div class="signin">
+          {{if .Error}}<p class="error" role="alert"><strong>Sign-in didn't finish</strong>{{.Error}}</p>{{end}}
+          <a class="button" href="{{.Login}}"><span class="mark discord" aria-hidden="true"></span>{{if .Error}}Try again with Discord{{else}}Sign in with Discord{{end}}</a>
+          <p class="note">Your progress is saved automatically. Discord is used only to identify your account.</p>
+          {{if .Online}}<p class="online">{{.Online}} players online</p>{{end}}
+        </div>
+        <ul class="features">
+          <li><i class="icon" aria-hidden="true"></i><div><strong>Catch and train monsters</strong><span>Snare wild monsters, level them up and teach them new moves.</span></div></li>
+          <li><i class="icon badge" aria-hidden="true"></i><div><strong>Challenge gyms and earn badges</strong><span>Beat each town's gym leader to win its badge.</span></div></li>
+          <li><i class="icon duel" aria-hidden="true"></i><div><strong>Battle and trade with other players</strong><span>Duel the riders you meet and swap monsters with them.</span></div></li>
+        </ul>
+        <div class="lineup">
+          <ul>
+            <li><i role="img" aria-label="Burr" title="Burr"></i></li>
+            <li><i role="img" aria-label="Wick" title="Wick"></i></li>
+            <li><i role="img" aria-label="Gulp" title="Gulp"></i></li>
+            <li><i role="img" aria-label="Fuse" title="Fuse"></i></li>
+            <li><i role="img" aria-label="Cornice" title="Cornice"></i></li>
+            <li><i role="img" aria-label="Puffcap" title="Puffcap"></i></li>
+            <li><i role="img" aria-label="Yap" title="Yap"></i></li>
+            <li><i role="img" aria-label="Suncup" title="Suncup"></i></li>
+          </ul>
+          <p>{{.Species}} monsters to discover</p>
+        </div>
+      </div>
     </div>
   </main>
   <footer class="wrap">
