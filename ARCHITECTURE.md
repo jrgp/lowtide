@@ -991,7 +991,11 @@ battle menu's tab (`Menu`) and the overworld dialogue line (`Notice`), for `tool
 - **Species and moves:** the first ten species and all 84 moves are in `content.go`.
   Species 10–79, with stats, lessons, habitats and rarity, are in `roster.json`. Run
   `go run ./tools/contentreport` for the full roster, learnsets, move descriptions and
-  encounter odds.
+  encounter odds. Every lesson is a Normal move or, for non-Normal species, a move of the
+  species' own element; `TestMovesMatchSpeciesElement` checks every species fresh, as it
+  levels up and as a rematch foe, which covers starters, wild monsters and trainers.
+  Owned monsters keep moves learned before the learnsets were corrected; stale pending
+  lessons that are no longer in the species' learnset are not offered.
 - **Elements:** species and moves are single-typed. `Element` numeric IDs 0–3
   (Fire, Water, Grass, Normal) are save/wire compatible; Electric, Flying, Ice and Poison
   use IDs 4–7. Flying replaces Ground at ID 5 without rewriting saves: the five converted

@@ -417,3 +417,34 @@ func TestSaveTradeIsAtomic(t *testing.T) {
 	assert.Equal(t, 11, traded[0].Party[1].Species)
 	assert.Equal(t, game.Monster{ID: 3, Species: 11, Level: 10, XP: 7, HP: 11, PP: [4]int{4, 3}, Learned: [4]int{2, 6}}, traded[0].Party[1])
 }
+
+// A Buzz caught while it still learned Grass moves keeps them, with no migration,
+// through saving, loading and trading.
+func TestGrandfatheredMovesSurviveSaveAndTrade(t *testing.T) {
+	h := newHistory(t, "Ana", "Ben")
+	legacy := game.Monster{ID: 2, Species: 26, Level: 21, HP: 30, PP: [4]int{20, 16, 9, 12}, Learned: [4]int{31, 34, 37, 35}}
+	for i := range h.players {
+		h.players[i].Party = []game.Monster{{ID: 1, Species: i, Level: 5, HP: 20, PP: [4]int{30}}}
+		h.players[i].NextID = 2
+	}
+	h.players[0].Party = append(h.players[0].Party, legacy)
+	h.players[0].NextID = 3
+	var saved [2]game.Player
+	for i, p := range h.players {
+		require.NoError(t, h.db.Save(p))
+		var err error
+		saved[i], err = h.db.Load(p.ID)
+		require.NoError(t, err)
+	}
+	require.Equal(t, legacy, saved[0].Party[1])
+	traded := [2]game.Player{saved[0].Clone(), saved[1].Clone()}
+	require.NoError(t, game.Trade(&traded[0], &traded[1], 2, 1))
+	require.NoError(t, h.db.SaveTrade(saved[0], traded[0], saved[1], traded[1]))
+	ben, err := h.db.Load(saved[1].ID)
+	require.NoError(t, err)
+	got, ok := ben.Monster(2)
+	require.True(t, ok)
+	assert.Equal(t, 26, got.Species)
+	assert.Equal(t, []int{30, 33, 36, 34}, got.Moves(), "Seed Flick, Switchgrass, Sap Tap and Ivy Itch are kept")
+	assert.Equal(t, legacy.PP, got.PP)
+}

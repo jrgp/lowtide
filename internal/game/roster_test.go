@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -74,6 +75,53 @@ func TestExpandedRoster(t *testing.T) {
 			}
 		}
 	}
+}
+
+// A species learns Normal moves and, unless it is Normal, moves of its own element.
+// Starters, wild monsters, trainers and gym rematches all take their moves from these
+// lessons, so every species is checked fresh, through level-ups and as a rematch.
+func TestMovesMatchSpeciesElement(t *testing.T) {
+	for id, s := range Dex {
+		allowed := func(move int) bool { return Moves[move].Type == Normal || Moves[move].Type == s.Type }
+		for _, l := range s.Lessons {
+			assert.True(t, allowed(l.Move), "%s (%s) learns %s move %s at level %d",
+				s.Name, Elements[s.Type], Elements[Moves[l.Move].Type], Moves[l.Move].Name, l.Level)
+		}
+		grown := createMonster(1, id, 1)
+		for level := 1; level <= MaxLevel; level++ {
+			for _, m := range []Monster{createMonster(1, id, level), NewRematchMonster(id, level)} {
+				for _, move := range m.Moves() {
+					require.True(t, allowed(move), "%s at level %d has %s", s.Name, level, Moves[move].Name)
+				}
+			}
+			grown.Earn(grown.NextXP() - grown.XP)
+		}
+		for _, move := range append(grown.Moves(), grown.PendingMoveIDs()...) {
+			require.True(t, allowed(move), "%s grew into %s", s.Name, Moves[move].Name)
+		}
+	}
+}
+
+// Monsters caught before the learnsets were corrected keep their old moves and can
+// still use them, but a stale pending lesson of an unrelated element is never offered.
+func TestGrandfatheredMovesStayUsable(t *testing.T) {
+	const buzz, seedFlick, drowse = 26, 30, 38
+	require.Equal(t, Electric, Dex[buzz].Type)
+	var p Player
+	require.NoError(t, json.Unmarshal([]byte(`{"Party":[{"ID":1,"Species":26,"Level":21,"HP":40,"PP":[24,16,10,12],"Learned":[31,34,37,35]}]}`), &p))
+	p.Party[0].addPending(drowse)
+	legacy := &p.Party[0]
+	require.Equal(t, []int{seedFlick, 33, 36, 34}, legacy.Moves())
+	_, _, pending := p.NextLesson()
+	assert.False(t, pending, "Drowse is no longer one of Buzz's lessons")
+	foe := createMonster(2, 1, 21)
+	move, ok := moveFor(legacy, 0)
+	require.True(t, ok)
+	require.Equal(t, Grass, move.Type)
+	_, beat := strike(legacy, &foe, 0, 0)
+	assert.Equal(t, seedFlick+1, beat.Move, "the client plays Seed Flick's sound")
+	assert.Equal(t, 23, legacy.PP[0])
+	assert.Equal(t, []int{seedFlick, 33, 36, 34}, legacy.Moves())
 }
 
 func TestFlyingElementInteractions(t *testing.T) {

@@ -188,7 +188,7 @@ func monsters(out files) error {
 			s.HP, s.ATK, s.DEF, s.Speed, s.HP+s.ATK+s.DEF+s.Speed, rarity, strings.Join(habitats, ", "))
 	}
 
-	b.WriteString("\n## Learnsets\n\nMoves each species learns as it levels up, with the level each is learned at.\n\n")
+	b.WriteString("\n## Learnsets\n\nMoves each species learns as it levels up, with the level each is learned at. Every species learns Normal moves; non-Normal species also learn moves of their own element and nothing else.\n\n")
 	b.WriteString("| ID | Name | Moves |\n|---:|---|---|\n")
 	for id, s := range game.Dex {
 		var moves []string

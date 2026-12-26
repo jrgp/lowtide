@@ -122,8 +122,8 @@ A battle tonic can heal any injured, conscious monster in your Party, including 
 the bench: **Bag → Tonic** lists your Party, and **Back** closes the list without using
 anything. Using a tonic takes your turn.
 Every monster that damaged a foe shares the experience when it's knocked out. Monsters
-level up to 50. When one learns a fifth move, you choose which move to replace, or skip
-the new one.
+level up to 50. Monsters learn Normal moves and moves of their own element. When one
+learns a fifth move, you choose which move to replace, or skip the new one.
 
 Your **Party** holds six monsters; the rest go to **Storage** (up to 120). Open **Party**,
 select a monster and choose **Move to Storage**, or open **Storage** and choose

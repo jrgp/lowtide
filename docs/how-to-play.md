@@ -162,7 +162,8 @@ difference in the final chance.
 ## Match elements
 
 Species and moves have one of eight elements, each with its own emblem in battle,
-the Party, the Collection, and the guide's badges:
+the Party, the Collection, and the guide's badges. Every monster learns Normal moves,
+and all but Normal monsters also learn moves of their own element:
 
 | | | | |
 |---|---|---|---|
