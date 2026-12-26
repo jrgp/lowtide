@@ -78,6 +78,12 @@ def place(game, url, db, where):
     ctx = game.page.context
     smoke.DISCORD.user = game.user
     response = ctx.request.get(url + "/auth/discord/login")
+    # The server allows a burst of ten sign-ins, then one every three seconds.
+    for _ in range(5):
+        if response.status != 429:
+            break
+        game.page.wait_for_timeout(3000)
+        response = ctx.request.get(url + "/auth/discord/login")
     assert response.ok, response.url
     token = next(c["value"] for c in ctx.cookies() if c["name"] == "lowtide_session")
     digest = hashlib.sha256(bytes.fromhex(token)).digest()

@@ -1608,7 +1608,8 @@ Other tools:
 - After running the browser, appearance, travel, PvP, trade, layout, emblem, challenge, switch and battle dialogue smokes above, run
   `python tools/readme_screenshots.py --guide` to optimize their selected gameplay
   captures into `docs/screenshots/guide-*.png`. Review the images before committing;
-  the guide and README share the same source files.
+  the guide and README share the same source files. Shrink changed images losslessly with
+  `oxipng -o max --strip safe docs/screenshots/*.png`.
 - `go run ./tools/scenepreview -out build/scenes` renders whole maps.
 - `python tools/assetgen/generate.py internal/web/dist/assets build/contact.png` writes an
   art contact sheet after `make`.

@@ -158,6 +158,7 @@ def compact_controls(browser, url, db, layouts):
         button_color(g, bar["talk"], smoke.GOLD, f"compact toolbar at {w}x{h}")
         talk = l["talk"]["Min"]
         assert g.pixel(talk["X"] + 4, talk["Y"] + 4) != smoke.GOLD, f"no D-pad layout at {w}x{h}"
+        assert g.pixel(1, 1) != (255, 236, 208), f"no stray D-pad arrows in the corner at {w}x{h}"
         g.page.screenshot(path=f"build/layout-compact-{w}x{h}.png")
         since = len(g.incoming)
         stepped(g, 1 + n % 2, since, f"keyboard step with the D-pad hidden at {w}x{h}", key=("ArrowLeft", "ArrowRight")[n % 2])

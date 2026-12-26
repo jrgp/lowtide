@@ -778,6 +778,9 @@ func (c *client) overworldControls(dst *ebiten.Image, working bool) {
 		c.tip(dst, l.toggle, named("controls"), "Hide the on-screen D-pad")
 	}
 	for dir, button := range l.arrows {
+		if button.Empty() {
+			continue // The compact toolbar has no D-pad.
+		}
 		c.button(dst, button, "", action(game.ActMove, dir), working, false)
 		at := button.Min.Add(image.Pt(button.Dx()/2, button.Dy()/2))
 		tint := paper

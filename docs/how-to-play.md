@@ -91,7 +91,7 @@ limited uses (**PP**). Use **Settings → Battle speed** outside battle to toggl
 Moves, damage, misses and monsters being sent out read on by themselves after a moment
 to read them; tap **Continue** at the top right of the message box to move on sooner. Results wait until you read on: a catch
 or a snare that breaks, XP and level-ups during a trainer battle, the victory summary
-with its coins, XP, level-ups and badges ("Victory! +$17. Smog gained 24 XP and reached
+with its coins, XP, level-ups and badges ("Victory! +$17. Smog gained 38 XP and reached
 level 6!"), and waking up after a defeat. Tap **Continue** or the message, click it, or
 press Enter, Space or E. One tap or key press reads one message, and holding a key
 doesn't race through them, so you won't miss a result. When you run from a wild

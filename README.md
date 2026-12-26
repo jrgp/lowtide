@@ -23,7 +23,7 @@ keyboard on a desktop.
 <table>
   <tr>
     <td><a href="docs/screenshots/guide-atlas.png"><img src="docs/screenshots/guide-atlas.png" width="240" alt="The Pocket Atlas with Fast Travel available to unvisited Sierra Vista"></a></td>
-    <td><img src="docs/screenshots/carmel.png" width="240" alt="Carmel's clinic, shop and plaza between cypress trees and its white-sand beach"></td>
+    <td><img src="docs/screenshots/carmel.png" width="240" alt="Carmel's shop, clinic and plaza between cypress trees and white-sand lanes"></td>
     <td><img src="docs/screenshots/st-augustine.png" width="240" alt="St. Augustine's coquina streets, courtyards and moated Castillo"></td>
   </tr>
   <tr>
