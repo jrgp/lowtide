@@ -2,10 +2,12 @@ package web
 
 import (
 	"bytes"
+	"compress/gzip"
 	"crypto/sha256"
 	"fmt"
 	"image"
 	"image/png"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -104,11 +106,33 @@ func TestEmbeddedCacheAndCompression(t *testing.T) {
 	assert.Equal(t, "no-cache", cached.Header().Get("Cache-Control"), "unversioned artwork is revalidated")
 	assert.Equal(t, http.StatusNotFound, request(http.MethodGet, "/assets/000000000000000000000000/terrain.png", "", "").Code,
 		"another revision's artwork is never served")
-	for _, tt := range []struct{ header, want string }{{"br, gzip", "gzip"}, {"gzip; q=0", ""}} {
-		wasm := request(http.MethodHead, "/game.wasm", "Accept-Encoding", tt.header)
+	plain := request(http.MethodGet, "/game.wasm", "", "")
+	require.Equal(t, http.StatusOK, plain.Code)
+	require.True(t, bytes.HasPrefix(plain.Body.Bytes(), []byte("\x00asm")), "the uncompressed fallback is the binary itself")
+	etags, sizes := map[string]bool{}, map[string]int{}
+	for _, tt := range []struct{ header, want string }{
+		{"gzip, deflate, br, zstd", "br"}, {"br;q=0, gzip", "gzip"}, {"gzip", "gzip"}, {"gzip; q=0", ""}, {"", ""},
+	} {
+		wasm := request(http.MethodGet, "/game.wasm", "Accept-Encoding", tt.header)
 		assert.Equal(t, http.StatusOK, wasm.Code, "Accept-Encoding %q", tt.header)
 		assert.Equal(t, tt.want, wasm.Header().Get("Content-Encoding"), "Accept-Encoding %q", tt.header)
 		assert.Equal(t, "application/wasm", wasm.Header().Get("Content-Type"), "Accept-Encoding %q", tt.header)
+		assert.Equal(t, "Accept-Encoding", wasm.Header().Get("Vary"), "Accept-Encoding %q", tt.header)
+		etags[tt.want+" "+wasm.Header().Get("ETag")] = true
+		sizes[tt.want] = wasm.Body.Len()
+		// Make checks that the Brotli copy decompresses to the binary; Go has no Brotli decoder.
+		if tt.want == "gzip" {
+			unzipped, err := gzip.NewReader(wasm.Body)
+			require.NoError(t, err)
+			raw, err := io.ReadAll(unzipped)
+			require.NoError(t, err)
+			assert.Equal(t, plain.Body.Bytes(), raw, "the gzip copy is of the served binary")
+		}
+	}
+	assert.Len(t, etags, 3, "each encoding has its own ETag")
+	assert.Less(t, sizes["br"], sizes["gzip"])
+	for _, name := range []string{"/game.wasm.br", "/game.wasm.gz"} {
+		assert.Equal(t, http.StatusNotFound, request(http.MethodGet, name, "", "").Code, name)
 	}
 }
 

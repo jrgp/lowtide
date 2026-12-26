@@ -91,13 +91,17 @@ func Handler() (http.Handler, error) {
 		if name == "game.wasm" {
 			w.Header().Set("Content-Type", "application/wasm")
 			w.Header().Set("Vary", "Accept-Encoding")
-			if acceptsGzip(r.Header.Get("Accept-Encoding")) {
-				key += ".gz"
-				w.Header().Set("Content-Encoding", "gzip")
+			// Both encodings are compressed at build time from the same binary.
+			for _, coding := range [][2]string{{"br", ".br"}, {"gzip", ".gz"}} {
+				if accepts(r.Header.Get("Accept-Encoding"), coding[0]) {
+					key += coding[1]
+					w.Header().Set("Content-Encoding", coding[0])
+					break
+				}
 			}
 		}
 		f, ok := files[key]
-		if !ok || strings.HasSuffix(name, ".gz") {
+		if !ok || strings.HasSuffix(name, ".gz") || strings.HasSuffix(name, ".br") {
 			http.NotFound(w, r)
 			return
 		}
@@ -116,10 +120,10 @@ func etag(data []byte) string {
 	return fmt.Sprintf(`"%x"`, sum[:12])
 }
 
-func acceptsGzip(header string) bool {
+func accepts(header, coding string) bool {
 	for _, term := range strings.Split(header, ",") {
 		name, opts, _ := strings.Cut(strings.TrimSpace(term), ";")
-		if !strings.EqualFold(strings.TrimSpace(name), "gzip") {
+		if !strings.EqualFold(strings.TrimSpace(name), coding) {
 			continue
 		}
 		if opts == "" {

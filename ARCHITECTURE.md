@@ -110,7 +110,7 @@ add Playwright and msgpack.
 
 ## Building
 
-Install **Go 1.26**, **GNU Make**, **gzip**, **Python 3 with Pillow**, **SoX** with its
+Install **Go 1.26**, **GNU Make**, **gzip**, **Brotli** (`brotli`), **Python 3 with Pillow**, **SoX** with its
 Ogg Vorbis format (`sox` on Fedora; `sox libsox-fmt-base` on Debian and Ubuntu) and the **LAME**
 MP3 encoder (`lame`). If Pillow
 isn't installed, use a virtual environment:
@@ -124,7 +124,7 @@ make
 
 | Command | What it does |
 |---|---|
-| `make` | Generates assets if needed, builds `internal/web/dist/game.wasm(.gz)`, and builds `build/lowtide` |
+| `make` | Generates assets if needed, builds `internal/web/dist/game.wasm(.gz,.br)`, and builds `build/lowtide`. `BROTLI_QUALITY=5` skips the 30-second maximum Brotli compression for quicker local rebuilds |
 | `make assets` | Regenerates `internal/web/dist/assets` from `art/` and `tools/assetgen` |
 | `make run` | Builds and runs on `ADDR` (default `127.0.0.1:8080`) with `DB` (default `lowtide.db`) |
 | `make test` | Builds everything, runs `make docs-check`, then runs `go test -race ./...` |
@@ -1357,7 +1357,18 @@ keep the manifests complete.
   `Cache-Control: public, max-age=31536000, immutable`, and any other version is a 404, so
   no cache stores new content under an old URL. The page and unversioned URLs use
   `no-cache` with an ETag, so a normal reload picks up a new build.
-- `game.wasm` is served pre-gzipped to browsers that accept gzip.
+- `game.wasm` is built with `-trimpath -ldflags="-s -w"`, which drops the DWARF debug
+  information, the symbol table and the `name` section (about 0.45 MB) and build paths.
+  Go's own function table stays, so panics still print function names, files and lines in
+  the browser console. Make compresses that exact binary into `game.wasm.br` (Brotli
+  quality 11, 16 MB window) and `game.wasm.gz` (gzip), checks that both decompress to it,
+  and rebuilds both whenever it changes. The server sends Brotli to browsers that accept
+  it, otherwise gzip, otherwise the uncompressed binary, always as `application/wasm` with
+  `Vary: Accept-Encoding` and an ETag per encoding, so streaming compilation and the cache
+  rules above are unchanged. Brotli at quality 11 is 3.25 MB against gzip's 4.59 MB
+  (18.97 MB raw). Cloudflare asks the origin for `br, gzip`, caches the Brotli copy and
+  decodes it for any visitor without Brotli, so no CDN or proxy setting is needed. Binaryen's
+  `wasm-opt -O2` saves only another 14 KB after Brotli, so it isn't used.
 - The client loads a map's sheets, character sheets, battle backgrounds, monster sprites and
   sounds only when they're first needed. Failed loads are retried after 3 seconds. The atlas
   data and art load only when the atlas is opened, and appearance previews only when viewed.
@@ -1672,7 +1683,7 @@ The production image is `ghcr.io/jrgp/lowtide`, built from `Containerfile` for
 
 `Containerfile` has two stages and builds with Docker Buildx or Podman:
 
-- **Build** (`golang:1.26-trixie`, the Go version in `go.mod`) installs SoX, LAME and Python, with Pillow from
+- **Build** (`golang:1.26-trixie`, the Go version in `go.mod`) installs SoX, LAME, Brotli and Python, with Pillow from
   `tools/assetgen/requirements.txt`, downloads modules into a cache mount and runs
   `make build/lowtide`. That generates the assets, builds the WASM client and embeds all of
   it in the server, exactly as a local build does. The server uses `modernc.org/sqlite`, a
@@ -1685,7 +1696,8 @@ The production image is `ghcr.io/jrgp/lowtide`, built from `Containerfile` for
   and the font licenses, which the game also serves at `/credits`, plus `go/`, the license
   and notice files of Go and of each module compiled into the server or WASM client. The
   build lists those modules with `go list -deps` and fails if one has no license file. It
-  has no shell, package manager, Go toolchain or source. The image is about 49 MB.
+  has no shell, package manager, Go toolchain or source. The image is about 57 MB, 3.25 MB of
+it the Brotli copy of the WASM client.
 
 The image runs `lowtide -addr :8080 -db /data/lowtide.db` as user and group 65532
 (`nonroot`), exposes port 8080 and stops on `SIGTERM`. On `SIGTERM` the server stops
@@ -1852,7 +1864,7 @@ and they don't represent production capacity.
 
 | Measurement | Result |
 |---|---:|
-| `game.wasm`, gzip transfer | 4.42 MB (18.4 MB uncompressed), about 115 KB of it fonts |
+| `game.wasm` transfer | 3.25 MB Brotli, 4.59 MB gzip (19.0 MB uncompressed), about 115 KB of it fonts |
 | All generated assets (124 files, loaded as needed) | 788 KB: 474 KB PNG, 315 KB WAV |
 | 64 riders on one map, about 21 moving each tick (`BenchmarkReplicate64Moving`) | 0.49–0.59 ms per replication pass; 20.6 KB sent per tick; about 322 bytes per client update |
 | 12 authenticated WebSocket clients, 8 steps each, same map | All 96 steps accepted; 32.4 KB of game messages received in total |
@@ -1872,7 +1884,7 @@ Design choices that keep it light:
 - Lazy asset loading with immutable caching.
 - Camera culling and cached sub-images in the renderer.
 
-The gzipped WASM is the largest download and exceeds the roughly 3 MB target. There is no
+The WASM client is the largest download and, even with Brotli, exceeds the roughly 3 MB target. There is no
 background music.
 
 `tools/perf_bench.py` compares builds in the browser: loads, map transitions under network

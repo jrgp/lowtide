@@ -3,6 +3,9 @@ PYTHON ?= python3
 ADDR ?= 127.0.0.1:8080
 DB ?= lowtide.db
 FLAGS ?=
+# Brotli quality for game.wasm.br. 11 takes about 30 s but sends about 13% less than 9;
+# lower it for faster local rebuilds.
+BROTLI_QUALITY ?= 11
 DIST := internal/web/dist
 CLIENT := $(shell find cmd/client internal/client internal/game internal/protocol internal/scenery -name '*.go' 2>/dev/null)
 SERVER := $(shell find cmd/server internal -name '*.go' -o -name '*.html' 2>/dev/null)
@@ -13,6 +16,8 @@ GUIDE_IMAGES := $(sort $(shell grep -oE 'screenshots/guide-[a-z-]+\.png' $(GUIDE
 GUIDE_OUTPUT := $(DIST)/docs.html $(addprefix $(DIST)/guide-images/,$(notdir $(GUIDE_IMAGES)))
 
 .PHONY: all run test assets monster-sprites docs docs-check clean
+# A failed or interrupted step never leaves a partial file that looks up to date.
+.DELETE_ON_ERROR:
 all: build/lowtide
 
 ART := $(shell find art -type f 2>/dev/null)
@@ -29,8 +34,17 @@ $(DIST)/game.wasm: $(CLIENT) $(CONTENT) go.mod go.sum
 	mkdir -p $(DIST)
 	GOOS=js GOARCH=wasm $(GO) build -trimpath -ldflags="-s -w" -o $@ ./cmd/client
 
+# The server sends whichever encoding the browser accepts. Both are made from, and checked
+# against, this exact binary, and are rebuilt whenever it changes.
 $(DIST)/game.wasm.gz: $(DIST)/game.wasm
 	gzip -nc $< > $@
+	gzip -dc $@ | cmp - $<
+
+# A 16 MB window (-w 24) is the largest that browsers decode. -n stamps the file with
+# the time it was made, not the binary's, so Make sees it as new.
+$(DIST)/game.wasm.br: $(DIST)/game.wasm
+	brotli -fn -q $(BROTLI_QUALITY) -w 24 -o $@ $<
+	brotli -dc $@ | cmp - $<
 
 $(DIST)/wasm_exec.js: $(DIST)/game.wasm
 	cp "$$($(GO) env GOROOT)/lib/wasm/wasm_exec.js" $@
@@ -49,7 +63,7 @@ $(DIST)/%: web/%
 	mkdir -p $(DIST)
 	cp $< $@
 
-build/lowtide: $(DIST)/assets/.ready $(GUIDE_OUTPUT) $(DIST)/wasm_exec.js $(DIST)/game.wasm.gz $(DIST)/index.html $(DIST)/style.css $(DIST)/boot.js $(DIST)/sound.js $(LOGIN_FONTS) $(SERVER) $(CONTENT) go.mod go.sum
+build/lowtide: $(DIST)/assets/.ready $(GUIDE_OUTPUT) $(DIST)/wasm_exec.js $(DIST)/game.wasm.gz $(DIST)/game.wasm.br $(DIST)/index.html $(DIST)/style.css $(DIST)/boot.js $(DIST)/sound.js $(LOGIN_FONTS) $(SERVER) $(CONTENT) go.mod go.sum
 	mkdir -p build
 	$(GO) build -trimpath -o $@ ./cmd/server
 

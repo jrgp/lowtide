@@ -10,9 +10,10 @@
 ARG GO_VERSION=1.26
 
 FROM --platform=$BUILDPLATFORM docker.io/library/golang:${GO_VERSION}-trixie AS build
-# Python, Pillow, SoX and LAME generate the game's sprite sheets and sounds; they stay in this stage.
+# Python, Pillow, SoX and LAME generate the game's sprite sheets and sounds, and Brotli
+# compresses the WASM client; they stay in this stage.
 RUN apt-get update \
-	&& apt-get install -y --no-install-recommends python3 python3-venv sox libsox-fmt-base lame \
+	&& apt-get install -y --no-install-recommends python3 python3-venv sox libsox-fmt-base lame brotli \
 	&& rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY tools/assetgen/requirements.txt tools/assetgen/requirements.txt

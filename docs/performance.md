@@ -30,7 +30,7 @@ on an otherwise idle machine.
 The page is a 390×844 phone viewport (touch, mobile) at the chosen device pixel ratio.
 Riders are new accounts with an imported save.
 
-- **sizes**: the deployed WASM, raw and gzip, and every client asset.
+- **sizes**: the deployed WASM, raw, gzip and Brotli, and every client asset.
 - **load**: cold (empty cache) and warm reloads until interactive. That is the first
   frame on which a held D-pad key makes the client send a move. It also records the
   navigation timings, when the WASM arrived and was instantiated, when the socket opened,

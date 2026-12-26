@@ -921,7 +921,8 @@ def sizes(v, browser):
     wasm = dist / "game.wasm"
     out = {"wasm_raw": wasm.stat().st_size,
            "wasm_gz": (dist / "game.wasm.gz").stat().st_size if (dist / "game.wasm.gz").exists() else len(gzip.compress(wasm.read_bytes(), 9)),
-           "dist_total": sum(p.stat().st_size for p in files if p.suffix != ".gz"),
+           "wasm_br": (dist / "game.wasm.br").stat().st_size if (dist / "game.wasm.br").exists() else None,
+           "dist_total": sum(p.stat().st_size for p in files if p.suffix not in (".gz", ".br")),
            "server_binary": (v.root / "build/lowtide").stat().st_size}
     assets = [p for p in files if "assets" in p.parts]
     out["assets_total"] = sum(p.stat().st_size for p in assets)
@@ -1045,6 +1046,7 @@ def headline(r):
     out = {}
     s = r.get("sizes", {})
     out["WASM transfer (gzip)"] = (s.get("wasm_gz"), "B")
+    out["WASM transfer (Brotli)"] = (s.get("wasm_br"), "B")
     out["WASM raw"] = (s.get("wasm_raw"), "B")
     out["Client assets (deployed)"] = (s.get("assets_total"), "B")
     loads = r.get("load", [])
