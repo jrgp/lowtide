@@ -16,18 +16,6 @@ import (
 	"lowtide/internal/game"
 )
 
-type command struct {
-	name    string
-	op, arg int
-	// turn replaces the rider's turn number for history requests, which carry a page query.
-	turn int
-}
-
-type button struct {
-	box image.Rectangle
-	command
-}
-
 type press struct {
 	button
 	order int
@@ -35,6 +23,9 @@ type press struct {
 
 type controls struct {
 	buttons []button
+	// shown is the buttons as the last update left the interface, which is what the
+	// frame on screen shows; see pressTarget.
+	shown []button
 	// disabled are the buttons drawn greyed out; pressing one sounds an error.
 	disabled   []image.Rectangle
 	touchIDs   []ebiten.TouchID
@@ -201,15 +192,7 @@ func (c *client) promptKeys() {
 	}
 }
 
-func (i *controls) at(x, y int) button {
-	for n := len(i.buttons) - 1; n >= 0; n-- {
-		b := i.buttons[n]
-		if image.Pt(x, y).In(b.box) {
-			return b
-		}
-	}
-	return button{}
-}
+func (i *controls) at(x, y int) button { return buttonAt(i.buttons, image.Pt(x, y)) }
 
 // refusedAt is whether x, y is on a disabled button and no enabled one.
 func (i *controls) refusedAt(x, y int) bool {
@@ -223,7 +206,29 @@ func (i *controls) refusedAt(x, y int) bool {
 
 func (i *controls) pressAt(x, y int) press {
 	i.serial++
-	return press{button: i.at(x, y), order: i.serial}
+	return press{button: pressTarget(i.shown, i.buttons, image.Pt(x, y)), order: i.serial}
+}
+
+// forgetVanished forgets presses on buttons the interface no longer has, other than the
+// D-pad's, which steers by wherever the touch is.
+func (i *controls) forgetVanished() {
+	for id, p := range i.touches {
+		if p.op != game.ActMove && !outlasts(p.button, i.buttons) {
+			delete(i.touches, id)
+		}
+	}
+	if i.mouse.op != game.ActMove && i.mouse.command != (command{}) && !outlasts(i.mouse.button, i.buttons) {
+		i.mouse.button = button{}
+	}
+}
+
+// snapshot records the buttons of the interface as this update leaves it, for the next
+// update to know what the player saw when a press began.
+func (c *client) snapshot() {
+	i := &c.input
+	i.buttons, i.disabled = i.buttons[:0], i.disabled[:0]
+	c.interfaceAt(nil)
+	i.shown = append(i.shown[:0], i.buttons...)
 }
 
 func (i *controls) pressed(b button) bool {
@@ -255,6 +260,7 @@ func (c *client) updateInput() {
 	c.view.release(held)
 	i.buttons, i.disabled = i.buttons[:0], i.disabled[:0]
 	c.interfaceAt(nil)
+	i.forgetVanished()
 	c.syncLinks()
 	if c.nicknameInput() {
 		i.reset()

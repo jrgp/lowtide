@@ -507,7 +507,8 @@ func switchGeometry(l layout, labels []string, f fontSet) switchLayout {
 	g.heading = box(r.Min.X, r.Min.Y, r.Dx(), f.title.line())
 	g.tabs = battleControls(l.controls, 2, 2, labels, f).tabs
 	const columns, rows = 2, game.PartyMax / 2
-	top := g.heading.Max.Y + cellGap
+	// The cards start below Continue, which may have just shown over the heading.
+	top := max(g.heading.Max.Y, continueButton(l, f).Max.Y) + cellGap
 	w := (r.Dx() - cellGap*(columns-1)) / columns
 	h := (r.Max.Y - tabHeight - cellGap - top - cellGap*(rows-1)) / rows
 	for i := range g.cards {
@@ -751,25 +752,50 @@ func overworldControls(l layout, f fontSet) padLayout {
 	return p
 }
 
-// transitionControls places the skip hint and the Continue and speed buttons shown in the
-// controls panel during a scene transition. Compact toolbars have no room for the hint.
-func transitionControls(l layout, f fontSet) (hint, skip, speed image.Rectangle) {
-	if l.compact {
-		inside := l.controls.Inset(5)
-		if !l.wide {
-			row := labelRow(inside, []string{continueLabel, "Speed: 2x"}, toolbarGap, f)
-			return image.Rectangle{}, row[0], row[1]
-		}
-		const h = 24
-		return image.Rectangle{}, box(inside.Min.X, inside.Min.Y, inside.Dx(), inside.Dy()-toolbarGap-h),
-			box(inside.Min.X, inside.Max.Y-h, inside.Dx(), h)
+// transitionLayout is a scene transition's message box: one panel over the dialogue box and
+// the controls, with the title, Continue in the top right, the message, the » that shows it
+// waits and, where there is room, the skip hint along the bottom.
+type transitionLayout struct {
+	panel, cont, text, hint image.Rectangle
+	title                   []string
+	// titleY is the top of the title's first line.
+	titleY  int
+	chevron image.Point
+}
+
+// continueButton is the Continue button of a scene transition, in the dialogue box's top
+// right beside the title. The battle menu and the monster selection that replace the
+// message have no button there, so a tap meant for Continue as a message reads on by itself
+// lands on nothing.
+func continueButton(l layout, f fontSet) image.Rectangle {
+	w := f.body.width(continueLabel) + 2*buttonPad + 2
+	return box(l.dialogue.Max.X-4-w, l.dialogue.Min.Y+3, w, 20)
+}
+
+// transitionGeometry lays out a transition titled title. The title wraps beside Continue,
+// or below it in a narrow column, rather than being shortened, and the message starts below both.
+func transitionGeometry(l layout, title string, f fontSet) transitionLayout {
+	g := transitionLayout{panel: image.Rect(l.dialogue.Min.X, l.dialogue.Min.Y, l.dialogue.Max.X, l.controls.Max.Y)}
+	g.cont = continueButton(l, f)
+	inside := g.panel.Inset(6)
+	room := g.cont.Min.X - 4 - inside.Min.X
+	g.titleY = inside.Min.Y
+	if room < inside.Dx()/2 {
+		// A narrow column has the title below Continue rather than squeezed beside it.
+		g.titleY, room = g.cont.Max.Y+1, inside.Dx()
 	}
-	r := l.controls.Inset(6)
-	hint = box(r.Min.X+1, r.Min.Y+1, r.Dx()-1, 26)
-	if lines := f.small.wrap(skipHint, hint.Dx()); len(lines) == 1 {
-		hint.Min.Y += 7
+	g.title = f.title.wrap(title, room)
+	g.text = inside
+	g.text.Min.Y = max(g.titleY+len(g.title)*f.title.line(), g.cont.Max.Y) + 1
+	g.chevron = image.Pt(inside.Max.X-f.body.width("»"), inside.Max.Y-f.body.line())
+	g.text.Max.Y += 2 // The last line's descenders may overlap the inner padding.
+	if !l.compact {
+		w := g.chevron.X - 6 - inside.Min.X
+		h := len(f.small.wrap(skipHint, w)) * f.small.line()
+		g.hint = box(inside.Min.X, inside.Max.Y-h, w, h)
+		g.text.Max.Y = g.hint.Min.Y - 2
 	}
-	return hint, box(r.Min.X, r.Min.Y+30, r.Dx(), 28), box(r.Min.X, r.Min.Y+63, r.Dx(), 24)
+	return g
 }
 
 const continueLabel = "Continue  »"

@@ -74,10 +74,6 @@ func LayoutReport(cssW, cssH int) map[string]any {
 		ok := promptGeometry(l, line{speaker: "Trainer", text: "Later.", responses: []response{{label: "OK"}}}, f)
 		return map[string]image.Rectangle{"Not Now": challenge.buttons[0], "Challenge": challenge.buttons[1], "OK": ok.buttons[0]}
 	}
-	continueButton := func(l layout) image.Rectangle {
-		_, skip, _ := transitionControls(l, f)
-		return skip
-	}
 	return map[string]any{
 		"size": image.Pt(w, h), "wide": l.wide, "controls": l.controls, "menu": l.menu,
 		"arrows": pad.arrows, "talk": pad.talk, "party": pad.party, "bag": pad.bag, "menuButton": pad.menu, "toggle": pad.toggle,
@@ -93,10 +89,10 @@ func LayoutReport(cssW, cssH int) map[string]any {
 			"scene": compact.scene, "view": compact.view, "dialogue": compact.dialogue, "controls": compact.controls,
 			"talk": bar.talk, "party": bar.party, "bag": bar.bag, "menuButton": bar.menu, "toggle": bar.toggle,
 			"prompt":   answers(compact),
-			"continue": continueButton(compact),
+			"continue": continueButton(compact, f),
 		},
 		// The Continue button that reads on from a battle message or skips a transition.
-		"continue": continueButton(l),
+		"continue": continueButton(l, f),
 		// A trainer's challenge prompt: Challenge (or Rematch) and Not Now, or OK when unavailable.
 		"prompt": answers(l),
 		"moves":  battleControls(l.controls, 2, 2, labels, f).cells,

@@ -762,6 +762,7 @@ func (c *client) Update() error {
 		c.notice = line{}
 	}
 	c.updateDiagnostics()
+	c.snapshot()
 	return nil
 }
 

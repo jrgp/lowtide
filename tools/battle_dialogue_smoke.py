@@ -4,8 +4,10 @@ Routine messages (moves, damage, faints, XP before a battle ends) read on by the
 a reading pace; outcomes (captures, the consolidated victory summary, waking up after a
 defeat) wait for Continue. Covers keyboard, mouse and touch, held keys and touches, rapid
 taps, the input that picks an action, a run that returns to the map with no input, the win,
-capture and loss endings, the Auto battle text setting and a duel where one rider never
-reads. Run from the repository root after `make`.
+capture and loss endings, the Auto battle text setting, a duel where one rider never
+reads, and rapid taps on Continue, or a press held from a message, as the battle menu comes
+back at both battle speeds, in Standard and Auto, by touch and mouse. Run from the
+repository root after `make`.
 """
 import json
 import sqlite3
@@ -20,7 +22,8 @@ import pvp_smoke
 from browser_smoke import GOLD, Game, center, free_addr, start, stop, wait
 
 SHOTS = Path.home() / ".copilot/session-state/37dd089f-1799-4d31-986b-6362b0780a54/files/battle-dialogue"
-ACT_ATTACK, ACT_FLEE = 4, 7
+ACT_ATTACK, ACT_SWITCH, ACT_ITEM, ACT_FLEE = 4, 5, 6, 7
+ACTIONS = (ACT_ATTACK, ACT_SWITCH, ACT_ITEM, ACT_FLEE)
 
 
 def shot(g, name):
@@ -324,6 +327,117 @@ def duel(browser, url, db):
     b.page.context.close()
 
 
+def menu_back(g, name, drawn=True):
+    """Wait for the battle menu, with no message left and, if drawn, the first move drawn enabled."""
+    m = g.report()["moves"][0]["Min"]
+    ok = lambda: (lambda d: d["Steps"] == 0 and d["Menu"] == "moves")(g.dialogue()) and (
+        not drawn or g.pixel(m["X"] + 4, m["Y"] + 4) == GOLD)
+    try:
+        wait(g.page, ok, name, 30)
+    except AssertionError as e:
+        raise AssertionError(f"{name}: {g.dialogue()}") from e
+
+
+def no_action(g, since, name):
+    """No battle action was sent since since, and the move menu is still up."""
+    sent = [i[0] for i in g.outgoing[since:] if i[0] in ACTIONS]
+    assert not sent, f"{name}: sent battle actions {sent}"
+    d = g.dialogue()
+    assert d["Steps"] == 0 and d["Menu"] == "moves", f"{name}: the move menu is gone: {d}"
+
+
+STALLED_PRESS = """([x, y, ms, touch]) => {
+    // Hold the page's only thread as a slow phone might, past the moment the message reads
+    // on, and press while the old screen is still the one drawn: the game's next update reads
+    // the message on and sees the press in the same tick.
+    const end = performance.now() + ms;
+    while (performance.now() < end) {}
+    const c = document.querySelector("canvas");
+    if (touch) {
+        const t = new Touch({identifier: 77, target: c, clientX: x, clientY: y});
+        c.dispatchEvent(new TouchEvent("touchstart", {touches: [t], targetTouches: [t], changedTouches: [t], bubbles: true, cancelable: true}));
+        window.lowtideLift = () => c.dispatchEvent(new TouchEvent("touchend", {touches: [], targetTouches: [], changedTouches: [t], bubbles: true, cancelable: true}));
+    } else {
+        c.dispatchEvent(new MouseEvent("mousemove", {clientX: x, clientY: y, bubbles: true}));
+        c.dispatchEvent(new MouseEvent("mousedown", {clientX: x, clientY: y, button: 0, bubbles: true}));
+        window.lowtideLift = () => c.dispatchEvent(new MouseEvent("mouseup", {clientX: x, clientY: y, button: 0, bubbles: true}));
+    }
+}"""
+
+
+def rapid_taps(browser, url, db, mobile, auto, fast):
+    """Tapping Continue as fast as a player can while messages read on, and on past the
+    moment the battle menu returns, never picks a move, a tab or Run; nor does a press held
+    from the last message and lifted over a move. The menu still works afterwards."""
+    name = f"{'touch' if mobile else 'mouse'} {'Auto' if auto else 'Standard'} {'2x' if fast else '1x'}"
+    g = Game(browser, mobile=mobile)
+    g.page.add_init_script(f"localStorage.setItem('lowtide-speed', '{'2x' if fast else '1x'}');"
+                           f"localStorage.setItem('lowtide-battle-text', '{'auto' if auto else 'manual'}')")
+    # Evenly matched and only able to Bump, so both outlast the three turns that need the menu back.
+    ally = {"ID": 1, "Species": 0, "Level": 12, "XP": 0, "HP": 76, "PP": [25, 0, 0, 0]}
+    foe = {"ID": 0, "Species": 9, "Level": 12, "HP": 75, "PP": [25, 0, 0, 0]}
+    smoke.seed_save(g, url, db, {"Party": [ally], "NextID": 2, "Bag": [5, 0, 3], "Money": 140,
+                                 "Pos": {"Map": 1, "X": 17, "Y": 10}, "Dir": 3, "Turn": 1,
+                                 "Battle": {"Wild": True, "Title": "Wild Pogo", "Foes": [foe], "Log": ["Wild Pogo appeared!"]}})
+    g.launch(url, signed_in=True)
+    menu_back(g, f"{name}: battle menu")
+    move = center(g.report()["moves"][0])
+    cont = center(g.report()["continue"])
+
+    def pick():
+        since = len(g.outgoing)
+        g.tap(*move)
+        wait(g.page, lambda: any(i[0] == ACT_ATTACK for i in g.outgoing[since:]), f"{name}: attack sent")
+        waiting(g, f"{name}: first message", armed=False)
+        return len(g.outgoing)
+
+    # Tap Continue's spot without pause through the turn's messages and on after the menu returns.
+    since, taps, until = pick(), 0, None
+    while until is None or time.monotonic() < until:
+        g.tap(*cont)
+        if not mobile:
+            g.page.wait_for_timeout(16)
+        taps += 1
+        if until is None and g.dialogue()["Steps"] == 0:
+            until = time.monotonic() + 0.6
+        assert taps < 400, f"{name}: the turn never ended"
+    menu_back(g, f"{name}: battle menu after rapid taps")
+    no_action(g, since, f"{name}: rapid taps on Continue")
+    if mobile and not auto and not fast:
+        shot(g, "rapid-taps-menu")
+
+    # A press that starts on the turn's last message, in the very update that reads it on and
+    # brings the menu back, lands on a move it never saw: lifting it there picks nothing.
+    since = pick()
+    wait(g.page, lambda: (lambda d: d["Steps"] == 1 and d["Waiting"])(g.dialogue()), f"{name}: last message", 20)
+    g.page.evaluate(STALLED_PRESS, [*g.xy(*move), 4500, mobile])
+    menu_back(g, f"{name}: battle menu after a stalled press", drawn=False)
+    g.page.evaluate("lowtideLift()")
+    g.page.wait_for_timeout(300)
+    no_action(g, since, f"{name}: a press in the update that brings the menu back")
+
+    # A press that starts on a message and lifts over a move once the menu is back picks nothing.
+    since = pick()
+    if mobile:
+        g.down(*move, 5)
+    else:
+        g.page.mouse.move(*g.xy(*move))
+        g.page.mouse.down()
+    try:
+        menu_back(g, f"{name}: battle menu under a held press", drawn=False)
+        g.page.wait_for_timeout(200)
+    finally:
+        g.up(5) if mobile else g.page.mouse.up()
+    g.page.wait_for_timeout(300)
+    no_action(g, since, f"{name}: a press held across the transition")
+
+    # The menu is live: a fresh tap on the move picks it.
+    pick()
+    assert not g.errors, g.errors
+    g.page.context.close()
+    return taps
+
+
 def main():
     Path("build").mkdir(exist_ok=True)
     smoke.DISCORD = smoke.FakeDiscord()
@@ -338,11 +452,14 @@ def main():
             desktop_keys(browser, url, db)
             auto_text(browser, url, db)
             duel(browser, url, db)
+            for mobile, auto, fast in ((True, False, False), (True, True, True), (False, False, True), (False, True, False)):
+                rapid_taps(browser, url, db, mobile, auto, fast)
         finally:
             stop(child)
     print("Passed: routine battle messages read on by themselves, outcomes wait for one Continue by touch, "
           "mouse and keyboard, held and action-picking input don't read an outcome, a run returns with no input, "
-          "win, capture and loss end after the outcome is read, Auto battle text, and a slow reader doesn't block a duel.")
+          "win, capture and loss end after the outcome is read, Auto battle text, a slow reader doesn't block a duel, and rapid or held presses on "
+          "Continue across the return of the battle menu pick no action at 1x and 2x, Standard and Auto, touch and mouse.")
 
 
 if __name__ == "__main__":

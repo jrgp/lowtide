@@ -38,10 +38,10 @@ func (c *client) bindFXDebug() {
 
 // dialogueReport is the battle dialogue as window.lowtideDialogue() reports it: the message
 // page on screen, whether it is fully shown and waiting to be read, whether only Continue
-// reads it on (Manual), the steps left and the pages read so far, and the overworld
-// dialogue line (Notice) outside battle.
+// reads it on (Manual), the steps left and the pages read so far, the overworld dialogue
+// line (Notice) outside battle and the battle menu's tab (Menu: moves, items or switch).
 type dialogueReport struct {
-	Text, Notice           string
+	Text, Notice, Menu     string
 	Waiting, Armed, Manual bool
 	Steps, Reads           int
 	Read                   int
@@ -52,6 +52,9 @@ type dialogueReport struct {
 func (c *client) bindDialogueDebug() {
 	js.Global().Set("lowtideDialogue", js.FuncOf(func(js.Value, []js.Value) any {
 		r := dialogueReport{Steps: len(c.view.steps), Read: c.view.read, Armed: c.view.armed(c.now), Notice: c.notice.text}
+		if p := c.view.shown; p != nil && p.Battle != nil {
+			r.Menu = c.sub
+		}
 		for _, s := range c.view.steps {
 			if s.reads() {
 				r.Reads++

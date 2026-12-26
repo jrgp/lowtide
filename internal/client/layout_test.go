@@ -397,24 +397,80 @@ func cellFits(t *testing.T, f fontSet, r image.Rectangle, name, detail string) {
 		"%q overlaps %q", name, detail)
 }
 
-func TestTransitionHintFits(t *testing.T) {
+func TestTransitionLayoutFits(t *testing.T) {
+	// A duel names the opponent, whose name may be one word too long for a line.
+	long := "99s · Duel · " + strings.Repeat("W", game.MaxNicknameRunes)
+	titles := []string{long, "Coastal League", "Wild Pogo"}
+	for _, m := range game.World {
+		for _, npc := range m.NPCs {
+			titles = append(titles, npc.Name)
+		}
+	}
 	eachOverworld(t, func(t *testing.T, l layout, f fontSet) {
-		hint, skip, speed := transitionControls(l, f)
-		rects := map[string]image.Rectangle{continueLabel: skip, "Speed: 2x": speed}
+		for _, title := range titles {
+			g := transitionGeometry(l, title, f)
+			assert.Equal(t, image.Rect(l.dialogue.Min.X, l.dialogue.Min.Y, l.controls.Max.X, l.controls.Max.Y), g.panel,
+				"one panel takes the dialogue box and the controls")
+			if title != long {
+				assert.Equal(t, title, strings.Join(g.title, " "), "titles are never shortened")
+			}
+			for i, line := range g.title {
+				r := box(g.text.Min.X, g.titleY+i*f.title.line(), f.title.width(line), f.title.line())
+				assert.True(t, r.In(g.panel.Inset(5)), "%q leaves the panel", line)
+				assert.False(t, r.Overlaps(g.cont), "%q runs into Continue", line)
+			}
+			assert.GreaterOrEqual(t, g.text.Min.Y, g.titleY+len(g.title)*f.title.line(), "%q overlaps its text", title)
+			assert.False(t, g.text.Overlaps(g.cont), "%q: the text runs under Continue", title)
+			assert.True(t, g.text.In(g.panel.Inset(4)), "%q: the text leaves the panel", title)
+			assert.GreaterOrEqual(t, f.body.lines(g.text.Dy()), 3, "%q leaves room for three lines", title)
+			assert.True(t, g.chevron.In(g.panel.Inset(6)))
+		}
+		g := transitionGeometry(l, "Wild Pogo", f)
+		target(t, continueLabel, g.cont)
+		fits(t, f, g.cont, continueLabel)
+		assert.True(t, g.cont.In(l.dialogue.Inset(2)), "Continue %v is inside the dialogue box %v", g.cont, l.dialogue)
 		if l.compact {
-			assert.True(t, hint.Empty())
-		} else {
-			rects["hint"] = hint
-			lines := f.small.wrap(skipHint, hint.Dx())
-			assert.LessOrEqual(t, len(lines), 2, lines)
-			for _, line := range lines {
-				assert.NotContains(t, line, ellipsis)
+			assert.True(t, g.hint.Empty())
+			return
+		}
+		lines := f.small.wrap(skipHint, g.hint.Dx())
+		assert.LessOrEqual(t, len(lines), 2, lines)
+		for _, line := range lines {
+			assert.NotContains(t, line, ellipsis)
+		}
+		assert.Equal(t, len(lines)*f.small.line(), g.hint.Dy())
+		assert.True(t, g.hint.In(g.panel.Inset(6)))
+		assert.False(t, g.hint.Overlaps(g.text))
+	})
+}
+
+// Continue disappears when a battle message reads on by itself, and the battle menu or the
+// monster selection takes its place. Nothing they offer may lie under it, so a tap meant
+// for Continue can't pick a move, a tab or a monster.
+func TestContinueClearsBattleActions(t *testing.T) {
+	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
+		cont := continueButton(l, f)
+		for _, kind := range []struct{ duel, wild bool }{{false, true}, {false, false}, {true, false}} {
+			labels := battleTabLabels(kind.duel, kind.wild)
+			b := battleControls(l.controls, 2, 2, labels, f)
+			s := switchGeometry(l, labels, f)
+			actions := append(append([]image.Rectangle{}, b.cells...), b.tabs...)
+			for _, k := range s.cards {
+				actions = append(actions, k.card)
+			}
+			for _, r := range append(actions, s.tabs...) {
+				assert.False(t, cont.Overlaps(r), "Continue %v overlaps %v", cont, r)
 			}
 		}
-		separate(t, l.controls.Inset(5), rects)
-		for _, label := range []string{continueLabel, "Speed: 2x"} {
-			target(t, label, rects[label])
-			fits(t, f, rects[label], label)
+	})
+	// A battle's last message gives way to the overworld, with or without the D-pad.
+	eachOverworld(t, func(t *testing.T, l layout, f fontSet) {
+		battle := screenLayout(l.bounds.Dx(), l.bounds.Dy(), f, false)
+		p := overworldControls(l, f)
+		for _, cont := range []image.Rectangle{continueButton(l, f), continueButton(battle, f)} {
+			for _, r := range append(p.arrows[:], p.hub, p.talk, p.party, p.bag, p.menu, p.toggle) {
+				assert.False(t, cont.Overlaps(r), "Continue %v overlaps the overworld's %v", cont, r)
+			}
 		}
 	})
 }

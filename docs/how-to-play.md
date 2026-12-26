@@ -89,7 +89,7 @@ Faster monsters usually go first, but some moves have priority. Each move has
 limited uses (**PP**). Use **Settings → Battle speed** outside battle to toggle 2× battle speed.
 
 Moves, damage, misses and monsters being sent out read on by themselves after a moment
-to read them; tap **Continue** to move on sooner. Results wait until you read on: a catch
+to read them; tap **Continue** at the top right of the message box to move on sooner. Results wait until you read on: a catch
 or a snare that breaks, XP and level-ups during a trainer battle, the victory summary
 with its coins, XP, level-ups and badges ("Victory! +$17. Smog gained 24 XP and reached
 level 6!"), and waking up after a defeat. Tap **Continue** or the message, click it, or
@@ -100,7 +100,7 @@ read on by themselves too, set **Settings → Battle text** from **Standard** to
 In a duel the title shows your turn's seconds left, and with 10 seconds to go your
 messages read on quickly so you can still pick a move.
 
-[![A battle result waiting with the Continue button below it](screenshots/guide-battle-text.png)](screenshots/guide-battle-text.png)
+[![A battle result waiting with the Continue button in the message box](screenshots/guide-battle-text.png)](screenshots/guide-battle-text.png)
 
 [![A wild encounter showing the move choices and Bag and Swap buttons](screenshots/guide-wild-battle.png)](screenshots/guide-wild-battle.png)
 

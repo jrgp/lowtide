@@ -681,7 +681,7 @@ def battles(browser, url, db):
             since = len(a.incoming)
             a.challenge()
             a.message(lambda m: m.get("Player", {}).get("Battle"), "trainer started", since=since)
-            a.color(15, a.h-70, GOLD, "trainer introduction waits for Continue")
+            button_color(a, a.report()["continue"], GOLD, "trainer introduction waits for Continue")
             before = len(a.outgoing)
             a.bump()
             assert not any(i[0] == 4 for i in a.outgoing[before:])
@@ -710,7 +710,7 @@ def battles(browser, url, db):
             beat = res["Result"]["Beats"][0]
             assert beat["Text"] == "You threw a Snare." and res["Player"]["Bag"][0] == 4
             wait(a.page, lambda: a.pixel(15, a.h-102) != GOLD, "capture anticipation blocks battle actions")
-            a.color(15, a.h-70, GOLD, "capture outcome waits for Continue")
+            button_color(a, a.report()["continue"], GOLD, "capture outcome waits for Continue")
             a.shot("capture-mobile")
             a.read_on("capture messages")
             if beat["Value"] > 0:

@@ -76,10 +76,6 @@ func panel(dst *ebiten.Image, r image.Rectangle) {
 	rect(dst, r.Inset(2), plate)
 }
 
-func named(name string) command           { return command{name: name} }
-func action(op, arg int) command          { return command{op: op, arg: arg} }
-func choice(name string, arg int) command { return command{name: name, arg: arg} }
-
 func (c *client) button(dst *ebiten.Image, r image.Rectangle, label string, cmd command, enabled, primary bool) {
 	b := button{r, cmd}
 	i := &c.input
@@ -219,12 +215,11 @@ func (c *client) interfaceAt(dst *ebiten.Image) {
 		c.battleMenu(dst, p, working)
 		return
 	}
-	panel(dst, l.controls)
 	if movingScene {
-		panel(dst, l.dialogue)
 		c.transitionUI(dst, s)
 		return
 	}
+	panel(dst, l.controls)
 	c.placeCard(dst, p)
 	if c.invite != nil {
 		i := c.invite
@@ -432,23 +427,26 @@ func (c *client) transitionUI(dst *ebiten.Image, s step) {
 	if s.reads() {
 		enabled = waiting
 	}
-	hint, skip, speed := transitionControls(c.layout, uiFonts)
+	g := transitionGeometry(c.layout, c.transitionTitle(s), uiFonts)
 	if dst == nil {
 		// While a message waits, a tap anywhere on the dialogue box reads on too.
 		if waiting {
 			c.input.buttons = append(c.input.buttons, button{c.layout.dialogue, named("skip")})
 		}
 	} else {
-		c.dialog(dst, c.transitionTitle(s), msg, c.letters(c.now.Sub(c.view.pageAt)))
-		if waiting && c.now.Sub(c.view.readyAt)%time.Second < 650*time.Millisecond {
-			r := c.layout.dialogue.Inset(6)
-			w := bodyFont.width("»")
-			bodyFont.draw(dst, r.Max.X-w, r.Max.Y-bodyFont.line(), "»", gold)
+		panel(dst, g.panel)
+		for i, line := range g.title {
+			titleFont.draw(dst, g.text.Min.X, g.titleY+i*titleFont.line(), line, gold)
 		}
-		smallFont.paragraph(dst, hint, skipHint, mist, 1000)
+		bodyFont.paragraph(dst, g.text, msg, paper, c.letters(c.now.Sub(c.view.pageAt)))
+		if waiting && c.now.Sub(c.view.readyAt)%time.Second < 650*time.Millisecond {
+			bodyFont.draw(dst, g.chevron.X, g.chevron.Y, "»", gold)
+		}
+		if !g.hint.Empty() {
+			smallFont.paragraph(dst, g.hint, skipHint, mist, 1000)
+		}
 	}
-	c.button(dst, skip, continueLabel, named("skip"), enabled, true)
-	c.speedButton(dst, speed)
+	c.button(dst, g.cont, continueLabel, named("skip"), enabled, true)
 	if p := c.view.shown; dst != nil && p.Battle != nil {
 		c.battleEmblems(dst)
 	}
@@ -478,8 +476,7 @@ func (c *client) reading() (pages []string, waiting bool) {
 		return []string{""}, false
 	}
 	k := c.view.progress(c.now)
-	title := dialogueTitle(c.layout, c.transitionTitle(s), uiFonts)
-	r := dialogueText(c.layout, len(title), uiFonts)
+	r := transitionGeometry(c.layout, c.transitionTitle(s), uiFonts).text
 	pages = textPages(bodyFont.wrap(s.message(k), r.Dx()), bodyFont.lines(r.Dy()))
 	c.view.page = min(c.view.page, len(pages)-1)
 	waiting = s.reads() && !c.view.start.IsZero() && k == 1 &&
@@ -682,14 +679,6 @@ func (c *client) drawTooltip(dst *ebiten.Image) {
 	rect(dst, r, rim)
 	rect(dst, r.Inset(1), ink)
 	smallFont.draw(dst, r.Min.X+4, smallFont.capTop(r), t.text, paper)
-}
-
-func (c *client) speedButton(dst *ebiten.Image, r image.Rectangle) {
-	label := "Speed: 1x"
-	if c.fast {
-		label = "Speed: 2x"
-	}
-	c.button(dst, r, label, named("speed"), true, false)
 }
 
 func (c *client) starters(dst *ebiten.Image, p *game.Player, working bool) {

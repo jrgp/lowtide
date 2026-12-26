@@ -807,14 +807,21 @@ capture text and the defeat recovery) wait for the player. The server folds the 
 money, XP and level-ups into one line ("Victory! +$17. Smog gained 24 XP and reached level
 6!", `shareXP`), and a successful run ends the battle at once (`OutcomeEscape`), so the
 rider is back on the map with no input. One explicit input reads one page of either kind:
-**Continue**, a tap or click on the dialogue box, or `Enter`/`Space`/`E`. Fades and the
+**Continue**, a tap or click on the dialogue box, or `Enter`/`Space`/`E`. While messages
+play, the dialogue box grows over the battle menu's area into one panel (`transitionGeometry`)
+with **Continue** in its top-right corner (`continueButton`), the one spot no later battle
+control uses: `TestContinueClearsBattleActions` checks it misses every move, tab and swap
+card at each viewport. Battle speed lives only in **Settings**. Fades and the
 encounter flash play on their own. Each message re-arms the shared `guard` used by NPC
 challenge prompts (`dialogue.go`): it ignores input for `promptArming` after the battle
 action or result arrives or a routine message reads on by itself, and 150 ms after a page is
 read with Continue, and a key held from before stays ignored until it is released. Touch and
-mouse activate on release only for a button registered at press time, Continue is
-registered only while a message waits, and a press still down when a message reads on by
-itself is forgotten, so neither the tap that picked an action nor one meant for a routine
+mouse activate on release only for a button registered at press time, and a press starts
+only on a button that was on screen at the end of the previous update as well as now
+(`pressTarget`, `controls.shown`), so a press that lands in the same update as a screen
+change can't pick a control the player never saw. Continue is
+registered only while a message waits, and a press still down when its button goes away,
+such as when a message reads on by itself, is forgotten (`forgetVanished`), so neither the tap that picked an action nor one meant for a routine
 message can dismiss the outcome that follows. Long text pages to fit the box. A new state that arrives while messages are still unread is queued
 behind them (`plan`/`queue`) rather than replacing them, so the battle closes only after the
 final outcome is read. A reconnect also keeps unread messages; reloading the page loses
@@ -824,11 +831,11 @@ reads outcomes on after the same pause as routine messages.
 In duels the server's 30-second turn timer stays the authority and each rider reads alone:
 the opponent can choose while the other is still reading. The duel title in the dialogue
 box shows the seconds left, and with 10 s or less (`duelRushSeconds`) a rider's unread
-messages read on every 300 ms so the move menu returns in time. The 2× speed toggle,
+messages read on every 300 ms so the move menu returns in time. Battle speed,
 **Continue** and Battle text only affect the client. Opening the game exposes
 `window.lowtideDialogue()`, which reports the message on screen, whether it is shown and
-armed, whether only Continue reads it on (`Manual`), the steps left, the pages read and the
-overworld dialogue line (`Notice`), for `tools/battle_dialogue_smoke.py` and
+armed, whether only Continue reads it on (`Manual`), the steps left, the pages read, the
+battle menu's tab (`Menu`) and the overworld dialogue line (`Notice`), for `tools/battle_dialogue_smoke.py` and
 `tools/interior_smoke.py`.
 
 ## World and content
@@ -1572,7 +1579,7 @@ python tools/switch_smoke.py       # battle monster selection: forced and volunt
 python tools/challenge_smoke.py    # trainer, gym, rematch and unavailable battle prompts: touch, keyboard and mouse at 390x844, 844x390 and 1280x800
 python tools/party_smoke.py        # own profile from the top bar name and Menu; Party and Storage pages, Move to Storage and Add to Party at four sizes
 python tools/interior_smoke.py [dir] # into Del Mar's shop to buy and its clinic to heal beside a second rider, its line closing as the rider walks away, and out; into St. Augustine's fort from the bottom, north through it into the Poison Gym and back
-python tools/battle_dialogue_smoke.py # routine battle messages read on alone, outcomes wait for one Continue by touch, mouse and keyboard; held and action-picking input; run returns with no input; win/capture/loss; Auto; a slow duel reader
+python tools/battle_dialogue_smoke.py # routine battle messages read on alone, outcomes wait for one Continue by touch, mouse and keyboard; held and action-picking input; run returns with no input; win/capture/loss; Auto; a slow duel reader; rapid, held and stalled presses as the battle menu returns pick no action
 python tools/anim_smoke.py [dir]   # doors on entry and exit, NPC facing, local and remote grass, sway, foam, ripples and snow via ?fx; frame times at 390x844
 python tools/sound_smoke.py        # under an iOS-like gesture policy with an analyser on the output: nothing loads or sounds before a gesture, cues are audible after it, audioSession asks for playback only while sound is on, an interrupted context resumes on returning to the page; common cues prefetched then, move sounds at battle start; each move's sound and its layers in a wild battle and for both riders in a duel; at most three voices with jingle priority; cues for menus, errors, encounters, captures, outcomes, money, heal, badge and doors; volume and mute persist at 390x844 and 1280x800
 # Optional: install Playwright's WebKit browser and its host dependencies, then run:
