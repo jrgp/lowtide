@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -257,6 +258,22 @@ var (
 	ben = discordUser{ID: "80351110224678913", Username: "ben"}
 )
 
+func TestSignInPageShowsOnlineCountFromThreePlayers(t *testing.T) {
+	w := newWorld(t)
+	for _, n := range []int64{0, 1, 2, 3, 12} {
+		w.s.connected.Store(n)
+		html := body(t, w.do(http.MethodGet, "/"))
+		require.Contains(t, html, "Sign in with Discord")
+		if n < 3 {
+			assert.NotContains(t, html, "online</p>", "%d players", n)
+			assert.NotContains(t, html, `class="online"`, "%d players", n)
+		} else {
+			assert.Contains(t, html, fmt.Sprintf(`<p class="online">%d players online</p>`, n))
+		}
+	}
+	w.s.connected.Store(0)
+}
+
 func TestSignedOutVisitorsOnlyReachTheSignInPage(t *testing.T) {
 	w := newWorld(t)
 	page := w.do(http.MethodGet, "/")
@@ -276,6 +293,7 @@ func TestSignedOutVisitorsOnlyReachTheSignInPage(t *testing.T) {
 	assert.Equal(t, http.StatusUnauthorized, w.do(http.MethodGet, "/guide-images/logo.png").StatusCode)
 	assert.Equal(t, "game file /assets/beast-12.png", body(t, w.do(http.MethodGet, "/assets/beast-12.png")), "the guide's monster sprites are public")
 	assert.Equal(t, "game file /assets/emblem-flying.png", body(t, w.do(http.MethodGet, "/assets/emblem-flying.png")), "the guide's type emblems are public")
+	assert.Equal(t, "game file /landing/coast.0123abcd.png", body(t, w.do(http.MethodGet, "/landing/coast.0123abcd.png")), "the sign-in page's artwork is public")
 	assert.Contains(t, html, `href="/credits"`)
 	assert.Contains(t, html, `href="/docs"`)
 	assert.Contains(t, html, `href="https://github.com/jrgp/lowtide"`)

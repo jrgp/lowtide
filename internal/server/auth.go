@@ -52,6 +52,8 @@ type Config struct {
 	UserURL  string
 	// Logger receives the server's logs; nil means slog.Default().
 	Logger *slog.Logger
+	// Landing maps the sign-in page's artwork and screenshot file names to their URLs.
+	Landing map[string]string
 }
 
 // DefaultPvPXPMultiplier gives half the XP of an equivalent wild or trainer battle.
@@ -156,12 +158,28 @@ var loginHTML string
 
 var loginPage = template.Must(template.New("login").Parse(loginHTML))
 
+// minOnline is the fewest connected players the sign-in page mentions; below it the
+// page says nothing rather than advertise an empty world.
+const minOnline = 3
+
+type loginData struct {
+	Login, Error string
+	// Online is the connected player count at render time, zero when below minOnline.
+	Online int64
+	Art    map[string]string
+}
+
 func (s *Server) loginPage(w http.ResponseWriter, status int, problem string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	// no-store keeps the player count and sign-in state from ever being served stale.
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; form-action 'none'; base-uri 'none'")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'")
 	w.WriteHeader(status)
-	if err := loginPage.Execute(w, struct{ Login, Error string }{s.origin + "/auth/discord/login", problem}); err != nil {
+	data := loginData{Login: s.origin + "/auth/discord/login", Error: problem, Art: s.landing}
+	if n := s.connected.Load(); n >= minOnline {
+		data.Online = n
+	}
+	if err := loginPage.Execute(w, data); err != nil {
 		s.log.Error("render login page", "err", err)
 	}
 }

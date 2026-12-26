@@ -256,7 +256,13 @@ sequenceDiagram
   `SameSite=Lax` cookie, and the database stores only its SHA-256 hash. Expired sessions
   are removed hourly, and any connection using an expired session is closed. Starting a
   sign-in is rate-limited per client address (one every 3 seconds, burst of 10).
-- Without a session, `/` serves the sign-in page. Only `/credits`, the `/docs` player
+- Without a session, `/` serves the sign-in page (`internal/server/login.html`): a single
+  responsive `html/template`, parsed once, with no JavaScript and no WASM. It's sent with
+  `Cache-Control: no-store` and shows "N players online" from the connected-player gauge
+  only when at least three riders are connected. Its scenery, icons and brand marks come from
+  `tools/assetgen/landing.py` (original, code-drawn) and its two screenshots from
+  `docs/screenshots/landing-*.png`; `make` copies them to `dist/landing`, and the server
+  serves them at content-hashed, immutable `/landing/` URLs. Only `/landing/`, `/credits`, the `/docs` player
   guide with its monster sprites (`/assets/beast-N.png`), type emblems (`/assets/emblem-<type>.png`) and screenshots (`/guide-images/`), the sign-in fonts and the site
   icons (`/favicon.ico`, `/icon-192.png`, `/apple-touch-icon.png`) are public. The WASM client, art, maps, `/auth/session` and `/play` return 401.
 - **Settings → Account → Log out** posts to `/auth/logout` (Origin-checked). That revokes the
@@ -1047,8 +1053,8 @@ battle menu's tab (`Menu`) and the overworld dialogue line (`Notice`), for `tool
   Docgen validates the local files, adds dimensions and native lazy loading, and copies
   just the referenced screenshots to `dist/guide-images`. The server embeds and serves them
   separately from the WASM and gameplay asset set; `.dockerignore` allows the guide source
-  and `guide-*.png` inputs, not the rest of the gallery. The sign-in page and
-  **Menu → Guide → How to play** both link to it.
+  and `guide-*.png` inputs (plus the sign-in page's `landing-*.png`), not the rest of the gallery. The sign-in page (Gameplay
+  Documentation) and **Menu → Guide → How to play** both link to it.
   Output has no timestamps, so unchanged content gives no diff. The generator fails on a
   missing or wrongly sized sprite, an unknown element or an unknown move. To add another
   generated document, such as `MOVES.md`, write a function like `monsters` that adds its
@@ -1603,6 +1609,8 @@ Other tools:
   landmark interiors and the 16 clinics and shops (`<town>-clinic`, `<town>-shop`), in portrait by default or at another viewport, such as `--size=844x390@3` (landscape phone)
   or `--size=1280x800@1` (desktop).
 - `python tools/readme_screenshots.py` captures Key Largo from the compiled game using a temporary database and fake Discord and cuts the logo from its in-game top bar.
+  `--landing` captures the sign-in page's desktop screenshots (`landing-overworld.png`, Palmetto's
+  map, and `landing-battle.png`, a beach battle) without the game's top bar; shrink them with oxipng.
   The README's map pictures (`carmel`, `st-augustine`, `fort-interior` and `tahoe`) are the matching files from
   `tools/screenshots.py`, copied into `docs/screenshots`.
 - After running the browser, appearance, travel, PvP, trade, layout, emblem, challenge, switch and battle dialogue smokes above, run

@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"regexp"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -173,6 +174,24 @@ func TestPageLoadsFilesByContentHash(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, get("/game.0000000000000000.wasm").Code, "another build's binary is never served")
 	for _, plain := range []string{"/game.wasm", "/boot.js"} {
 		assert.Equal(t, "no-cache", get(plain).Header().Get("Cache-Control"), "%s isn't cached for good", plain)
+	}
+}
+
+func TestLandingArtworkIsVersioned(t *testing.T) {
+	h, err := Handler()
+	require.NoError(t, err)
+	urls, err := LandingURLs()
+	require.NoError(t, err)
+	for _, name := range []string{"coast.png", "sea.png", "lighthouse.png", "clouds.png", "icons.png", "discord.png", "github.png", "landing-overworld.png", "landing-battle.png"} {
+		url := urls[name]
+		require.NotEmpty(t, url, name)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, url, nil))
+		require.Equal(t, http.StatusOK, w.Code, url)
+		assert.Equal(t, "public, max-age=31536000, immutable", w.Header().Get("Cache-Control"), url)
+		assert.Equal(t, "image/png", w.Header().Get("Content-Type"), url)
+		sum := sha256.Sum256(w.Body.Bytes())
+		assert.Equal(t, fmt.Sprintf("/landing/%s.%x.png", strings.TrimSuffix(name, ".png"), sum[:8]), url, "the version is the file's own hash")
 	}
 }
 

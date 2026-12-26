@@ -11,6 +11,8 @@ CLIENT := $(shell find cmd/client internal/client internal/game internal/protoco
 SERVER := $(shell find cmd/server internal -name '*.go' -o -name '*.html' 2>/dev/null)
 # Fonts for the sign-in page, which is shown before the game client loads.
 LOGIN_FONTS := $(addprefix $(DIST)/fonts/,Galmuri11.ttf Galmuri11-Bold.ttf Silkscreen-Regular.ttf)
+# The sign-in page's scenery and icons, and the gameplay screenshots it shows.
+LANDING_SHOTS := $(wildcard docs/screenshots/landing-*.png)
 GUIDE := docs/how-to-play.md
 GUIDE_IMAGES := $(sort $(shell grep -oE 'screenshots/guide-[a-z-]+\.png' $(GUIDE)))
 GUIDE_OUTPUT := $(DIST)/docs.html $(addprefix $(DIST)/guide-images/,$(notdir $(GUIDE_IMAGES)))
@@ -28,6 +30,12 @@ EMBLEMS := $(wildcard assets/emblems/*.png)
 $(DIST)/assets/.ready: $(wildcard tools/assetgen/*.py) $(CONTENT) $(ART) $(MONSTER_SPRITES) $(EMBLEMS) LICENSE $(wildcard internal/client/fonts/OFL-*.txt)
 	rm -rf $(DIST)/assets
 	$(PYTHON) tools/assetgen/generate.py $(DIST)/assets
+	touch $@
+
+$(DIST)/landing/.ready: tools/assetgen/landing.py tools/assetgen/lpc.py $(DIST)/assets/.ready $(LANDING_SHOTS)
+	rm -rf $(DIST)/landing
+	$(PYTHON) tools/assetgen/landing.py $(DIST)/assets $(DIST)/landing
+	cp $(LANDING_SHOTS) $(DIST)/landing/
 	touch $@
 
 $(DIST)/game.wasm: $(CLIENT) $(CONTENT) go.mod go.sum
@@ -63,7 +71,7 @@ $(DIST)/%: web/%
 	mkdir -p $(DIST)
 	cp $< $@
 
-build/lowtide: $(DIST)/assets/.ready $(GUIDE_OUTPUT) $(DIST)/wasm_exec.js $(DIST)/game.wasm.gz $(DIST)/game.wasm.br $(DIST)/index.html $(DIST)/style.css $(DIST)/boot.js $(DIST)/sound.js $(LOGIN_FONTS) $(SERVER) $(CONTENT) go.mod go.sum
+build/lowtide: $(DIST)/assets/.ready $(DIST)/landing/.ready $(GUIDE_OUTPUT) $(DIST)/wasm_exec.js $(DIST)/game.wasm.gz $(DIST)/game.wasm.br $(DIST)/index.html $(DIST)/style.css $(DIST)/boot.js $(DIST)/sound.js $(LOGIN_FONTS) $(SERVER) $(CONTENT) go.mod go.sum
 	mkdir -p build
 	$(GO) build -trimpath -o $@ ./cmd/server
 

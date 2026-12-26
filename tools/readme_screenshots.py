@@ -5,8 +5,9 @@ mid-game save, and drives the real WASM client in Chromium at a phone-shaped vie
 The 480x1041 viewport at a device pixel ratio of 4/3 draws the map's artwork 1:1, so no map
 pixel is resampled.
 
-Usage: python3 tools/readme_screenshots.py [--guide] [OUTPUT_DIR]
-       (default docs/screenshots; --guide uses fresh browser, appearance, travel, PvP, trade, layout, emblem, challenge and switch smokes)
+Usage: python3 tools/readme_screenshots.py [--guide | --landing] [OUTPUT_DIR]
+       (default docs/screenshots; --guide uses fresh browser, appearance, travel, PvP, trade, layout, emblem, challenge and switch smokes;
+       --landing captures the sign-in page's Palmetto and battle screenshots at 1280x800 on a desktop)
 """
 import argparse
 import hashlib
@@ -51,6 +52,9 @@ GUIDE_SHOTS = {
 }
 MOVE_PP = [int(pp) for pp in re.findall(r'^\s*\{"[^"]+", \w+, \d+, \d+, (\d+),', (ROOT / "internal/game/content.go").read_text(), re.M)]
 BASE_HP = {0: 28, 1: 30, 2: 31} | {s[0]: s[4][0] for s in json.loads((ROOT / "internal/game/roster.json").read_text())}
+
+
+ROSTER = {s[0]: s for s in json.loads((ROOT / "internal/game/roster.json").read_text())}
 
 
 def monster(ident, species, level, moves, hp=None):
@@ -161,9 +165,66 @@ def guide(browser, url, db, out):
     print(f"Wrote {len(GUIDE_SHOTS) + 2} guide screenshots to {out}")
 
 
+def frame(g, out, name, map_only=False):
+    """Save the desktop game frame below its title bar, without the page margin around it,
+    or with map_only just the map view beside the side panel."""
+    img = Image.open(io.BytesIO(g.page.screenshot())).convert("RGB")
+    bg = img.getpixel((2, 2))
+    def bands(n, line):
+        """Runs of rows or columns that are all page background, as (start, end) pairs."""
+        runs = []
+        for i in range(n):
+            if all(p == bg for p in line(i)):
+                if runs and runs[-1][1] == i - 1:
+                    runs[-1][1] = i
+                else:
+                    runs.append([i, i])
+        return runs
+    rows = bands(img.height, lambda y: (img.getpixel((x, y)) for x in range(0, img.width, 2)))
+    # The title bar sits between the top margin and the first gap below it.
+    top = next(r[1] + 1 for r in rows if r[0] > 0)
+    bottom = next((r[0] for r in rows if r[0] > top), img.height)
+    cols = bands(img.width, lambda x: (img.getpixel((x, y)) for y in range(top, bottom, 2)))
+    left = cols[0][1] + 1 if cols[0][0] == 0 else 0
+    right = next(c[0] for c in cols if c[0] > left) if map_only else (cols[-1][0] if cols[-1][1] == img.width - 1 else img.width)
+    img.crop((left, top, right, bottom)).save(out / f"{name}.png", optimize=True)
+    assert not g.errors, g.errors
+
+
+def landing(browser, url, db, out):
+    """Palmetto with a second rider at the fountain, and a wild battle on the beach, for the
+    sign-in page, captured from the 1280x800 desktop layout."""
+    def desktop(state):
+        g = smoke.Game(browser, mobile=False)
+        seed(g, url, db, state)
+        g.launch(url, signed_in=True)
+        return g
+
+    friend = desktop(save("Kai", 27, (4, 16, 12, 1)))
+    g = desktop(save("Marisol", 32, (4, 14, 12, 2)))
+    g.message(lambda m: m.get("Nearby"), "Kai nearby")
+    g.page.wait_for_timeout(1500)
+    frame(g, out, "landing-overworld", map_only=True)
+    g.page.context.close()
+    friend.page.context.close()
+
+    ally, foe = 89, 20  # Fuse, an Electric fox squirrel, meets Drift, a Water moon jelly.
+    wild = {"ID": 0, "Species": foe, "Level": 16, "HP": (BASE_HP[foe] + 4 * 16) * 2 // 3, "PP": [20] * 4}
+    title = "Wild " + ROSTER[foe][1]
+    state = save("Marisol", 32, (14, 14, 10, 0), Battle={"Wild": True, "Title": title, "Foes": [wild], "Log": [title + " appeared!"]})
+    state["Party"][0] = monster(1, ally, 18, ROSTER[ally][5][1:5])
+    g = desktop(state)
+    g.read_on("battle introduction")
+    g.page.wait_for_timeout(1500)
+    frame(g, out, "landing-battle")
+    g.page.context.close()
+    print(f"Wrote landing-overworld.png and landing-battle.png to {out}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--guide", action="store_true", help="optimize guide captures previously produced by the smokes")
+    parser.add_argument("--landing", action="store_true", help="capture the sign-in page's gameplay screenshots")
     parser.add_argument("output", nargs="?", type=Path, default=ROOT / "docs/screenshots")
     args = parser.parse_args()
     out = args.output
@@ -176,6 +237,9 @@ def main():
             browser = pw.chromium.launch()
             if args.guide:
                 guide(browser, url, db, out)
+                return
+            if args.landing:
+                landing(browser, url, db, out)
                 return
 
             g = rider(browser, url, db, save("Marisol", 32, (2, 20, 12, 3)))

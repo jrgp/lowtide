@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#172932">
-  <title>Lowtide · Sign in</title>
+  <meta name="description" content="Lowtide is a free, open-source multiplayer monster RPG that plays in your browser. Explore towns, catch and train monsters, challenge gyms, and battle and trade with other players online.">
+  <title>Lowtide · A free, open-source multiplayer monster RPG</title>
   <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -12,44 +13,165 @@
     @font-face { font-family: Silkscreen; src: url("/fonts/Silkscreen-Regular.ttf"); }
     @font-face { font-family: Galmuri; src: url("/fonts/Galmuri11.ttf"); }
     @font-face { font-family: Galmuri; font-weight: bold; src: url("/fonts/Galmuri11-Bold.ttf"); }
-    /* Galmuri is drawn at multiples of its native 12px and Silkscreen of 8px so pixels stay square. */
-    :root { color-scheme: dark; background: #172932; }
-    html, body { margin: 0; min-height: 100%; }
+    /* Galmuri is drawn at multiples of its native 12px and Silkscreen of 8px, and the
+       artwork at whole multiples of --px, so every pixel stays square. */
+    :root { color-scheme: dark; background: #172932; --px: 3px; }
+    html, body { margin: 0; }
     body {
-      display: grid; place-items: center; min-height: 100vh; min-height: 100dvh; padding: 16px; box-sizing: border-box;
+      display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh;
       font: 12px/1.5 Galmuri, system-ui, sans-serif; color: #ffecd0;
       -webkit-font-smoothing: none; font-smooth: never;
+      /* The sky deepens toward the top and warms toward the horizon at the top of the sea. */
+      background:
+        url("{{index .Art "clouds.png"}}") left -8px top 96px / calc(var(--px) * 128) auto no-repeat,
+        url("{{index .Art "clouds.png"}}") right -40px top 200px / calc(var(--px) * 128) auto no-repeat,
+        linear-gradient(to top, #6d6577 calc(var(--px) * 56), #4d5468 calc(var(--px) * 70), #33445a calc(var(--px) * 100),
+          #23384a calc(var(--px) * 150), #1b2f3c calc(var(--px) * 220), #172932 calc(var(--px) * 300));
     }
-    main {
-      width: min(100%, 360px); box-sizing: border-box; padding: 28px 22px 22px; text-align: center;
-      background: #253a41; border: 2px solid #101d26; outline: 2px solid #578077;
-      box-shadow: 0 6px 0 #101d26;
-    }
-    h1 { margin: 0; font: 32px/1 Silkscreen, monospace; letter-spacing: 2px; color: #f5bc79; }
-    .tagline { margin: 10px 0 24px; color: #aac9bc; }
-    .error { margin: 0 0 18px; padding: 10px 12px; text-align: left; color: #ffecd0; background: #101d26; border-left: 4px solid #e78a6c; }
+    a { color: #8fd3c7; }
+    a:focus-visible { outline: 3px solid #ffecd0; outline-offset: 2px; }
+    img, .icon { image-rendering: pixelated; }
+    .mark { display: inline-block; width: 16px; height: 16px; flex: none; background: currentColor; vertical-align: -3px;
+      -webkit-mask: var(--mark) center / 100% 100% no-repeat; mask: var(--mark) center / 100% 100% no-repeat; }
+    .github { --mark: url("{{index .Art "github.png"}}"); }
+    .discord { --mark: url("{{index .Art "discord.png"}}"); width: 32px; height: 24px; }
+    .wrap { width: min(100% - 48px, 1160px); margin: 0 auto; }
+
+    header { border-bottom: 2px solid #2c4a4f; }
+    header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 24px; height: 56px; }
+    .brand { font: 16px/1 Silkscreen, monospace; letter-spacing: 2px; color: #f5bc79; text-decoration: none; }
+    nav { display: flex; flex-wrap: wrap; gap: 8px 32px; }
+    nav a { display: inline-flex; align-items: center; gap: 8px; color: #ffecd0; font-weight: bold; text-decoration: none; }
+    nav a:hover { color: #f5bc79; }
+
+    .hero { text-align: center; padding: 40px 0 36px; }
+    h1 { margin: 0; font: 80px/1 Silkscreen, monospace; letter-spacing: 8px; margin-right: -8px; color: #f5bc79;
+      text-shadow: 0 4px 0 #8c3b36, 0 8px 0 #101d26; }
+    .tagline { margin: 28px 0 0; font-size: 24px; font-weight: bold; line-height: 1.25; }
+    .about { margin: 10px auto 0; max-width: 560px; color: #aac9bc; }
+    .browser { margin: 6px 0 0; color: #f5bc79; }
+
+    /* The sign-in panel stands beside the overworld, as tall as it, with the battle below. */
+    main { display: grid; grid-template-columns: 55fr 45fr; grid-template-areas: "overworld panel" "battle ."; gap: 24px 32px; align-items: start; }
+    .overworld { grid-area: overworld; }
+    .battle { grid-area: battle; }
+    figure { margin: 0; padding: 4px; background: #101d26; border: 2px solid #578077; border-radius: 6px; box-shadow: 0 6px 0 #0d1820; }
+    figure img { display: block; width: 100%; height: auto; border-radius: 2px; }
+    .panel { grid-area: panel; align-self: stretch; display: flex; flex-direction: column; padding: 28px 28px 8px; box-sizing: border-box; background: #253a41; border: 2px solid #578077; border-radius: 6px; box-shadow: 0 6px 0 #0d1820; }
+    .signin { text-align: center; }
+    .error { margin: 0 0 18px; padding: 10px 12px; text-align: left; background: #101d26; border-left: 4px solid #e78a6c; }
     .error strong { display: block; color: #e78a6c; }
-    a.button {
-      display: block; padding: 10px 12px; font-weight: bold; font-size: 24px; line-height: 1.25; text-decoration: none;
-      color: #101d26; background: #f5bc79; border: 2px solid #101d26; box-shadow: 0 4px 0 #101d26;
+    .button {
+      display: flex; align-items: center; justify-content: center; gap: 16px; min-height: 64px; padding: 8px 16px; box-sizing: border-box;
+      font-weight: bold; font-size: 24px; line-height: 1.25; text-decoration: none;
+      color: #101d26; background: #f5bc79; border: 2px solid #101d26; border-radius: 4px; box-shadow: inset 0 -4px 0 #d9925a, 0 4px 0 #101d26;
       -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
     }
-    a.button:active { transform: translateY(3px); box-shadow: 0 1px 0 #101d26; }
-    a.button:focus-visible { outline: 3px solid #ffecd0; outline-offset: 2px; }
+    .button:hover { background: #ffc98c; }
+    .button:active { transform: translateY(3px); box-shadow: inset 0 -4px 0 #d9925a, 0 1px 0 #101d26; }
     .note { margin: 18px 0 0; color: #aac9bc; }
-    .credits { display: block; margin-top: 14px; color: #8fd3c7; font-size: 13px; }
+    .online { display: inline-flex; align-items: center; gap: 8px; margin: 14px 0 0; padding: 4px 12px;
+      background: #172932; border: 2px solid #2c4a4f; border-radius: 4px; }
+    .online::before { content: ""; width: 8px; height: 8px; background: #7ed37a; box-shadow: 0 0 0 2px #2f5f3a; }
+    .features { flex: 1; display: flex; flex-direction: column; list-style: none; margin: 24px 0 0; padding: 0; border-top: 2px solid #2c4a4f; }
+    .features li { flex: 1; display: flex; align-items: center; gap: 18px; padding: 18px 0; }
+    .features li + li { border-top: 2px solid #2c4a4f; }
+    .icon { flex: none; width: 48px; height: 48px; background: url("{{index .Art "icons.png"}}") 0 0 / 144px 48px; }
+    .icon.badge { background-position: -48px 0; }
+    .icon.duel { background-position: -96px 0; }
+    .features strong { display: block; font-size: 12px; color: #ffecd0; }
+    .features span { color: #aac9bc; }
+
+    footer { text-align: center; padding: 48px 0 24px; }
+    footer nav { justify-content: center; gap: 12px 40px; }
+    footer nav a { color: #8fd3c7; }
+    .legal { margin: 18px auto 0; max-width: 640px; color: #8aa49b; }
+    .legal a { color: #aac9bc; }
+
+    /* The coast: an endless sea, the sunset with its islands, and the headland. */
+    .coast { flex: 1 0 auto; display: flex; align-items: flex-end; }
+    .coast div { width: 100%; height: calc(var(--px) * 112);
+      background:
+        url("{{index .Art "lighthouse.png"}}") right bottom / calc(var(--px) * 168) auto no-repeat,
+        url("{{index .Art "coast.png"}}") left calc(50% - 160px) bottom / calc(var(--px) * 480) auto no-repeat,
+        url("{{index .Art "sea.png"}}") left bottom / calc(var(--px) * 64) auto repeat-x;
+      image-rendering: pixelated; }
+
+    @media (max-width: 1000px) {
+      main { gap: 24px; }
+      .panel { padding: 24px 20px 4px; }
+    }
+    /* Phones: one column ordered hero, overworld, highlights, sign-in, battle, links. */
+    @media (max-width: 760px) {
+      :root { --px: 2px; }
+      header { display: none; }
+      .wrap { width: min(100% - 32px, 560px); }
+      .hero { padding: 32px 0 20px; }
+      h1 { font-size: 48px; letter-spacing: 6px; margin-right: -6px; text-shadow: 0 3px 0 #8c3b36, 0 6px 0 #101d26; }
+      .tagline { margin-top: 22px; }
+      main { display: flex; flex-direction: column; gap: 0; }
+      .panel { display: contents; }
+      .overworld { order: 1; }
+      .features { order: 2; }
+      .signin { order: 3; }
+      .battle { order: 4; }
+      .features { display: grid; grid-template-columns: repeat(3, 1fr); margin: 16px 0 0; border: 0; }
+      .features li { flex-direction: column; gap: 8px; padding: 4px 6px; text-align: center; }
+      .features li + li { border-top: 0; border-left: 2px solid #2c4a4f; }
+      .features span { display: none; }
+      .signin { margin: 24px 0 28px; }
+      .coast div { background-position: right bottom, left calc(50% + 66px) bottom, left bottom; }
+      footer { padding-top: 36px; }
+      footer nav { gap: 0 24px; }
+      footer nav a { min-height: 44px; }
+    }
+    @media (max-width: 360px) {
+      h1 { font-size: 40px; letter-spacing: 4px; margin-right: -4px; }
+      .button { font-size: 12px; }
+    }
   </style>
 </head>
 <body>
-  <main>
+  <header>
+    <div class="wrap">
+      <a class="brand" href="/">LOWTIDE</a>
+      <nav aria-label="Project">
+        <a href="/docs">Gameplay Documentation</a>
+        <a href="https://github.com/jrgp/lowtide" target="_blank" rel="noopener"><span class="mark github" aria-hidden="true"></span>GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <div class="hero wrap">
     <h1>LOWTIDE</h1>
-    <p class="tagline">A coastal monster league</p>
-    {{if .Error}}<p class="error" role="alert"><strong>Sign-in didn't finish</strong>{{.Error}}</p>{{end}}
-    <a class="button" href="{{.Login}}">{{if .Error}}Try again with Discord{{else}}Sign in with Discord{{end}}</a>
-    <p class="note">Your riders, monsters and badges are saved to your Discord account. Lowtide only asks Discord who you are.</p>
-    <a class="credits" href="/docs">How to play</a>
-    <a class="credits" href="/credits">Artwork credits</a>
-    <a class="credits" href="https://github.com/jrgp/lowtide" target="_blank" rel="noopener">Source code on GitHub</a>
+    <p class="tagline">A free, open-source multiplayer monster RPG.</p>
+    <p class="about">Explore towns, catch and train monsters, challenge gyms, and battle and trade with other players online.</p>
+    <p class="browser">Plays right in your browser. Nothing to install.</p>
+  </div>
+  <main class="wrap">
+    <figure class="overworld"><img src="{{index .Art "landing-overworld.png"}}" width="822" height="609" alt="A rider in the town of Palmetto, with its clinic, shop, fountain and gym, and another player nearby"></figure>
+    <figure class="battle"><img src="{{index .Art "landing-battle.png"}}" width="1232" height="609" alt="A wild monster battle on the beach, choosing a move" loading="lazy"></figure>
+    <div class="panel">
+      <div class="signin">
+        {{if .Error}}<p class="error" role="alert"><strong>Sign-in didn't finish</strong>{{.Error}}</p>{{end}}
+        <a class="button" href="{{.Login}}"><span class="mark discord" aria-hidden="true"></span>{{if .Error}}Try again with Discord{{else}}Sign in with Discord{{end}}</a>
+        <p class="note">Your progress is saved automatically. Discord is used only to identify your account.</p>
+        {{if .Online}}<p class="online">{{.Online}} players online</p>{{end}}
+      </div>
+      <ul class="features">
+        <li><i class="icon" aria-hidden="true"></i><div><strong>Catch and train monsters</strong><span>Snare wild monsters, level them up and teach them new moves.</span></div></li>
+        <li><i class="icon badge" aria-hidden="true"></i><div><strong>Challenge gyms and earn badges</strong><span>Beat each town's gym leader to win its badge.</span></div></li>
+        <li><i class="icon duel" aria-hidden="true"></i><div><strong>Battle and trade with other players</strong><span>Duel the riders you meet and swap monsters with them.</span></div></li>
+      </ul>
+    </div>
   </main>
+  <footer class="wrap">
+    <nav aria-label="Links">
+      <a href="/docs">Gameplay Documentation</a>
+      <a href="/credits">Artwork Credits</a>
+      <a href="https://github.com/jrgp/lowtide" target="_blank" rel="noopener"><span class="mark github" aria-hidden="true"></span>Source Code on GitHub</a>
+    </nav>
+    <p class="legal">Lowtide's source code is released under the <a href="https://github.com/jrgp/lowtide/blob/master/LICENSE" target="_blank" rel="noopener">MIT License</a>. Its artwork, sounds and fonts are the work of their own authors, under their own licenses (CC0, CC BY, CC BY-SA, OGA-BY and SIL OFL); see the <a href="/credits">artwork credits</a>.</p>
+  </footer>
+  <div class="coast" aria-hidden="true"><div></div></div>
 </body>
 </html>

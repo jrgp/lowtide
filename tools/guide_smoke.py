@@ -14,7 +14,7 @@ def check(browser, url, label, options):
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(url)
-        page.get_by_role("link", name="How to play").click()
+        page.get_by_role("link", name="Gameplay Documentation").first.click()
         page.wait_for_url(f"{url}/docs")
         page.get_by_role("heading", level=1, name="How to play Lowtide").wait_for()
         links = page.get_by_role("navigation", name="On this page").get_by_role("link")

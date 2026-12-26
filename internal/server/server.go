@@ -74,9 +74,11 @@ type peer struct {
 type Server struct {
 	db     *storage.DB
 	static http.Handler
-	origin string
-	secure bool
-	oauth  oauth2.Config
+	// landing maps the sign-in page's image files to their versioned URLs.
+	landing map[string]string
+	origin  string
+	secure  bool
+	oauth   oauth2.Config
 	// userURL is Discord's /users/@me; client bounds Discord requests.
 	userURL   string
 	client    *http.Client
@@ -114,7 +116,7 @@ func New(db *storage.DB, static http.Handler, c Config) *Server {
 	if c.Logger == nil {
 		c.Logger = slog.Default()
 	}
-	s := &Server{db: db, static: static, origin: c.PublicURL, secure: strings.HasPrefix(c.PublicURL, "https://"),
+	s := &Server{db: db, static: static, landing: c.Landing, origin: c.PublicURL, secure: strings.HasPrefix(c.PublicURL, "https://"),
 		oauth: newOAuth(c), userURL: userURL, client: &http.Client{Timeout: 10 * time.Second},
 		peers: make(map[int64]*peer), duels: make(map[int64]*match), attempts: make(map[string]attempt), limits: make(map[string]*rate.Limiter), authRate: rate.Every(3 * time.Second), trustedProxy: net.ParseIP(c.TrustedProxy), pvpXP: c.PvPXPMultiplier, streak: c.Streak,
 		log: c.Logger, present: make(map[int64]struct{})}
@@ -138,10 +140,11 @@ func (s *Server) Handler() http.Handler {
 	r.Post("/auth/logout", s.logout)
 	r.Get("/metrics", s.serveMetrics)
 	if s.static != nil {
-		// The sign-in page's fonts and icons, the artwork credits and the player guide with its
+		// The sign-in page's fonts, icons, artwork and screenshots, the artwork credits and the player guide with its
 		// screenshots, monster sprites and type emblems are the only game files served before
 		// signing in.
 		r.Get("/fonts/*", s.static.ServeHTTP)
+		r.Get("/landing/*", s.static.ServeHTTP)
 		r.Get("/assets/{sprite:beast-[0-9]+\\.png}", s.static.ServeHTTP)
 		r.Get("/assets/{emblem:emblem-[a-z]+\\.png}", s.static.ServeHTTP)
 		r.Get("/guide-images/{image:guide-[a-z-]+\\.png}", s.static.ServeHTTP)

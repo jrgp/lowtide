@@ -141,6 +141,9 @@ func serve() {
 	if err != nil {
 		fatal("load web files", "err", err)
 	}
+	if config.Landing, err = web.LandingURLs(); err != nil {
+		fatal("load sign-in page artwork", "err", err)
+	}
 	db, err := storage.Open(*dbPath)
 	if err != nil {
 		fatal("open database", "path", *dbPath, "err", err)

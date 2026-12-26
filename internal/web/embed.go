@@ -53,10 +53,13 @@ func Handler() (http.Handler, error) {
 	// client loads artwork from /assets/<revision>/. boot.js names game.wasm, so it is
 	// versioned first.
 	hashed := map[string]string{}
+	for name, f := range files {
+		if strings.HasPrefix(name, "landing/") {
+			hashed[hashedName(name, f.data)] = name
+		}
+	}
 	versioned := func(into, name string) error {
-		sum := sha256.Sum256(files[name].data)
-		ext := path.Ext(name)
-		alias := fmt.Sprintf("%s.%x%s", strings.TrimSuffix(name, ext), sum[:8], ext)
+		alias := hashedName(name, files[name].data)
 		hashed[alias] = name
 		quoted := []byte(`"/` + name + `"`)
 		data := files[into].data
@@ -113,6 +116,35 @@ func Handler() (http.Handler, error) {
 
 		http.ServeContent(w, r, path.Base(name), time.Time{}, bytes.NewReader(f.data))
 	}), nil
+}
+
+// LandingURLs maps each file of the sign-in page's artwork and screenshots, by base name,
+// to the versioned URL that Handler serves it from with a long cache lifetime.
+func LandingURLs() (map[string]string, error) {
+	entries, err := dist.ReadDir("dist/landing")
+	if err != nil {
+		return nil, err
+	}
+	urls := make(map[string]string)
+	for _, entry := range entries {
+		if entry.IsDir() || strings.HasPrefix(entry.Name(), ".") {
+			continue
+		}
+		name := "landing/" + entry.Name()
+		data, err := dist.ReadFile("dist/" + name)
+		if err != nil {
+			return nil, err
+		}
+		urls[entry.Name()] = "/" + hashedName(name, data)
+	}
+	return urls, nil
+}
+
+// hashedName is name.<content hash>.ext, a URL whose content never changes.
+func hashedName(name string, data []byte) string {
+	sum := sha256.Sum256(data)
+	ext := path.Ext(name)
+	return fmt.Sprintf("%s.%x%s", strings.TrimSuffix(name, ext), sum[:8], ext)
 }
 
 func etag(data []byte) string {

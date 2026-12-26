@@ -185,6 +185,8 @@ class Game:
         button = self.page.get_by_role("link", name="Sign in with Discord")
         button.wait_for(timeout=10_000)
         assert self.page.locator("canvas").count() == 0, "the game must not load before signing in"
+        fetched = self.page.evaluate("performance.getEntriesByType('resource').map(r => r.name)")
+        assert not any(".wasm" in r or "/game." in r or "boot." in r for r in fetched), fetched
         if shot:
             self.page.screenshot(path=f"build/{shot}.png")
         DISCORD.user = user or self.user
@@ -935,10 +937,12 @@ def accounts(browser, url):
     guest.goto(url + "/docs")
     docs(guest)
     guest.goto(url)
-    guest.get_by_role("link", name="Artwork credits").wait_for()
-    github = guest.get_by_role("link", name="GitHub")
-    assert github.get_attribute("target") == "_blank" and "noopener" in github.get_attribute("rel")
-    guest.get_by_role("link", name="How to play").click()
+    guest.get_by_role("link", name="Artwork Credits", exact=True).wait_for()
+    for name in ("GitHub", "Source Code on GitHub"):
+        github = guest.get_by_role("link", name=name, exact=True)
+        assert github.get_attribute("href") == "https://github.com/jrgp/lowtide", name
+        assert github.get_attribute("target") == "_blank" and "noopener" in github.get_attribute("rel"), name
+    guest.get_by_role("link", name="Gameplay Documentation").first.click()
     guest.wait_for_url(url + "/docs")
     guest.context.close()
 
