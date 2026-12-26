@@ -1,37 +1,64 @@
 // Lowtide's sound effects, played with Web Audio. The game names a cue and the volume; this
-// fetches /assets/<revision>/<cue>.mp3, has the browser decode it and plays it. Audio starts
-// only after a tap, click or key press, which every browser requires and which resumes iOS
-// Safari's suspended audio.
+// fetches /assets/<revision>/<cue>.mp3, has the browser decode it and plays it.
+//
+// Browsers start audio only from a trusted gesture. iOS Safari counts touchend and a touch's
+// pointerup but not its pointerdown, and older versions also need a sound started inside the
+// gesture, so every input event that may count creates or resumes the context and starts a
+// silent buffer synchronously, until the context runs. Safari interrupts the context in the
+// background; returning to the page or the next gesture resumes it.
 (() => {
   const Context = window.AudioContext || window.webkitAudioContext;
   const revision = document.querySelector('meta[name="assets-version"]').content;
   const maxVoices = 3; // a click can still sound over a strike and its layers
   const late = 1500; // ms a cue may wait for its file before it is no longer timely
-  let context = null, output = null, level = 0;
+  let context = null, output = null, level = 0, resumed = -Infinity; // when resume was last asked
   const loading = new Map(); // cue -> Promise of its decoded sound
   const sounds = new Map(); // cue -> {buffer, offset}
   let voices = []; // {name, jingle, source, playing}, oldest first
   const played = [], latency = [];
   const recent = (list, value) => { list.push(value); if (list.length > 64) list.shift(); };
+  const warned = new Set();
+  const warnOnce = (key, ...message) => {
+    if (!warned.has(key)) { warned.add(key); console.warn("audio:", ...message); }
+  };
+
+  // iOS mutes Web Audio with the Ring/Silent switch unless the page asks for media playback
+  // (Safari 16.4+), which, like a video, pauses other apps' audio. Sound off hands it back.
+  const session = (on) => {
+    if (navigator.audioSession) navigator.audioSession.type = on ? "playback" : "auto";
+  };
+
+  // WebKit holds a resume's promise until playback is allowed, so each attempt asks again.
+  const resume = () => {
+    if (!context || context.state === "running") return;
+    resumed = performance.now();
+    context.resume().catch((error) => console.warn("audio: resume failed:", error));
+  };
 
   const unlock = () => {
-    if (!Context) return;
+    if (!Context) return warnOnce("context", "Web Audio is unavailable; sound is off");
     if (!context) {
+      session(level > 0);
       context = new Context();
+      context.onstatechange = () => console.info("audio:", context.state);
+      console.info("audio:", context.state, `${context.sampleRate} Hz`);
       output = context.createGain();
       output.gain.value = level;
       output.connect(context.destination);
-      // Older iOS Safari unlocks only once a sound starts inside the gesture.
-      const silence = context.createBufferSource();
-      silence.buffer = context.createBuffer(1, 1, context.sampleRate);
-      silence.connect(context.destination);
-      silence.start();
     }
-    if (context.state !== "running") context.resume().catch(() => {});
+    if (context.state === "running") return;
+    const silence = context.createBufferSource();
+    silence.buffer = context.createBuffer(1, 1, context.sampleRate);
+    silence.connect(context.destination);
+    silence.start();
+    resume();
   };
-  for (const event of ["pointerdown", "touchend", "keydown"]) {
-    document.addEventListener(event, unlock, { capture: true, passive: true });
+  for (const event of ["pointerdown", "pointerup", "touchend", "mousedown", "keydown", "click"]) {
+    window.addEventListener(event, unlock, { capture: true, passive: true });
   }
+  const wake = () => { if (document.visibilityState === "visible") resume(); };
+  document.addEventListener("visibilitychange", wake);
+  window.addEventListener("pageshow", wake);
 
   // The first audible sample: decoders that keep an MP3's encoder delay pad it with silence.
   const onset = (buffer) => {
@@ -54,7 +81,7 @@
         .then((buffer) => { sounds.set(name, { buffer, offset: onset(buffer) }); })
         .catch((error) => {
           loading.delete(name); // a later request tries again
-          console.warn("sound", name, error);
+          console.warn("audio: cannot load", name, error);
         }));
     }
     return loading.get(name);
@@ -83,7 +110,8 @@
 
   const start = (name, jingle, asked) => {
     const sound = sounds.get(name);
-    if (!sound || level === 0 || performance.now() - asked > late) return;
+    if (!sound || level === 0) return;
+    if (performance.now() - asked > late) return warnOnce("late", `${name} loaded too late to play`);
     evict(name, jingle);
     const source = context.createBufferSource();
     source.buffer = sound.buffer;
@@ -100,6 +128,8 @@
     unlock,
     play(name, jingle) {
       if (!context || level === 0) return;
+      // A suspended context would hold the cue and play it late, on resuming.
+      if (context.state !== "running" && performance.now() - resumed > late) return warnOnce("locked", `${name} skipped: audio is ${context.state}`);
       const asked = performance.now();
       if (sounds.has(name)) start(name, jingle, asked);
       else load(name).then(() => start(name, jingle, asked));
@@ -109,6 +139,7 @@
       for (const name of names.split(",")) if (name) load(name);
     },
     setGain(gain) {
+      if (context && (gain > 0) !== (level > 0)) session(gain > 0);
       level = gain;
       if (output) output.gain.setValueAtTime(gain, context.currentTime);
       if (gain === 0) {

@@ -13,6 +13,14 @@ most three cues sound at once and a jingle outlasts menu ticks; that the Setting
 persists across a reload; and that the header's mute keeps it. Prints how long cues took
 from the request to starting.
 
+Every page runs under an iOS Safari-like policy injected before the client loads: an
+AudioContext made outside a gesture stays suspended, and resume() works only synchronously
+inside touchend, a touch's pointerup, click, keydown or a mouse press, never from a promise or
+a fetch. An analyser on the output checks that cues are really audible, not just started.
+Also checks that the page asks iOS for media playback (navigator.audioSession, so the
+Ring/Silent switch doesn't mute it) only while sound is on, and that a context Safari
+interrupted in the background resumes on returning to the page without another tap.
+
 Usage: python3 tools/sound_smoke.py   (run from the repository root after `make`)
 """
 import json
@@ -37,6 +45,51 @@ COMMON = {"select", "back", "error", "door", "money", "heal", "encounter", "trai
           "toxic", "sleep", "drain", "recoil", "blur", "buff", "guard", "haste", "focus", "cure"}
 MOVE_CUES = {1: "strike-light", 3: "fire-light", 5: "water-light", 7: "grass-light"}
 LATENCY, OUTPUT = [], [0, 0]
+# Injected before the client: the iOS-like gesture policy, a stand-in navigator.audioSession
+# and an analyser tapping every connection to the speakers, reported in window.audioProbe.
+PROBE = """(() => {
+  const probe = window.audioProbe = { peak: 0, denied: 0 };
+  if (!navigator.audioSession) navigator.audioSession = { type: "auto" };
+  const Native = window.AudioContext;
+  let gesture = false;
+  for (const event of ["touchend", "click", "keydown", "mousedown", "pointerup"]) {
+    window.addEventListener(event, (e) => {
+      if (event !== "pointerup" || e.pointerType !== "mouse") gesture = true;
+      setTimeout(() => { gesture = false; });
+    }, { capture: true });
+  }
+  const resume = Native.prototype.resume, suspend = Native.prototype.suspend;
+  const started = new WeakSet(); // contexts a gesture has started, which may resume later
+  Native.prototype.resume = function () {
+    if (!started.has(this)) {
+      if (!gesture) { probe.denied++; return new Promise(() => {}); } // WebKit waits for a gesture
+      started.add(this);
+    }
+    return resume.call(this);
+  };
+  // Safari interrupts audio in the background; this stands in for it.
+  probe.interrupt = () => { suspend.call(probe.context); probe.peak = 0; };
+  window.AudioContext = function (...args) {
+    const context = probe.context = new Native(...args);
+    if (gesture) started.add(context); else suspend.call(context);
+    return context;
+  };
+  window.AudioContext.prototype = Native.prototype;
+  const connect = AudioNode.prototype.connect;
+  AudioNode.prototype.connect = function (to, ...rest) {
+    const node = connect.call(this, to, ...rest);
+    if (to instanceof AudioDestinationNode) {
+      const analyser = probe.analyser ||= this.context.createAnalyser();
+      connect.call(this, analyser);
+      const samples = new Float32Array(analyser.fftSize);
+      probe.timer ||= setInterval(() => {
+        analyser.getFloatTimeDomainData(samples);
+        for (const v of samples) probe.peak = Math.max(probe.peak, Math.abs(v));
+      }, 5);
+    }
+    return node;
+  };
+})()"""
 
 
 def sound(g):
@@ -99,6 +152,7 @@ def foe(species, hp=1, level=3):
 
 def open_game(browser, url, db, state, mobile=True):
     g = Game(browser, mobile=mobile)
+    g.page.add_init_script(PROBE)
     seed_save(g, url, db, state)
     g.launch(url, signed_in=True)
     return g
@@ -116,6 +170,43 @@ def unlock(g):
     g.tap(view["Min"]["X"] + 30, view["Min"]["Y"] + 30)
     wait(g.page, lambda: sound(g)["Unlocked"] and audio(g)["State"] == "running", "the first gesture unlocks audio")
     wait(g.page, lambda: COMMON <= set(audio(g)["Loaded"]), "the common cues load after the gesture")
+
+
+def peak(g):
+    return g.page.evaluate("audioProbe.peak")
+
+
+def audible(g):
+    """The context runs under the iOS-like policy, asks for media playback, and a cue is heard."""
+    assert g.page.evaluate("navigator.audioSession.type") == "playback"
+    assert peak(g) < 0.001, f"silence before any cue: {peak(g)}"
+    since = mark(g)
+    r = g.report()
+    press(g, r["settings"])
+    heard(g, since, ["select"], "the gear")
+    wait(g.page, lambda: peak(g) > 0.02, "the select cue reaches the speakers")
+    press(g, r["back"])
+    wait(g.page, lambda: not audio(g)["Sounding"], "the cues finish")
+
+
+def foreground(g):
+    """A context interrupted in the background drops cues rather than holding them, and
+    returning to the page resumes it without another tap."""
+    g.page.evaluate("audioProbe.interrupt()")
+    wait(g.page, lambda: audio(g)["State"] == "suspended", "the interruption suspends audio")
+    g.page.wait_for_timeout(1600)  # beyond the grace a gesture's resume gets
+    since = mark(g)
+    g.page.evaluate("window.lowtideAudio.play('select', false)")
+    g.page.wait_for_timeout(300)
+    assert played(g, since) == [] and peak(g) < 0.001, f"an interrupted context held {played(g, since)}"
+    g.page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    wait(g.page, lambda: audio(g)["State"] == "running", "returning to the page resumes audio")
+    assert peak(g) < 0.001, "nothing held plays on resuming"
+    since = mark(g)
+    g.page.evaluate("window.lowtideAudio.play('select', false)")
+    heard(g, since, ["select"], "a cue after resuming")
+    wait(g.page, lambda: peak(g) > 0.02, "a cue after resuming reaches the speakers")
+    wait(g.page, lambda: not audio(g)["Sounding"], "the cue finishes")
 
 
 def press(g, r):
@@ -174,6 +265,7 @@ def settings(g, mobile):
     press(g, r["sound"])
     wait(g.page, lambda: sound(g)["Muted"], "the speaker mutes")
     assert sound(g)["Volume"] == 50 and not audio(g)["Sounding"], sound(g)
+    assert g.page.evaluate("navigator.audioSession.type") == "auto", "muted, the page leaves iOS's audio session alone"
     assert g.page.evaluate("[localStorage.getItem('lowtide-sound'), localStorage.getItem('lowtide-volume')]") == ["off", "50"]
     press(g, r["settings"])
     g.page.wait_for_timeout(400)
@@ -188,6 +280,8 @@ def settings(g, mobile):
     wait(g.page, lambda: not sound(g)["Muted"], "the speaker unmutes")
     assert sound(g)["Volume"] == 50
     heard(g, 0, ["select"], "unmuting previews")
+    assert g.page.evaluate("navigator.audioSession.type") == "playback"
+    wait(g.page, lambda: peak(g) > 0.01, "unmuting is audible")
     g.page.reload()
     g.page.locator("canvas").wait_for(timeout=20_000)
     wait(g.page, lambda: g.page.evaluate("!!window.lowtideSound"), "client after reload")
@@ -214,8 +308,10 @@ def menus(browser, url, db, mobile):
     g = open_game(browser, url, db, save((0, 7, 10)), mobile)
     unlock(g)
     assert not set(audio(g)["Loaded"]) - COMMON, f"move sounds load only for a battle: {audio(g)['Loaded']}"
+    audible(g)
     if mobile:
         voices(g)
+        foreground(g)
     settings(g, mobile)
     close(g)
 
@@ -436,7 +532,9 @@ def main():
         finally:
             stop(child)
     LATENCY.sort()
-    print(f"Passed: nothing loads or sounds before a gesture; common cues then, move sounds as a battle starts; "
+    print(f"Passed: under an iOS-like gesture policy, nothing loads or sounds before a gesture and cues are audible "
+          "after it; media playback is asked for only while sound is on; an interrupted context resumes on returning; "
+          f"common cues load then, move sounds as a battle starts; "
           f"select, back and error menus; at most three voices with jingle priority; wild and trainer encounters; "
           f"hits {hits}; duel heard alike {duelled}; capture ({caught}); defeat; money, heal, badge and door each "
           "once; volume steps persist across a reload and mute keeps them, at 390x844 and 1280x800.")

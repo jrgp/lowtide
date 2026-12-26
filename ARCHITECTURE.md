@@ -1421,8 +1421,29 @@ chosen over AAC because every browser's `decodeAudioData` supports it, including
 Linux without system codecs, and LAME is in every distribution. Decoded, all 58 cues take
 about 6.5 MB, so loaded ones are kept for the session.
 
-Nothing loads or sounds before the first tap, click or key press, which creates and resumes the
-`AudioContext` inside the gesture, as mobile Safari requires. The common cues are then
+Nothing loads or sounds before the first tap, click or key press. Browsers start audio only
+inside a trusted gesture, and iOS Safari counts `touchend` and a touch's `pointerup` but not
+its `pointerdown`. So `sound.js` listens on `window` in the capture phase, ahead of the game's
+canvas handlers, for `pointerdown`, `pointerup`, `touchend`, `mousedown`, `keydown` and `click`.
+Until the context runs, each of those synchronously creates or resumes the `AudioContext` and
+starts a one-sample silent buffer, which older iOS versions also need. WebKit leaves a refused
+`resume()` pending rather than rejecting it, so every gesture asks again. Safari suspends or
+interrupts the context in the background, and calls can interrupt it too. Returning to the page
+(`visibilitychange` or `pageshow`) resumes it, and failing that the next gesture does. A cue
+asked for while the context is stopped, outside the 1.5 s after a resume request, is dropped
+rather than held to burst out on resuming.
+
+With only Web Audio, iOS uses the ambient audio session, which the Ring/Silent switch mutes,
+even though the tab's speaker indicator still shows. On Safari 16.4 and later, `sound.js` sets
+`navigator.audioSession.type` to `playback` while sound is on, so cues play with the switch on
+silent. Like starting a video, this pauses other apps' audio. Turning sound off or muting sets
+it back to `auto`.
+
+The console gets one line per context state change (`audio: running`), and a warning for a
+failed resume, a cue that failed to load, the first cue dropped while audio is stopped or
+arrived too late, and a browser without Web Audio. There is nothing per cue in normal play.
+
+The common cues are then
 prefetched, and the sounds of both sides' moves when a battle starts. A cue that isn't loaded
 yet plays when it arrives, unless that takes more than 1.5 s. Up to three cues sound at once: a
 cue restarts rather than doubling, a new jingle replaces a playing one, and when all three play
@@ -1432,6 +1453,25 @@ mutes without forgetting the step. A saved `lowtide-sound=off` from before volum
 as muted at 75%. `window.lowtideSound()` reports the recent cues asked for, and from
 `lowtideAudio.stats()` those started, their delay from request to start, what is loaded and
 sounding and the context's latency, for `tools/sound_smoke.py`.
+
+Playing the cues through Ebitengine's audio package instead (as before `sound.js`) was measured
+against this with identical build flags, the same MP3 cues and assets kept outside the WASM, in
+headless Chromium:
+
+| | `sound.js` (Web Audio) | Ebitengine + WAV | Ebitengine + MP3 | Ebitengine + Vorbis |
+|---|---:|---:|---:|---:|
+| WASM, raw / gzip | 18.97 / 4.59 MB | +497 / +92 KB | +648 / +127 KB | +699 / +144 KB |
+| New Go packages | none | oto, audio, wav | + go-mp3 | + oggvorbis, vorbis |
+| 58 cue files | 350 KB | 2.62 MB | 350 KB | 453 KB |
+| First tap to common cues ready | 254 ms | 295 ms | 586 ms | 492 ms |
+| Longest frame while loading cues | 33 ms | 33 ms | 133 ms | 117–133 ms |
+| Tap to audible cue (median) | 20 ms | 79 ms | 90 ms | 79 ms |
+| WASM memory, all cues loaded | 49.3 MB | 49.3 MB | 55.6 MB | 54.0 MB |
+| Audio code | 160 lines JS + Go glue | ~230 lines Go | ~230 lines Go | ~230 lines Go |
+
+Ebitengine decodes on the game's single WASM thread, which stalls frames for compressed formats,
+and its mixer adds about 60 ms of buffering. It uses Web Audio underneath, so it is subject to
+the same gesture and Ring/Silent rules. `sound.js` stays.
 
 ## Testing and diagnostics
 
@@ -1523,7 +1563,7 @@ python tools/party_smoke.py        # own profile from the top bar name and Menu;
 python tools/interior_smoke.py [dir] # into Del Mar's shop to buy and its clinic to heal beside a second rider, its line closing as the rider walks away, and out; into St. Augustine's fort from the bottom, north through it into the Poison Gym and back
 python tools/battle_dialogue_smoke.py # routine battle messages read on alone, outcomes wait for one Continue by touch, mouse and keyboard; held and action-picking input; run returns with no input; win/capture/loss; Auto; a slow duel reader
 python tools/anim_smoke.py [dir]   # doors on entry and exit, NPC facing, local and remote grass, sway, foam, ripples and snow via ?fx; frame times at 390x844
-python tools/sound_smoke.py        # nothing loads or sounds before a gesture; common cues prefetched then, move sounds at battle start; each move's sound and its layers in a wild battle and for both riders in a duel; at most three voices with jingle priority; cues for menus, errors, encounters, captures, outcomes, money, heal, badge and doors; volume and mute persist at 390x844 and 1280x800
+python tools/sound_smoke.py        # under an iOS-like gesture policy with an analyser on the output: nothing loads or sounds before a gesture, cues are audible after it, audioSession asks for playback only while sound is on, an interrupted context resumes on returning to the page; common cues prefetched then, move sounds at battle start; each move's sound and its layers in a wild battle and for both riders in a duel; at most three voices with jingle priority; cues for menus, errors, encounters, captures, outcomes, money, heal, badge and doors; volume and mute persist at 390x844 and 1280x800
 # Optional: install Playwright's WebKit browser and its host dependencies, then run:
 python tools/guide_smoke.py --engine webkit  # iPhone emulation, not real iOS Safari
 ```
