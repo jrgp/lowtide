@@ -29,7 +29,7 @@ def check(browser, url, label, options):
         expect(page.get_by_role("heading", name="Fast travel with a Flying monster")).to_be_in_viewport()
 
         assert page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth"), label
-        assert page.locator('img[src^="/assets/beast-"]').count() == 80
+        assert page.locator('img[src^="/assets/beast-"]').count() == 92
         emblems = page.locator('img.emblem[src^="/assets/emblem-"]')
         assert emblems.count() > 100, label
         assert emblems.evaluate_all("""images => Promise.all(images.map(i => i.decode()))
