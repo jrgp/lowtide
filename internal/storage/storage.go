@@ -19,7 +19,7 @@ type DB struct {
 	sql *sqlx.DB
 	// The player queries, prepared once when the database opens; see statements.
 	stmts statements
-	// accounts counts player rows: read once when the database opens, then raised by Login.
+	// accounts counts players linked to Discord: read once when the database opens, then raised by Login.
 	accounts atomic.Int64
 }
 
@@ -37,7 +37,7 @@ func Open(path string) (*DB, error) {
 		return nil, errors.Join(err, db.Close())
 	}
 	var accounts int64
-	if err = db.Get(&accounts, "SELECT COUNT(*) FROM players"); err != nil {
+	if err = db.Get(&accounts, "SELECT COUNT(*) FROM players WHERE discord_id IS NOT NULL"); err != nil {
 		return nil, errors.Join(err, db.Close())
 	}
 	out := &DB{sql: db, stmts: stmts}
@@ -45,7 +45,7 @@ func Open(path string) (*DB, error) {
 	return out, nil
 }
 
-// Accounts is the number of player accounts, without querying the database.
+// Accounts is the number of players linked to Discord, without querying the database.
 func (db *DB) Accounts() int64 { return db.accounts.Load() }
 
 // openError explains the most common reason a database won't open: SQLite creates the

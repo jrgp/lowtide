@@ -145,12 +145,14 @@ func TestAccountsCountNewPlayersAndSurviveReopening(t *testing.T) {
 	_, err = db.Login(Identity{ID: "3", Name: "cy"}, []byte("b1"), later)
 	require.Error(t, err, "a reused session token rolls the login back")
 	assert.EqualValues(t, 2, db.Accounts(), "a rolled-back account isn't counted")
+	_, err = db.sql.Exec("INSERT INTO players(name) VALUES ('test rider')")
+	require.NoError(t, err)
 	require.NoError(t, db.Close())
 
 	db, err = Open(path)
 	require.NoError(t, err)
 	defer db.Close()
-	assert.EqualValues(t, 2, db.Accounts())
+	assert.EqualValues(t, 2, db.Accounts(), "a rider without Discord isn't an account")
 }
 
 func TestVisitsResumeAndLegacySaveKnowsCurrentDistrict(t *testing.T) {

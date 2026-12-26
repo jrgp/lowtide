@@ -1686,7 +1686,7 @@ simulation lock.
 | `lowtide_uptime_seconds` | Seconds since the server process started, computed at each scrape. |
 | `lowtide_connected_players` | Riders with an open game connection. A rider with a replaced connection counts once. |
 | `lowtide_active_battles` | Wild and trainer battles of connected riders, plus duels. A duel counts once, including while a duelist is away. A saved battle of an offline rider counts again when they reconnect. |
-| `lowtide_player_accounts` | Player accounts in the database. Counted once when the database opens and raised when a sign-in creates a new account, so a scrape never queries SQLite. |
+| `lowtide_player_accounts` | Player accounts linked to Discord. Riders without a Discord account, such as imported test riders, aren't counted. Counted once when the database opens and raised when a sign-in creates a new account, so a scrape never queries SQLite. |
 
 A Prometheus scrape configuration:
 
