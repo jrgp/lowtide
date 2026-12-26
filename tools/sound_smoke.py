@@ -83,6 +83,8 @@ PROBE = """(() => {
       connect.call(this, analyser);
       const samples = new Float32Array(analyser.fftSize);
       probe.timer ||= setInterval(() => {
+        // A suspended analyser keeps returning its last frame, which is not new output.
+        if (analyser.context.state !== "running") return;
         analyser.getFloatTimeDomainData(samples);
         for (const v of samples) probe.peak = Math.max(probe.peak, Math.abs(v));
       }, 5);
@@ -194,6 +196,7 @@ def foreground(g):
     returning to the page resumes it without another tap."""
     g.page.evaluate("audioProbe.interrupt()")
     wait(g.page, lambda: audio(g)["State"] == "suspended", "the interruption suspends audio")
+    g.page.evaluate("audioProbe.peak = 0")  # forget any tail heard before the suspension landed
     g.page.wait_for_timeout(1600)  # beyond the grace a gesture's resume gets
     since = mark(g)
     g.page.evaluate("window.lowtideAudio.play('select', false)")
