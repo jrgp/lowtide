@@ -13,7 +13,7 @@ import (
 	"fmt"
 	"html/template"
 	"io"
-	"log"
+	"log/slog"
 	"net"
 	"net/http"
 	"strconv"
@@ -50,6 +50,8 @@ type Config struct {
 	// Endpoint and UserURL default to Discord's; tests point them at a fake Discord.
 	Endpoint oauth2.Endpoint
 	UserURL  string
+	// Logger receives the server's logs; nil means slog.Default().
+	Logger *slog.Logger
 }
 
 // DefaultPvPXPMultiplier gives half the XP of an equivalent wild or trainer battle.
@@ -160,7 +162,7 @@ func (s *Server) loginPage(w http.ResponseWriter, status int, problem string) {
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; form-action 'none'; base-uri 'none'")
 	w.WriteHeader(status)
 	if err := loginPage.Execute(w, struct{ Login, Error string }{s.origin + "/auth/discord/login", problem}); err != nil {
-		log.Printf("login page: %v", err)
+		s.log.Error("render login page", "err", err)
 	}
 }
 
@@ -270,7 +272,7 @@ func (s *Server) discordCallback(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	user, err := s.identify(context.WithValue(ctx, oauth2.HTTPClient, s.client), code, a.verifier)
 	if err != nil {
-		log.Printf("Discord sign-in from %s failed: %v", r.RemoteAddr, err)
+		s.log.Warn("Discord sign-in failed", "remote_addr", r.RemoteAddr, "err", err)
 		s.loginPage(w, http.StatusBadGateway, "Lowtide couldn't confirm your Discord account. Discord may be busy.")
 		return
 	}
@@ -284,18 +286,18 @@ func (s *Server) discordCallback(w http.ResponseWriter, r *http.Request) {
 	who := storage.Identity{ID: user.ID, Name: displayName(discordName, 48), Username: user.Username, DisplayName: user.GlobalName}
 	id, err := s.db.Login(who, hash[:], time.Now().Add(sessionLifetime))
 	if err != nil {
-		log.Printf("sign in Discord user %s: %v", user.ID, err)
+		s.log.Error("sign in Discord user", "discord_user", user.ID, "err", err)
 		s.loginPage(w, http.StatusInternalServerError, "Lowtide couldn't open your save. Try again.")
 		return
 	}
 	// A new token on every sign-in prevents session fixation; the browser's old one is revoked.
 	if old := tokenHash(r); old != nil {
 		if err := s.db.Revoke(old); err != nil {
-			log.Printf("revoke replaced session: %v", err)
+			s.log.Error("revoke replaced session", "err", err)
 		}
 	}
 	http.SetCookie(w, s.cookie(cookieName, hex.EncodeToString(raw), "/", int(sessionLifetime/time.Second)))
-	log.Printf("rider %d signed in with Discord from %s", id, r.RemoteAddr)
+	s.log.Info("player signed in", "player_id", id, "remote_addr", r.RemoteAddr)
 	w.Header().Set("Cache-Control", "no-store")
 	http.Redirect(w, r, s.origin+"/", http.StatusSeeOther)
 }
@@ -406,13 +408,13 @@ func (s *Server) requireSession(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		found, err := s.authenticate(r)
 		if err != nil {
-			log.Printf("load session: %v", err)
+			s.log.Error("load session", "err", err)
 			http.Error(w, "Could not load session", http.StatusInternalServerError)
 			return
 		}
 		if found == nil {
 			if r.URL.Path == "/play" {
-				log.Printf("rejected game connection from %s: not signed in", r.RemoteAddr)
+				s.log.Info("rejected game connection", "remote_addr", r.RemoteAddr, "reason", "not signed in")
 			}
 			w.Header().Set("Cache-Control", "no-store")
 			http.Error(w, "Sign in required", http.StatusUnauthorized)
@@ -428,7 +430,7 @@ func sessionFrom(r *http.Request) *session { return r.Context().Value(sessionKey
 func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 	found, err := s.authenticate(r)
 	if err != nil {
-		log.Printf("load session: %v", err)
+		s.log.Error("load session", "err", err)
 		s.loginPage(w, http.StatusInternalServerError, "Lowtide couldn't check your sign-in. Try again.")
 		return
 	}
@@ -456,7 +458,7 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 	}
 	if hash := tokenHash(r); hash != nil {
 		if err := s.db.Revoke(hash); err != nil {
-			log.Printf("revoke session: %v", err)
+			s.log.Error("revoke session", "err", err)
 			http.Error(w, "Could not sign out", http.StatusInternalServerError)
 			return
 		}

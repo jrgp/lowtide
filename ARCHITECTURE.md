@@ -65,7 +65,7 @@ feels immediate, and reconciles against the server's acknowledgments.
 | `cmd/client` | WASM entry point (`client.Run`) |
 | `internal/game` | Rules and content: maps, collision, monsters, moves, combat, capture, progression, duels, the atlas, appearances. Shared by server and client. |
 | `internal/game/roster.json`, `appearances.json` | Data for species 10–79 and the 24 rider looks |
-| `internal/server` | HTTP routes, Discord OAuth2, sessions, WebSocket connections, simulation loop, replication, presence, duels, trades |
+| `internal/server` | HTTP routes, Discord OAuth2, sessions, WebSocket connections, simulation loop, replication, presence, duels, trades, logs and metrics |
 | `internal/protocol` | Wire format: intents and server messages |
 | `internal/storage` | SQLite schema, migrations, player load/save, sessions, duel records and statistics |
 | `internal/client` | Ebitengine client: networking, prediction, rendering, UI, atlas, presentation, diagnostics, fonts |
@@ -100,6 +100,7 @@ Go modules are pinned in `go.mod`:
 | `golang.org/x/oauth2` | Discord authorization code flow with PKCE |
 | `golang.org/x/time/rate` | Sign-in rate limits |
 | `github.com/joho/godotenv` | Optional `.env` file |
+| `github.com/VictoriaMetrics/metrics` | Prometheus-format `/metrics` gauges (server only) |
 | `golang.org/x/image` | Font loading for the client |
 | `github.com/stretchr/testify` | Test assertions |
 
@@ -1472,7 +1473,12 @@ sounding and the context's latency, for `tools/sound_smoke.py`.
   collection updates, ownership, battle and conscious-party checks, declined and canceled
   invitations, confirmations bound to the current offers, stale and replayed requests,
   concurrent offers and confirmations, actions held during a trade, disconnects, timeouts,
-  and a failing save (an SQLite trigger) that leaves both riders and the database unchanged.
+  and a failing save (an SQLite trigger) that leaves both riders and the database unchanged,
+  and the `trade completed` log line, written only for a committed exchange.
+- Logs and metrics (`TestMetricsAndLifecycleLogs`): `/metrics` exposition and uptime, the
+  connected and battle gauges through wild battles, duels, a replaced connection, a
+  disconnect mid-battle, its resumption and shutdown, while another goroutine keeps scraping
+  under the race detector; and the connect, disconnect and duel log lines.
 - A 12-socket movement load test.
 
 Discord sign-in tests use a fake Discord that checks client credentials, the redirect URI,
@@ -1572,6 +1578,49 @@ With `TRUSTED_PROXY` set to the proxy's IP address, sign-in rate limits use the 
 address the proxy appended to `X-Forwarded-For`. Earlier entries can be forged and are
 ignored. Without it, every player behind the proxy shares one limit. The proxy should
 pass `Host`, `Origin`, `Upgrade` and `Connection` unchanged.
+
+## Logs and metrics
+
+The server logs with `log/slog`'s text handler to stderr, one `key=value` line per event,
+which Podman and journald capture as is. Errors are `level=ERROR`, recoverable problems
+such as a failed Discord sign-in are `WARN`, and lifecycle events are `INFO`. Session
+tokens, OAuth codes and Discord credentials are never logged. The gameplay lifecycle
+events are:
+
+| `msg` | Attributes | When |
+|---|---|---|
+| `player connected` | `player_id`, `nickname` | A rider's game connection opens. A newer connection replacing an open one logs `player connection replaced` instead. |
+| `player disconnected` | `player_id`, `nickname` | The rider's last connection closes, including at shutdown. A replaced connection doesn't log it. |
+| `duel started` | `duel_id`, `player_a_id`, `player_a`, `player_b_id`, `player_b` | A challenge is accepted. Player A accepted it. |
+| `duel completed` | the above, `outcome` (`knockout`, `forfeit`, `disconnect` or `timeout`), `draw`, and `winner_id` and `winner` unless drawn | The result is saved. |
+| `trade completed` | `trade_id`, both players as above, and for each player's monster `monster_a_species`, `monster_a_level`, `monster_a_id` (its ID with player A) and `monster_a_new_id` (its ID with player B), likewise `monster_b_*` | The exchange's transaction commits. Failed trades log `save trade` at `ERROR`. |
+
+For example:
+
+```text
+time=2026-12-25T19:19:34.601-08:00 level=INFO msg="duel completed" duel_id=1 player_a_id=2 player_a=ben player_b_id=1 player_b="Ana Lopez" outcome=forfeit draw=false winner_id=2 winner=ben
+```
+
+`GET /metrics` serves Prometheus text-format gauges on the game's own listener, without
+signing in. It exposes only these three aggregate numbers; restrict it at the reverse
+proxy if it shouldn't be public. Scrapes read atomics, never the database or the
+simulation lock.
+
+| Metric | Meaning |
+|---|---|
+| `lowtide_uptime_seconds` | Seconds since the server process started, computed at each scrape. |
+| `lowtide_connected_players` | Riders with an open game connection. A rider with a replaced connection counts once. |
+| `lowtide_active_battles` | Wild and trainer battles of connected riders, plus duels. A duel counts once, including while a duelist is away. A saved battle of an offline rider counts again when they reconnect. |
+
+A Prometheus scrape configuration:
+
+```yaml
+scrape_configs:
+  - job_name: lowtide
+    scheme: https
+    static_configs:
+      - targets: ["game.example.org"]
+```
 
 ## Containers
 

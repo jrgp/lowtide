@@ -3,7 +3,6 @@ package server
 import (
 	"crypto/rand"
 	"errors"
-	"log"
 	"slices"
 	"strings"
 	"time"
@@ -140,7 +139,7 @@ func (m *match) complete(s *Server, now time.Time, winner int, reason string) {
 		}
 	}
 	if err != nil {
-		log.Printf("record duel %d: %v", m.id, err)
+		s.log.Error("record duel", "duel_id", m.id, "err", err)
 		if m.retry.IsZero() {
 			for i, c := range m.peers {
 				if m.away[i].IsZero() {
@@ -150,6 +149,16 @@ func (m *match) complete(s *Server, now time.Time, winner int, reason string) {
 		}
 		m.retry = now.Add(time.Second)
 		return
+	}
+	// A rider reconnecting can settle a duel again after it was recorded; count it once.
+	if s.duels[m.peers[0].p.ID] == m {
+		s.battles.Add(-1)
+		winner := []any{"draw", m.winner < 0}
+		if m.winner >= 0 {
+			winner = append(winner, "winner_id", players[m.winner].ID, "winner", players[m.winner].Name)
+		}
+		s.log.Info("duel completed", append([]any{"duel_id", m.id, "player_a_id", players[0].ID, "player_a", players[0].Name,
+			"player_b_id", players[1].ID, "player_b", players[1].Name, "outcome", m.reason}, winner...)...)
 	}
 	for i, c := range m.peers {
 		delete(s.duels, c.p.ID)
@@ -185,13 +194,13 @@ func (s *Server) addRecords(p *game.Player, summary *game.DuelSummary) {
 	if rivalry, err := s.db.Record(p.ID, summary.OpponentID); err == nil {
 		summary.Rivalry = &rivalry
 	} else {
-		log.Printf("head-to-head record for %d: %v", p.ID, err)
+		s.log.Error("load head-to-head record", "player_id", p.ID, "err", err)
 	}
 	if lifetime, err := s.db.Record(p.ID, 0); err == nil {
 		lifetime = lifetime.Totals(p.EarlierDuels)
 		summary.Lifetime = &lifetime
 	} else {
-		log.Printf("duel record for %d: %v", p.ID, err)
+		s.log.Error("load duel record", "player_id", p.ID, "err", err)
 	}
 }
 
@@ -204,13 +213,13 @@ func (s *Server) pendingDuel(c *peer) *game.Result {
 	}
 	d, err := s.db.DuelDetail(c.p.ID, id)
 	if err != nil {
-		log.Printf("unseen duel %d for %d: %v", id, c.p.ID, err)
+		s.log.Error("load unseen duel", "duel_id", id, "player_id", c.p.ID, "err", err)
 		return nil
 	}
 	c.p.UnseenDuel = 0
 	if err := s.save(c); err != nil {
 		// It will be shown again next time; that's better than never.
-		log.Printf("clear unseen duel for %d: %v", c.p.ID, err)
+		s.log.Error("clear unseen duel", "player_id", c.p.ID, "err", err)
 		c.p.UnseenDuel = id
 	}
 	res := duelResult(d.Reason, d.Result, d.OpponentName, d.Opponent, d.Sides[0].Team)
@@ -265,7 +274,7 @@ func (m *match) act(s *Server, c *peer, i protocol.Intent, now time.Time) {
 		view := s.stageStreak(&c.p, next, now)
 		if err := s.save(c); err != nil {
 			c.p = before
-			log.Printf("save player %d: %v", c.p.ID, err)
+			s.log.Error("save player", "player_id", c.p.ID, "err", err)
 			c.reject("Could not save your action. Try again.")
 			return
 		}
@@ -356,5 +365,8 @@ func (s *Server) challenge(c *peer, i protocol.Intent, now time.Time) {
 			p.p.Turn++
 			p.state(&game.Result{Sound: "encounter"})
 		}
+		s.battles.Add(1)
+		s.log.Info("duel started", "duel_id", m.id, "player_a_id", c.p.ID, "player_a", c.p.Name,
+			"player_b_id", other.p.ID, "player_b", other.p.Name)
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -120,6 +121,25 @@ type world struct {
 	db      *storage.DB
 	discord *fakeDiscord
 	stop    func()
+	logs    *logBuffer
+}
+
+// logBuffer collects a test world's logs.
+type logBuffer struct {
+	mu  sync.Mutex
+	buf strings.Builder
+}
+
+func (b *logBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *logBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
 }
 
 // gameFiles stands in for the embedded web client.
@@ -130,11 +150,12 @@ func startWorld(t *testing.T, path string, discord *fakeDiscord) *world {
 	db, err := storage.Open(path)
 	require.NoError(t, err)
 	ts := httptest.NewUnstartedServer(nil)
-	w := &world{t: t, url: "http://" + ts.Listener.Addr().String(), db: db, discord: discord}
+	w := &world{t: t, url: "http://" + ts.Listener.Addr().String(), db: db, discord: discord, logs: &logBuffer{}}
 	discord.redirect = w.url + "/auth/discord/callback"
 	w.s = New(db, gameFiles, Config{PublicURL: w.url, ClientID: testClientID, ClientSecret: testSecret,
 		Endpoint: oauth2.Endpoint{AuthURL: discord.URL + "/oauth2/authorize", TokenURL: discord.URL + "/api/oauth2/token"},
-		UserURL:  discord.URL + "/api/users/@me", PvPXPMultiplier: DefaultPvPXPMultiplier})
+		UserURL:  discord.URL + "/api/users/@me", PvPXPMultiplier: DefaultPvPXPMultiplier,
+		Logger: slog.New(slog.NewTextHandler(w.logs, nil))})
 	w.s.authRate = rate.Inf
 	ts.Config.Handler = w.s.Handler()
 	ts.Start()

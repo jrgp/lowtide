@@ -116,7 +116,7 @@ def start(db, addr):
         env=env,
     )
     line = child.stderr.readline()
-    if "is listening on " not in line:
+    if "Lowtide is listening" not in line:
         child.terminate()
         child.wait(timeout=10)
         raise RuntimeError(line or "Lowtide did not start")

@@ -1,8 +1,6 @@
 package server
 
 import (
-	"log"
-
 	"lowtide/internal/game"
 	"lowtide/internal/protocol"
 )
@@ -54,7 +52,7 @@ func (s *Server) travel(c *peer, i protocol.Intent) bool {
 	c.p.Dir = game.South
 	if err := s.save(c); err != nil {
 		c.p, c.dirty = before, dirty
-		log.Printf("save fast travel for player %d: %v", c.p.ID, err)
+		s.log.Error("save fast travel", "player_id", c.p.ID, "err", err)
 		c.reject("Could not save your travel. Try again.")
 		return false
 	}

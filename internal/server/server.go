@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"maps"
 	"net"
 	"net/http"
@@ -14,8 +14,10 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
+	"github.com/VictoriaMetrics/metrics"
 	"github.com/coder/websocket"
 	"github.com/go-chi/chi/v5"
 	"github.com/vmihailenco/msgpack/v5"
@@ -66,6 +68,7 @@ type peer struct {
 	onlineCount     int
 	streakReset     int64
 	closing         bool
+	counted         bool // The rider's wild or trainer battle is in Server.battles.
 }
 
 type Server struct {
@@ -90,6 +93,13 @@ type Server struct {
 	trustedProxy net.IP
 	pvpXP        float64
 	streak       game.StreakRules
+	log          *slog.Logger
+	metrics      *metrics.Set
+	// present holds the riders counted in connected; a replaced connection hands its
+	// rider over to the newer one.
+	present   map[int64]struct{}
+	connected atomic.Int64
+	battles   atomic.Int64 // Wild and trainer battles of connected riders, plus duels.
 }
 
 // New expects a Config validated by ConfigFromEnv or built by tests.
@@ -101,9 +111,15 @@ func New(db *storage.DB, static http.Handler, c Config) *Server {
 	if c.Streak == (game.StreakRules{}) {
 		c.Streak = defaultStreakRules()
 	}
-	return &Server{db: db, static: static, origin: c.PublicURL, secure: strings.HasPrefix(c.PublicURL, "https://"),
+	if c.Logger == nil {
+		c.Logger = slog.Default()
+	}
+	s := &Server{db: db, static: static, origin: c.PublicURL, secure: strings.HasPrefix(c.PublicURL, "https://"),
 		oauth: newOAuth(c), userURL: userURL, client: &http.Client{Timeout: 10 * time.Second},
-		peers: make(map[int64]*peer), duels: make(map[int64]*match), attempts: make(map[string]attempt), limits: make(map[string]*rate.Limiter), authRate: rate.Every(3 * time.Second), trustedProxy: net.ParseIP(c.TrustedProxy), pvpXP: c.PvPXPMultiplier, streak: c.Streak}
+		peers: make(map[int64]*peer), duels: make(map[int64]*match), attempts: make(map[string]attempt), limits: make(map[string]*rate.Limiter), authRate: rate.Every(3 * time.Second), trustedProxy: net.ParseIP(c.TrustedProxy), pvpXP: c.PvPXPMultiplier, streak: c.Streak,
+		log: c.Logger, present: make(map[int64]struct{})}
+	s.metrics = s.newMetrics()
+	return s
 }
 
 func (s *Server) Handler() http.Handler {
@@ -120,6 +136,7 @@ func (s *Server) Handler() http.Handler {
 	r.Get("/auth/discord/login", s.discordLogin)
 	r.Get("/auth/discord/callback", s.discordCallback)
 	r.Post("/auth/logout", s.logout)
+	r.Get("/metrics", s.serveMetrics)
 	if s.static != nil {
 		// The sign-in page's fonts and icons, the artwork credits and the player guide with its
 		// screenshots, monster sprites and type emblems are the only game files served before
@@ -154,7 +171,7 @@ func (s *Server) gameRoutes(r chi.Router) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-cache")
 		if err := json.NewEncoder(w).Encode(atlas); err != nil {
-			log.Printf("atlas response: %v", err)
+			s.log.Warn("atlas response", "err", err)
 		}
 	})
 	r.Get("/maps/{id}", func(w http.ResponseWriter, r *http.Request) {
@@ -166,7 +183,7 @@ func (s *Server) gameRoutes(r chi.Router) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-cache")
 		if err := json.NewEncoder(w).Encode(game.World[id]); err != nil {
-			log.Printf("map response: %v", err)
+			s.log.Warn("map response", "map", id, "err", err)
 		}
 	})
 	if s.static != nil {
@@ -180,7 +197,7 @@ func (s *Server) checkOrigin(r *http.Request) bool {
 
 func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 	reject := func(status int, reason string) {
-		log.Printf("rejected game connection from %s: %s", r.RemoteAddr, reason)
+		s.log.Info("rejected game connection", "remote_addr", r.RemoteAddr, "reason", reason)
 		http.Error(w, reason, status)
 	}
 	if !s.checkOrigin(r) {
@@ -196,6 +213,7 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p, err := s.db.Load(signedIn.PlayerID)
+	var replaced *peer
 	for err == nil {
 		old := s.peers[p.ID]
 		if old == nil {
@@ -206,7 +224,7 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 		ws := old.ws
 		old.closing = true
 		s.mu.Unlock()
-		log.Printf("rider %d reconnected from %s; closing the previous connection", p.ID, r.RemoteAddr)
+		s.log.Info("player connection replaced", "player_id", p.ID, "remote_addr", r.RemoteAddr)
 		if ws != nil {
 			// Browsers can't see close codes through the WebSocket library, so say it in-band.
 			if raw, err := msgpack.Marshal(protocol.Message{Kind: protocol.Replaced}); err == nil {
@@ -219,7 +237,9 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 		old.cancel()
 		<-old.done
 		s.mu.Lock()
+		replaced = old
 		if s.closed {
+			s.leave(old.p.ID, old.p.Name)
 			s.mu.Unlock()
 			reject(http.StatusServiceUnavailable, "World is shutting down")
 			return
@@ -228,8 +248,11 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 		p, err = s.db.Load(signedIn.PlayerID)
 	}
 	if err != nil {
+		if replaced != nil {
+			s.leave(replaced.p.ID, replaced.p.Name)
+		}
 		s.mu.Unlock()
-		log.Printf("load player %d: %v", signedIn.PlayerID, err)
+		s.log.Error("load player", "player_id", signedIn.PlayerID, "err", err)
 		http.Error(w, "Could not load player", 500)
 		return
 	}
@@ -243,7 +266,12 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 		cancel()
 		s.mu.Lock()
 		defer s.mu.Unlock()
+		s.countBattle(c, false)
 		if s.peers[p.ID] == c {
+			// A replaced connection's rider stays connected through the newer one.
+			if !c.closing {
+				s.leave(c.p.ID, c.p.Name)
+			}
 			if c.invite != nil {
 				c.invite.clear("A rider disconnected.")
 			}
@@ -288,6 +316,8 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 	if resuming != nil {
 		s.resumeDuel(c, resuming, time.Now())
 	}
+	s.join(c)
+	s.countBattle(c, c.p.Battle != nil)
 	c.state(s.pendingDuel(c))
 	c.sendStreak(s.streak.Status(c.p.Streak, time.Now()))
 	s.mu.Unlock()
@@ -352,7 +382,7 @@ func (c *peer) write(ctx context.Context, ws *websocket.Conn) {
 func (c *peer) send(m protocol.Message) {
 	raw, err := msgpack.Marshal(m)
 	if err != nil {
-		log.Printf("encode: %v", err)
+		slog.Error("encode message", "kind", m.Kind, "err", err)
 		c.cancel()
 		return
 	}
@@ -476,7 +506,7 @@ func (s *Server) process(c *peer, i protocol.Intent, now time.Time) (travelled b
 	}
 	if err := s.save(c); err != nil {
 		c.p, c.dirty = before, dirty
-		log.Printf("save player %d: %v", c.p.ID, err)
+		s.log.Error("save player", "player_id", c.p.ID, "err", err)
 		c.send(protocol.Message{Kind: protocol.Error, Error: "Could not save your action. Try again."})
 		return
 	}
@@ -512,7 +542,7 @@ func (s *Server) flush(peers ...*peer) {
 		return
 	}
 	if err := s.db.SavePositions(moved); err != nil {
-		log.Printf("save %d positions: %v", len(moved), err)
+		s.log.Error("save positions", "players", len(moved), "err", err)
 		return
 	}
 	for _, c := range peers {
@@ -630,7 +660,14 @@ func (s *Server) Run(ctx context.Context) {
 				if c.ws != nil {
 					s.markSeen(c, time.Now())
 				}
+				s.countBattle(c, false)
+				s.leave(c.p.ID, c.p.Name)
 				c.cancel()
+			}
+			for id, m := range s.duels {
+				if id == m.peers[0].p.ID {
+					s.battles.Add(-1)
+				}
 			}
 			clear(s.peers)
 			clear(s.duels)
@@ -678,9 +715,9 @@ func (s *Server) Run(ctx context.Context) {
 // session has ended. The players themselves are kept.
 func (s *Server) expire(now time.Time) {
 	if n, err := s.db.DeleteExpiredSessions(now); err != nil {
-		log.Printf("delete expired sessions: %v", err)
+		s.log.Error("delete expired sessions", "err", err)
 	} else if n > 0 {
-		log.Printf("deleted %d expired sessions", n)
+		s.log.Info("deleted expired sessions", "count", n)
 	}
 	s.authMu.Lock()
 	for k, a := range s.attempts {

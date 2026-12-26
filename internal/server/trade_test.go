@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"fmt"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -170,6 +171,10 @@ func TestTradeExchangesMonsters(t *testing.T) {
 		assert.True(t, p.CaughtSpecies(30))
 	}
 	assert.Equal(t, a.saved(), a.live(), "the exchange is saved before either rider hears of it")
+	assert.Equal(t, 1, strings.Count(w.logs.String(), `msg="trade completed"`))
+	assert.Contains(t, w.logs.String(), fmt.Sprintf(`msg="trade completed" trade_id=%d player_a_id=%d player_a="Ana Lopez" player_b_id=%d player_b=ben `+
+		`monster_a_species=%s monster_a_level=14 monster_a_id=3 monster_a_new_id=10 monster_b_species=%s monster_b_level=11 monster_b_id=4 monster_b_new_id=10`,
+		id, a.id, b.id, game.Dex[20].Name, game.Dex[30].Name))
 	assert.Equal(t, b.saved(), b.live())
 
 	// Both can move on: a fresh trade starts from nothing.
@@ -427,6 +432,7 @@ func TestTradeRollsBackWhenTheSaveFails(t *testing.T) {
 	}
 	assert.Equal(t, before[0].Storage, a.saved().Storage, "Ana's half of the exchange was rolled back")
 	assert.Equal(t, before[1].Party, b.saved().Party)
+	assert.NotContains(t, w.logs.String(), `msg="trade completed"`, "only committed trades are logged")
 
 	_, err = raw.Exec(`DROP TRIGGER fail_trade`)
 	require.NoError(t, err)

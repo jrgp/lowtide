@@ -1,6 +1,7 @@
 package server
 
 import (
+	"log/slog"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -115,7 +116,7 @@ func TestFastTravelRejectsBusyRidersAndRollsBackFailure(t *testing.T) {
 	db, err := storage.Open(filepath.Join(t.TempDir(), "travel.db"))
 	require.NoError(t, err)
 	require.NoError(t, db.Close())
-	s := &Server{db: db}
+	s := &Server{db: db, log: slog.Default()}
 	p := game.Player{Pos: game.Start, Dir: game.East, Party: []game.Monster{{Species: 51}}, Visits: 1}
 	c := &peer{p: p, saved: p, dirty: true, out: make(chan []byte, 1)}
 	try := func(text string) {

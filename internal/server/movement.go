@@ -51,4 +51,5 @@ func (s *Server) processQueue(c *peer, tick int64, clock func() time.Time) {
 		// A successful transition supersedes movement already in this tick's queue.
 		travelled = s.process(c, r.Intent, clock()) || travelled
 	}
+	s.countBattle(c, c.p.Battle != nil)
 }

@@ -3,7 +3,6 @@ package server
 import (
 	"database/sql"
 	"errors"
-	"log"
 	"time"
 
 	"lowtide/internal/game"
@@ -64,7 +63,7 @@ func (s *Server) records(c *peer, i protocol.Intent, now time.Time) {
 		msg = protocol.Message{Kind: protocol.DuelDetail, Detail: &d}
 	}
 	if err != nil {
-		log.Printf("duel history for %d: %v", c.p.ID, err)
+		s.log.Error("load duel history", "player_id", c.p.ID, "err", err)
 		c.reject("Couldn't load your battle history. Try again.")
 		return
 	}

@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"log"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -18,6 +18,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/VictoriaMetrics/metrics"
 	"github.com/joho/godotenv"
 	"lowtide/internal/server"
 	"lowtide/internal/storage"
@@ -40,7 +41,6 @@ const usage = `Usage:
 `
 
 func main() {
-	log.SetFlags(log.LstdFlags)
 	if len(os.Args) > 1 && !strings.HasPrefix(os.Args[1], "-") {
 		if err := admin(os.Args[1], os.Args[2:]); err != nil {
 			fmt.Fprintln(os.Stderr, "lowtide:", err)
@@ -48,7 +48,14 @@ func main() {
 		}
 		return
 	}
+	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, nil)))
+	metrics.ExposeMetadata(true)
 	serve()
+}
+
+func fatal(msg string, args ...any) {
+	slog.Error(msg, args...)
+	os.Exit(1)
 }
 
 func admin(command string, args []string) error {
@@ -124,47 +131,47 @@ func serve() {
 	flag.Usage = func() { fmt.Fprint(os.Stderr, usage) }
 	flag.Parse()
 	if err := godotenv.Load(*envPath); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		log.Fatalf("read %s: %v", *envPath, err)
+		fatal("read environment file", "path", *envPath, "err", err)
 	}
 	config, err := server.ConfigFromEnv(os.Getenv)
 	if err != nil {
-		log.Fatalf("Lowtide is not configured:\n%v\nCopy .env.example to .env and fill it in; see ARCHITECTURE.md.", err)
+		fatal("Lowtide is not configured. Copy .env.example to .env and fill it in; see ARCHITECTURE.md.", "err", err)
 	}
 	static, err := web.Handler()
 	if err != nil {
-		log.Fatal(err)
+		fatal("load web files", "err", err)
 	}
 	db, err := storage.Open(*dbPath)
 	if err != nil {
-		log.Fatal(err)
+		fatal("open database", "path", *dbPath, "err", err)
 	}
 	defer db.Close()
 	s := server.New(db, static, config)
 	listener, err := net.Listen("tcp", *addr)
 	if err != nil {
-		log.Fatal(err)
+		fatal("listen", "addr", *addr, "err", err)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	httpServer := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second, WriteTimeout: 20 * time.Second, MaxHeaderBytes: 16 << 10}
 	done := make(chan struct{})
 	go func() { s.Run(ctx); close(done) }()
-	log.Printf("Lowtide is listening on %s. Players open %s; Discord redirect URI: %s", listener.Addr(), config.PublicURL, config.RedirectURL())
+	slog.Info("Lowtide is listening", "addr", listener.Addr().String(), "public_url", config.PublicURL, "discord_redirect_uri", config.RedirectURL())
 	if strings.HasPrefix(config.PublicURL, "http://") {
-		log.Print("PUBLIC_URL uses plain HTTP: sessions and gameplay are not encrypted. Use it only on a trusted network.")
+		slog.Warn("PUBLIC_URL uses plain HTTP: sessions and gameplay are not encrypted. Use it only on a trusted network.")
 	}
 	failure := make(chan error, 1)
 	go func() { failure <- httpServer.Serve(listener) }()
 	select {
 	case <-ctx.Done():
 	case err := <-failure:
-		log.Printf("HTTP server: %v", err)
+		slog.Error("HTTP server", "err", err)
 		stop()
 	}
 	shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if err := httpServer.Shutdown(shutdown); err != nil {
-		log.Printf("shutdown: %v", err)
+		slog.Warn("shutdown", "err", err)
 	}
 	<-done
 }

@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"database/sql"
 	"errors"
-	"log"
 	"math/bits"
 	"slices"
 	"time"
@@ -43,7 +42,7 @@ func (c *peer) presence() protocol.Presence {
 
 func (s *Server) markSeen(c *peer, now time.Time) {
 	if err := s.db.MarkSeen(c.p.ID, now); err != nil {
-		log.Printf("record last seen for %d: %v", c.p.ID, err)
+		s.log.Error("record last seen", "player_id", c.p.ID, "err", err)
 	}
 }
 
@@ -76,7 +75,7 @@ func (s *Server) directory(c *peer, q protocol.PageQuery, now time.Time) {
 	c.nextDirectory = now.Add(250 * time.Millisecond)
 	rows, more, err := s.db.Directory(q.Page*q.Size, q.Size)
 	if err != nil {
-		log.Printf("player directory: %v", err)
+		s.log.Error("load player directory", "err", err)
 		c.reject("Couldn't load the player directory. Try again.")
 		return
 	}
@@ -141,7 +140,7 @@ func (s *Server) directoryProfile(c *peer, id int64, now time.Time) {
 			return
 		}
 	}
-	log.Printf("load directory profile for %d: %v", id, err)
+	s.log.Error("load directory profile", "player_id", id, "err", err)
 	c.reject("Couldn't load that trainer's profile. Try again.")
 }
 
@@ -152,7 +151,7 @@ func (s *Server) profile(c *peer, player game.Player, rider protocol.Presence) {
 		rivalry, err = s.db.Record(c.p.ID, player.ID)
 	}
 	if err != nil {
-		log.Printf("profile records for %d: %v", player.ID, err)
+		s.log.Error("load profile records", "player_id", player.ID, "err", err)
 		c.reject("Couldn't load that trainer's record. Try again.")
 		return
 	}

@@ -1,7 +1,6 @@
 package server
 
 import (
-	"log"
 	"time"
 
 	"lowtide/internal/game"
@@ -132,16 +131,22 @@ func (s *Server) completeTrade(t *trade) {
 	gave, _ := a.p.Monster(t.offer[0])
 	got, _ := b.p.Monster(t.offer[1])
 	na, nb := a.p.Clone(), b.p.Clone()
+	// Each rider numbers their own monsters, so a traded monster gets its new owner's next ID.
+	gaveTo, gotTo := nb.NextID, na.NextID
 	if err := game.Trade(&na, &nb, t.offer[0], t.offer[1]); err != nil {
 		t.end(err.Error() + " Nothing was traded.")
 		return
 	}
 	if err := s.db.SaveTrade(a.saved, na, b.saved, nb); err != nil {
-		log.Printf("save trade %d between players %d and %d: %v", t.id, a.p.ID, b.p.ID, err)
+		s.log.Error("save trade", "trade_id", t.id, "player_a_id", a.p.ID, "player_b_id", b.p.ID, "err", err)
 		t.end("The trade couldn't be saved. Nothing was traded.")
 		return
 	}
 	a.p, b.p = na, nb
+	// monster_a is the monster player A gave to player B; IDs are each owner's monster IDs.
+	s.log.Info("trade completed", "trade_id", t.id, "player_a_id", a.p.ID, "player_a", a.p.Name, "player_b_id", b.p.ID, "player_b", b.p.Name,
+		"monster_a_species", game.Dex[gave.Species].Name, "monster_a_level", gave.Level, "monster_a_id", gave.ID, "monster_a_new_id", gaveTo,
+		"monster_b_species", game.Dex[got.Species].Name, "monster_b_level", got.Level, "monster_b_id", got.ID, "monster_b_new_id", gotTo)
 	t.end("")
 	names := [2]string{game.Dex[gave.Species].Name, game.Dex[got.Species].Name}
 	for side, c := range t.peers {

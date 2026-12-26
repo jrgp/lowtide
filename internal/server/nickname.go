@@ -2,7 +2,6 @@ package server
 
 import (
 	"errors"
-	"log"
 	"time"
 
 	"github.com/vmihailenco/msgpack/v5"
@@ -31,7 +30,7 @@ func (s *Server) nickname(c *peer, i protocol.Intent, now time.Time) {
 		return
 	}
 	if err != nil {
-		log.Printf("save nickname for %d: %v", c.p.ID, err)
+		s.log.Error("save nickname", "player_id", c.p.ID, "err", err)
 		fail("Couldn't save your nickname. Try again.")
 		return
 	}
@@ -44,7 +43,7 @@ func (s *Server) nickname(c *peer, i protocol.Intent, now time.Time) {
 	}
 	raw, err := msgpack.Marshal(delta)
 	if err != nil {
-		log.Printf("encode nickname for %d: %v", c.p.ID, err)
+		s.log.Error("encode nickname", "player_id", c.p.ID, "err", err)
 		c.cancel()
 		return
 	}
