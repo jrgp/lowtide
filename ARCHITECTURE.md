@@ -1677,7 +1677,7 @@ time=2026-12-25T19:19:34.601-08:00 level=INFO msg="duel completed" duel_id=1 pla
 ```
 
 `GET /metrics` serves Prometheus text-format gauges on the game's own listener, without
-signing in. It exposes only these three aggregate numbers; restrict it at the reverse
+signing in. It exposes only these four aggregate numbers; restrict it at the reverse
 proxy if it shouldn't be public. Scrapes read atomics, never the database or the
 simulation lock.
 
@@ -1686,6 +1686,7 @@ simulation lock.
 | `lowtide_uptime_seconds` | Seconds since the server process started, computed at each scrape. |
 | `lowtide_connected_players` | Riders with an open game connection. A rider with a replaced connection counts once. |
 | `lowtide_active_battles` | Wild and trainer battles of connected riders, plus duels. A duel counts once, including while a duelist is away. A saved battle of an offline rider counts again when they reconnect. |
+| `lowtide_player_accounts` | Player accounts in the database. Counted once when the database opens and raised when a sign-in creates a new account, so a scrape never queries SQLite. |
 
 A Prometheus scrape configuration:
 

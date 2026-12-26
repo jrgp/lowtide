@@ -126,6 +126,31 @@ func TestConcurrentLoginsCreateOnePlayer(t *testing.T) {
 	players, err := db.Players()
 	require.NoError(t, err)
 	assert.Len(t, players, 1)
+	assert.EqualValues(t, 1, db.Accounts(), "racing logins create one account")
+}
+
+func TestAccountsCountNewPlayersAndSurviveReopening(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "world.db")
+	db, err := Open(path)
+	require.NoError(t, err)
+	assert.Zero(t, db.Accounts())
+	later := time.Now().Add(time.Hour)
+	_, err = db.Login(Identity{ID: "1", Name: "ana"}, []byte("a1"), later)
+	require.NoError(t, err)
+	_, err = db.Login(Identity{ID: "1", Name: "ana"}, []byte("a2"), later)
+	require.NoError(t, err)
+	assert.EqualValues(t, 1, db.Accounts(), "a returning player isn't a new account")
+	_, err = db.Login(Identity{ID: "2", Name: "ben"}, []byte("b1"), later)
+	require.NoError(t, err)
+	_, err = db.Login(Identity{ID: "3", Name: "cy"}, []byte("b1"), later)
+	require.Error(t, err, "a reused session token rolls the login back")
+	assert.EqualValues(t, 2, db.Accounts(), "a rolled-back account isn't counted")
+	require.NoError(t, db.Close())
+
+	db, err = Open(path)
+	require.NoError(t, err)
+	defer db.Close()
+	assert.EqualValues(t, 2, db.Accounts())
 }
 
 func TestVisitsResumeAndLegacySaveKnowsCurrentDistrict(t *testing.T) {

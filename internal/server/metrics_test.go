@@ -90,7 +90,7 @@ func TestMetricsAndLifecycleLogs(t *testing.T) {
 	t.Cleanup(func() { metrics.ExposeMetadata(false) })
 	w := newWorld(t)
 	body := w.scrape()
-	for _, name := range []string{"lowtide_uptime_seconds", "lowtide_connected_players", "lowtide_active_battles"} {
+	for _, name := range []string{"lowtide_uptime_seconds", "lowtide_connected_players", "lowtide_active_battles", "lowtide_player_accounts"} {
 		assert.Contains(t, body, "# TYPE "+name+" gauge\n")
 	}
 	uptime := gauge(t, body, "lowtide_uptime_seconds")
@@ -121,6 +121,7 @@ func TestMetricsAndLifecycleLogs(t *testing.T) {
 	a.id = next(t, a.c, protocol.State).Player.ID
 	b := newChallenger(t, w, ben)
 	w.waitGauges(2, 0)
+	assert.Equal(t, 2.0, gauge(t, w.scrape(), "lowtide_player_accounts"))
 	assert.Greater(t, gauge(t, w.scrape(), "lowtide_uptime_seconds"), uptime, "uptime is measured at each scrape")
 	assert.Contains(t, w.logs.String(), fmt.Sprintf(`msg="player connected" player_id=%d nickname="Ana Lopez"`, a.id))
 

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"time"
 
 	"github.com/jmoiron/sqlx"
@@ -18,6 +19,8 @@ type DB struct {
 	sql *sqlx.DB
 	// The player queries, prepared once when the database opens; see statements.
 	stmts statements
+	// accounts counts player rows: read once when the database opens, then raised by Login.
+	accounts atomic.Int64
 }
 
 func Open(path string) (*DB, error) {
@@ -33,8 +36,17 @@ func Open(path string) (*DB, error) {
 	if err != nil {
 		return nil, errors.Join(err, db.Close())
 	}
-	return &DB{sql: db, stmts: stmts}, nil
+	var accounts int64
+	if err = db.Get(&accounts, "SELECT COUNT(*) FROM players"); err != nil {
+		return nil, errors.Join(err, db.Close())
+	}
+	out := &DB{sql: db, stmts: stmts}
+	out.accounts.Store(accounts)
+	return out, nil
 }
+
+// Accounts is the number of player accounts, without querying the database.
+func (db *DB) Accounts() int64 { return db.accounts.Load() }
 
 // openError explains the most common reason a database won't open: SQLite creates the
 // database, and its -wal and -shm files, beside it, so it needs to write to the directory.
@@ -204,7 +216,9 @@ type Identity struct {
 // A returning account keeps its rider name and progress; Discord name and activity are refreshed.
 func (db *DB) Login(who Identity, tokenHash []byte, expires time.Time) (int64, error) {
 	var id int64
-	return id, db.transact(func(tx txn) error {
+	created := false
+	err := db.transact(func(tx txn) error {
+		created = false
 		now := time.Now().UnixMilli()
 		name := game.DiscordTrainerName(who.DisplayName, who.Username)
 		err := tx.Get(&id, `INSERT INTO players(discord_id, discord_name, discord_username, discord_display_name, name, last_seen)
@@ -212,6 +226,7 @@ func (db *DB) Login(who Identity, tokenHash []byte, expires time.Time) (int64, e
 			who.ID, who.Name, who.Username, who.DisplayName, name, now)
 		switch {
 		case err == nil:
+			created = true
 			fresh := game.NewPlayer()
 			fresh.ID, fresh.Name = id, name
 			err = save(tx, fresh)
@@ -226,6 +241,10 @@ func (db *DB) Login(who Identity, tokenHash []byte, expires time.Time) (int64, e
 		_, err = tx.Exec("INSERT INTO sessions(token_hash, player_id, expires) VALUES (?,?,?)", tokenHash, id, expires.Unix())
 		return err
 	})
+	if err == nil && created {
+		db.accounts.Add(1)
+	}
+	return id, err
 }
 
 var ErrDiscordNameUnknown = errors.New("sign in again with Discord before resetting your nickname")

@@ -15,6 +15,7 @@ func (s *Server) newMetrics() *metrics.Set {
 	set.NewGauge("lowtide_uptime_seconds", func() float64 { return time.Since(processStarted).Seconds() })
 	set.NewGauge("lowtide_connected_players", func() float64 { return float64(s.connected.Load()) })
 	set.NewGauge("lowtide_active_battles", func() float64 { return float64(s.battles.Load()) })
+	set.NewGauge("lowtide_player_accounts", func() float64 { return float64(s.db.Accounts()) })
 	return set
 }
 
