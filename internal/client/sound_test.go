@@ -84,6 +84,10 @@ func TestStrikeCuesLayerMoveAndEffectiveness(t *testing.T) {
 			m.Combat.Condition = game.PoisonStatus
 			return m
 		}()}, []string{"poison-light", "toxic"}},
+		{"recoil", game.BattleBeat{Move: move(t, "Avalanche"), Element: int(game.Ice) + 1, Monster: hit}, []string{"ice-heavy", "super", "recoil"}},
+		{"drain", game.BattleBeat{Move: move(t, "Siphon Spark"), Element: int(game.Electric) + 1, Monster: hit}, []string{"zap", "weak", "drain"}},
+		{"poison priority", game.BattleBeat{Move: move(t, "Quick Sting"), Element: int(game.Poison) + 1, Monster: hit}, []string{"poison-light", "super", "quick"}},
+		{"heal", game.BattleBeat{Move: move(t, "Hibernate"), Monster: old.Battle.Foes[0]}, []string{"cure"}},
 		{"asleep", game.BattleBeat{Asleep: true, Monster: old.Battle.Foes[0]}, []string{"sleep"}},
 		{"struggle", game.BattleBeat{Element: normal, Monster: hit}, []string{"strike"}},
 	} {

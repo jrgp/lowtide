@@ -11,7 +11,7 @@ import (
 )
 
 func TestExpandedRoster(t *testing.T) {
-	require.Len(t, Dex, 80)
+	require.Len(t, Dex, 92)
 	require.GreaterOrEqual(t, len(Moves), 80)
 	require.Equal(t, "Smog", Dex[0].Name)
 	require.Equal(t, "Tumble", Dex[49].Name)
@@ -51,8 +51,8 @@ func TestExpandedRoster(t *testing.T) {
 		}
 		require.NotEmpty(t, createMonster(1, i, 1).Moves(), s.Name)
 	}
-	for _, count := range types {
-		require.GreaterOrEqual(t, count, 4)
+	for e, count := range types {
+		assert.GreaterOrEqual(t, count, 8, "%s needs more species", Elements[e])
 	}
 	for _, count := range types[:4] {
 		require.GreaterOrEqual(t, count, 10)

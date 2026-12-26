@@ -64,7 +64,7 @@ feels immediate, and reconciles against the server's acknowledgments.
 | `cmd/server` | Server entry point, flags, and the `players` and `link` admin commands |
 | `cmd/client` | WASM entry point (`client.Run`) |
 | `internal/game` | Rules and content: maps, collision, monsters, moves, combat, capture, progression, duels, the atlas, appearances. Shared by server and client. |
-| `internal/game/roster.json`, `appearances.json` | Data for species 10–79 and the 24 rider looks |
+| `internal/game/roster.json`, `appearances.json` | Data for species 10–91 and the 24 rider looks |
 | `internal/server` | HTTP routes, Discord OAuth2, sessions, WebSocket connections, simulation loop, replication, presence, duels, trades, logs and metrics |
 | `internal/protocol` | Wire format: intents and server messages |
 | `internal/storage` | SQLite schema, migrations, player load/save, sessions, duel records and statistics |
@@ -985,11 +985,11 @@ battle menu's tab (`Menu`) and the overworld dialogue line (`Notice`), for `tool
   isn't rewritten; the corrected position is saved with the next change. Discoveries are
   kept as they are.
 - **Wild encounters:** `routes` in `roster.go` lists each encounter map with its level
-  range and base slots; species 10–79 join a route through the route column of
+  range and base slots; species 10–91 join a route through the route column of
   `roster.json`, which must name a map in that table. Habitats and the atlas's level
   ranges are derived from it.
-- **Species and moves:** the first ten species and all 84 moves are in `content.go`.
-  Species 10–79, with stats, lessons, habitats and rarity, are in `roster.json`. Run
+- **Species and moves:** the first ten species and all 90 moves are in `content.go`.
+  Species 10–91, with stats, lessons, habitats and rarity, are in `roster.json`. Run
   `go run ./tools/contentreport` for the full roster, learnsets, move descriptions and
   encounter odds. Every lesson is a Normal move or, for non-Normal species, a move of the
   species' own element; `TestMovesMatchSpeciesElement` checks every species fresh, as it

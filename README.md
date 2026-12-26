@@ -93,7 +93,7 @@ requirements; every road stays open from the start.
 
 ## Monsters and battles
 
-There are 80 species to find and 84 moves for them to learn. **[Browse every monster in
+There are 92 species to find and 90 moves for them to learn. **[Browse every monster in
 the illustrated catalog](MONSTERS.md)**, with their sprites, stats, habitats and moves.
 Each species and move has one of eight elements: Fire, Water, Grass, Normal, Electric,
 Flying, Ice or Poison. This table shows damage dealt by the attacking element (rows) to the

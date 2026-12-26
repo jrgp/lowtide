@@ -68,5 +68,17 @@
   [76,"Mottle","A blue heron that fishes between quiet reed beds.",5,[40,15,16,9,47,10],[40,1,55,77,56,81],19,8],
   [77,"Tangle","A knot of living roots that anchors itself in stone.",2,[42,12,20,5,45,11],[40,30,73,34,37,35],19,6],
   [78,"Merrit","A bold raccoon that raids picnic baskets at dawn.",3,[35,17,12,18,48,10],[40,41,70,72,47,48],20,12],
-  [79,"Glimmer","A foxfire moth that traces sparks above the pines.",4,[29,15,10,23,43,10],[40,50,51,52,53,54],20,8]
+  [79,"Glimmer","A foxfire moth that traces sparks above the pines.",4,[29,15,10,23,43,10],[40,50,51,52,53,54],20,8],
+  [80,"Scree","A pika that stacks frosted hay under rocky ledges for the winter.",6,[28,15,10,24,58,9],[40,62,60,45,61,76],17,8],
+  [81,"Cornice","A shaggy mountain goat whose curled horns drip with icicles.",6,[41,17,17,6,44,11],[0,60,80,9,87,64],20,10],
+  [82,"Frisk","A ptarmigan that trades brown feathers for white with the first snow.",6,[31,14,13,21,50,10],[40,60,63,72,61,76],20,8],
+  [83,"Cairn","A stack of frost-split stones that shuffles between trail markers.",6,[46,12,20,5,40,11],[0,60,80,86,61,64],20,6],
+  [84,"Tuft","A pale lynx with tufted ears that stalks across crusted snow.",6,[31,17,11,21,48,10],[1,60,62,49,76,87],17,6],
+  [85,"Itch","A bristly caterpillar that spins silk tents in orchard boughs.",7,[30,13,13,16,64,9],[40,88,68,65,66,69],15,8],
+  [86,"Blotch","A marsh newt whose orange blotches warn herons that it tastes foul.",7,[30,14,13,17,58,10],[40,67,89,65,83,69],3,7],
+  [87,"Beadle","A beaded lizard that clamps down with a slow, venomous bite.",7,[40,17,17,8,46,11],[1,65,67,49,66,69],19,8],
+  [88,"Puffcap","A purple toadstool that puffs sour spores with every waddle.",7,[36,13,16,10,52,10],[0,68,66,89,82,69],16,6],
+  [89,"Fuse","A fox squirrel that races along the wires, its tail fluffed with static.",4,[28,15,10,23,56,9],[40,50,79,45,84,52],16,8],
+  [90,"Coil","A sidewinder whose rattle buzzes with static before a storm.",4,[27,16,10,21,54,10],[40,51,50,53,84,85],5,10],
+  [91,"Rumbler","A shaggy bison whose mane crackles as thunderheads build.",4,[44,17,16,5,40,11],[0,50,53,9,85,54],19,6]
 ]

@@ -128,6 +128,12 @@ var Moves = [...]Move{
 	{"Spiral Dive", Flying, 68, 84, 8, Recoil, "Spins into a dive that jars the user on impact."},
 	{"Cleanse", Normal, 0, 100, 5, Heal, "Restores a quarter of the user's HP."},
 	{"Bog Breath", Poison, 47, 90, 10, PoisonStatus, "A breath of swamp gas may poison the target."},
+	{"Siphon Spark", Electric, 44, 95, 10, Drain, "Draws current from the target and recovers half the damage dealt."},
+	{"Short Circuit", Electric, 76, 90, 7, Recoil, "A reckless surge that shocks the user too."},
+	{"Hibernate", Ice, 0, 100, 5, Heal, "Curls up in the cold to restore a quarter of the user's HP."},
+	{"Avalanche", Ice, 78, 88, 7, Recoil, "Brings down a slide of snow that buries the user too."},
+	{"Quick Sting", Poison, 28, 100, 16, Priority, "A darting sting that strikes before ordinary attacks."},
+	{"Slime Coat", Poison, 0, 100, 12, Guard, "Coats the user in slime to raise its defense for this battle."},
 }
 
 type Lesson struct{ Level, Move int }
