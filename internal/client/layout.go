@@ -1284,6 +1284,47 @@ func atlasChart(l layout) image.Rectangle {
 	return box(r.Min.X, r.Min.Y+27, r.Dx(), r.Dy()-134)
 }
 
+// The map key names atlas-icons.png's icons in order, then the colours of the regional or
+// Local map.
+var (
+	legendIcons    = [...]string{"Healing", "Shop", "Gym / badge missing", "Trainer", "Route exit", "Building entrance", "Guide", "You are here", "Badge earned", "Other rider"}
+	regionSwatches = []string{"Visited", "Unvisited"}
+	localSwatches  = []string{"Road / path", "Walkable", "Water", "Building"}
+)
+
+type legendEntry struct {
+	mark  image.Point // The centre of the icon or colour swatch.
+	label image.Rectangle
+	text  string
+}
+
+// legendGeometry lays the map key out in r: the icons, then the regional or Local map's
+// swatches. A key wide enough for two columns shortens two icon names to fit.
+func legendGeometry(r image.Rectangle, local bool, f fontSet) (icons, swatches []legendEntry) {
+	labels, n := legendIcons, 1
+	if r.Dx() >= 190 {
+		n = 2
+		labels[2], labels[5] = "Gym", "Entrance"
+	}
+	entry := func(i, y, pitch, columns int, text string) legendEntry {
+		x := r.Min.X + 12 + i%columns*(r.Dx()/columns)
+		y += i / columns * pitch
+		return legendEntry{image.Pt(x, y), box(x+10, y-7, f.body.width(text), 14), text}
+	}
+	for i, label := range labels {
+		icons = append(icons, entry(i, r.Min.Y+16, 18, n, label))
+	}
+	y := r.Min.Y + 16 + (len(labels)+n-1)/n*18
+	keys, columns := regionSwatches, 1
+	if local {
+		keys, columns = localSwatches, n
+	}
+	for i, label := range keys {
+		swatches = append(swatches, entry(i, y, 17, columns, label))
+	}
+	return icons, swatches
+}
+
 const onlineRowHeight = 59
 
 func onlineRiderGeometry(r image.Rectangle, y, i int, wide bool) (row, travel image.Rectangle) {

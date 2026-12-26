@@ -156,6 +156,7 @@ const (
 	MarkGuide
 	MarkPlayer
 	MarkEarned
+	MarkRider
 )
 
 func (a Atlas) Landmarks(m Map) []Landmark {

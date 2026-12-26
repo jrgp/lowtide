@@ -186,12 +186,12 @@ See the [type chart](../MONSTERS.md#type-effectiveness) for every matchup and th
 Open the **Pocket Atlas** with `M`, the top bar's **map** button or **Menu → Map**. The **regional map** shows
 the whole coast, which places you've visited, and the badges you've earned.
 Select a pin to check facilities and suggested levels. Switch to **Local** to see
-your position and nearby exits, nurses, shops, and gyms. Pinch or use `+`/`-`
-to zoom.
+your position and nearby exits, nurses, shops, gyms, and other riders; select a
+rider's marker to see their name. Pinch or use `+`/`-` to zoom.
 
 [![The Pocket Atlas regional view with unvisited Sierra Vista selected and its Fast Travel button available](screenshots/guide-atlas.png)](screenshots/guide-atlas.png)
 
-[![The Pocket Atlas local view showing paths and facilities in Del Mar](screenshots/guide-local-map.png)](screenshots/guide-local-map.png)
+[![The Pocket Atlas local view showing paths, facilities and another rider in Del Mar](screenshots/guide-local-map.png)](screenshots/guide-local-map.png)
 
 ## Earn badges and rematch gyms
 

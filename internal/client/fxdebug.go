@@ -4,6 +4,7 @@ package client
 
 import (
 	"encoding/json"
+	"image"
 	"net/url"
 	"strings"
 	"syscall/js"
@@ -77,6 +78,16 @@ type panelReport struct {
 	// Party or Storage's page, page count and the IDs of the monsters on that page.
 	Page, Pages int
 	Shown       []int
+	// The map's details title and, on the Local map, its rider markers.
+	MapTitle string           `json:",omitempty"`
+	Riders   []mapRiderReport `json:",omitempty"`
+}
+
+// mapRiderReport is a rider's marker on the Local map, at its centre in UI pixels.
+type mapRiderReport struct {
+	ID   int64
+	Name string
+	At   image.Point
 }
 
 // bindPanelDebug lets browser tests check which panel is open, whose profile it shows and
@@ -84,6 +95,14 @@ type panelReport struct {
 func (c *client) bindPanelDebug() {
 	js.Global().Set("lowtidePanel", js.FuncOf(func(js.Value, []js.Value) any {
 		r := panelReport{Panel: c.panel}
+		if c.panel == "atlas" && c.p != nil {
+			r.MapTitle, _, _ = c.chartText()
+			w, h := c.chartSize()
+			for _, m := range c.localRiders() {
+				x, y := c.atlas.camera.screen(c.chartViewport(), w, h, (m.X+.5)*4, (m.Y+.5)*4)
+				r.Riders = append(r.Riders, mapRiderReport{m.ID, m.Name, image.Pt(int(x), int(y))})
+			}
+		}
 		if c.panel == "profile" && c.profile != nil {
 			r.Profile = c.profile.Name
 		}

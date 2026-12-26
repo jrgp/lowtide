@@ -5,6 +5,7 @@ package client
 import (
 	"image"
 	"math"
+	"slices"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
@@ -109,6 +110,7 @@ func (c *client) atlasTap(at image.Point) {
 			best, selected = d, id
 		}
 	}
+	riders := c.localRiders()
 	if a.mode == regionView {
 		for _, d := range a.data.Districts {
 			consider(d.ID, float64(d.X), float64(d.Y), d.Name)
@@ -117,12 +119,19 @@ func (c *client) atlasTap(at image.Point) {
 		for j, l := range a.local.landmarks {
 			consider(j, l.X*4, l.Y*4, "")
 		}
+		for j, r := range riders {
+			consider(len(a.local.landmarks)+j, (r.X+.5)*4, (r.Y+.5)*4, "")
+		}
 	}
 	if selected >= 0 {
-		if selected != a.selection {
+		rider := int64(0)
+		if a.mode == localView {
+			selected, rider = c.localPick(selected, riders)
+		}
+		if selected != a.selection || rider != a.rider {
 			c.notice = line{}
 		}
-		a.selection = selected
+		a.selection, a.rider = selected, rider
 		c.cue("select")
 	}
 }
@@ -170,13 +179,27 @@ func (c *client) atlasKey(dir int) bool {
 				break
 			}
 		}
-	} else if n := len(a.local.landmarks); n > 0 {
-		if a.selection < 0 && delta < 0 {
-			a.selection = 0
+	} else if riders := c.localRiders(); len(a.local.landmarks)+len(riders) > 0 {
+		// Landmarks, then the riders on the map, take turns.
+		n, at := len(a.local.landmarks)+len(riders), a.selection
+		if a.rider != 0 {
+			at = len(a.local.landmarks) + slices.IndexFunc(riders, func(r chartRider) bool { return r.ID == a.rider })
 		}
-		a.selection = (a.selection + delta + n) % n
+		if at < 0 && delta < 0 {
+			at = 0
+		}
+		a.selection, a.rider = c.localPick((at+delta+n)%n, riders)
 	}
 	return true
+}
+
+// localPick is the Local map's selection for an index into its landmarks followed by riders:
+// a landmark's index, or -1 and the rider's ID.
+func (c *client) localPick(i int, riders []chartRider) (int, int64) {
+	if n := len(c.atlas.local.landmarks); i >= n {
+		return -1, riders[i-n].ID
+	}
+	return i, 0
 }
 
 func (c *client) atlasCommand(name string) {

@@ -191,9 +191,9 @@ def atlas():
         d.line((x+4,y+4,x+14,y+4), "#67adb2")
     save(im,"atlas")
 
-    im,d=art(90,10)
+    im,d=art(100,10)
     for i, bg in enumerate(("#78bfad","#ebba82","#db9679","#c2a3cb","#90bfda",
-                            "#e5cb9a","#a7c996","#fce09c","#a7df9b")):
+                            "#e5cb9a","#a7c996","#fce09c","#a7df9b","#f2f4f6")):
         x=i*10
         d.rectangle((x,0,x+9,9), bg, INK)
         if i==0:
@@ -217,9 +217,14 @@ def atlas():
         elif i==6:
             d.rectangle((x+4,2,x+5,3),INK)
             d.rectangle((x+4,5,x+5,7),INK)
-        else:
+        elif i==7:
             d.polygon([(x+2,2),(x+7,2),(x+7,5),(x+4,8),(x+2,5)],INK)
             d.point((x+4,4),bg)
+        else:
+            # Another rider: a head and shoulders.
+            d.rectangle((x+4,2,x+5,3),INK)
+            d.rectangle((x+3,5,x+6,5),INK)
+            d.rectangle((x+2,6,x+7,7),INK)
     save(im,"atlas-icons")
 
 

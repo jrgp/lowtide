@@ -107,7 +107,79 @@ def travel(browser, url, db):
     since = len(a.incoming)
     a.page.reload()
     a.player(lambda saved: saved["Pos"] == p["Pos"] and saved["Visits"] == p["Visits"], since=since)
+    local_riders(a, b, ben)
     assert not (a.errors + b.errors), a.errors + b.errors
+
+
+def panel(game):
+    """The open panel, with the map's details title and Local rider markers; see lowtidePanel."""
+    return json.loads(game.page.evaluate("lowtidePanel()"))
+
+
+def marker(a, ben, name, moved_from=None):
+    def find():
+        r = next((r for r in panel(a).get("Riders") or [] if r["ID"] == ben["ID"]), None)
+        return r if r and (moved_from is None or r["At"] != moved_from) else None
+    smoke.wait(a.page, find, name)
+    a.page.wait_for_timeout(300)  # Let a step's glide finish.
+    return find()["At"]
+
+
+def step(b, key, pred, name):
+    since = len(b.incoming)
+    b.page.bring_to_front()
+    b.page.keyboard.down(key)
+    try:
+        return b.message(lambda m: m.get("Pos") and pred(m["Pos"]), name, since=since)["Pos"]
+    finally:
+        b.page.keyboard.up(key)
+
+
+def local_riders(a, b, ben):
+    """Ben, nearby in the Flying Gym, is marked on Ana's Local map: selecting him names him,
+    and his marker follows him, leaves with him and comes back with him, then goes when he
+    disconnects."""
+    a.page.set_viewport_size({"width": 390, "height": 844})
+    a.can_talk()
+    a.page.keyboard.press("m")
+    menu = a.report()["menu"]
+    a.tap(menu["Min"]["X"] + 98, menu["Min"]["Y"] + 17)  # Local
+    at = marker(a, ben, "Ben's Local map marker")
+    assert panel(a)["MapTitle"] == "Flying Gym"
+    a.tap(at["X"], at["Y"])
+    smoke.wait(a.page, lambda: panel(a)["MapTitle"] == "Ben", "selecting Ben's marker names him")
+    for width, height in [(390, 844), (844, 390), (1280, 800)]:
+        a.page.set_viewport_size({"width": width, "height": height})
+        a.page.wait_for_timeout(300)
+        marker(a, ben, f"Ben's marker at {width}x{height}")
+        a.shot(f"localmap-rider-{width}x{height}")
+        legend = a.report()["atlasLegend"]
+        a.tap(*center(legend))
+        smoke.wait(a.page, lambda: panel(a)["MapTitle"] == "Map key", f"map key at {width}x{height}")
+        a.page.wait_for_timeout(100)
+        a.shot(f"localmap-legend-{width}x{height}")
+        a.tap(*center(legend))
+        smoke.wait(a.page, lambda: panel(a)["MapTitle"] == "Ben", f"map key hides at {width}x{height}")
+    a.page.set_viewport_size({"width": 390, "height": 844})
+    at = marker(a, ben, "Ben's marker in portrait")
+
+    step(b, "ArrowDown", lambda p: p["Y"] > ben["Pos"]["Y"], "Ben steps south")
+    a.page.bring_to_front()
+    moved = marker(a, ben, "Ben's marker follows him", moved_from=at)
+    assert moved["Y"] > at["Y"] and moved["X"] == at["X"], (at, moved)
+    assert panel(a)["MapTitle"] == "Ben", "the selection follows the rider"
+
+    step(b, "ArrowDown", lambda p: p["Map"] != 23, "Ben leaves the gym")
+    a.page.bring_to_front()
+    smoke.wait(a.page, lambda: not panel(a).get("Riders"), "Ben's marker goes when he changes maps")
+    assert panel(a)["MapTitle"] == "Flying Gym", "a rider who leaves is no longer selected"
+    a.shot("localmap-rider-left")
+
+    step(b, "ArrowUp", lambda p: p["Map"] == 23, "Ben comes back into the gym")
+    a.page.bring_to_front()
+    marker(a, ben, "Ben's marker returns with him")
+    b.page.context.close()
+    smoke.wait(a.page, lambda: not panel(a).get("Riders"), "Ben's marker goes when he disconnects")
 
 
 def main():

@@ -35,6 +35,9 @@ func LayoutReport(cssW, cssH int) map[string]any {
 	streak := header.streak
 	chart := atlasChart(l)
 	_, atlasTravel := atlasInfoGeometry(l.menu.Inset(6), chart, l.wide, true)
+	// The Local map's Legend button, where no Fast Travel button moves it.
+	atlasInfo, _ := atlasInfoGeometry(l.menu.Inset(6), chart, l.wide, false)
+	atlasLegend := atlasTools(l.menu.Inset(6), atlasInfo, l.wide, false)[3]
 	menu := l.menu.Inset(7)
 	menuY := menu.Min.Y + 29
 	var onlineRows, riderTravel [2]image.Rectangle
@@ -101,7 +104,7 @@ func LayoutReport(cssW, cssH int) map[string]any {
 		"tabs":   tabs,
 		"streak": streak, "streakClose": streakClose,
 		"shopBuy":   buys,
-		"atlasView": chart.Inset(7), "atlasTravel": atlasTravel, "profileTravel": profileTravel(profileSide),
+		"atlasView": chart.Inset(7), "atlasTravel": atlasTravel, "atlasLegend": atlasLegend, "profileTravel": profileTravel(profileSide),
 		"onlineRows": onlineRows, "riderTravel": riderTravel, "onlineTop": header.online.Min.Add(header.online.Size().Div(2)), "settings": header.settings, "mapButton": header.atlas, "sound": header.sound,
 		// The top bar's name button for "Rider 1", which opens the rider's own profile (none in portrait).
 		"headerName": headerName(header, small.width("Rider 1")),

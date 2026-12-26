@@ -722,6 +722,22 @@ func TestRiderMenusFitAboveTheNotice(t *testing.T) {
 	})
 }
 
+func TestMapLegendFitsTheChart(t *testing.T) {
+	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
+		chart := atlasChart(l)
+		for _, local := range []bool{false, true} {
+			icons, swatches := legendGeometry(chart, local, f)
+			require.Len(t, icons, game.MarkRider+1, "every map icon has a key")
+			assert.Equal(t, "Other rider", icons[game.MarkRider].text)
+			entries := map[string]image.Rectangle{}
+			for _, e := range append(icons, swatches...) {
+				entries[e.text+" mark"], entries[e.text] = image.Rectangle{e.mark, e.mark}.Inset(-5), e.label
+			}
+			separate(t, chart.Inset(2), entries)
+		}
+	})
+}
+
 func TestTravelControlsFitInBothLayouts(t *testing.T) {
 	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
 		r := l.menu.Inset(6)

@@ -1070,7 +1070,11 @@ battle menu's tab (`Menu`) and the overworld dialogue line (`Notice`), for `tool
   saves, and SQLite still stores earned badges by their original index.
 - **Pocket Atlas:** `game.WorldAtlas()` derives the regional map points, facilities and
   level ranges from the world data, and the local view is drawn from the actual tiles, so
-  there's no separate map drawing to keep in sync. Served from `/maps/atlas`.
+  there's no separate map drawing to keep in sync. Served from `/maps/atlas`. The local
+  view also marks the other riders on the map that the server already replicates to the
+  client (`chartRiders`), so it shows no one the overworld wouldn't and needs no extra
+  requests; selecting a marker names the rider. `window.lowtidePanel()` reports the map's
+  details title and rider markers for `tools/travel_smoke.py`.
 - **Fast Travel:** the atlas and online rider controls share the server's intent queue
   and a transition that marks discovery, saves before replying, and replicates presence
   in the same tick. The active party must contain a Flying species (HP and moves don't
@@ -1590,7 +1594,7 @@ python tools/content_smoke.py      # collection and move-lesson screens
 python tools/pvp_smoke.py          # repeated duels between two phones, records, paged directory, offline profiles and rivalry
 python tools/trade_smoke.py        # trades between two browser contexts at 390x844, 844x390 and 1280x800: Offer to Trade, a declined invitation, a canceled trade, Party and Storage offers, both confirmations, ownership in both clients and the saved database; TRADE_SHOTS=dir also copies its screenshots there
 python tools/layout_smoke.py       # live resizing through phone, tablet, desktop and ultrawide; taps and purchases at reported positions
-python tools/travel_smoke.py       # atlas and online rider travel in portrait/landscape, gym artwork, replication and reconnect
+python tools/travel_smoke.py       # atlas and online rider travel in portrait/landscape, gym artwork, replication, reconnect and Local map rider markers
 python tools/guide_smoke.py        # public guide links, images and layout at desktop and iPhone sizes
 python tools/emblem_smoke.py       # type emblems in every battle mode and size, switches, tap/hover tooltips, monster screens, caught check
 python tools/tonic_smoke.py        # battle Bag tonic picker: eligible cards only, Back/Escape spend nothing, a benched monster healed and saved, 390x844, 844x390 and 1280x800
