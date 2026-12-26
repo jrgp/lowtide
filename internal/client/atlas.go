@@ -23,7 +23,7 @@ type localChart struct {
 }
 
 type atlasView struct {
-	data           *game.Atlas
+	data           game.Atlas
 	regional       *ebiten.Image
 	local          localChart
 	camera         mapCamera
@@ -75,28 +75,23 @@ func (c *client) refreshAtlas() {
 		return
 	}
 	c.load("atlas-icons.png")
-	if a.data == nil {
-		c.load("maps/atlas")
-	}
 	if a.mode == regionView {
 		c.load("atlas.png")
 	}
 	if a.mode == localView && c.p != nil {
-		if m, ok := c.maps[c.p.Pos.Map]; ok && (a.local.layer == nil || a.local.id != c.p.Pos.Map) {
+		if a.local.layer == nil || a.local.id != c.p.Pos.Map {
 			if a.local.layer != nil {
 				a.local.layer.Deallocate()
 			}
-			a.local = localChart{id: c.p.Pos.Map, layer: chartTiles(m)}
+			m := game.World[c.p.Pos.Map]
+			a.local = localChart{id: c.p.Pos.Map, layer: chartTiles(m), landmarks: a.data.Landmarks(m)}
 			c.mapMode(localView)
-		}
-		if a.data != nil && a.local.layer != nil && a.local.landmarks == nil {
-			a.local.landmarks = a.data.Landmarks(c.maps[a.local.id])
 		}
 		if _, ok := c.selectedRider(); !ok {
 			a.rider = 0
 		}
 	}
-	if a.selection == -1 && a.mode == regionView && a.data != nil && c.p != nil {
+	if a.selection == -1 && a.mode == regionView && c.p != nil {
 		a.selection = a.data.Parents[c.p.Pos.Map]
 	}
 }
@@ -106,7 +101,7 @@ func (c *client) mapMode(mode int) {
 	c.notice = line{}
 	a.mode = mode
 	a.selection, a.rider = -1, 0
-	if mode == regionView && a.data != nil {
+	if mode == regionView {
 		a.selection = a.data.Parents[c.p.Pos.Map]
 	}
 	w, h := c.chartSize()
@@ -116,9 +111,8 @@ func (c *client) mapMode(mode int) {
 
 func (c *client) chartSize() (int, int) {
 	if c.atlas.mode == localView && c.p != nil {
-		if m, ok := c.maps[c.p.Pos.Map]; ok {
-			return m.W * 4, m.H * 4
-		}
+		m := game.World[c.p.Pos.Map]
+		return m.W * 4, m.H * 4
 	}
 	return game.AtlasW, game.AtlasH
 }
@@ -137,9 +131,6 @@ func (c *client) chartCenter() {
 	w, h := c.chartSize()
 	x, y := (float64(c.p.Pos.X)+.5)*4, (float64(c.p.Pos.Y)+.5)*4
 	if a.mode == regionView {
-		if a.data == nil {
-			return
-		}
 		a.selection = a.data.Parents[c.p.Pos.Map]
 		d, ok := a.district(a.selection)
 		if !ok {
@@ -155,11 +146,9 @@ func (c *client) chartCenter() {
 }
 
 func (a *atlasView) district(id int) (game.District, bool) {
-	if a.data != nil {
-		for _, d := range a.data.Districts {
-			if d.ID == id {
-				return d, true
-			}
+	for _, d := range a.data.Districts {
+		if d.ID == id {
+			return d, true
 		}
 	}
 	return game.District{}, false
@@ -222,7 +211,7 @@ func (c *client) drawAtlas(dst *ebiten.Image) {
 func (c *client) regionalLayer() *ebiten.Image {
 	a := &c.atlas
 	base := c.images["atlas.png"]
-	if a.regional != nil || base == nil || a.data == nil {
+	if a.regional != nil || base == nil {
 		return a.regional
 	}
 	a.regional = ebiten.NewImage(game.AtlasW, game.AtlasH)
@@ -292,7 +281,7 @@ func (c *client) drawChart(dst *ebiten.Image, chart image.Rectangle) {
 	} else {
 		layer = a.local.layer
 	}
-	if layer == nil || a.data == nil {
+	if layer == nil {
 		bodyFont.center(dst, chart, "Unfolding the map…", mist)
 		return
 	}
@@ -450,8 +439,8 @@ func (c *client) chartText() (title, desc, detail string) {
 			}
 			detail = strings.TrimSpace(strings.Join(facilities, " · ") + "\n" + strings.Join(progress, " · "))
 		}
-	} else if m, ok := c.maps[c.p.Pos.Map]; ok {
-		title = m.Name
+	} else {
+		title = game.World[c.p.Pos.Map].Name
 		desc = fmt.Sprintf("You are at %d, %d.", c.p.Pos.X, c.p.Pos.Y)
 		detail = "Select an icon for details."
 		if r, ok := c.selectedRider(); ok {

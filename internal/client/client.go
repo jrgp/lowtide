@@ -11,7 +11,6 @@ import (
 	"image"
 	_ "image/png"
 	"slices"
-	"strconv"
 	"strings"
 	"sync/atomic"
 	"syscall/js"
@@ -29,7 +28,7 @@ var origin = js.Global().Get("location").Get("origin").String()
 
 type asset struct {
 	key  string
-	data any
+	data image.Image
 	err  error
 }
 
@@ -101,7 +100,6 @@ type client struct {
 	// bring a new foe with other moves.
 	battleSounds *game.Battle
 	signingOut   atomic.Bool
-	maps         map[int]game.Map
 	atlas        atlasView
 	images       map[string]*ebiten.Image
 	pending      map[string]time.Time
@@ -143,7 +141,7 @@ type client struct {
 func Run() error {
 	c := &client{
 		connection: "Connecting", selected: -1, sub: "moves", network: make(chan networkEvent, 32), resume: make(chan struct{}, 1), out: make(chan protocol.Intent, 8),
-		maps: make(map[int]game.Map), images: make(map[string]*ebiten.Image), pending: make(map[string]time.Time),
+		atlas: atlasView{data: game.WorldAtlas()}, images: make(map[string]*ebiten.Image), pending: make(map[string]time.Time),
 		results: make(chan asset, 16), audio: js.Global().Get("lowtideAudio"), actors: make(map[int64]remoteActor), scenes: make(map[int]*scene),
 	}
 	doc := js.Global().Get("document")
@@ -325,24 +323,10 @@ func (c *client) load(key string) {
 	}
 	c.pending[key] = time.Time{}
 	go func() {
-		name := c.assetPath(key)
-		if strings.HasPrefix(key, "maps/") {
-			name = "/" + key
-		}
-		raw, err := fetch(name, "GET", 200)
+		raw, err := fetch(c.assetPath(key), "GET", 200)
 		r := asset{key: key, err: err}
 		if err == nil {
-			if key == "maps/atlas" {
-				var atlas game.Atlas
-				r.err = json.Unmarshal(raw, &atlas)
-				r.data = atlas
-			} else if strings.HasPrefix(key, "maps/") {
-				var m game.Map
-				r.err = json.Unmarshal(raw, &m)
-				r.data = m
-			} else {
-				r.data, _, r.err = image.Decode(bytes.NewReader(raw))
-			}
+			r.data, _, r.err = image.Decode(bytes.NewReader(raw))
 		}
 		c.results <- r
 	}()
@@ -355,24 +339,13 @@ func (c *client) loaded(a asset) {
 		return
 	}
 	delete(c.pending, a.key)
-	switch data := a.data.(type) {
-	case image.Image:
-		c.images[a.key] = ebiten.NewImageFromImage(data)
-		c.diag.textures++
-	case game.Map:
-		i, _ := strconv.Atoi(strings.TrimPrefix(a.key, "maps/"))
-		c.maps[i] = data
-	case game.Atlas:
-		c.atlas.data = &data
-	}
+	c.images[a.key] = ebiten.NewImageFromImage(a.data)
+	c.diag.textures++
 }
 
 func (c *client) preload(p *game.Player) {
 	if p == nil {
 		return
-	}
-	if _, ok := c.maps[p.Pos.Map]; !ok {
-		c.load(fmt.Sprintf("maps/%d", p.Pos.Map))
 	}
 	if len(p.Party) == 0 {
 		c.load("scene-0.png")
@@ -434,11 +407,8 @@ func (c *client) submit(op, arg, turn int) {
 		if !c.walkable() {
 			return
 		}
-		world, ok := c.maps[c.p.Pos.Map]
-		if !ok {
-			return
-		}
-		dest, ok = c.move.candidate(world, arg, now)
+		var ok bool
+		dest, ok = c.move.candidate(game.World[c.p.Pos.Map], arg, now)
 		if !ok {
 			return
 		}
@@ -491,7 +461,7 @@ func (c *client) message(m protocol.Message) {
 			}
 		}
 	case protocol.State:
-		if m.Player == nil {
+		if m.Player == nil || !knownMap(m.Player.Pos.Map) {
 			return
 		}
 		old := c.p
@@ -551,7 +521,7 @@ func (c *client) message(m protocol.Message) {
 			c.cue(r.Sound)
 		}
 	case protocol.World:
-		if c.p == nil || m.Pos == nil {
+		if c.p == nil || m.Pos == nil || !knownMap(m.Pos.Map) {
 			return
 		}
 		if m.Reset {
@@ -584,7 +554,7 @@ func (c *client) message(m protocol.Message) {
 				c.fx.entry = entry{}
 			}
 			if c.p.Battle == nil {
-				c.move.reconcile(c.maps[m.Pos.Map], *m.Pos, m.Dir, *m.Move, c.now, rejected)
+				c.move.reconcile(game.World[m.Pos.Map], *m.Pos, m.Dir, *m.Move, c.now, rejected)
 			}
 		} else if c.move.n == 0 && c.p.Battle == nil && (c.move.local.Pos != *m.Pos || c.move.local.Dir != m.Dir) {
 			c.move.reset(*m.Pos, m.Dir)
@@ -734,9 +704,7 @@ func (c *client) Update() error {
 	}
 	// Remote riders' queued steps fall due whether or not another message has arrived.
 	if p := c.view.shown; p != nil {
-		if m, ok := c.maps[p.Pos.Map]; ok {
-			c.fx.show(p.Pos.Map, m)
-		}
+		c.fx.show(p.Pos.Map, game.World[p.Pos.Map])
 	}
 	for id, a := range c.actors {
 		if a.advance(c.now, &c.fx) {

@@ -38,10 +38,7 @@ func (c *client) sceneFor(id int) *scene {
 	if s, ok := c.scenes[id]; ok {
 		return s
 	}
-	m, ok := c.maps[id]
-	if !ok {
-		return nil
-	}
+	m := game.World[id]
 	s := &scene{Scene: scenery.Build(id, m)}
 	s.sheets = s.Sheets()
 	for i, n := range m.NPCs {
@@ -58,9 +55,6 @@ func (c *client) sceneFor(id int) *scene {
 // sceneReady loads a map's artwork and reports whether it can be drawn without gaps.
 func (c *client) sceneReady(p *game.Player) bool {
 	s := c.sceneFor(p.Pos.Map)
-	if s == nil {
-		return false
-	}
 	name := game.RiderLook(p.ID, p.Appearance).Sheet
 	if c.images[name] == nil {
 		c.load(name)
@@ -152,7 +146,7 @@ func (c *client) cameraLift(now time.Time) int {
 func (c *client) drawOverworld(dst *ebiten.Image, p *game.Player, now time.Time) []tag {
 	pos := p.Pos
 	s := c.sceneFor(pos.Map)
-	if s == nil || s.ground == nil {
+	if s.ground == nil {
 		return nil
 	}
 	for id, other := range c.scenes {
@@ -302,14 +296,15 @@ func (c *client) drawOverworld(dst *ebiten.Image, p *game.Player, now time.Time)
 	for _, sp := range objects {
 		c.sprite(dst, sp, camX, camY, 0)
 	}
-	if m, ok := c.maps[pos.Map]; ok && snowy(m) {
+	m := game.World[pos.Map]
+	if snowy(m) {
 		c.fx.snow.update(now, w, h)
 		c.drawSnow(dst, m, camX, camY, w, h)
 		if fxDebug {
 			c.seen.Flakes = max(c.seen.Flakes, c.fx.snow.n)
 		}
 	}
-	if m, ok := c.maps[pos.Map]; ok && collisionOverlay {
+	if collisionOverlay {
 		drawCollision(dst, s, m, pos.Map, camX, camY)
 	}
 	c.objects, c.tags = objects, tags
@@ -352,11 +347,7 @@ func (c *client) drawSnow(dst *ebiten.Image, m game.Map, camX, camY, w, h int) {
 // arrived walks the local rider, shown on a new map after coming from map from, out of the
 // door they came through, if they did, under the fade in.
 func (c *client) arrived(from int, p *game.Player) {
-	m, ok := c.maps[p.Pos.Map]
-	if !ok {
-		return
-	}
-	c.fx.show(p.Pos.Map, m)
+	c.fx.show(p.Pos.Map, game.World[p.Pos.Map])
 	if c.move.local.Pos != p.Pos || c.move.n != 0 {
 		return
 	}

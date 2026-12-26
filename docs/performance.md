@@ -11,7 +11,8 @@ through the Chrome DevTools Protocol. The same script therefore measures old rel
 Build each version in its own git worktree with the usual production build, then run the
 harness from this repository against each one. It starts that worktree's server on its
 own port and a scratch database under `build/perf/<label>`; it never touches another
-server or `lowtide.db`.
+server or `lowtide.db`. It plans walking routes on this repository's maps
+(`go run ./tools/contentreport -maps`), so compare builds whose maps match.
 
 ```sh
 git worktree add ../lowtide-v0.0.12 v0.0.12 && make -C ../lowtide-v0.0.12
@@ -37,8 +38,8 @@ Riders are new accounts with an imported save.
   the first state, request counts, bytes transferred and memory.
 - **tours**: fast travel to every outdoor map, twice (cold, then with its assets cached),
   timed from the travel intent leaving the page until the client is interactive on the
-  new map. It also records the server reply time, the longest frame, and the map JSON and
-  asset fetch times.
+  new map. It also records the server reply time, the longest frame, and the asset fetch
+  times.
   - In the first local tour, it walks each town's longest route there and back, holding
     keys like a player. It records frame-time distribution, FPS, game-callback time, draw
     calls, step cadence, main-thread CPU and memory per map.

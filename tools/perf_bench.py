@@ -8,6 +8,7 @@ release without client changes. Run it once per build, then compare the JSON fil
     python tools/perf_bench.py --compare build/perf/base.json build/perf/head.json
 """
 import argparse
+import functools
 import gzip
 import hashlib
 import json
@@ -320,7 +321,6 @@ class Rider:
         self.throttle(profile)
         if PROFILES[profile]:
             self.page.add_init_script(f"window.__wsDelay = {PROFILES[profile]['latency'] / 2}")
-        self.maps = {}
         self.pos, self.facing = None, DOWN
 
     def mark(self, rid, **kw):
@@ -371,28 +371,34 @@ class Rider:
         self.wait(lambda: self.js("__perf.recvTotal || 0") > found, what + " in page", timeout)
         return self.incoming[found]
 
-    def map(self, url, map_id):
-        if map_id not in self.maps:
-            r = self.ctx.request.get(f"{url}/maps/{map_id}")
-            self.maps[map_id] = r.json() if r.ok else None
-        return self.maps[map_id]
-
     def metrics(self):
         return {m["name"]: m["value"] for m in self.cdp.send("Performance.getMetrics")["metrics"]}
 
     def probe(self, url, skip=False, timeout=40):
         """Press a direction until the client sends a move; returns when it did (page ms)."""
-        d = probe_dir(self.map(url, self.pos["Map"]), self.pos, self.facing)
+        d = probe_dir(game_map(self.pos["Map"]), self.pos, self.facing)
         self.js("([d, s]) => __perf.startProbe(d, s)", [d, skip])
         done = self.wait(lambda: self.js("__perf.probe.done && [__perf.probe.done, __perf.probe.op]"), "interactive", timeout)
         if done[1] == MOVE:
-            m = self.map(url, self.pos["Map"])
+            m = game_map(self.pos["Map"])
             to = step(m, self.pos, d)
             if to and not exit_at(m, to):
                 self.pos = {"Map": self.pos["Map"], "X": to[0], "Y": to[1]}
             self.facing = d
         self.page.wait_for_timeout(250)
         return done[0]
+
+
+@functools.cache
+def world():
+    """game.World from this checkout, which the client is built with; routes are planned on it."""
+    out = subprocess.run(["go", "run", "./tools/contentreport", "-maps"], cwd=REPO, capture_output=True, text=True, check=True)
+    return json.loads(out.stdout)
+
+
+def game_map(map_id):
+    maps = world()
+    return maps[map_id] if 0 <= map_id < len(maps) else None
 
 
 def tile(m, x, y):
@@ -486,7 +492,6 @@ def resources_between(r, t0, t1):
     rows = [x for x in rows if x["start"] <= t1]
     return {
         "requests": len(rows), "transfer": sum(x["transfer"] for x in rows),
-        "map_json": max((x["end"] - t0 for x in rows if x["name"].startswith("/maps/")), default=None),
         "assets": max((x["end"] - t0 for x in rows if "/assets/" in x["name"]), default=None),
         "asset_requests": sum("/assets/" in x["name"] for x in rows),
         "names": sorted({x["name"] for x in rows}),
@@ -519,7 +524,7 @@ def travel(r, url, map_id, label):
 def walk(r, url, path, record=True):
     """Walk along path tiles, holding each direction like a player would."""
     plan = runs(path)
-    m = r.map(url, r.pos["Map"])
+    m = game_map(r.pos["Map"])
     since = len(r.incoming)
     t0 = r.now()
     m0 = r.metrics() if record else None
@@ -555,7 +560,7 @@ def walk(r, url, path, record=True):
 
 
 def walk_to(r, url, goal, brush=False):
-    m = r.map(url, r.pos["Map"])
+    m = game_map(r.pos["Map"])
     found = bfs(m, r.pos, tuple(goal), brush)
     if not found:
         return None
@@ -619,15 +624,8 @@ def load(browser, v, profile, warm, label):
         ctx.close()
 
 
-def landing_maps(r, url):
-    maps = []
-    for map_id in range(64):
-        m = r.map(url, map_id)
-        if m is None:
-            break
-        if m.get("Region") is not None:
-            maps.append(map_id)
-    return maps
+def landing_maps():
+    return [i for i, m in enumerate(world()) if m.get("Region") is not None]
 
 
 def tour(browser, v, profile, args):
@@ -640,10 +638,10 @@ def tour(browser, v, profile, args):
         r.message(lambda m: m.get("Player"), "first state", timeout=180)
         r.pos = START
         r.probe(v.url, timeout=180)
-        targets = landing_maps(r, v.url)
+        targets = landing_maps()
         if args.maps:
             targets = [m for m in targets if m in args.maps]
-        names = {i: r.map(v.url, i)["Name"] for i in targets}
+        names = {i: game_map(i)["Name"] for i in targets}
         result["names"] = names
         for rnd in range(args.rounds):
             for map_id in targets:
@@ -657,7 +655,7 @@ def tour(browser, v, profile, args):
                     t["warm"] = rnd > 0
                     result["travel"].append(t)
                 if rnd == 0 and profile == "local" and "walk" in args.suites:
-                    m = r.map(v.url, map_id)
+                    m = game_map(map_id)
                     path = farthest_route(m, r.pos)
                     path = path + path[-2::-1]
                     r.page.wait_for_timeout(400)
@@ -705,7 +703,7 @@ def exits(r, url, targets, names, args):
     """Walk out of each town over its nearest edge and back in."""
     out = []
     for map_id in targets:
-        m = r.map(url, map_id)
+        m = game_map(map_id)
         if not names[map_id] or m.get("Region") is None:
             continue
         for rnd in range(args.exit_rounds):
@@ -725,7 +723,7 @@ def exits(r, url, targets, names, args):
                 break
             there["warm"] = rnd > 0
             out.append(there)
-            back_map = r.map(url, r.pos["Map"])
+            back_map = game_map(r.pos["Map"])
             back = [x for x in edge_exits(back_map) if x["To"]["Map"] == map_id]
             back.sort(key=lambda x: abs(x["X"] - r.pos["X"]) + abs(x["Y"] - r.pos["Y"]))
             if back:
@@ -743,9 +741,9 @@ def doors(r, url, args):
         for rnd in range(args.exit_rounds):
             if not travel(r, url, map_id, ""):
                 break
-            m = r.map(url, map_id)
+            m = game_map(map_id)
             for e in sorted(m.get("Exits") or [], key=lambda e: (e["To"]["Map"], e["X"])):
-                inside = r.map(url, e["To"]["Map"])
+                inside = game_map(e["To"]["Map"])
                 if e in edge_exits(m) or not inside:
                     continue
                 if r.pos["Map"] != map_id and not travel(r, url, map_id, ""):
@@ -770,7 +768,7 @@ def battles(r, url, args):
     for _ in range(args.battles):
         if not travel(r, url, args.battle_map, ""):
             return out
-        m = r.map(url, args.battle_map)
+        m = game_map(args.battle_map)
         found = None
         _, prev = bfs(m, r.pos, brush=True)
         for t in sorted(prev, key=lambda t: len(bfs(m, r.pos, t, True)[0])):
@@ -826,7 +824,7 @@ def input_latency(browser, v, args):
         r.message(lambda m: m.get("Player"), "first state", timeout=180)
         r.pos = START
         r.probe(v.url, timeout=180)
-        m = r.map(v.url, r.pos["Map"])
+        m = game_map(r.pos["Map"])
         _, prev = bfs(m, r.pos)
         spot = next(t for t in sorted(prev, key=lambda t: abs(t[0] - START["X"]) + abs(t[1] - START["Y"]))
                     if all(passable(m, t[0] + k, t[1]) and tile(m, t[0] + k, t[1]) != BRUSH and
@@ -859,7 +857,7 @@ def crowd(browser, v, args):
         r.message(lambda m: m.get("Player"), "first state", timeout=180)
         r.pos = START
         r.probe(v.url, timeout=180)
-        m = r.map(v.url, 0)
+        m = game_map(0)
         route = farthest_route(m, START)
         route = route[:16]
         out = {}
@@ -949,17 +947,6 @@ def sizes(v, browser):
         out["assets_decoded_rgba"] = decoded
     except Exception:  # noqa: BLE001
         pass
-    ctx = v.rider(browser, rider_save())
-    maps = {}
-    for map_id in range(64):
-        resp = ctx.request.get(f"{v.url}/maps/{map_id}")
-        if not resp.ok:
-            break
-        body = resp.body()
-        maps[map_id] = {"name": json.loads(body)["Name"], "raw": len(body), "gz": len(gzip.compress(body, 6)),
-                        "encoding": resp.headers.get("content-encoding", "")}
-    ctx.close()
-    out["maps"] = maps
     return out
 
 

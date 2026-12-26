@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -11,7 +10,6 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -169,26 +167,6 @@ func (s *Server) Handler() http.Handler {
 func (s *Server) gameRoutes(r chi.Router) {
 	r.Get("/auth/session", s.sessionInfo)
 	r.Get("/play", s.socket)
-	atlas := game.WorldAtlas()
-	r.Get("/maps/atlas", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Cache-Control", "no-cache")
-		if err := json.NewEncoder(w).Encode(atlas); err != nil {
-			s.log.Warn("atlas response", "err", err)
-		}
-	})
-	r.Get("/maps/{id}", func(w http.ResponseWriter, r *http.Request) {
-		id, err := strconv.Atoi(chi.URLParam(r, "id"))
-		if err != nil || id < 0 || id >= len(game.World) {
-			http.NotFound(w, r)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Cache-Control", "no-cache")
-		if err := json.NewEncoder(w).Encode(game.World[id]); err != nil {
-			s.log.Warn("map response", "map", id, "err", err)
-		}
-	})
 	if s.static != nil {
 		r.Handle("/*", s.static)
 	}

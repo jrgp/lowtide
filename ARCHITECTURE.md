@@ -37,7 +37,7 @@ flowchart LR
         Client["Go WASM client<br/>Ebitengine canvas"]
     end
     subgraph Server["lowtide (single Go process)"]
-        HTTP["Chi router<br/>sign-in, static files, maps"]
+        HTTP["Chi router<br/>sign-in, static files"]
         Socket["/play WebSocket<br/>per-connection reader/writer"]
         Sim["20 Hz simulation loop<br/>(one mutex)"]
         DB[(SQLite, WAL)]
@@ -45,7 +45,7 @@ flowchart LR
     Discord["Discord OAuth2<br/>(identify scope)"]
 
     Boot --> Client
-    Client -- "HTTPS GET: assets, maps, session" --> HTTP
+    Client -- "HTTPS GET: assets, session" --> HTTP
     Client <-- "binary MessagePack" --> Socket
     Socket --> Sim
     Sim --> DB
@@ -269,7 +269,7 @@ sequenceDiagram
   `docs/screenshots/landing-*.png`; `make` copies them to `dist/landing`, and the server
   serves them at content-hashed, immutable `/landing/` URLs. Only `/landing/`, `/credits`, the `/docs` player
   guide with its monster sprites (`/assets/beast-N.png`), type emblems (`/assets/emblem-<type>.png`) and screenshots (`/guide-images/`), the sign-in fonts and the site
-  icons (`/favicon.ico`, `/icon-192.png`, `/apple-touch-icon.png`) are public. The WASM client, art, maps, `/auth/session` and `/play` return 401.
+  icons (`/favicon.ico`, `/icon-192.png`, `/apple-touch-icon.png`) are public. The WASM client, art, `/auth/session` and `/play` return 401.
 - **Settings → Account → Log out** posts to `/auth/logout` (Origin-checked). That revokes the
   session, saves and closes that browser's connection, and clears the cookie. The rider is
   never deleted.
@@ -862,8 +862,12 @@ battle menu's tab (`Menu`) and the overworld dialogue line (`Notice`), for `tool
   Each map has an ASCII `layout`, one rune per tile in tile-constant order (the legend is
   `tileRunes`), parsed at start-up into `W`, `H` and `Tiles`; maps need not be square. A map
   also carries its name, NPCs, `Region` point on the Pocket Atlas, scenery `Theme` and
-  battle `Backdrop`. Tiles define collision and encounters. The client fetches each map as
-  JSON from `/maps/{id}` when needed.
+  battle `Backdrop`. Tiles define collision and encounters. The WASM client is built with
+  the same `game.World`, so it draws and predicts from its own copy and never downloads
+  maps; only their artwork loads as needed. The page and `game.wasm` come from the same
+  server build, so they match. A tab left open across a server upgrade keeps its old client
+  and maps (the server still validates every step); if the server places the rider on a map
+  that client lacks, the page reloads to fetch the new build (`knownMap`).
 - **Layout glyphs:** besides the original terrain runes (`.` lawn, `=`/`-` road lanes, `+`
   sidewalk, `,` sand, `~` water, `"` tall grass, `P`/`T` trees, `F` shrubs, `o` rocks, `*`
   flowers, `S` signpost, `#` border and `R`/`W`/`D` buildings), layouts paint `:` footpaths,
@@ -1070,7 +1074,7 @@ battle menu's tab (`Menu`) and the overworld dialogue line (`Notice`), for `tool
   saves, and SQLite still stores earned badges by their original index.
 - **Pocket Atlas:** `game.WorldAtlas()` derives the regional map points, facilities and
   level ranges from the world data, and the local view is drawn from the actual tiles, so
-  there's no separate map drawing to keep in sync. Served from `/maps/atlas`. The local
+  there's no separate map drawing to keep in sync. The client computes it at start-up. The local
   view also marks the other riders on the map that the server already replicates to the
   client (`chartRiders`), so it shows no one the overworld wouldn't and needs no extra
   requests; selecting a marker names the rider. `window.lowtidePanel()` reports the map's

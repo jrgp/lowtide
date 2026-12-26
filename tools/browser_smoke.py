@@ -403,7 +403,7 @@ def multiplayer(browser, url):
     from movement_smoke import SOCKET_DELAY
     b.page.add_init_script(f"({SOCKET_DELAY})({{rtt: 100, jitter: 35}})")
     map_requests = []
-    a.page.on("request", lambda r: map_requests.append(r.url) if "/maps/atlas" in r.url or "/atlas" in r.url else None)
+    a.page.on("request", lambda r: map_requests.append(r.url) if "/maps/" in r.url or "/atlas" in r.url else None)
     a.launch(url)
     a.shot("starter-mobile")
     one = a.starter(0)
@@ -501,7 +501,7 @@ def multiplayer(browser, url):
 
     assert not map_requests, "atlas data or artwork was loaded before opening it"
     atlas(a, b)
-    assert {u.split("?")[0].rsplit("/", 1)[-1] for u in map_requests} == {"atlas", "atlas.png", "atlas-icons.png"}
+    assert {u.split("?")[0].rsplit("/", 1)[-1] for u in map_requests} == {"atlas.png", "atlas-icons.png"}, "maps are built into the client"
 
     # Walk west out of town and visually verify that the map swap has a black wipe.
     since = len(a.incoming)

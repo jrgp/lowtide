@@ -51,7 +51,7 @@ func (c *client) Draw(screen *ebiten.Image) {
 			// LPC artwork keeps its detail and every pixel of it is the same size.
 			r = c.layout.view
 			c.worldFit = c.fit
-			if m, ok := c.maps[p.Pos.Map]; ok && !m.Outdoors() {
+			if m := game.World[p.Pos.Map]; !m.Outdoors() {
 				c.worldFit.world = c.fit.mapScale(r, m.W*scenery.Tile, m.H*scenery.Tile)
 			}
 			c.world = resize(c.world, c.worldFit.artSize(r))

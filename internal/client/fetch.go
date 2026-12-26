@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"syscall/js"
 	"time"
+
+	"lowtide/internal/game"
 )
 
 func await(p js.Value) (js.Value, error) {
@@ -31,6 +33,17 @@ var errSignedOut = errors.New("signed out")
 
 // signIn leaves the game for the sign-in page, which the server shows without a session.
 func signIn() { js.Global().Get("location").Call("replace", "/") }
+
+// knownMap reports whether this build has map id. The client draws and predicts with its
+// own copy of game.World, so a map it lacks means the server was upgraded while the page
+// stayed open; reloading fetches the matching client.
+func knownMap(id int) bool {
+	if id >= 0 && id < len(game.World) {
+		return true
+	}
+	js.Global().Get("location").Call("reload")
+	return false
+}
 
 func fetch(path, method string, expected int) ([]byte, error) {
 	controller := js.Global().Get("AbortController").New()

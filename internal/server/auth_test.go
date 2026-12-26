@@ -283,7 +283,7 @@ func TestSignedOutVisitorsOnlyReachTheSignInPage(t *testing.T) {
 	assert.Contains(t, html, `href="`+w.url+`/auth/discord/login"`)
 	assert.NotContains(t, html, "game file")
 	assert.Equal(t, "no-store", page.Header.Get("Cache-Control"))
-	for _, path := range []string{"/game.wasm", "/wasm_exec.js", "/boot.js", "/assets/terrain.png", "/maps/atlas", "/maps/0", "/auth/session"} {
+	for _, path := range []string{"/game.wasm", "/wasm_exec.js", "/boot.js", "/assets/terrain.png", "/auth/session"} {
 		assert.Equal(t, http.StatusUnauthorized, w.do(http.MethodGet, path).StatusCode, path)
 	}
 	assert.Equal(t, http.StatusOK, w.do(http.MethodGet, "/fonts/Galmuri11.ttf").StatusCode, "sign-in page fonts are public")
@@ -308,6 +308,9 @@ func TestSignedOutVisitorsOnlyReachTheSignInPage(t *testing.T) {
 	session := w.login(ana)
 	assert.Equal(t, "game file /", body(t, w.do(http.MethodGet, "/", session)))
 	assert.Equal(t, http.StatusOK, w.do(http.MethodGet, "/game.wasm", session).StatusCode)
+	for _, path := range []string{"/maps/atlas", "/maps/0"} {
+		assert.Equal(t, "game file "+path, body(t, w.do(http.MethodGet, path, session)), "the client is built with the maps, so the server has no map routes")
+	}
 	info := w.do(http.MethodGet, "/auth/session", session)
 	require.Equal(t, http.StatusOK, info.StatusCode)
 	assert.JSONEq(t, `{"discord":"Ana Lopez (@ana)"}`, body(t, info))

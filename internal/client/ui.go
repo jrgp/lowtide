@@ -258,11 +258,8 @@ func (c *client) interfaceAt(dst *ebiten.Image) {
 			c.button(dst, box(r.Max.X-31, r.Min.Y+4, 26, 18), "»", named("read"), true, false)
 		}
 	} else if l.wide {
-		message, place := "Tall grass hides wild monsters.", "Lowtide"
-		if m, ok := c.maps[p.Pos.Map]; ok {
-			message, place = m.Subtitle+".", m.Name
-		}
-		c.dialog(dst, place, message, 1000)
+		m := game.World[p.Pos.Map]
+		c.dialog(dst, m.Name, m.Subtitle+".", 1000)
 	}
 	if dst == nil && working && c.panel == "" {
 		for _, t := range c.tags {
@@ -295,9 +292,9 @@ func (c *client) placeCard(dst *ebiten.Image, p *game.Player) {
 	if p.Pos.Map != c.placeMap || c.placeAt.IsZero() {
 		c.placeMap, c.placeAt = p.Pos.Map, c.now
 	}
-	m, ok := c.maps[p.Pos.Map]
+	m := game.World[p.Pos.Map]
 	alpha := placeCardAlpha(c.now.Sub(c.placeAt))
-	if !ok || c.layout.wide || alpha <= 0 {
+	if c.layout.wide || alpha <= 0 {
 		return
 	}
 	g := placeCardGeometry(c.layout.view, m.Name, m.Subtitle, uiFonts)

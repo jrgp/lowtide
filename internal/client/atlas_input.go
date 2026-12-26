@@ -91,7 +91,7 @@ func (c *client) atlasPointer() {
 
 func (c *client) atlasTap(at image.Point) {
 	a := &c.atlas
-	if a.gesture.dragged || a.data == nil || a.legend || !at.In(c.chartBox()) {
+	if a.gesture.dragged || a.legend || !at.In(c.chartBox()) {
 		return
 	}
 	chart := c.chartBox()
@@ -170,7 +170,7 @@ func (c *client) atlasKey(dir int) bool {
 	if dir == 1 || dir == 3 {
 		delta = -1
 	}
-	if a.mode == regionView && a.data != nil {
+	if a.mode == regionView {
 		for i, d := range a.data.Districts {
 			if d.ID == a.selection {
 				n := len(a.data.Districts)

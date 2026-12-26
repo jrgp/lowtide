@@ -1,14 +1,27 @@
-// Command contentreport prints Lowtide's roster, learnsets, encounter odds and moves.
+// Command contentreport prints Lowtide's roster, learnsets, encounter odds and moves. With
+// -maps it prints game.World as JSON instead, for tools/perf_bench.py's route planning.
 package main
 
 import (
+	"encoding/json"
+	"flag"
 	"fmt"
+	"os"
 	"strings"
 
 	"lowtide/internal/game"
 )
 
 func main() {
+	maps := flag.Bool("maps", false, "print every map as JSON")
+	flag.Parse()
+	if *maps {
+		if err := json.NewEncoder(os.Stdout).Encode(game.World); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	fmt.Printf("# Lowtide content report\n\n%d species, %d moves. Percentages are conditional on getting a wild encounter (19%% per eligible step).\n\n", len(game.Dex), len(game.Moves))
 	fmt.Println("| ID | Species | Element | HP/Atk/Def/Speed | Learnset (level) | Route odds |")
 	fmt.Println("|---:|---|---|---|---|---|")
