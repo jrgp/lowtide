@@ -987,7 +987,9 @@ battle menu's tab (`Menu`) and the overworld dialogue line (`Notice`), for `tool
 - **Wild encounters:** `routes` in `roster.go` lists each encounter map with its level
   range and base slots; species 10–91 join a route through the route column of
   `roster.json`, which must name a map in that table. Habitats and the atlas's level
-  ranges are derived from it.
+  ranges are derived from it. Tables follow each map's geography:
+  `TestEncountersMatchGeography` keeps Water species and strictly aquatic ones off maps
+  without Surf and makes Ice the heaviest element on Alpine Pass.
 - **Species and moves:** the first ten species and all 90 moves are in `content.go`.
   Species 10–91, with stats, lessons, habitats and rarity, are in `roster.json`. Run
   `go run ./tools/contentreport` for the full roster, learnsets, move descriptions and

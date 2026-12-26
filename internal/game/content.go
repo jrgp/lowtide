@@ -155,7 +155,7 @@ var legacyDex = [...]Species{
 	{"Wick", "A long-legged brush bird with a live coal crest.", Fire, 26, 17, 10, 19, 40, 11, []Lesson{{1, 1}, {1, 2}, {9, 8}, {15, 3}}, []string{"Red Grade"}},
 	{"Gulp", "A blue pelican that stores rain in its pouch.", Water, 35, 14, 13, 11, 52, 10, []Lesson{{1, 0}, {1, 4}, {8, 8}, {13, 5}}, []string{"Sunline", "Sawgrass"}},
 	{"Lock", "A squat gator that shuts its jaw like a gate.", Water, 35, 18, 15, 8, 40, 11, []Lesson{{1, 1}, {1, 4}, {9, 8}, {14, 5}}, []string{"Sawgrass"}},
-	{"Sedge", "A marsh snake with a crown of reed blades.", Grass, 27, 16, 11, 18, 48, 10, []Lesson{{1, 1}, {1, 6}, {8, 8}, {13, 7}}, []string{"Sawgrass", "Red Grade"}},
+	{"Sedge", "A marsh snake with a crown of reed blades.", Grass, 27, 16, 11, 18, 48, 10, []Lesson{{1, 1}, {1, 6}, {8, 8}, {13, 7}}, []string{"Sawgrass", "Cypress Trail"}},
 	{"Knap", "A broad tortoise with a succulent garden shell.", Grass, 39, 13, 19, 7, 42, 11, []Lesson{{1, 0}, {1, 6}, {8, 8}, {14, 7}}, []string{"Sawgrass"}},
 	{"Pogo", "A black-tailed hare that hops over mailboxes.", Normal, 27, 14, 10, 20, 66, 8, []Lesson{{1, 0}, {1, 1}, {7, 8}, {12, 9}}, []string{"Sunline", "Red Grade"}},
 }

@@ -179,6 +179,39 @@ func TestTypeChartBalance(t *testing.T) {
 	}
 }
 
+func TestEncountersMatchGeography(t *testing.T) {
+	coastal := func(route int) bool {
+		m := World[route]
+		for y := range m.H {
+			for x := range m.W {
+				if m.Tile(x, y) == Surf {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	// Ray, flying fish, jelly, whale, manatee, mussel and fish school cannot leave the water.
+	aquatic := map[int]bool{1: true, 16: true, 20: true, 24: true, 35: true, 64: true, 68: true}
+	for _, route := range WildRoutes() {
+		weights := map[Element]int{}
+		for _, entry := range wild[route] {
+			s := Dex[entry.species]
+			weights[s.Type] += entry.weight
+			if s.Type == Water || aquatic[entry.species] {
+				assert.True(t, coastal(route), "%s is found on %s, which has no water", s.Name, World[route].Name)
+			}
+		}
+		if route == 20 {
+			for e, w := range weights {
+				assert.True(t, e == Ice || w < weights[Ice], "%s outweighs Ice on %s", Elements[e], World[route].Name)
+			}
+		}
+	}
+	ridge, _ := EncounterWeight(17, 80)
+	assert.Positive(t, ridge, "Ridge Trail has Ice monsters")
+}
+
 func TestCollectionAndPendingMoveHighBits(t *testing.T) {
 	var p Player
 	p.recordCapture(79)
