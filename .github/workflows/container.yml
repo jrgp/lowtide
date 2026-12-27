@@ -1,6 +1,6 @@
-# Builds Lowtide's container image for linux/amd64 and linux/arm64 and publishes it to
-# GitHub Container Registry when a version tag such as v1.2.3 is pushed. Running the
-# workflow by hand builds both architectures without publishing anything.
+# Builds Lowtide's container image for linux/amd64 and publishes it to GitHub Container
+# Registry when a version tag such as v1.2.3 is pushed. Running the workflow by hand builds
+# the image without publishing anything.
 name: Container image
 
 on:
@@ -83,13 +83,13 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # The build stage cross-compiles on the runner's own architecture (the server is
-      # pure Go with CGO disabled), so arm64 needs no QEMU.
+      # Only amd64 is published, which keeps releases quick. The Containerfile still
+      # cross-compiles for any GOARCH, so an arm64 image can be built locally.
       - uses: docker/build-push-action@v7
         with:
           context: .
           file: Containerfile
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/amd64
           push: ${{ github.event_name == 'push' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

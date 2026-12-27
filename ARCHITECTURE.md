@@ -1713,8 +1713,8 @@ scrape_configs:
 
 ## Containers
 
-The production image is `ghcr.io/jrgp/lowtide`, built from `Containerfile` for
-`linux/amd64` and `linux/arm64`. `compose.example.yaml` deploys it; the README's
+The production image is `ghcr.io/jrgp/lowtide`, built from `Containerfile` and published
+for `linux/amd64` only, which keeps release builds quick. `compose.example.yaml` deploys it; the README's
 [Self-hosting](README.md#self-hosting) section is the short version of this one.
 
 ### Image
@@ -1727,7 +1727,8 @@ The production image is `ghcr.io/jrgp/lowtide`, built from `Containerfile` for
   it in the server, exactly as a local build does. The server uses `modernc.org/sqlite`, a
   pure-Go SQLite, so it builds with `CGO_ENABLED=0` into a static binary. The stage runs
   on the build machine's architecture (`--platform=$BUILDPLATFORM`) and cross-compiles
-  with `GOARCH=$TARGETARCH`, so arm64 builds need no emulation.
+  with `GOARCH=$TARGETARCH`, so an arm64 image still builds without emulation, for
+  example with `podman build --platform linux/arm64 -f Containerfile .`.
 - **Runtime** (`gcr.io/distroless/static-debian13:nonroot`) holds only the server binary,
   CA certificates for Discord, time zone data and the license notices in
   `/usr/share/doc/lowtide`: Lowtide's MIT license, `art/CREDITS.md`, the artwork licenses

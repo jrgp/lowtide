@@ -258,8 +258,9 @@ separate world with its own riders. See [Self-hosting](#self-hosting).
 
 ## Self-hosting
 
-Lowtide is published as a container image, `ghcr.io/jrgp/lowtide`, for `linux/amd64` and
-`linux/arm64`. Everything the game saves lives in one SQLite database in a `data/`
+Lowtide is published as a container image, `ghcr.io/jrgp/lowtide`, for `linux/amd64`.
+On other architectures, such as arm64, build the image yourself from `Containerfile`.
+Everything the game saves lives in one SQLite database in a `data/`
 directory next to the Compose file.
 
 1. Make a directory and fetch the example Compose file and settings:
