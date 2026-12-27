@@ -57,8 +57,11 @@ func TestBackgroundCheckpointsKeepTheWALSmall(t *testing.T) {
 	defer db.Close()
 	const rows = 600
 	fill(t, db, rows, 20*time.Millisecond)
-	// Unchecked, the WAL would hold at least a page per commit.
-	assert.Less(t, fileSize(t, path+"-wal"), int64(rows*4096/4))
+	// The WAL file keeps its largest size after a rewind, so count the frames the WAL holds
+	// now instead. Unchecked, it would hold at least a page per commit.
+	var busy, frames, copied int
+	require.NoError(t, db.sql.QueryRow("PRAGMA wal_checkpoint(PASSIVE)").Scan(&busy, &frames, &copied))
+	assert.Less(t, frames, rows/4, "background checkpoints let the writer rewind the WAL")
 	require.Eventually(t, func() bool { return fileSize(t, path) >= rows*3000 }, 5*time.Second, 10*time.Millisecond,
 		"the rows reach the database file without the writer checkpointing")
 }
