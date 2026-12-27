@@ -19,6 +19,7 @@ docs/*
 docs/screenshots/*
 !docs/screenshots/guide-*.png
 !docs/screenshots/landing-*.png
+!docs/screenshots/landing-*.mp4
 internal/web/dist/
 **/__pycache__/
 **/*.db

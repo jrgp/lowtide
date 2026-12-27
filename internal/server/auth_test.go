@@ -330,6 +330,9 @@ func TestSignedOutVisitorsOnlyReachTheSignInPage(t *testing.T) {
 	assert.Contains(t, html, `href="`+w.url+`/auth/discord/login"`)
 	assert.NotContains(t, html, "game file")
 	assert.Equal(t, "no-store", page.Header.Get("Cache-Control"))
+	assert.Contains(t, html, `<video controls playsinline muted preload="none"`, "the trailer downloads only once played")
+	assert.NotContains(t, html, "autoplay")
+	assert.Contains(t, page.Header.Get("Content-Security-Policy"), "media-src 'self'", "the policy allows the trailer")
 	for _, path := range []string{"/game.wasm", "/wasm_exec.js", "/boot.js", "/assets/terrain.png", "/auth/session"} {
 		assert.Equal(t, http.StatusUnauthorized, w.do(http.MethodGet, path).StatusCode, path)
 	}

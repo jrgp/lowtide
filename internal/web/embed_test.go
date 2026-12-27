@@ -182,7 +182,7 @@ func TestLandingArtworkIsVersioned(t *testing.T) {
 	require.NoError(t, err)
 	urls, err := LandingURLs()
 	require.NoError(t, err)
-	for _, name := range []string{"coast.png", "sea.png", "lighthouse.png", "clouds.png", "icons.png", "discord.png", "github.png", "landing-overworld.png", "landing-battle.png"} {
+	for _, name := range []string{"coast.png", "sea.png", "lighthouse.png", "clouds.png", "icons.png", "discord.png", "github.png", "landing-trailer.png", "landing-battle.png"} {
 		url := urls[name]
 		require.NotEmpty(t, url, name)
 		w := httptest.NewRecorder()
@@ -193,6 +193,27 @@ func TestLandingArtworkIsVersioned(t *testing.T) {
 		sum := sha256.Sum256(w.Body.Bytes())
 		assert.Equal(t, fmt.Sprintf("/landing/%s.%x.png", strings.TrimSuffix(name, ".png"), sum[:8]), url, "the version is the file's own hash")
 	}
+}
+
+func TestLandingTrailerStreams(t *testing.T) {
+	h, err := Handler()
+	require.NoError(t, err)
+	urls, err := LandingURLs()
+	require.NoError(t, err)
+	url := urls["landing-trailer.mp4"]
+	require.NotEmpty(t, url)
+	r := httptest.NewRequest(http.MethodGet, url, nil)
+	r.Header.Set("Accept-Encoding", "gzip, br")
+	r.Header.Set("Range", "bytes=0-1")
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	// Safari plays video only from servers that answer byte ranges.
+	require.Equal(t, http.StatusPartialContent, w.Code)
+	assert.Equal(t, "video/mp4", w.Header().Get("Content-Type"))
+	assert.Empty(t, w.Header().Get("Content-Encoding"))
+	assert.Equal(t, "public, max-age=31536000, immutable", w.Header().Get("Cache-Control"))
+	assert.Equal(t, 2, w.Body.Len())
+	assert.Regexp(t, `^bytes 0-1/\d+$`, w.Header().Get("Content-Range"))
 }
 
 func TestPersonSheetsBreatheInPlace(t *testing.T) {

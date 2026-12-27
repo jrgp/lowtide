@@ -12,12 +12,12 @@ SERVER := $(shell find cmd/server internal -name '*.go' -o -name '*.html' 2>/dev
 # Fonts for the sign-in page, which is shown before the game client loads.
 LOGIN_FONTS := $(addprefix $(DIST)/fonts/,Galmuri11.ttf Galmuri11-Bold.ttf Silkscreen-Regular.ttf)
 # The sign-in page's scenery and icons, and the gameplay screenshots it shows.
-LANDING_SHOTS := $(wildcard docs/screenshots/landing-*.png)
+LANDING_SHOTS := $(wildcard docs/screenshots/landing-*.png docs/screenshots/landing-*.mp4)
 GUIDE := docs/how-to-play.md
 GUIDE_IMAGES := $(sort $(shell grep -oE 'screenshots/guide-[a-z-]+\.png' $(GUIDE)))
 GUIDE_OUTPUT := $(DIST)/docs.html $(addprefix $(DIST)/guide-images/,$(notdir $(GUIDE_IMAGES)))
 
-.PHONY: all run test assets monster-sprites docs docs-check clean
+.PHONY: all run test assets monster-sprites trailer docs docs-check clean
 # A failed or interrupted step never leaves a partial file that looks up to date.
 .DELETE_ON_ERROR:
 all: build/lowtide
@@ -91,6 +91,11 @@ docs-check:
 # Redraw the committed monster sprites from tools/assetgen after changing their drawings.
 monster-sprites:
 	$(PYTHON) tools/assetgen/generate.py --draw-monsters
+
+# Re-record the sign-in page's gameplay trailer and poster from the compiled game. Needs
+# Playwright's Chromium, FFmpeg with libx264 or libopenh264, and oxipng; see ARCHITECTURE.md.
+trailer: build/lowtide
+	$(PYTHON) tools/trailer.py
 
 assets: $(DIST)/assets/.ready
 

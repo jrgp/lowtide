@@ -103,6 +103,10 @@ func Handler() (http.Handler, error) {
 				}
 			}
 		}
+		if path.Ext(name) == ".mp4" {
+			// Go's built-in MIME table lacks MP4, and a minimal container has no system one.
+			w.Header().Set("Content-Type", "video/mp4")
+		}
 		f, ok := files[key]
 		if !ok || strings.HasSuffix(name, ".gz") || strings.HasSuffix(name, ".br") {
 			http.NotFound(w, r)

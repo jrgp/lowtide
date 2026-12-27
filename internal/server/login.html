@@ -46,14 +46,15 @@
     nav a { display: inline-flex; align-items: center; gap: 8px; font: var(--pixel); color: #ffecd0; text-decoration: none; }
     nav a:hover { color: #f5bc79; }
 
-    /* Desktops: both screenshots fill the left column, sized so they fit the window's
-       height, and the introduction and sign-in panel fill the column beside them. */
+    /* Desktops: the trailer and the battle screenshot fill the left column, sized so they fit
+       the window's height, and the introduction and sign-in panel fill the column beside them,
+       left at least 628px wide so the tagline and pennant keep to one line each. */
     main { display: flex; gap: 32px; padding: 20px 0 0; }
     .shots { flex: none; display: flex; flex-direction: column; justify-content: space-between; gap: 16px;
-      width: clamp(440px, (100vh - 126px) / 1.2352 + 12px, min(56%, 720px)); }
+      width: clamp(440px, (100vh - 126px) / 1.0568 + 12px, min(56%, 720px, 100% - 660px)); }
     .side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
     figure { margin: 0; padding: 4px; background: #101d26; border: 2px solid #578077; border-radius: 6px; box-shadow: 0 6px 0 #0d1820; }
-    figure img { display: block; width: 100%; height: auto; border-radius: 2px; }
+    figure img, figure video { display: block; width: 100%; height: auto; border-radius: 2px; }
 
     .hero { text-align: center; }
     h1 { margin: 0; font: 64px/1 Silkscreen, monospace; letter-spacing: 8px; margin-right: -8px; color: #f5bc79;
@@ -138,14 +139,14 @@
       .lineup { padding-top: 8px; }
       .lineup p { margin-top: 0; }
     }
-    /* Narrower windows: one column ordered introduction, overworld, highlights, sign-in,
+    /* Narrower windows: one column ordered introduction, trailer, highlights, sign-in,
        battle, monsters, links. */
     @media (max-width: 1239px) {
       .wrap { width: min(100% - 48px, 640px); }
       main { flex-direction: column; gap: 0; padding: 32px 0 0; }
       .shots, .side, .panel { display: contents; }
       .hero { order: 0; margin-bottom: 24px; }
-      .overworld { order: 1; }
+      .trailer { order: 1; }
       .features { order: 2; flex: none; margin: 20px 0 0; }
       .signin { order: 3; margin: 24px 0 28px; }
       .battle { order: 4; }
@@ -189,7 +190,7 @@
   </header>
   <main class="wrap">
     <div class="shots">
-      <figure class="overworld"><img src="{{index .Art "landing-overworld.png"}}" width="822" height="609" alt="A rider in the town of Palmetto, with its clinic, shop, fountain and gym, and another player nearby"></figure>
+      <figure class="trailer"><video controls playsinline muted preload="none" width="1280" height="720" poster="{{index .Art "landing-trailer.png"}}" aria-label="Gameplay trailer: exploring Key Largo's harbor with other players, catching a wild monster, challenging a gym leader and dueling another player"><source src="{{index .Art "landing-trailer.mp4"}}" type="video/mp4"></video></figure>
       <figure class="battle"><img src="{{index .Art "landing-battle.png"}}" width="1232" height="609" alt="A wild monster battle on the beach, choosing a move"></figure>
     </div>
     <div class="side">

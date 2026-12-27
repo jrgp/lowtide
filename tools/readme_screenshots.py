@@ -7,7 +7,7 @@ pixel is resampled.
 
 Usage: python3 tools/readme_screenshots.py [--guide | --landing] [OUTPUT_DIR]
        (default docs/screenshots; --guide uses fresh browser, appearance, travel, PvP, trade, layout, emblem, challenge and switch smokes;
-       --landing captures the sign-in page's Palmetto and battle screenshots at 1280x800 on a desktop)
+       --landing captures the sign-in page's battle screenshot at 1280x800 on a desktop)
 """
 import argparse
 import hashlib
@@ -165,9 +165,8 @@ def guide(browser, url, db, out):
     print(f"Wrote {len(GUIDE_SHOTS) + 2} guide screenshots to {out}")
 
 
-def frame(g, out, name, map_only=False):
-    """Save the desktop game frame below its title bar, without the page margin around it,
-    or with map_only just the map view beside the side panel."""
+def frame(g, out, name):
+    """Save the desktop game frame below its title bar, without the page margin around it."""
     img = Image.open(io.BytesIO(g.page.screenshot())).convert("RGB")
     bg = img.getpixel((2, 2))
     def bands(n, line):
@@ -186,27 +185,19 @@ def frame(g, out, name, map_only=False):
     bottom = next((r[0] for r in rows if r[0] > top), img.height)
     cols = bands(img.width, lambda x: (img.getpixel((x, y)) for y in range(top, bottom, 2)))
     left = cols[0][1] + 1 if cols[0][0] == 0 else 0
-    right = next(c[0] for c in cols if c[0] > left) if map_only else (cols[-1][0] if cols[-1][1] == img.width - 1 else img.width)
+    right = cols[-1][0] if cols[-1][1] == img.width - 1 else img.width
     img.crop((left, top, right, bottom)).save(out / f"{name}.png", optimize=True)
     assert not g.errors, g.errors
 
 
 def landing(browser, url, db, out):
-    """Palmetto with a second rider at the fountain, and a wild battle on the beach, for the
-    sign-in page, captured from the 1280x800 desktop layout."""
+    """A wild battle on the beach for the sign-in page, captured from the 1280x800 desktop
+    layout. tools/trailer.py records the page's trailer."""
     def desktop(state):
         g = smoke.Game(browser, mobile=False)
         seed(g, url, db, state)
         g.launch(url, signed_in=True)
         return g
-
-    friend = desktop(save("Kai", 27, (4, 16, 12, 1)))
-    g = desktop(save("Marisol", 32, (4, 14, 12, 2)))
-    g.message(lambda m: m.get("Nearby"), "Kai nearby")
-    g.page.wait_for_timeout(1500)
-    frame(g, out, "landing-overworld", map_only=True)
-    g.page.context.close()
-    friend.page.context.close()
 
     ally, foe = 89, 20  # Fuse, an Electric fox squirrel, meets Drift, a Water moon jelly.
     wild = {"ID": 0, "Species": foe, "Level": 16, "HP": (BASE_HP[foe] + 4 * 16) * 2 // 3, "PP": [20] * 4}
@@ -218,13 +209,13 @@ def landing(browser, url, db, out):
     g.page.wait_for_timeout(1500)
     frame(g, out, "landing-battle")
     g.page.context.close()
-    print(f"Wrote landing-overworld.png and landing-battle.png to {out}")
+    print(f"Wrote landing-battle.png to {out}")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--guide", action="store_true", help="optimize guide captures previously produced by the smokes")
-    parser.add_argument("--landing", action="store_true", help="capture the sign-in page's gameplay screenshots")
+    parser.add_argument("--landing", action="store_true", help="capture the sign-in page's battle screenshot")
     parser.add_argument("output", nargs="?", type=Path, default=ROOT / "docs/screenshots")
     args = parser.parse_args()
     out = args.output

@@ -177,7 +177,7 @@ func (s *Server) loginPage(w http.ResponseWriter, status int, problem string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	// no-store keeps the player count and sign-in state from ever being served stale.
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; media-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'")
 	w.WriteHeader(status)
 	data := loginData{Login: s.origin + "/auth/discord/login", Error: problem, Art: s.landing, Species: len(game.Dex)}
 	if n := s.connected.Load(); n >= minOnline {
