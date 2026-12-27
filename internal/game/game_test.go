@@ -878,7 +878,9 @@ func TestBattleTonicsHealAnyPartyMonster(t *testing.T) {
 	assert.Equal(t, "Used a Tonic on "+Dex[1].Name+".", res.Beats[0].Text)
 	assert.Equal(t, BeatStrike, res.Beats[1].Kind, "then the opponent acts")
 	assert.Equal(t, 0, res.Beats[1].Side)
-	assert.Less(t, p.Party[0].HP, active, "against the monster that is out")
+	// The strike may miss, so check its target rather than a change in HP.
+	assert.Equal(t, p.Party[0].ID, res.Beats[1].Monster.ID, "against the monster that is out")
+	assert.LessOrEqual(t, p.Party[0].HP, active)
 	assert.Equal(t, 10, p.Storage[0].HP)
 
 	// Naming the active monster, or no monster as older clients do, heals the one out.
