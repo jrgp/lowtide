@@ -30,9 +30,15 @@ import (
 
 const (
 	sessionLifetime = 30 * 24 * time.Hour
-	attemptLifetime = 10 * time.Minute
-	maxAttempts     = 4096
-	attemptCookie   = "lowtide_oauth"
+	// Guests can't sign in again, so their sessions last as long as browsers keep a cookie
+	// and are renewed as they play; inactivity ends the guest itself (guestLifetime).
+	guestSessionLifetime = 400 * 24 * time.Hour
+	attemptLifetime      = 10 * time.Minute
+	maxAttempts          = 4096
+	attemptCookie        = "lowtide_oauth"
+	// choiceCookie names a guest's pending choice between its progress and the player that
+	// already has the Discord account it tried to link.
+	choiceCookie = "lowtide_link"
 )
 
 // Config holds the deployment's public origin and Discord application credentials.
@@ -153,6 +159,18 @@ func snowflake(s string) bool {
 type attempt struct {
 	verifier string
 	expires  time.Time
+	// link is the guest session that started the sign-in to link Discord to guest.
+	link  []byte
+	guest int64
+}
+
+// choice is a guest's verified Discord account that already has another player, waiting
+// for the guest to choose which to play.
+type choice struct {
+	session      []byte
+	guest, owner int64
+	who          storage.Identity
+	expires      time.Time
 }
 
 //go:embed login.html
@@ -160,12 +178,27 @@ var loginHTML string
 
 var loginPage = template.Must(template.New("login").Parse(loginHTML))
 
+//go:embed conflict.html
+var conflictHTML string
+
+var conflictPage = template.Must(template.New("conflict").Funcs(template.FuncMap{
+	"date": func(ms int64) string {
+		if ms == 0 {
+			return "never"
+		}
+		return time.UnixMilli(ms).UTC().Format("Jan 2, 2006")
+	},
+}).Parse(conflictHTML))
+
 // minOnline is the fewest connected players the sign-in page mentions; below it the
 // page says nothing rather than advertise an empty world.
 const minOnline = 3
 
 type loginData struct {
-	Login, Error string
+	// Play starts or resumes a guest game; Login signs in with Discord.
+	Play, Login, Error string
+	// Guest is whether Error came from starting a guest game rather than signing in.
+	Guest bool
 	// Online is the connected player count at render time, zero when below minOnline.
 	Online int64
 	Art    map[string]string
@@ -177,19 +210,28 @@ type loginData struct {
 }
 
 func (s *Server) loginPage(w http.ResponseWriter, status int, problem string) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	// no-store keeps the player count and sign-in state from ever being served stale.
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; media-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'")
+	s.landingPage(w, status, loginData{Error: problem})
+}
+
+func (s *Server) landingPage(w http.ResponseWriter, status int, data loginData) {
+	pageHeaders(w)
 	w.WriteHeader(status)
-	data := loginData{Login: s.origin + "/auth/discord/login", Error: problem, Art: s.landing, Species: len(game.Dex),
-		Home: s.origin + "/", Preview: s.origin + s.landing["og.png"]}
+	data.Play, data.Login, data.Art, data.Species = s.origin+"/auth/guest", s.origin+"/auth/discord/login", s.landing, len(game.Dex)
+	data.Home, data.Preview = s.origin+"/", s.origin+s.landing["og.png"]
 	if n := s.connected.Load(); n >= minOnline {
 		data.Online = n
 	}
 	if err := loginPage.Execute(w, data); err != nil {
 		s.log.Error("render login page", "err", err)
 	}
+}
+
+// pageHeaders are the server-rendered pages' headers. Their only forms post to Lowtide.
+func pageHeaders(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	// no-store keeps the player count and sign-in state from ever being served stale.
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; media-src 'self'; font-src 'self'; form-action 'self'; base-uri 'none'")
 }
 
 func (s *Server) cookie(name, value, path string, maxAge int) *http.Cookie {
@@ -219,11 +261,23 @@ func (s *Server) allow(w http.ResponseWriter, r *http.Request) bool {
 	return ok
 }
 
+// discordLogin starts signing in with Discord. A guest's browser links Discord to its
+// guest instead, so signing in never leaves a guest's progress behind unasked.
 func (s *Server) discordLogin(w http.ResponseWriter, r *http.Request) {
 	if !s.allow(w, r) {
 		return
 	}
+	found, err := s.authenticate(r)
+	if err != nil {
+		s.log.Error("load session", "err", err)
+		s.loginPage(w, http.StatusInternalServerError, "Lowtide couldn't check your sign-in. Try again.")
+		return
+	}
 	state, verifier, now := rand.Text(), oauth2.GenerateVerifier(), time.Now()
+	a := attempt{verifier: verifier, expires: now.Add(attemptLifetime)}
+	if found != nil && found.Guest {
+		a.link, a.guest = found.hash, found.PlayerID
+	}
 	s.authMu.Lock()
 	for k, a := range s.attempts {
 		if now.After(a.expires) {
@@ -232,7 +286,7 @@ func (s *Server) discordLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	full := len(s.attempts) >= maxAttempts
 	if !full {
-		s.attempts[state] = attempt{verifier, now.Add(attemptLifetime)}
+		s.attempts[state] = a
 	}
 	s.authMu.Unlock()
 	if full {
@@ -286,17 +340,25 @@ func (s *Server) discordCallback(w http.ResponseWriter, r *http.Request) {
 		s.loginPage(w, http.StatusBadGateway, "Lowtide couldn't confirm your Discord account. Discord may be busy.")
 		return
 	}
-	raw := make([]byte, 32)
-	rand.Read(raw)
-	hash := sha256.Sum256(raw)
 	discordName := user.Username
 	if user.GlobalName != "" && user.GlobalName != user.Username {
 		discordName = user.GlobalName + " (@" + user.Username + ")"
 	}
 	who := storage.Identity{ID: user.ID, Name: displayName(discordName, 48), Username: user.Username, DisplayName: user.GlobalName}
-	id, err := s.db.Login(who, hash[:], time.Now().Add(sessionLifetime))
+	if a.link != nil {
+		s.linkGuest(w, r, a, who)
+		return
+	}
+	s.signIn(w, r, who)
+}
+
+// signIn starts a session for the player with the Discord account, creating one if needed,
+// in place of the browser's current session.
+func (s *Server) signIn(w http.ResponseWriter, r *http.Request, who storage.Identity) {
+	raw, hash := newToken()
+	id, err := s.db.Login(who, hash, time.Now().Add(sessionLifetime))
 	if err != nil {
-		s.log.Error("sign in Discord user", "discord_user", user.ID, "err", err)
+		s.log.Error("sign in Discord user", "discord_user", who.ID, "err", err)
 		s.loginPage(w, http.StatusInternalServerError, "Lowtide couldn't open your save. Try again.")
 		return
 	}
@@ -305,11 +367,196 @@ func (s *Server) discordCallback(w http.ResponseWriter, r *http.Request) {
 		if err := s.db.Revoke(old); err != nil {
 			s.log.Error("revoke replaced session", "err", err)
 		}
+		s.disconnect(func(c *peer) bool { return subtle.ConstantTimeCompare(c.session, old) == 1 })
 	}
 	http.SetCookie(w, s.cookie(cookieName, hex.EncodeToString(raw), "/", int(sessionLifetime/time.Second)))
-	s.log.Info("player signed in", "player_id", id, "ip", s.clientIP(r))
+	s.log.Info("player signed in", "player_id", id, "account", "discord", "ip", s.clientIP(r))
 	w.Header().Set("Cache-Control", "no-store")
 	http.Redirect(w, r, s.origin+"/", http.StatusSeeOther)
+}
+
+// newToken returns a new session token and the hash the database stores.
+func newToken() (raw, hash []byte) {
+	raw = make([]byte, 32)
+	rand.Read(raw)
+	sum := sha256.Sum256(raw)
+	return raw, sum[:]
+}
+
+// playAsGuest resumes the browser's session or creates a guest player with a new one.
+// Guests are ordinary players without Discord; only the session cookie identifies them.
+func (s *Server) playAsGuest(w http.ResponseWriter, r *http.Request) {
+	if !s.checkOrigin(r) {
+		http.Error(w, "Origin not allowed", http.StatusForbidden)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	found, err := s.authenticate(r)
+	if err != nil {
+		s.log.Error("load session", "err", err)
+		s.landingPage(w, http.StatusInternalServerError, loginData{Error: "Lowtide couldn't check your session. Try again.", Guest: true})
+		return
+	}
+	if found != nil {
+		http.Redirect(w, r, s.origin+"/", http.StatusSeeOther)
+		return
+	}
+	if !s.allowGuest(r) {
+		w.Header().Set("Retry-After", "60")
+		s.landingPage(w, http.StatusTooManyRequests, loginData{Error: "Too many new games are starting right now. Wait a minute and try again, or sign in with Discord.", Guest: true})
+		return
+	}
+	raw, hash := newToken()
+	id, err := s.db.CreateGuest(hash, time.Now().Add(guestSessionLifetime))
+	if err != nil {
+		s.log.Error("create guest", "err", err)
+		s.landingPage(w, http.StatusInternalServerError, loginData{Error: "Lowtide couldn't create your rider. Try again.", Guest: true})
+		return
+	}
+	http.SetCookie(w, s.cookie(cookieName, hex.EncodeToString(raw), "/", int(guestSessionLifetime/time.Second)))
+	s.log.Info("guest created", "player_id", id, "account", "guest", "ip", s.clientIP(r))
+	http.Redirect(w, r, s.origin+"/", http.StatusSeeOther)
+}
+
+// allowGuest rate-limits creating guests per client and overall, which bounds how fast
+// anyone can grow the database.
+func (s *Server) allowGuest(r *http.Request) bool {
+	host := s.clientIP(r)
+	s.authMu.Lock()
+	defer s.authMu.Unlock()
+	if len(s.guestLimits) >= 4096 {
+		clear(s.guestLimits)
+	}
+	l := s.guestLimits[host]
+	if l == nil {
+		l = rate.NewLimiter(s.guestRate, guestBurst)
+		s.guestLimits[host] = l
+	}
+	// The overall limit is only spent by clients within their own.
+	return l.Tokens() >= 1 && s.guestLimit.Allow() && l.Allow()
+}
+
+// linkGuest links the Discord account to the guest that started linking, in this browser,
+// or asks which player to continue as if the account already has one.
+func (s *Server) linkGuest(w http.ResponseWriter, r *http.Request, a attempt, who storage.Identity) {
+	ip := s.clientIP(r)
+	// The guest's session must still be this browser's: a link finished elsewhere, or after
+	// the browser changed sessions, could attach the account to someone else's rider.
+	if current := tokenHash(r); current == nil || subtle.ConstantTimeCompare(current, a.link) != 1 {
+		s.log.Warn("Discord link rejected", "player_id", a.guest, "ip", ip, "reason", "session changed")
+		s.loginPage(w, http.StatusBadRequest, "This browser's session changed while linking Discord. Play again and link from Settings, then Account.")
+		return
+	}
+	raw, hash := newToken()
+	owner, err := s.db.LinkGuest(a.guest, a.link, who, hash, time.Now().Add(sessionLifetime))
+	switch {
+	case errors.Is(err, storage.ErrSessionEnded):
+		s.loginPage(w, http.StatusBadRequest, "Your guest session ended before Discord was linked.")
+		return
+	case errors.Is(err, storage.ErrLinked):
+		// Another tab linked this rider first.
+		http.Redirect(w, r, s.origin+"/", http.StatusSeeOther)
+		return
+	case err != nil:
+		s.log.Error("link Discord", "player_id", a.guest, "discord_user", who.ID, "err", err)
+		s.loginPage(w, http.StatusInternalServerError, "Lowtide couldn't link your Discord account. Try again.")
+		return
+	case owner != 0:
+		s.conflict(w, r, choice{session: a.link, guest: a.guest, owner: owner, who: who})
+		return
+	}
+	s.disconnect(func(c *peer) bool { return subtle.ConstantTimeCompare(c.session, a.link) == 1 })
+	http.SetCookie(w, s.cookie(cookieName, hex.EncodeToString(raw), "/", int(sessionLifetime/time.Second)))
+	s.log.Info("guest linked Discord", "player_id", a.guest, "account", "discord", "ip", ip)
+	w.Header().Set("Cache-Control", "no-store")
+	http.Redirect(w, r, s.origin+"/", http.StatusSeeOther)
+}
+
+type conflictData struct {
+	Guest, Owner storage.Summary
+	Discord      string
+	Choose       string
+}
+
+// conflict shows the guest and the player that already has the Discord account, and keeps
+// the verified account for a short while for the guest to choose one. Nothing changes
+// until it does, and the two are never merged.
+func (s *Server) conflict(w http.ResponseWriter, r *http.Request, c choice) {
+	guest, err := s.db.Summary(c.guest)
+	var owner storage.Summary
+	if err == nil {
+		owner, err = s.db.Summary(c.owner)
+	}
+	if err != nil {
+		s.log.Error("load linking conflict", "player_id", c.guest, "err", err)
+		s.loginPage(w, http.StatusInternalServerError, "Lowtide couldn't load your accounts. Try again.")
+		return
+	}
+	token, now := rand.Text(), time.Now()
+	c.expires = now.Add(attemptLifetime)
+	s.authMu.Lock()
+	for k, p := range s.choices {
+		if now.After(p.expires) {
+			delete(s.choices, k)
+		}
+	}
+	full := len(s.choices) >= maxAttempts
+	if !full {
+		s.choices[token] = c
+	}
+	s.authMu.Unlock()
+	if full {
+		s.loginPage(w, http.StatusServiceUnavailable, "Too many people are linking Discord right now. Try again in a minute.")
+		return
+	}
+	s.log.Info("Discord link conflict", "player_id", c.guest, "owner_id", c.owner, "ip", s.clientIP(r))
+	http.SetCookie(w, s.cookie(choiceCookie, token, "/auth/discord/", int(attemptLifetime/time.Second)))
+	pageHeaders(w)
+	w.WriteHeader(http.StatusOK)
+	data := conflictData{Guest: guest, Owner: owner, Discord: c.who.Name, Choose: s.origin + "/auth/discord/choose"}
+	if err := conflictPage.Execute(w, data); err != nil {
+		s.log.Error("render conflict page", "err", err)
+	}
+}
+
+// choose continues as the guest or as the Discord account's player, as the guest chose.
+// The choice is single-use and only counts from the browser and session that linked.
+func (s *Server) choose(w http.ResponseWriter, r *http.Request) {
+	if !s.checkOrigin(r) {
+		http.Error(w, "Origin not allowed", http.StatusForbidden)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 1024)
+	pick := r.PostFormValue("account")
+	http.SetCookie(w, s.cookie(choiceCookie, "", "/auth/discord/", -1))
+	var c choice
+	var pending bool
+	if token, err := r.Cookie(choiceCookie); err == nil {
+		s.authMu.Lock()
+		c, pending = s.choices[token.Value]
+		delete(s.choices, token.Value)
+		s.authMu.Unlock()
+	}
+	found, err := s.authenticate(r)
+	if err != nil {
+		s.log.Error("load session", "err", err)
+		s.loginPage(w, http.StatusInternalServerError, "Lowtide couldn't check your sign-in. Try again.")
+		return
+	}
+	if !pending || time.Now().After(c.expires) || found == nil || found.PlayerID != c.guest ||
+		subtle.ConstantTimeCompare(found.hash, c.session) != 1 {
+		s.loginPage(w, http.StatusBadRequest, "This choice expired or was already made. Nothing was changed.")
+		return
+	}
+	switch pick {
+	case "discord":
+		s.signIn(w, r, c.who)
+	case "guest":
+		w.Header().Set("Cache-Control", "no-store")
+		http.Redirect(w, r, s.origin+"/", http.StatusSeeOther)
+	default:
+		s.loginPage(w, http.StatusBadRequest, "Choose which rider to continue with. Nothing was changed.")
+	}
 }
 
 // identify exchanges the code and asks Discord who signed in. The access token is
@@ -448,15 +695,26 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 		s.loginPage(w, http.StatusOK, "")
 		return
 	}
+	// A guest who keeps playing keeps its session; only inactivity ends a guest.
+	now := time.Now()
+	if found.Guest && found.Expires.Sub(now) < guestSessionLifetime/2 {
+		if err := s.db.RenewSession(found.hash, now, now.Add(guestSessionLifetime)); err != nil {
+			s.log.Error("renew guest session", "player_id", found.PlayerID, "err", err)
+		} else if c, err := r.Cookie(cookieName); err == nil {
+			http.SetCookie(w, s.cookie(cookieName, c.Value, "/", int(guestSessionLifetime/time.Second)))
+		}
+	}
 	s.static.ServeHTTP(w, r)
 }
 
 func (s *Server) sessionInfo(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
+	found := sessionFrom(r)
 	json.NewEncoder(w).Encode(struct {
 		Discord string `json:"discord"`
-	}{sessionFrom(r).DiscordName})
+		Guest   bool   `json:"guest"`
+	}{found.DiscordName, found.Guest})
 }
 
 // logout revokes the browser's session and closes the game connection that used it.

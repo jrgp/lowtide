@@ -192,6 +192,7 @@ func startWorld(t *testing.T, path string, discord *fakeDiscord) *world {
 		UserURL:  discord.URL + "/api/users/@me", PvPXPMultiplier: DefaultPvPXPMultiplier,
 		Logger: slog.New(slog.NewJSONHandler(w.logs, nil))})
 	w.s.authRate = rate.Inf
+	w.s.guestRate, w.s.guestLimit = rate.Inf, rate.NewLimiter(rate.Inf, 0)
 	ts.Config.Handler = w.s.Handler()
 	ts.Start()
 	ctx, cancel := context.WithCancel(context.Background())
@@ -363,7 +364,7 @@ func TestSignedOutVisitorsOnlyReachTheSignInPage(t *testing.T) {
 	}
 	info := w.do(http.MethodGet, "/auth/session", session)
 	require.Equal(t, http.StatusOK, info.StatusCode)
-	assert.JSONEq(t, `{"discord":"Ana Lopez (@ana)"}`, body(t, info))
+	assert.JSONEq(t, `{"discord":"Ana Lopez (@ana)","guest":false}`, body(t, info))
 }
 
 func TestSignInPageHasLinkPreviews(t *testing.T) {
@@ -474,7 +475,7 @@ func TestOAuthStateIsBoundSingleUseAndShortLived(t *testing.T) {
 	authorize, bound = w.begin()
 	_, state = w.discord.approve(authorize, ana)
 	w.s.authMu.Lock()
-	w.s.attempts[state] = attempt{w.s.attempts[state].verifier, time.Now().Add(-time.Second)}
+	w.s.attempts[state] = attempt{verifier: w.s.attempts[state].verifier, expires: time.Now().Add(-time.Second)}
 	w.s.authMu.Unlock()
 	noSession(w.callback(url.Values{"code": {"x"}, "state": {state}}, bound), http.StatusBadRequest, used)
 
@@ -602,10 +603,10 @@ func TestProxiedClientIPReachesLogs(t *testing.T) {
 		assert.NotEmpty(c, w.logs.logged(t, "player disconnected"))
 	}, 3*time.Second, 10*time.Millisecond)
 
-	assert.Equal(t, []map[string]any{event(t, "player signed in", "player_id", 1, "ip", "198.51.100.7")}, w.logs.logged(t, "player signed in"))
-	assert.Equal(t, []map[string]any{event(t, "player connected", "player_id", 1, "nickname", "Ana Lopez", "ip", "198.51.100.7")}, w.logs.logged(t, "player connected"))
+	assert.Equal(t, []map[string]any{event(t, "player signed in", "player_id", 1, "ip", "198.51.100.7", "account", "discord")}, w.logs.logged(t, "player signed in"))
+	assert.Equal(t, []map[string]any{event(t, "player connected", "player_id", 1, "nickname", "Ana Lopez", "ip", "198.51.100.7", "account", "discord")}, w.logs.logged(t, "player connected"))
 	assert.Equal(t, []map[string]any{event(t, "player connection replaced", "player_id", 1, "ip", "198.51.100.8")}, w.logs.logged(t, "player connection replaced"))
-	assert.Equal(t, []map[string]any{event(t, "player disconnected", "player_id", 1, "nickname", "Ana Lopez", "ip", "198.51.100.8")}, w.logs.logged(t, "player disconnected"))
+	assert.Equal(t, []map[string]any{event(t, "player disconnected", "player_id", 1, "nickname", "Ana Lopez", "ip", "198.51.100.8", "account", "discord")}, w.logs.logged(t, "player disconnected"))
 	assert.Equal(t, []map[string]any{
 		event(t, "rejected game connection", "ip", "198.51.100.7", "reason", "not signed in"),
 		event(t, "rejected game connection", "ip", "198.51.100.9", "reason", "not signed in"),

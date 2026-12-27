@@ -15,6 +15,10 @@ type DirectoryRider struct {
 	LastSeen   int64  `db:"last_seen"` // Unix milliseconds; zero for no recorded activity.
 }
 
+// listed matches the players in the directory: Discord accounts and guests, but not
+// players from before Discord sign-in or expired guests kept for duel history.
+const listed = `(p.discord_id IS NOT NULL OR p.last_seen IS NOT NULL)`
+
 // MarkSeen advances activity without rewriting the player's gameplay state.
 func (db *DB) MarkSeen(id int64, at time.Time) error {
 	ms := at.UnixMilli()
@@ -28,7 +32,7 @@ func (db *DB) Directory(offset, size int) ([]DirectoryRider, bool, error) {
 		(SELECT COUNT(*) FROM player_badges b WHERE b.player_id=p.id) AS badges,
 		COALESCE(p.last_seen, 0) AS last_seen
 		FROM players p JOIN player_positions pos ON pos.player_id=p.id
-		WHERE p.discord_id IS NOT NULL ORDER BY p.last_seen DESC, p.id LIMIT ? OFFSET ?`, size+1, offset)
+		WHERE `+listed+` ORDER BY p.last_seen DESC, p.id LIMIT ? OFFSET ?`, size+1, offset)
 	if err != nil {
 		return nil, false, err
 	}
@@ -43,6 +47,6 @@ func (db *DB) Directory(offset, size int) ([]DirectoryRider, bool, error) {
 // LastSeen also checks that the target belongs to an account in the directory.
 func (db *DB) LastSeen(id int64) (int64, error) {
 	var ms int64
-	err := db.sql.Get(&ms, `SELECT COALESCE(last_seen, 0) FROM players WHERE id=? AND discord_id IS NOT NULL`, id)
+	err := db.sql.Get(&ms, `SELECT COALESCE(last_seen, 0) FROM players p WHERE id=? AND `+listed, id)
 	return ms, err
 }

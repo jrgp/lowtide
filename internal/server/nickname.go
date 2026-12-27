@@ -29,6 +29,10 @@ func (s *Server) nickname(c *peer, i protocol.Intent, now time.Time) {
 		fail("Sign in again with Discord before resetting your nickname.")
 		return
 	}
+	if errors.Is(err, storage.ErrNotLinked) {
+		fail("Link Discord in Settings > Account to use your Discord name.")
+		return
+	}
 	if err != nil {
 		s.log.Error("save nickname", "player_id", c.p.ID, "err", err)
 		fail("Couldn't save your nickname. Try again.")

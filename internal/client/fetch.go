@@ -34,6 +34,9 @@ var errSignedOut = errors.New("signed out")
 // signIn leaves the game for the sign-in page, which the server shows without a session.
 func signIn() { js.Global().Get("location").Call("replace", "/") }
 
+// linkDiscord leaves the game to sign in with Discord, which links this guest's rider.
+func linkDiscord() { js.Global().Get("location").Call("assign", "/auth/discord/login") }
+
 // knownMap reports whether this build has map id. The client draws and predicts with its
 // own copy of game.World, so a map it lacks means the server was upgraded while the page
 // stayed open; reloading fetches the matching client.

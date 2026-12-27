@@ -531,6 +531,15 @@ func (c *client) activate(cmd command) {
 	case "diagnostics":
 		c.toggleDiagnostics()
 		return
+	case "link":
+		// Leaving the game is the sign-in flow: Discord returns to the server, which links
+		// this browser's guest and reopens the game.
+		if !c.guest {
+			return
+		}
+		c.cue("select")
+		linkDiscord()
+		return
 	case "logout":
 		if c.signingOut.Swap(true) {
 			return

@@ -1,8 +1,10 @@
 # How to play Lowtide
 
-Sign in with Discord, choose your rider's look, and pick a starter monster. You begin
-in **Del Mar**. Your progress saves automatically; use the same Discord account to
-continue on another device.
+Press **Play Now**, choose your rider's look, and pick a starter monster. You begin in
+**Del Mar**. Your progress saves automatically. As a guest it belongs to this browser:
+link Discord in **Settings → Account** to continue on another device and to keep it if
+your cookies are cleared. Guest riders nobody plays for 7 days are deleted; linked riders
+never expire. See [Your account](#your-account).
 
 <a id="how-to-play"></a>
 
@@ -31,8 +33,8 @@ profile, as other riders see it; on wider screens, tapping your **name** in the 
 In the top bar, the folded **map** opens the Pocket Atlas, the **speaker** mutes or unmutes
 sound effects and the **gear** opens **Settings**: sound volume (tap to step Off, 25%, 50%, 75%
 and 100%; muting keeps the level), 2× battle speed, battle text, the on-screen D-pad,
-**Appearance** (your look and nickname) and **Account** (sign-in, diagnostics, artwork
-credits and Log out). Your browser remembers these choices. With a mouse, hover over the
+**Appearance** (your look and nickname) and **Account** (Link Discord or Log out,
+diagnostics and artwork credits). Your browser remembers these choices. With a mouse, hover over the
 map, speaker or gear for its name. Links in the game, such as **How to play** and
 **Artwork credits**, open in a new tab so your game stays connected.
 
@@ -232,7 +234,7 @@ record for that gym.
 Open **Settings → Appearance** (the gear in the top bar) and choose **Edit nickname**. Enter a
 name and select **Save nickname** (or press Enter). Other riders see your new nickname
 right away; it doesn't change your Discord account. **Use Discord** resets
-your name to the Discord display name from your latest sign-in.
+your name to the Discord display name from your latest sign-in; guests link Discord first.
 
 [![The Appearance screen showing the trainer nickname, Edit nickname and Use Discord controls](screenshots/guide-nickname.png)](screenshots/guide-nickname.png)
 
@@ -310,3 +312,23 @@ Travel is free. Finish battles, pending duel invites, and open dialogue first.
   **Fast Travel to Player**. You land near them; they stay where they are.
 
 [![The Online tab with a Fast Travel to Player button beside an active rider](screenshots/guide-player-travel.png)](screenshots/guide-player-travel.png)
+
+## Your account
+
+**Play Now** makes a guest rider, kept on the server and found again by a cookie in this
+browser. Guests can do everything: every map, gym and monster, duels, trades, streaks and
+fast travel. Reloading, closing the tab or a server restart don't lose anything, but
+clearing the browser's cookies does, and a guest rider nobody plays for **7 days** is
+deleted. Duels and trades you already had with other riders stay in their records.
+
+Open **Settings → Account** and choose **Link Discord** at any time. Discord asks you to
+approve, then the game reopens with the same rider, monsters, badges, position and records.
+A linked rider never expires; use **Sign in with Discord** on the front page to play it on
+another device. After your first badge the game reminds a guest once; **Not Now** dismisses
+it.
+
+If the Discord account already has a rider, Lowtide shows both riders, with their badges,
+monsters and when they were last played, and asks which to continue with. **Keep playing
+as guest** changes nothing. **Continue with my Discord rider** signs this browser in to the
+Discord rider; the guest rider can't be reopened and is deleted after 7 days. Lowtide never
+merges riders, so pick the one you want to keep.

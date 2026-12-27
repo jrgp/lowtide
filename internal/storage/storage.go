@@ -20,11 +20,12 @@ type DB struct {
 	sql *sqlx.DB
 	// The player queries, prepared once when the database opens; see statements.
 	stmts statements
-	// accounts counts players linked to Discord: read once when the database opens, then raised by Login.
-	accounts atomic.Int64
-	wal      *checkpointer
-	closing  sync.Once
-	closed   error
+	// accounts counts players linked to Discord and guests counts unlinked guests: read
+	// when the database opens, then kept up to date by the queries that change them.
+	accounts, guests atomic.Int64
+	wal              *checkpointer
+	closing          sync.Once
+	closed           error
 }
 
 func Open(path string) (*DB, error) {
@@ -44,21 +45,34 @@ func open(path string, checkpoints checkpointSchedule) (*DB, error) {
 	if err != nil {
 		return nil, errors.Join(err, db.Close())
 	}
-	var accounts int64
-	if err = db.Get(&accounts, "SELECT COUNT(*) FROM players WHERE discord_id IS NOT NULL"); err != nil {
+	out := &DB{sql: db, stmts: stmts}
+	if err = out.count(); err != nil {
 		return nil, errors.Join(err, stmts.close(), db.Close())
 	}
-	wal, err := startCheckpointer(path, checkpoints)
-	if err != nil {
+	if out.wal, err = startCheckpointer(path, checkpoints); err != nil {
 		return nil, errors.Join(err, stmts.close(), db.Close())
 	}
-	out := &DB{sql: db, stmts: stmts, wal: wal}
-	out.accounts.Store(accounts)
 	return out, nil
+}
+
+// count reads the account gauges from the database.
+func (db *DB) count() error {
+	var n struct {
+		Accounts int64 `db:"accounts"`
+		Guests   int64 `db:"guests"`
+	}
+	err := db.sql.Get(&n, `SELECT (SELECT COUNT(*) FROM players WHERE discord_id IS NOT NULL) AS accounts,
+		(SELECT COUNT(*) FROM players WHERE `+guest+`) AS guests`)
+	db.accounts.Store(n.Accounts)
+	db.guests.Store(n.Guests)
+	return err
 }
 
 // Accounts is the number of players linked to Discord, without querying the database.
 func (db *DB) Accounts() int64 { return db.accounts.Load() }
+
+// Guests is the number of guest players, without querying the database.
+func (db *DB) Guests() int64 { return db.guests.Load() }
 
 // openError explains the most common reason a database won't open: SQLite creates the
 // database, and its -wal and -shm files, beside it, so it needs to write to the directory.
@@ -169,6 +183,9 @@ var migrations = []migration{
 	INSERT OR IGNORE INTO monster_moves(player_id, monster_id, move, slot, pp)
 	SELECT m.player_id, m.id, l.move, NULL, 0
 	FROM player_monsters m JOIN lessons l ON l.species = m.species AND m.level >= l.level;`),
+	// Guests are players without Discord that have played, and join the directory.
+	script(`DROP INDEX players_directory;
+	CREATE INDEX players_directory ON players(last_seen DESC, id) WHERE discord_id IS NOT NULL OR last_seen IS NOT NULL;`),
 }
 
 func setup(db *sqlx.DB) error {
@@ -259,18 +276,25 @@ func (db *DB) Login(who Identity, tokenHash []byte, expires time.Time) (int64, e
 	return id, err
 }
 
-var ErrDiscordNameUnknown = errors.New("sign in again with Discord before resetting your nickname")
+var (
+	ErrDiscordNameUnknown = errors.New("sign in again with Discord before resetting your nickname")
+	ErrNotLinked          = errors.New("player is not linked to a Discord account")
+)
 
 // SetNickname changes only the presentation name. Reset reads the most recent
 // verified Discord identity in the same transaction as the update.
 func (db *DB) SetNickname(id int64, name string, reset bool) (string, error) {
 	err := db.transact(func(tx txn) error {
 		if reset {
+			var linked bool
 			var display, username sql.NullString
-			err := tx.QueryRow(`SELECT discord_display_name, discord_username FROM players WHERE id=? AND discord_id IS NOT NULL`, id).
-				Scan(&display, &username)
+			err := tx.QueryRow(`SELECT discord_id IS NOT NULL, discord_display_name, discord_username FROM players WHERE id=?`, id).
+				Scan(&linked, &display, &username)
 			if err != nil {
 				return err
+			}
+			if !linked {
+				return ErrNotLinked
 			}
 			if !display.Valid && !username.Valid {
 				return ErrDiscordNameUnknown
@@ -288,16 +312,18 @@ func (db *DB) SetNickname(id int64, name string, reset bool) (string, error) {
 type Session struct {
 	PlayerID    int64
 	DiscordName string
-	Expires     time.Time
+	// Guest is whether the player has no Discord account.
+	Guest   bool
+	Expires time.Time
 }
 
 // Session returns the unexpired session for a token hash, or sql.ErrNoRows.
 func (db *DB) Session(tokenHash []byte, now time.Time) (Session, error) {
 	var s Session
 	var expires int64
-	err := db.sql.QueryRow(`SELECT s.player_id, p.discord_name, s.expires FROM sessions s
+	err := db.sql.QueryRow(`SELECT s.player_id, p.discord_name, p.discord_id IS NULL, s.expires FROM sessions s
 		JOIN players p ON p.id = s.player_id WHERE s.token_hash=? AND s.expires>?`, tokenHash, now.Unix()).
-		Scan(&s.PlayerID, &s.DiscordName, &expires)
+		Scan(&s.PlayerID, &s.DiscordName, &s.Guest, &expires)
 	s.Expires = time.Unix(expires, 0)
 	return s, err
 }
@@ -325,15 +351,24 @@ type Summary struct {
 	Stored      int    `db:"stored"`
 	Money       int    `db:"money"`
 	Badges      int    `db:"badges"`
+	LastSeen    int64  `db:"last_seen"` // Unix milliseconds; zero for no recorded activity.
 }
+
+const summary = `SELECT p.id, COALESCE(p.discord_id, '') AS discord_id, p.discord_name, ` + riderName + ` AS name,
+	(SELECT COUNT(*) FROM player_monsters m WHERE m.player_id = p.id AND m.party_slot IS NOT NULL) AS party,
+	(SELECT COUNT(*) FROM player_monsters m WHERE m.player_id = p.id AND m.storage_slot IS NOT NULL) AS stored,
+	p.money, (SELECT COUNT(*) FROM player_badges b WHERE b.player_id = p.id) AS badges, COALESCE(p.last_seen, 0) AS last_seen
+	FROM players p`
 
 func (db *DB) Players() ([]Summary, error) {
 	var out []Summary
-	return out, db.sql.Select(&out, `SELECT p.id, COALESCE(p.discord_id, '') AS discord_id, p.discord_name, `+riderName+` AS name,
-		(SELECT COUNT(*) FROM player_monsters m WHERE m.player_id = p.id AND m.party_slot IS NOT NULL) AS party,
-		(SELECT COUNT(*) FROM player_monsters m WHERE m.player_id = p.id AND m.storage_slot IS NOT NULL) AS stored,
-		p.money, (SELECT COUNT(*) FROM player_badges b WHERE b.player_id = p.id) AS badges
-		FROM players p ORDER BY p.id`)
+	return out, db.sql.Select(&out, summary+` ORDER BY p.id`)
+}
+
+// Summary describes one player, or returns sql.ErrNoRows.
+func (db *DB) Summary(id int64) (Summary, error) {
+	var out Summary
+	return out, db.sql.Get(&out, summary+` WHERE p.id=?`, id)
 }
 
 var ErrLinked = errors.New("player is already linked to a Discord account")
@@ -375,7 +410,10 @@ func (db *DB) Link(playerID int64, discordID string) error {
 	if _, err = tx.Exec("UPDATE players SET discord_id=?, discord_name=COALESCE((SELECT discord_name FROM players WHERE id=?), '') WHERE id=?", discordID, other, playerID); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err = tx.Commit(); err != nil {
+		return err
+	}
+	return db.count()
 }
 
 // Close stops the background checkpoints, closes the writer and then checkpoints the whole

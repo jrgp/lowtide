@@ -3,8 +3,8 @@
 
 Lowtide is a free, open-source monster RPG you play in a web browser, on your phone or
 desktop. Play alone or with friends. It's live and playable at
-**[lowtide.jrgp.org](https://lowtide.jrgp.org/)**: sign in with Discord and you're in, with
-nothing to install, no ads and no microtransactions.
+**[lowtide.jrgp.org](https://lowtide.jrgp.org/)**: press Play Now and you're in, with no
+account, nothing to install, no ads and no microtransactions.
 
 The adventure is complete on its own: explore the coast, catch wild monsters and train a
 team, challenge trainers, and beat the seven gyms whose leaders guard their badges. You
@@ -222,9 +222,18 @@ rider's profile shows their lifetime record and, if you've met, your record agai
 ## Saving and devices
 
 There is no save button. Catches, purchases, badges and other progress are saved as they
-happen, and your position is saved every few seconds. You sign in with Discord, and your
-rider belongs to your Discord account, so you can pick up where you left off in another
-browser or on another device. A rider can only be played in one place at a time.
+happen, and your position is saved every few seconds. **Play Now** starts you as a guest
+with no account: your rider is saved on the server and this browser keeps it with a
+cookie, so reloads and server restarts don't lose anything. Guests can do everything,
+including duels and trades. A guest rider nobody plays for 7 days is deleted, and it's
+lost if the browser's cookies are cleared.
+
+To keep it safe, open **Settings → Account** and choose **Link Discord**. Your rider,
+monsters, badges and records stay exactly as they are; the rider now belongs to your
+Discord account, never expires, and you can **Sign in with Discord** in another browser
+or on another device to pick up where you left off. If that Discord account already has a
+rider, Lowtide shows both and asks which one to continue with; it never merges them.
+A rider can only be played in one place at a time.
 Opening the game on a new device takes over from the old one.
 
 ## How to play
@@ -254,7 +263,7 @@ also runs under the dialogue box, which shows only when there's something to rea
 the game stays connected. Pinch or use `+`/`-` to zoom the map.
 
 The public server is [lowtide.jrgp.org](https://lowtide.jrgp.org/): open it on a phone or
-desktop browser and sign in with Discord. You can also run your own server, which is a
+desktop browser and press Play Now. You can also run your own server, which is a
 separate world with its own riders. See [Self-hosting](#self-hosting).
 
 ## Self-hosting

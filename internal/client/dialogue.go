@@ -37,6 +37,8 @@ type guard struct {
 type response struct {
 	label   string
 	op, arg int
+	// panel, for a response without an op, is the menu panel it opens.
+	panel string
 }
 
 // promptArming is how long a new prompt ignores answers.
@@ -95,6 +97,14 @@ func challengeLine(o game.BattleOffer, place int, now time.Time, held bool) line
 	l.focus = 1
 	return l
 }
+
+// linkReminder suggests a guest link Discord, after the first badge, from Settings › Account.
+func linkReminder(place int, now time.Time, held bool) line {
+	return line{text: linkReminderText, place: place, guard: guard{armsAt: now.Add(promptArming), held: held},
+		responses: []response{{label: "Not Now"}, {label: "Account", panel: "account"}}, focus: 1}
+}
+
+const linkReminderText = "First badge! Your guest progress is saved only in this browser. Link Discord in Settings › Account to keep it safe and play on any device."
 
 // teamFacts summarizes a trainer's team without revealing it.
 func teamFacts(o game.BattleOffer) string {

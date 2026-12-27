@@ -37,6 +37,7 @@ type status struct {
 	message string
 	detail  string
 	discord string
+	guest   bool
 }
 
 type networkEvent struct {
@@ -77,12 +78,15 @@ type client struct {
 	notice                      line
 	tooltip                     tooltip
 	// tapped is the battle card whose type emblem was last tapped, named until tappedUntil.
-	tapped                        int
-	tappedUntil                   time.Time
-	emblems                       [len(game.Elements)]*ebiten.Image
-	caughtBadge                   *ebiten.Image
-	connection, connectionDetail  string
-	discord                       string
+	tapped                       int
+	tappedUntil                  time.Time
+	emblems                      [len(game.Elements)]*ebiten.Image
+	caughtBadge                  *ebiten.Image
+	connection, connectionDetail string
+	discord                      string
+	// guest is whether the rider has no Discord account, and remind whether to suggest
+	// linking one once nothing else is on screen, after the first badge.
+	guest, remind                 bool
 	nicknameFeedback              string
 	nicknameVisible, linksVisible bool
 	page, selected                int
@@ -176,11 +180,14 @@ func (c *client) connect() {
 		// session return to the sign-in page instead of retrying forever.
 		raw, err := fetch("/auth/session", "GET", 200)
 		if errors.Is(err, errSignedOut) {
-			c.network <- networkEvent{status: &status{nil, "Signing in", "Your session ended. Returning to sign-in…", ""}}
+			c.network <- networkEvent{status: &status{nil, "Signing in", "Your session ended. Returning to sign-in…", "", false}}
 			signIn()
 			return
 		}
-		var account struct{ Discord string }
+		var account struct {
+			Discord string
+			Guest   bool
+		}
 		if err == nil {
 			err = json.Unmarshal(raw, &account)
 		}
@@ -199,7 +206,7 @@ func (c *client) connect() {
 			for len(c.out) > 0 {
 				<-c.out
 			}
-			c.network <- networkEvent{status: &status{wire, "Online", "", account.Discord}}
+			c.network <- networkEvent{status: &status{wire, "Online", "", account.Discord, account.Guest}}
 			began := time.Now()
 			err = c.connected(wire)
 			wire.CloseNow()
@@ -210,7 +217,7 @@ func (c *client) connect() {
 				case <-c.resume:
 				default:
 				}
-				c.network <- networkEvent{status: &status{nil, "Paused", "Lowtide was opened in another tab or on another device.", ""}}
+				c.network <- networkEvent{status: &status{nil, "Paused", "Lowtide was opened in another tab or on another device.", "", false}}
 				<-c.resume
 				continue
 			}
@@ -229,7 +236,7 @@ func (c *client) connect() {
 			}
 			detail = fmt.Sprintf("%s Still trying (attempt %d).", reason, pace.failures)
 		}
-		c.network <- networkEvent{status: &status{nil, "Reconnecting", detail, ""}}
+		c.network <- networkEvent{status: &status{nil, "Reconnecting", detail, "", false}}
 		time.Sleep(wait)
 	}
 }
@@ -466,6 +473,9 @@ func (c *client) message(m protocol.Message) {
 		}
 		old := c.p
 		c.p = m.Player
+		if c.guest && old != nil && badges(old) == 0 && badges(c.p) > 0 {
+			c.remind = true
+		}
 		travel := m.Result != nil && m.Result.Travel
 		if travel {
 			c.panel, c.profile, c.notice = "", nil, line{}
@@ -678,8 +688,8 @@ func (c *client) Update() error {
 		e := <-c.network
 		if s := e.status; s != nil {
 			c.wire, c.connection, c.connectionDetail = s.wire, s.message, s.detail
-			if s.discord != "" {
-				c.discord = s.discord
+			if s.wire != nil {
+				c.discord, c.guest = s.discord, s.guest
 			}
 			c.awaiting = time.Time{}
 			c.move = movement{corrections: c.move.corrections}
@@ -729,6 +739,7 @@ func (c *client) Update() error {
 	if c.p != nil && c.notice.walkedAway(c.move.local.Pos) {
 		c.notice = line{}
 	}
+	c.remindToLink()
 	c.updateDiagnostics()
 	c.snapshot()
 	return nil
@@ -907,4 +918,26 @@ func (c *client) duelRush() bool {
 	}
 	b := c.p.Battle
 	return b.Duel && !b.Waiting && !b.OpponentAway && secondsLeft(c.now, c.duelUntil) <= duelRushSeconds
+}
+
+func badges(p *game.Player) int {
+	n := 0
+	for _, earned := range p.Badges {
+		if earned {
+			n++
+		}
+	}
+	return n
+}
+
+// remindToLink suggests linking Discord once, when the overworld is idle after a guest's
+// first badge. It is never stored: a rider earns a first badge only once.
+func (c *client) remindToLink() {
+	if !c.remind || !c.guest || c.p == nil || c.p.Battle != nil || len(c.view.steps) > 0 || c.panel != "" || c.invite != nil || c.said().text != "" {
+		return
+	}
+	c.remind = false
+	c.notice = linkReminder(c.p.Pos.Map, c.now, interactHeld())
+	c.noticeAt, c.noticePage = c.now, 0
+	c.input.reset()
 }

@@ -99,6 +99,15 @@
     }
     .button:hover { background: #ffc98c; }
     .button:active { transform: translateY(3px); box-shadow: inset 0 -4px 0 #d9925a, 0 1px 0 #101d26; }
+    .signin form { margin: 0; }
+    button.button { width: 100%; cursor: pointer; }
+    button.button:focus-visible { outline: 3px solid #ffecd0; outline-offset: 2px; }
+    /* Signing in with Discord is the quieter choice below Play Now. */
+    .button.secondary { min-height: 44px; margin-top: 14px; gap: 12px; font-size: 12px; color: #ffecd0; background: #172932;
+      border-color: #578077; box-shadow: 0 4px 0 #0d1820; }
+    .button.secondary:hover { background: #2c4a4f; }
+    .button.secondary:active { box-shadow: 0 1px 0 #0d1820; }
+    .button.secondary .discord { width: 24px; height: 18px; }
     .note { margin: 14px 0 0; color: #c9ddd4; text-wrap: balance; }
     .online { display: inline-flex; align-items: center; gap: 8px; margin: 12px 0 0; padding: 2px 12px;
       background: #172932; border: 2px solid #2c4a4f; border-radius: 4px; }
@@ -220,9 +229,10 @@
       </div>
       <div class="panel">
         <div class="signin">
-          {{if .Error}}<p class="error" role="alert"><strong>Sign-in didn't finish</strong>{{.Error}}</p>{{end}}
-          <a class="button" href="{{.Login}}"><span class="mark discord" aria-hidden="true"></span>{{if .Error}}Try again with Discord{{else}}Sign in with Discord{{end}}</a>
-          <p class="note">Your progress is saved automatically. Discord is used only to identify your account.</p>
+          {{if .Error}}<p class="error" role="alert"><strong>{{if .Guest}}The game didn't start{{else}}Sign-in didn't finish{{end}}</strong>{{.Error}}</p>{{end}}
+          <form method="post" action="{{.Play}}"><button class="button" type="submit">Play Now</button></form>
+          <a class="button secondary" href="{{.Login}}"><span class="mark discord" aria-hidden="true"></span>{{if and .Error (not .Guest)}}Try again with Discord{{else}}Sign in with Discord{{end}}</a>
+          <p class="note">No account needed: your progress saves in this browser. Sign in with Discord to play on any device. Guest riders are deleted after 7 days without play unless linked to Discord in Settings.</p>
           {{if .Online}}<p class="online">{{.Online}} players online</p>{{end}}
         </div>
         <ul class="features">

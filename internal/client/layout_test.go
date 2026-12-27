@@ -622,7 +622,9 @@ func TestAccountMenuDoesNotOverlap(t *testing.T) {
 		fits(t, f, a.diagnostics, "Diagnostics: off")
 		fits(t, f, a.credits, "Artwork credits")
 		fits(t, f, a.logout, "Logging out…")
-		assert.LessOrEqual(t, len(f.body.wrap(accountText, a.text.Dx()))*f.body.line(), a.text.Dy(), "the account text is cut")
+		for _, text := range []string{accountText, guestAccountText} {
+			assert.LessOrEqual(t, len(f.body.wrap(text, a.text.Dx()))*f.body.line(), a.text.Dy(), "the account text is cut: %s", text)
+		}
 	})
 }
 

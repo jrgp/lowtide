@@ -140,7 +140,7 @@ func TestDiscordAccountKeepsOnePlayer(t *testing.T) {
 	assert.Equal(t, started.Money, resumed.Money)
 	assert.Equal(t, started.Bag, resumed.Bag, "no duplicate starting items")
 	info := w.do(http.MethodGet, "/auth/session", w.login(renamed))
-	assert.JSONEq(t, `{"discord":"Captain Ana (@ana_tides)"}`, body(t, info))
+	assert.JSONEq(t, `{"discord":"Captain Ana (@ana_tides)","guest":false}`, body(t, info))
 
 	other := w.dial(w.login(ben))
 	defer other.CloseNow()

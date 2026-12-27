@@ -16,6 +16,8 @@ func (s *Server) newMetrics() *metrics.Set {
 	set.NewGauge("lowtide_connected_players", func() float64 { return float64(s.connected.Load()) })
 	set.NewGauge("lowtide_active_battles", func() float64 { return float64(s.battles.Load()) })
 	set.NewGauge("lowtide_player_accounts", func() float64 { return float64(s.db.Accounts()) })
+	set.NewGauge("lowtide_guest_accounts", func() float64 { return float64(s.db.Guests()) })
+	set.NewGauge("lowtide_connected_guests", func() float64 { return float64(s.connectedGuests.Load()) })
 	return set
 }
 
@@ -32,7 +34,10 @@ func (s *Server) join(c *peer) {
 	}
 	s.present[c.p.ID] = struct{}{}
 	s.connected.Add(1)
-	s.log.Info("player connected", "player_id", c.p.ID, "nickname", c.p.Name, "ip", c.ip)
+	if c.guest {
+		s.connectedGuests.Add(1)
+	}
+	s.log.Info("player connected", "player_id", c.p.ID, "nickname", c.p.Name, "account", account(c.guest), "ip", c.ip)
 }
 
 // leave ends the rider's presence that join started. The caller holds s.mu.
@@ -43,7 +48,18 @@ func (s *Server) leave(c *peer) {
 	}
 	delete(s.present, c.p.ID)
 	s.connected.Add(-1)
-	s.log.Info("player disconnected", "player_id", c.p.ID, "nickname", c.p.Name, "ip", c.ip)
+	if c.guest {
+		s.connectedGuests.Add(-1)
+	}
+	s.log.Info("player disconnected", "player_id", c.p.ID, "nickname", c.p.Name, "account", account(c.guest), "ip", c.ip)
+}
+
+// account names the kind of account in logs.
+func account(guest bool) string {
+	if guest {
+		return "guest"
+	}
+	return "discord"
 }
 
 // countBattle counts c's wild or trainer battle while c is connected; duels are counted

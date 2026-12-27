@@ -10,6 +10,7 @@ itself is described in [README.md](README.md), and a public server is running at
 - [Building](#building)
 - [Running and configuration](#running-and-configuration)
 - [Discord sign-in and sessions](#discord-sign-in-and-sessions)
+- [Guests, linking and expiry](#guests-linking-and-expiry)
 - [Persistence](#persistence)
 - [Server-authoritative simulation](#server-authoritative-simulation)
 - [Binary WebSocket protocol](#binary-websocket-protocol)
@@ -159,8 +160,8 @@ The server refuses to start, explaining what is missing, if any required value i
 malformed. It logs the Discord redirect URI at startup.
 
 `PUBLIC_URL` matters. The redirect URI is always `PUBLIC_URL/auth/discord/callback`. It is
-never derived from request headers. Browser `Origin` checks for the WebSocket and logout
-only accept this address. Open the game only at that address: another host name or port
+never derived from request headers. Browser `Origin` checks for the WebSocket, logout,
+Play Now and the linking choice only accept this address. Open the game only at that address: another host name or port
 for the same computer won't keep you signed in. With an `https://` URL, cookies are marked
 `Secure`. Link previews (Open Graph and X cards) name the page and its preview image by absolute
 URLs under `PUBLIC_URL`, so a public server should use its `https://` address.
@@ -182,8 +183,8 @@ The default address, `127.0.0.1:8080`, accepts connections from this computer on
 
 ### Discord application
 
-Lowtide has no guest mode. It needs a Discord application, but no bot, bot token, server
-installation or public web server.
+Anyone can play as a guest, but signing in and linking a guest need a Discord
+application. It needs no bot, bot token, server installation or public web server.
 
 1. Create an application at <https://discord.com/developers/applications>.
 2. Open **OAuth2** in the application's settings.
@@ -263,7 +264,10 @@ sequenceDiagram
   only when at least three riders are connected. On wide screens a gameplay trailer and a
   battle screenshot stack in a column sized to the viewport height so both stay above the
   fold, beside the hero and a sign-in panel that stretches to match; narrower screens get one
-  column with the trailer above the sign-in button. The trailer is a native `<video>` with a
+  column with the trailer above the buttons. The panel's primary button is **Play Now**, a
+  plain `<form method="post">` to `/auth/guest` (see [Guests](#guests-linking-and-expiry));
+  **Sign in with Discord** is the smaller secondary link below it, followed by the 7-day
+  guest policy. The trailer is a native `<video>` with a
   poster and `preload="none"`, so nothing of it downloads until it is played (the CSP allows
   `media-src 'self'`); the server serves it as `video/mp4` with byte ranges, which Safari
   requires, and never compresses it. Headings use the
@@ -280,7 +284,7 @@ sequenceDiagram
   coast at twice their pixel size. Public pages and files answer `HEAD` as well as `GET`, for
   crawlers and link checkers. Only `/landing/`, `/credits`, the `/docs` player
   guide with its monster sprites (`/assets/beast-N.png`), type emblems (`/assets/emblem-<type>.png`) and screenshots (`/guide-images/`), the sign-in fonts and the site
-  icons (`/favicon.ico`, `/icon-192.png`, `/apple-touch-icon.png`) are public. The WASM client, art, `/auth/session` and `/play` return 401.
+  icons (`/favicon.ico`, `/icon-192.png`, `/apple-touch-icon.png`) are public. The WASM client, art, `/auth/session` and `/play` return 401 without a session, guest or Discord.
 - **Settings → Account → Log out** posts to `/auth/logout` (Origin-checked). That revokes the
   session, saves and closes that browser's connection, and clears the cookie. The rider is
   never deleted.
@@ -291,10 +295,103 @@ sequenceDiagram
   handshake finished still gets `Replaced` once the handshake completes, so two tabs
   connecting at the same moment settle on one.
 
+## Guests, linking and expiry
+
+Guests are ordinary players whose `discord_id` is null. They use the same `players` row and
+child tables, the same `sessions`, saves, simulation, replication and protocol as Discord
+riders, so every map, gym, duel, trade, streak and fast-travel rule applies unchanged; only
+the cookie identifies them. (The anonymous riders of schema version 1, removed by commit
+7b90615, were similar: a random cookie token named the player. Guests reuse that idea but
+keep the token hashed in `sessions` like Discord sessions, instead of as the player key.)
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant S as Lowtide server
+    participant D as Discord
+    B->>S: POST /auth/guest (Play Now, Origin checked)
+    S->>S: existing session? keep it. Else rate limit, create player + session in one transaction
+    S-->>B: 303 /, sets lowtide_session (400 days)
+    Note over B,S: later, Settings → Account → Link Discord
+    B->>S: GET /auth/discord/login (guest session)
+    S->>S: attempt remembers the guest's session hash and player ID
+    S-->>B: 302 to Discord (state + PKCE as for sign-in)
+    D-->>B: 302 /auth/discord/callback
+    B->>S: callback (same state cookie, same session cookie)
+    S->>S: LinkGuest: one transaction re-checks session and guest, sets discord_id, rotates session
+    S-->>B: 303 / with the same rider, or the choice page if Discord already has a rider
+```
+
+- **Creating guests.** `POST /auth/guest` requires `Origin: PUBLIC_URL` and resumes any
+  valid session the browser already has. Otherwise it creates a player named `Rider <id>`
+  with a new 32-byte random session token (its SHA-256 stored, as for Discord) and sets the
+  `HttpOnly`, `SameSite=Lax` (and `Secure` over HTTPS) `lowtide_session` cookie for 400
+  days, the most browsers allow. A guest's session is renewed when it is past half its life
+  and the guest opens the game, so only inactivity ends a guest. Creation is rate-limited
+  per client address (one every 30 seconds, burst of 5) and overall (one every 3 seconds,
+  burst of 30), using the trusted-proxy address resolution; refused requests get 429 and a
+  landing page explaining it. Guests start with the same look and starter onboarding;
+  **Appearance → Use Discord** is disabled until they link, and the server rejects it.
+- **Linking.** **Settings → Account** shows a guest "Guest in this browser", why to link
+  (other devices, cleared cookies, 7-day expiry) and a primary **Link Discord** button
+  that navigates the tab to `/auth/discord/login`. For a browser with a guest session
+  that starts a sign-in in link mode: the attempt, keyed by the single-use `state` that
+  must match the browser's `lowtide_oauth` cookie, stores the guest's session hash and
+  player ID server-side. The callback links only if the browser's session cookie is still
+  that same session, so a link started in one browser can't attach Discord to a rider in
+  another (and login CSRF can't link a victim's guest to an attacker's Discord account
+  without the victim's session cookie and state cookie together). `LinkGuest` then, in one
+  transaction, checks the session still exists and the player is still an unlinked guest,
+  sets `discord_id` and the verified names on that same row, and replaces the guest's
+  session with a new 30-day one (session rotation). Player ID, monsters, bag,
+  badges, position, streaks, records, duel history and trades are untouched because no
+  gameplay row changes. The old connection is closed and the game reopens. After the first
+  badge the client suggests linking once, with **Not Now** or **Account**; it's shown only
+  on the 0→1 badge change in a live session, so it never needs storage and never repeats.
+- **Conflicts.** If the Discord account already has a rider, nothing changes. The server
+  keeps the verified identity in memory for 10 minutes under a random token in the
+  `lowtide_link` cookie (path `/auth/discord/`) and shows `conflict.html`: both riders'
+  names, badges, monsters and last play, and that Lowtide never merges riders. Its two
+  buttons post `account=guest` or `account=discord` to `/auth/discord/choose`
+  (Origin-checked). The choice is consumed before it is checked, and counts only with the
+  same session and guest that linked. **Keep playing as guest** changes nothing.
+  **Continue with my Discord rider** signs in to that rider exactly like a normal sign-in,
+  revoking the guest session; the guest rider is left as it was and expires.
+- **Signing in with Discord** from the landing page is unchanged: it is only shown without
+  a session, and finds or creates the Discord account's rider. With a guest session the
+  browser is in the game, where Discord is only reached through **Link Discord**.
+- **Expiry.** A guest whose `last_seen` is more than 7 days old is deleted. `last_seen` is
+  the existing activity time, written when a rider connects and disconnects (and at
+  shutdown), never per tick; the hourly maintenance run also writes it for guests that are
+  connected, so a crash can't leave a long session looking idle. The hourly `expire` job
+  (which already removes expired sessions) runs `expireGuests` in one background goroutine,
+  never in the tick: it pages through candidates (`discord_id IS NULL AND last_seen <
+  cutoff`, 500 at a time) and, for each, takes the simulation lock, skips it if it is
+  connected or in a duel, and calls `DeleteGuest`, which re-checks the same condition inside
+  its transaction. It logs `expired guest accounts removed` with `count`. A guest's data is
+  removed in one transaction: position, monsters, bag, badges, gym records, streak, visits,
+  pending moves, sessions. Duels against other riders keep both sides, so the opponent's
+  history and duel details still show the guest's name and team: the guest's row then stays
+  as a tombstone (no position, no money, `last_seen` null) that is never listed, loaded or
+  counted, and is deleted once no duel refers to it (when its guest opponents expire too). Completed trades already moved their
+  monsters, so nothing of the other rider changes.
+- **Race safety.** SQLite serializes `LinkGuest` and `DeleteGuest`; each re-checks
+  `discord_id IS NULL` and the guest's session or staleness in its own transaction, so
+  exactly one wins and a linked rider is never deleted
+  (`TestLinkingAndExpiryNeverBothWin`). The WebSocket handler loads a guest only after
+  checking its session again under the simulation lock that deletion holds, and a
+  connected or dueling guest is skipped, so a connected rider is never deleted
+  (`TestConnectingGuestsAreNeverExpired`). A deleted guest's session is gone, so its cookie
+  just shows the landing page.
+- **Visibility.** Guests appear to nearby riders and in the player directory and profiles
+  like anyone else. Riders without Discord and without `last_seen` (legacy and tombstones)
+  are not listed.
+
 ### Riders from before Discord sign-in
 
 Schema version 2 rebuilt the `players` table with a unique `discord_id` and kept every
-rider. Riders created with anonymous browser cookies can't be played until they are linked.
+rider. Riders created with anonymous browser cookies have no `last_seen`, so they are
+neither guests nor listed and can't be played until they are linked.
 Stop the server, find the rider, and link it to your Discord user ID. (In Discord, turn on
 **Developer Mode** under **Advanced**, then right-click or long-press your name and select
 **Copy User ID**.)
@@ -351,7 +448,7 @@ stays in the game definitions; tables store their IDs.
 | `player_discoveries` | `(player_id, map)` | Districts visited, for the Pocket Atlas | |
 | `player_trainer_rematches` | `(player_id, map, trainer)` | When a beaten trainer can be fought again (Unix seconds) | |
 | `player_gym_records` | `(player_id, gym_id)` | Wins, losses, current and longest winning streaks, and the newest ten outcomes as JSON; win percentage is derived from wins and losses | One-to-many: a rider can have an independent persistent record for each gym. |
-| `sessions` | `token_hash` | `player_id`, `expires` | Hashed session tokens; indexed by player and expiry |
+| `sessions` | `token_hash` | `player_id`, `expires` | Hashed session tokens of Discord riders and guests; indexed by player and expiry |
 | `duels` | `id`; `match_key` unique | `started`, `finished` (Unix ms), `turns`, `reason` | One immutable row per completed duel |
 | `duel_sides` | `(player_id, duel_id)` | `opponent_id`, `result` (1 win, 0 draw, −1 loss), `defeated`, `xp`, `team` | Each rider's view of a duel |
 
@@ -449,6 +546,7 @@ foreign_key_check` must pass before it commits. Released migrations are never ed
 | 8 | Adds initially empty `player_streaks(player_id, current_streak, longest_streak, last_date)`; no past play dates are inferred |
 | 9 | Adds nullable `players.discord_username` and `players.discord_display_name`, populated only by a verified sign-in; existing presentation names are unchanged |
 | 10 | Queues the new Flying lessons of Pip, Prick, Kite, Knack and Mottle as pending `monster_moves` rows for owned monsters already at or past each lesson's level |
+| 11 | Rebuilds the `players_directory` partial index to also cover guests (`discord_id IS NOT NULL OR last_seen IS NOT NULL`); no table changes |
 
 Version 5 keeps every player ID, so sessions and duel records stay valid. It fills in what
 old saves lacked: the current district as visited and party and storage species as caught.
@@ -1609,6 +1707,14 @@ single-use codes and PKCE. They cover:
 - Restarts and device switching.
 - Cookie attributes over HTTP and HTTPS.
 
+Guest tests (`internal/server/guest_test.go`, `internal/storage/guests_test.go`) cover Play
+Now creating and resuming a guest, its rate limits, two guests seeing each other, dueling
+and trading, linking keeping the player and every saved row with a rotated session,
+existing Discord riders signing in unchanged, the conflict page and both choices, forged,
+replayed and cross-session choices and link callbacks, restarts, and expiry: only stale,
+offline, unlinked guests go, other riders' monsters, trades and duel history stay, sessions
+end, and linking or connecting concurrently with expiry never loses a rider.
+
 ```sh
 make test
 go vet ./...
@@ -1630,6 +1736,7 @@ python tools/appearance_smoke.py   # appearance, nickname controls and persisten
 python tools/content_smoke.py      # collection and move-lesson screens
 python tools/pvp_smoke.py          # repeated duels between two phones, records, paged directory, offline profiles and rivalry
 python tools/trade_smoke.py        # trades between two browser contexts at 390x844, 844x390 and 1280x800: Offer to Trade, a declined invitation, a canceled trade, Party and Storage offers, both confirmations, ownership in both clients and the saved database; TRADE_SHOTS=dir also copies its screenshots there
+python tools/guest_smoke.py        # Play Now at 390x844 and 1280x800 without loading the game first, reload and server restart restore guests, two guests duel and trade, Link Discord from Settings › Account keeps the rider, a Discord account with a rider shows the choice page and both choices; GUEST_SHOTS=dir for its screenshots (default build/guest)
 python tools/layout_smoke.py       # live resizing through phone, tablet, desktop and ultrawide; taps and purchases at reported positions
 python tools/travel_smoke.py       # atlas and online rider travel in portrait/landscape, gym artwork, replication, reconnect and Local map rider markers
 python tools/guide_smoke.py        # public guide links, images and layout at desktop and iPhone sizes
@@ -1799,10 +1906,14 @@ proxy, otherwise the connecting peer, without a port. The lifecycle events are:
 
 | `msg` | Attributes | When |
 |---|---|---|
-| `player signed in` | `player_id`, `ip` | A Discord sign-in creates a session. A failed one logs `Discord sign-in failed` at `WARN` with `ip` and `err`. |
+| `player signed in` | `player_id`, `account` (`discord`), `ip` | A Discord sign-in creates a session. A failed one logs `Discord sign-in failed` at `WARN` with `ip` and `err`. |
+| `guest created` | `player_id`, `account` (`guest`), `ip` | Play Now creates a guest. |
+| `guest linked Discord` | `player_id`, `account` (`discord`), `ip` | A guest links Discord, keeping its player ID. A link finished with a different session logs `Discord link rejected` at `WARN` with `reason`. |
+| `Discord link conflict` | `player_id`, `owner_id`, `ip` | The Discord account a guest tried to link already has a rider; the choice page is shown. |
+| `expired guest accounts removed` | `count` | Each hourly guest expiry run, including when it removes none. |
 | `rejected game connection` | `ip`, `reason` | A game connection is refused: not signed in, wrong `Origin`, or the world is full or shutting down. |
-| `player connected` | `player_id`, `nickname`, `ip` | A rider's game connection opens. A newer connection replacing an open one logs `player connection replaced` with `player_id` and the newer connection's `ip` instead. |
-| `player disconnected` | `player_id`, `nickname`, `ip` | The rider's last connection closes, including at shutdown. `ip` is the address that connection opened from. A replaced connection doesn't log it. |
+| `player connected` | `player_id`, `nickname`, `account` (`guest` or `discord`), `ip` | A rider's game connection opens. A newer connection replacing an open one logs `player connection replaced` with `player_id` and the newer connection's `ip` instead. |
+| `player disconnected` | `player_id`, `nickname`, `account`, `ip` | The rider's last connection closes, including at shutdown. `ip` is the address that connection opened from. A replaced connection doesn't log it. |
 | `duel started` | `duel_id`, `player_a_id`, `player_a`, `player_b_id`, `player_b` | A challenge is accepted. Player A accepted it. |
 | `duel completed` | the above, `outcome` (`knockout`, `forfeit`, `disconnect` or `timeout`), `draw`, and `winner_id` and `winner` unless drawn | The result is saved. |
 | `trade completed` | `trade_id`, both players as above, and for each player's monster `monster_a_species`, `monster_a_level`, `monster_a_id` (its ID with player A) and `monster_a_new_id` (its ID with player B), likewise `monster_b_*` | The exchange's transaction commits. Failed trades log `save trade` at `ERROR`. |
@@ -1817,7 +1928,7 @@ For example, behind nginx with `TRUSTED_PROXY=127.0.0.1,::1`:
 ```
 
 `GET /metrics` serves Prometheus text-format gauges on the game's own listener, without
-signing in. It exposes only these four aggregate numbers; restrict it at the reverse
+signing in. It exposes only these six aggregate numbers, with no labels; restrict it at the reverse
 proxy if it shouldn't be public. Scrapes read atomics, never the database or the
 simulation lock.
 
@@ -1826,7 +1937,9 @@ simulation lock.
 | `lowtide_uptime_seconds` | Seconds since the server process started, computed at each scrape. |
 | `lowtide_connected_players` | Riders with an open game connection. A rider with a replaced connection counts once. |
 | `lowtide_active_battles` | Wild and trainer battles of connected riders, plus duels. A duel counts once, including while a duelist is away. A saved battle of an offline rider counts again when they reconnect. |
-| `lowtide_player_accounts` | Player accounts linked to Discord. Riders without a Discord account, such as imported test riders, aren't counted. Counted once when the database opens and raised when a sign-in creates a new account, so a scrape never queries SQLite. |
+| `lowtide_player_accounts` | Player accounts linked to Discord. Riders without a Discord account, such as imported test riders, aren't counted. Counted once when the database opens and raised when a sign-in creates a new account or a guest links Discord, so a scrape never queries SQLite. |
+| `lowtide_guest_accounts` | Guest accounts (no Discord, not expired). Counted when the database opens and kept current as guests are created, linked and expired. |
+| `lowtide_connected_guests` | The connected riders that are guests; `lowtide_connected_players` includes them. |
 
 A Prometheus scrape configuration:
 
@@ -2005,14 +2118,17 @@ After the first release, check from a signed-out machine:
 
 ## Security
 
-- **Identity** comes only from the session cookie. Intents never carry a player ID that
+- **Identity** comes only from the session cookie, for guests and Discord riders alike.
+  Linking binds the OAuth attempt to the session that started it and checks it again on the
+  callback and in the linking transaction; the conflict choice is single-use, kept
+  server-side and bound to the same session. Intents never carry a player ID that
   is trusted for ownership. Target IDs, such as the rider you challenge, are only looked up
   and validated.
-- **Origins:** WebSocket upgrades and logout are only accepted from `PUBLIC_URL`. Pages are
+- **Origins:** WebSocket upgrades, logout, Play Now and the linking choice are only accepted from `PUBLIC_URL`. Pages are
   sent with `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and
-  `Referrer-Policy: same-origin`. The sign-in page has a strict Content Security Policy.
+  `Referrer-Policy: same-origin`. The sign-in and linking pages have a strict Content Security Policy whose forms may only post to Lowtide.
 - **Input bounds:** 32-byte intents, typed integer decoding, a 16-per-second rate limit,
-  bounded inbound and outbound queues, 128 connections, and rate limits on sign-in, online
+  bounded inbound and outbound queues, 128 connections, and rate limits on sign-in, guest creation (per address and overall), online
   lists, interactions and challenges.
 - **Game rules** are checked on the server: collision, distances, turn numbers, duel IDs,
   move and switch legality, PP, money, inventory and party ownership. Turn numbers make

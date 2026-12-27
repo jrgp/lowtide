@@ -42,7 +42,7 @@ func (c *client) appearanceMenu(dst *ebiten.Image, p *game.Player, working bool)
 	c.button(dst, box(x-55, min(y+106, r.Max.Y-34), 110, 28), label, action(game.ActAppearance, look.ID), working && !selected && c.images[look.Sheet] != nil, true)
 	titleFont.center(dst, box(g.name.Min.X, g.name.Min.Y, g.name.Dx(), 20), titleFont.fit(p.Name, g.name.Dx()), paper)
 	c.button(dst, g.edit, "Edit nickname", named("nickname"), working, false)
-	c.button(dst, g.reset, "Use Discord", action(game.ActResetNickname, 0), working, false)
+	c.button(dst, g.reset, "Use Discord", action(game.ActResetNickname, 0), working && !c.guest, false)
 	if dst != nil {
 		smallFont.paragraph(dst, g.feedback, c.nicknameFeedback, mist, 1000)
 	}

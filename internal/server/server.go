@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -36,6 +37,7 @@ const (
 type peer struct {
 	p           game.Player
 	ip          string // The client address resolved when the connection opened.
+	guest       bool   // The rider had no Discord account when the connection opened.
 	session     []byte
 	expires     time.Time
 	cancel      context.CancelFunc
@@ -89,9 +91,18 @@ type Server struct {
 	closed    bool
 	authMu    sync.Mutex
 	attempts  map[string]attempt
+	choices   map[string]choice
 	limits    map[string]*rate.Limiter
 	// authRate limits sign-in requests per address, with a burst of 10.
-	authRate       rate.Limit
+	authRate rate.Limit
+	// guestRate limits creating guests per address, with a burst of guestBurst, and
+	// guestLimit limits creating them overall.
+	guestLimits map[string]*rate.Limiter
+	guestRate   rate.Limit
+	guestLimit  *rate.Limiter
+	// maintenance runs the expiry of inactive guests outside the simulation.
+	maintenance    sync.WaitGroup
+	cleaning       atomic.Bool
 	trustedProxies []netip.Prefix
 	pvpXP          float64
 	streak         game.StreakRules
@@ -101,8 +112,16 @@ type Server struct {
 	// rider over to the newer one.
 	present   map[int64]struct{}
 	connected atomic.Int64
-	battles   atomic.Int64 // Wild and trainer battles of connected riders, plus duels.
+	// connectedGuests counts the connected riders that are guests.
+	connectedGuests atomic.Int64
+	battles         atomic.Int64 // Wild and trainer battles of connected riders, plus duels.
 }
+
+const (
+	guestBurst = 5
+	// guestLifetime is how long a guest can go without playing before it is deleted.
+	guestLifetime = 7 * 24 * time.Hour
+)
 
 // New expects a Config validated by ConfigFromEnv or built by tests.
 func New(db *storage.DB, static http.Handler, c Config) *Server {
@@ -118,7 +137,8 @@ func New(db *storage.DB, static http.Handler, c Config) *Server {
 	}
 	s := &Server{db: db, static: static, landing: c.Landing, origin: c.PublicURL, secure: strings.HasPrefix(c.PublicURL, "https://"),
 		oauth: newOAuth(c), userURL: userURL, client: &http.Client{Timeout: 10 * time.Second},
-		peers: make(map[int64]*peer), duels: make(map[int64]*match), attempts: make(map[string]attempt), limits: make(map[string]*rate.Limiter), authRate: rate.Every(3 * time.Second), trustedProxies: c.TrustedProxies, pvpXP: c.PvPXPMultiplier, streak: c.Streak,
+		peers: make(map[int64]*peer), duels: make(map[int64]*match), attempts: make(map[string]attempt), choices: make(map[string]choice), limits: make(map[string]*rate.Limiter), authRate: rate.Every(3 * time.Second),
+		guestLimits: make(map[string]*rate.Limiter), guestRate: rate.Every(30 * time.Second), guestLimit: rate.NewLimiter(rate.Every(3*time.Second), 30), trustedProxies: c.TrustedProxies, pvpXP: c.PvPXPMultiplier, streak: c.Streak,
 		log: c.Logger, present: make(map[int64]struct{})}
 	s.metrics = s.newMetrics()
 	return s
@@ -143,6 +163,8 @@ func (s *Server) Handler() http.Handler {
 	get("/", s.home)
 	r.Get("/auth/discord/login", s.discordLogin)
 	r.Get("/auth/discord/callback", s.discordCallback)
+	r.Post("/auth/discord/choose", s.choose)
+	r.Post("/auth/guest", s.playAsGuest)
 	r.Post("/auth/logout", s.logout)
 	r.Get("/metrics", s.serveMetrics)
 	if s.static != nil {
@@ -202,7 +224,19 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 		reject(http.StatusServiceUnavailable, "World is full or shutting down")
 		return
 	}
-	p, err := s.db.Load(signedIn.PlayerID)
+	// Guest expiry deletes under s.mu, so a guest's session is checked again under it,
+	// after requireSession, to keep an expired guest from playing on.
+	gone := false
+	load := func() (game.Player, error) {
+		if signedIn.Guest {
+			if _, err := s.db.Session(signedIn.hash, time.Now()); err != nil {
+				gone = errors.Is(err, sql.ErrNoRows)
+				return game.Player{}, err
+			}
+		}
+		return s.db.Load(signedIn.PlayerID)
+	}
+	p, err := load()
 	var replaced *peer
 	for err == nil {
 		old := s.peers[p.ID]
@@ -235,19 +269,23 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		// Reload after the previous connection saved its final state.
-		p, err = s.db.Load(signedIn.PlayerID)
+		p, err = load()
 	}
 	if err != nil {
 		if replaced != nil {
 			s.leave(replaced)
 		}
 		s.mu.Unlock()
+		if gone {
+			reject(http.StatusUnauthorized, "not signed in")
+			return
+		}
 		s.log.Error("load player", "player_id", signedIn.PlayerID, "err", err)
 		http.Error(w, "Could not load player", 500)
 		return
 	}
 	ctx, cancel := context.WithCancel(r.Context())
-	c := &peer{p: p, ip: ip, session: signedIn.hash, expires: signedIn.Expires, cancel: cancel, done: make(chan struct{}), in: make(chan request, 8), out: make(chan []byte, 24), saved: p.Clone()}
+	c := &peer{p: p, ip: ip, guest: signedIn.Guest, session: signedIn.hash, expires: signedIn.Expires, cancel: cancel, done: make(chan struct{}), in: make(chan request, 8), out: make(chan []byte, 24), saved: p.Clone()}
 	resuming := s.duels[p.ID]
 	s.peers[p.ID] = c
 	s.mu.Unlock()
@@ -662,6 +700,7 @@ func (s *Server) Run(ctx context.Context) {
 			clear(s.peers)
 			clear(s.duels)
 			s.mu.Unlock()
+			s.maintenance.Wait()
 			return
 		case <-save.C:
 			s.mu.Lock()
@@ -715,8 +754,75 @@ func (s *Server) expire(now time.Time) {
 			delete(s.attempts, k)
 		}
 	}
+	for k, c := range s.choices {
+		if now.After(c.expires) {
+			delete(s.choices, k)
+		}
+	}
 	s.authMu.Unlock()
 	go s.disconnect(func(c *peer) bool { return now.After(c.expires) })
+	if !s.cleaning.Swap(true) {
+		s.maintenance.Add(1)
+		go func() {
+			defer s.maintenance.Done()
+			defer s.cleaning.Store(false)
+			s.expireGuests(now)
+		}()
+	}
+}
+
+// expireGuests deletes the guests that haven't played for guestLifetime, except those
+// connected or in a duel. Each is checked and deleted under the simulation lock, one at a
+// time so play never waits long, and the deletion checks again that the player is still
+// an inactive guest, so a guest that links Discord or plays meanwhile is kept.
+func (s *Server) expireGuests(now time.Time) {
+	cutoff := now.Add(-guestLifetime)
+	// Activity is otherwise recorded when a rider leaves, which a crash skips, so guests
+	// still playing are recorded here first.
+	s.mu.Lock()
+	var playing []int64
+	for id, c := range s.peers {
+		if c.guest {
+			playing = append(playing, id)
+		}
+	}
+	s.mu.Unlock()
+	for _, id := range playing {
+		if err := s.db.MarkSeen(id, now); err != nil {
+			s.log.Error("record last seen", "player_id", id, "err", err)
+		}
+	}
+	removed, after := 0, int64(0)
+	defer func() { s.log.Info("expired guest accounts removed", "count", removed) }()
+	for {
+		ids, err := s.db.StaleGuests(cutoff, after, 500)
+		if err != nil {
+			s.log.Error("list expired guests", "err", err)
+			return
+		}
+		for _, id := range ids {
+			after = id
+			s.mu.Lock()
+			if s.closed {
+				s.mu.Unlock()
+				return
+			}
+			deleted := false
+			if s.peers[id] == nil && s.duels[id] == nil {
+				deleted, err = s.db.DeleteGuest(id, cutoff)
+			}
+			s.mu.Unlock()
+			if err != nil {
+				s.log.Error("delete expired guest", "player_id", id, "err", err)
+			}
+			if deleted {
+				removed++
+			}
+		}
+		if len(ids) < 500 {
+			return
+		}
+	}
 }
 
 func ValidOrigin(raw string) error {

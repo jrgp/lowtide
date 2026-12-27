@@ -111,7 +111,7 @@ func LayoutReport(cssW, cssH int) map[string]any {
 		"directions": []string{"down", "left", "right", "up"},
 		// The main menu, settings and guide, with the Back button they share.
 		"mainMenu": mainMenu, "nearbyRows": nearby, "settingsRows": settings, "guideHelp": guideHelp(menu, f), "back": backButton(menu),
-		"accountCredits": account.credits, "accountDiagnostics": account.diagnostics,
+		"accountCredits": account.credits, "accountDiagnostics": account.diagnostics, "accountAction": account.logout,
 		// Party and Storage: a full Party of six, and Storage holding 65, which pages.
 		"roster": map[string]any{"party": rosterReport(l, game.PartyMax, f), "storage": rosterReport(l, 65, f)},
 		// The battle Bag's tonic picker: Party's cards in party order, their HP bars and Back.

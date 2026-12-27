@@ -89,7 +89,8 @@ func TestMetricsAndLifecycleLogs(t *testing.T) {
 	t.Cleanup(func() { metrics.ExposeMetadata(false) })
 	w := newWorld(t)
 	body := w.scrape()
-	for _, name := range []string{"lowtide_uptime_seconds", "lowtide_connected_players", "lowtide_active_battles", "lowtide_player_accounts"} {
+	for _, name := range []string{"lowtide_uptime_seconds", "lowtide_connected_players", "lowtide_active_battles", "lowtide_player_accounts",
+		"lowtide_guest_accounts", "lowtide_connected_guests"} {
 		assert.Contains(t, body, "# TYPE "+name+" gauge\n")
 	}
 	uptime := gauge(t, body, "lowtide_uptime_seconds")
@@ -122,7 +123,7 @@ func TestMetricsAndLifecycleLogs(t *testing.T) {
 	w.waitGauges(2, 0)
 	assert.Equal(t, 2.0, gauge(t, w.scrape(), "lowtide_player_accounts"))
 	assert.Greater(t, gauge(t, w.scrape(), "lowtide_uptime_seconds"), uptime, "uptime is measured at each scrape")
-	assert.Contains(t, w.logs.logged(t, "player connected"), event(t, "player connected", "player_id", a.id, "nickname", "Ana Lopez", "ip", "127.0.0.1"))
+	assert.Contains(t, w.logs.logged(t, "player connected"), event(t, "player connected", "player_id", a.id, "nickname", "Ana Lopez", "ip", "127.0.0.1", "account", "discord"))
 
 	turn := a.wildBattle()
 	w.waitGauges(2, 1)
@@ -151,14 +152,14 @@ func TestMetricsAndLifecycleLogs(t *testing.T) {
 	assert.Equal(t, []map[string]any{event(t, "player connection replaced", "player_id", a.id, "ip", "127.0.0.1")}, w.logs.logged(t, "player connection replaced"))
 	assert.Empty(t, w.logs.logged(t, "player disconnected"))
 	assert.Equal(t, []map[string]any{
-		event(t, "player connected", "player_id", a.id, "nickname", "Ana Lopez", "ip", "127.0.0.1"),
-		event(t, "player connected", "player_id", b.id, "nickname", "ben", "ip", "127.0.0.1"),
+		event(t, "player connected", "player_id", a.id, "nickname", "Ana Lopez", "ip", "127.0.0.1", "account", "discord"),
+		event(t, "player connected", "player_id", b.id, "nickname", "ben", "ip", "127.0.0.1", "account", "discord"),
 	}, w.logs.logged(t, "player connected"), "the replacing connection doesn't connect Ana again")
 
 	// Leaving ends the rider's battle too.
 	a.c.CloseNow()
 	w.waitGauges(1, 0)
-	assert.Equal(t, []map[string]any{event(t, "player disconnected", "player_id", a.id, "nickname", "Ana Lopez", "ip", "127.0.0.1")}, w.logs.logged(t, "player disconnected"))
+	assert.Equal(t, []map[string]any{event(t, "player disconnected", "player_id", a.id, "nickname", "Ana Lopez", "ip", "127.0.0.1", "account", "discord")}, w.logs.logged(t, "player disconnected"))
 
 	// The saved battle resumes, and counts again, when Ana comes back.
 	a.c = w.dial(session)
@@ -174,6 +175,6 @@ func TestMetricsAndLifecycleLogs(t *testing.T) {
 	w.stop()
 	assert.Zero(t, w.s.connected.Load())
 	assert.Zero(t, w.s.battles.Load())
-	assert.Contains(t, w.logs.logged(t, "player disconnected"), event(t, "player disconnected", "player_id", b.id, "nickname", "ben", "ip", "127.0.0.1"))
+	assert.Contains(t, w.logs.logged(t, "player disconnected"), event(t, "player disconnected", "player_id", b.id, "nickname", "ben", "ip", "127.0.0.1", "account", "discord"))
 	assert.NotContains(t, w.logs.String(), session.Value, "session tokens are never logged")
 }

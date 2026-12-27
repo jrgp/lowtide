@@ -399,6 +399,9 @@ func (c *client) respond(i int) {
 	c.notice = line{}
 	c.input.reset()
 	c.cue("select")
+	if r.panel != "" {
+		c.panel, c.page, c.selected = r.panel, 0, -1
+	}
 }
 
 // Ordinary NPC lines are client presentation, unlike battles and live invites. A prompt
@@ -1310,14 +1313,24 @@ func (c *client) accountMenu(dst *ebiten.Image, p *game.Player, r image.Rectangl
 		y += bodyFont.line() + 8
 	}
 	field("Rider name", p.Name)
-	field("Discord account", cmp.Or(c.discord, "Unknown"))
+	text := accountText
+	if c.guest {
+		field("Account", "Guest in this browser")
+		text = guestAccountText
+	} else {
+		field("Discord account", cmp.Or(c.discord, "Unknown"))
+	}
 	diagnostics := "Diagnostics: off"
 	if c.diag.enabled.Load() {
 		diagnostics = "Diagnostics: on"
 	}
 	c.button(dst, l.diagnostics, diagnostics, named("diagnostics"), true, false)
-	bodyFont.paragraph(dst, l.text, accountText, mist, 1000)
+	bodyFont.paragraph(dst, l.text, text, mist, 1000)
 	c.button(dst, l.credits, "Artwork credits", named("credits"), true, false)
+	if c.guest {
+		c.button(dst, l.logout, "Link Discord", named("link"), true, true)
+		return
+	}
 	label := "Log out"
 	if c.signingOut.Load() {
 		label = "Logging out…"
