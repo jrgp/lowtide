@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -21,9 +22,16 @@ type DB struct {
 	stmts statements
 	// accounts counts players linked to Discord: read once when the database opens, then raised by Login.
 	accounts atomic.Int64
+	wal      *checkpointer
+	closing  sync.Once
+	closed   error
 }
 
 func Open(path string) (*DB, error) {
+	return open(path, checkpointSchedule{min: time.Second, max: 10 * time.Second})
+}
+
+func open(path string, checkpoints checkpointSchedule) (*DB, error) {
 	db, err := sqlx.Open("sqlite", path)
 	if err != nil {
 		return nil, err
@@ -38,9 +46,13 @@ func Open(path string) (*DB, error) {
 	}
 	var accounts int64
 	if err = db.Get(&accounts, "SELECT COUNT(*) FROM players WHERE discord_id IS NOT NULL"); err != nil {
-		return nil, errors.Join(err, db.Close())
+		return nil, errors.Join(err, stmts.close(), db.Close())
 	}
-	out := &DB{sql: db, stmts: stmts}
+	wal, err := startCheckpointer(path, checkpoints)
+	if err != nil {
+		return nil, errors.Join(err, stmts.close(), db.Close())
+	}
+	out := &DB{sql: db, stmts: stmts, wal: wal}
 	out.accounts.Store(accounts)
 	return out, nil
 }
@@ -161,8 +173,8 @@ var migrations = []migration{
 
 func setup(db *sqlx.DB) error {
 	// Foreign keys stay off while migrating so tables can be rebuilt; they're checked
-	// before the migration commits.
-	for _, stmt := range []string{"PRAGMA busy_timeout=5000", "PRAGMA journal_mode=WAL", "PRAGMA synchronous=NORMAL", "PRAGMA foreign_keys=OFF"} {
+	// before the migration commits. Commits never checkpoint the WAL; see checkpointer.
+	for _, stmt := range []string{"PRAGMA busy_timeout=5000", "PRAGMA journal_mode=WAL", "PRAGMA synchronous=NORMAL", "PRAGMA wal_autocheckpoint=0", "PRAGMA foreign_keys=OFF"} {
 		if _, err := db.Exec(stmt); err != nil {
 			return err
 		}
@@ -366,4 +378,13 @@ func (db *DB) Link(playerID int64, discordID string) error {
 	return tx.Commit()
 }
 
-func (db *DB) Close() error { return errors.Join(db.stmts.close(), db.sql.Close()) }
+// Close stops the background checkpoints, closes the writer and then checkpoints the whole
+// WAL into the database file. Later calls return the first call's result.
+func (db *DB) Close() error {
+	db.closing.Do(func() {
+		db.wal.halt()
+		err := errors.Join(db.stmts.close(), db.sql.Close())
+		db.closed = errors.Join(err, db.wal.close())
+	})
+	return db.closed
+}

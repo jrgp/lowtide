@@ -300,7 +300,25 @@ chosen a starter. The empty rider is unlinked, not deleted. Sign in again afterw
 ## Persistence
 
 `internal/storage` uses one SQLite file with `journal_mode=WAL`, `synchronous=NORMAL`,
-`busy_timeout=5000` and foreign keys, through a single connection and `sqlx`.
+`busy_timeout=5000` and foreign keys, through a single connection and `sqlx` for every query.
+
+That connection runs with `wal_autocheckpoint=0`. Saves happen inside the game tick while
+the world is locked, and SQLite's automatic checkpoint ran inside whichever commit crossed
+1000 WAL pages, so its fsyncs stalled the whole world for 10–60 ms every few seconds under
+load. Instead `checkpoint.go` runs `PRAGMA wal_checkpoint(PASSIVE)` on a second, dedicated
+connection from one goroutine. A passive checkpoint takes neither the write lock nor waits
+for readers, so saves keep committing while it copies pages and syncs; checkpoints never
+overlap or queue up. SQLite rewinds the WAL only when a transaction begins after every
+frame has been copied, so the checkpointer repeats a pass, for up to a second, while frames
+committed during the previous pass remain. The first commit after a rewind still syncs the
+WAL header inside the tick, so the wait between checkpoints follows the write rate, aiming
+at SQLite's 1000 pages per checkpoint, between 1 and 10 seconds. The WAL therefore holds at
+most about ten seconds of writes. Durability is unchanged: commits still don't sync under
+`synchronous=NORMAL`, and checkpoints sync as before. Never run a blocking checkpoint mode
+or any other write on the second connection while the server runs: it would take the write
+lock and make a save fail with `SQLITE_BUSY` or wait inside the tick. `Close` stops the
+checkpointer, closes the writer, then runs a final `wal_checkpoint(TRUNCATE)` and reports
+its error. `checkpoint_test.go` covers these.
 
 ### Tables
 
