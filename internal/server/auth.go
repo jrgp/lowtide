@@ -14,8 +14,8 @@ import (
 	"html/template"
 	"io"
 	"log/slog"
-	"net"
 	"net/http"
+	"net/netip"
 	"strconv"
 	"strings"
 	"time"
@@ -40,9 +40,9 @@ type Config struct {
 	PublicURL    string
 	ClientID     string
 	ClientSecret string
-	// TrustedProxy is the address of a reverse proxy whose X-Forwarded-For header
-	// identifies clients for rate limiting. Empty means clients connect directly.
-	TrustedProxy string
+	// TrustedProxies are the reverse proxies whose X-Forwarded-For header identifies
+	// clients for logs and rate limits. Empty means clients connect directly.
+	TrustedProxies []netip.Prefix
 	// PvPXPMultiplier scales the XP for defeating a monster in a casual duel relative to
 	// a wild or trainer battle. Zero disables duel XP.
 	PvPXPMultiplier float64
@@ -67,7 +67,6 @@ func ConfigFromEnv(getenv func(string) string) (Config, error) {
 		PublicURL:       strings.TrimSuffix(strings.TrimSpace(getenv("PUBLIC_URL")), "/"),
 		ClientID:        strings.TrimSpace(getenv("DISCORD_CLIENT_ID")),
 		ClientSecret:    strings.TrimSpace(getenv("DISCORD_CLIENT_SECRET")),
-		TrustedProxy:    strings.TrimSpace(getenv("TRUSTED_PROXY")),
 		PvPXPMultiplier: DefaultPvPXPMultiplier,
 		Streak:          defaultStreakRules(),
 	}
@@ -107,8 +106,11 @@ func ConfigFromEnv(getenv func(string) string) (Config, error) {
 			c.Streak.XPMultiplier = n
 		}
 	}
-	if c.TrustedProxy != "" && net.ParseIP(c.TrustedProxy) == nil {
-		problems = append(problems, fmt.Errorf("TRUSTED_PROXY %q must be the reverse proxy's IP address", c.TrustedProxy))
+	if raw := getenv("TRUSTED_PROXY"); raw != "" {
+		var err error
+		if c.TrustedProxies, err = ParseTrustedProxies(raw); err != nil {
+			problems = append(problems, fmt.Errorf("TRUSTED_PROXY: %w; list the reverse proxy's IP addresses or CIDR ranges, separated by commas", err))
+		}
 	}
 	if c.PublicURL == "" {
 		problems = append(problems, errors.New("PUBLIC_URL is required, for example http://192.168.1.20 or https://game.example.org"))
@@ -191,26 +193,10 @@ func (s *Server) cookie(name, value, path string, maxAge int) *http.Cookie {
 		Secure: s.secure, SameSite: http.SameSiteLaxMode}
 }
 
-// clientAddr is the connecting address, or behind the trusted proxy, the client
-// address that proxy appended to X-Forwarded-For. Earlier entries can be forged.
-func (s *Server) clientAddr(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		host = r.RemoteAddr
-	}
-	if s.trustedProxy != nil && s.trustedProxy.Equal(net.ParseIP(host)) {
-		hops := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
-		if last := strings.TrimSpace(hops[len(hops)-1]); net.ParseIP(last) != nil {
-			return last
-		}
-	}
-	return host
-}
-
 // allow rate-limits starting a sign-in per client. Callbacks need no limit: each
 // consumes a single-use attempt that this limit already bounds.
 func (s *Server) allow(w http.ResponseWriter, r *http.Request) bool {
-	host := s.clientAddr(r)
+	host := s.clientIP(r)
 	s.authMu.Lock()
 	if len(s.limits) >= 4096 {
 		clear(s.limits)
@@ -292,7 +278,7 @@ func (s *Server) discordCallback(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	user, err := s.identify(context.WithValue(ctx, oauth2.HTTPClient, s.client), code, a.verifier)
 	if err != nil {
-		s.log.Warn("Discord sign-in failed", "remote_addr", r.RemoteAddr, "err", err)
+		s.log.Warn("Discord sign-in failed", "ip", s.clientIP(r), "err", err)
 		s.loginPage(w, http.StatusBadGateway, "Lowtide couldn't confirm your Discord account. Discord may be busy.")
 		return
 	}
@@ -317,7 +303,7 @@ func (s *Server) discordCallback(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	http.SetCookie(w, s.cookie(cookieName, hex.EncodeToString(raw), "/", int(sessionLifetime/time.Second)))
-	s.log.Info("player signed in", "player_id", id, "remote_addr", r.RemoteAddr)
+	s.log.Info("player signed in", "player_id", id, "ip", s.clientIP(r))
 	w.Header().Set("Cache-Control", "no-store")
 	http.Redirect(w, r, s.origin+"/", http.StatusSeeOther)
 }
@@ -434,7 +420,7 @@ func (s *Server) requireSession(next http.Handler) http.Handler {
 		}
 		if found == nil {
 			if r.URL.Path == "/play" {
-				s.log.Info("rejected game connection", "remote_addr", r.RemoteAddr, "reason", "not signed in")
+				s.log.Info("rejected game connection", "ip", s.clientIP(r), "reason", "not signed in")
 			}
 			w.Header().Set("Cache-Control", "no-store")
 			http.Error(w, "Sign in required", http.StatusUnauthorized)

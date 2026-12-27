@@ -8,6 +8,7 @@ import (
 	"maps"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"slices"
 	"strings"
@@ -89,12 +90,12 @@ type Server struct {
 	attempts  map[string]attempt
 	limits    map[string]*rate.Limiter
 	// authRate limits sign-in requests per address, with a burst of 10.
-	authRate     rate.Limit
-	trustedProxy net.IP
-	pvpXP        float64
-	streak       game.StreakRules
-	log          *slog.Logger
-	metrics      *metrics.Set
+	authRate       rate.Limit
+	trustedProxies []netip.Prefix
+	pvpXP          float64
+	streak         game.StreakRules
+	log            *slog.Logger
+	metrics        *metrics.Set
 	// present holds the riders counted in connected; a replaced connection hands its
 	// rider over to the newer one.
 	present   map[int64]struct{}
@@ -116,7 +117,7 @@ func New(db *storage.DB, static http.Handler, c Config) *Server {
 	}
 	s := &Server{db: db, static: static, landing: c.Landing, origin: c.PublicURL, secure: strings.HasPrefix(c.PublicURL, "https://"),
 		oauth: newOAuth(c), userURL: userURL, client: &http.Client{Timeout: 10 * time.Second},
-		peers: make(map[int64]*peer), duels: make(map[int64]*match), attempts: make(map[string]attempt), limits: make(map[string]*rate.Limiter), authRate: rate.Every(3 * time.Second), trustedProxy: net.ParseIP(c.TrustedProxy), pvpXP: c.PvPXPMultiplier, streak: c.Streak,
+		peers: make(map[int64]*peer), duels: make(map[int64]*match), attempts: make(map[string]attempt), limits: make(map[string]*rate.Limiter), authRate: rate.Every(3 * time.Second), trustedProxies: c.TrustedProxies, pvpXP: c.PvPXPMultiplier, streak: c.Streak,
 		log: c.Logger, present: make(map[int64]struct{})}
 	s.metrics = s.newMetrics()
 	return s
@@ -124,6 +125,7 @@ func New(db *storage.DB, static http.Handler, c Config) *Server {
 
 func (s *Server) Handler() http.Handler {
 	r := chi.NewRouter()
+	r.Use(s.resolveClient)
 	r.Use(func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -177,8 +179,9 @@ func (s *Server) checkOrigin(r *http.Request) bool {
 }
 
 func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
+	ip := s.clientIP(r)
 	reject := func(status int, reason string) {
-		s.log.Info("rejected game connection", "remote_addr", r.RemoteAddr, "reason", reason)
+		s.log.Info("rejected game connection", "ip", ip, "reason", reason)
 		http.Error(w, reason, status)
 	}
 	if !s.checkOrigin(r) {
@@ -205,7 +208,7 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 		ws := old.ws
 		old.closing = true
 		s.mu.Unlock()
-		s.log.Info("player connection replaced", "player_id", p.ID, "remote_addr", r.RemoteAddr)
+		s.log.Info("player connection replaced", "player_id", p.ID, "ip", ip)
 		if ws != nil {
 			// Browsers can't see close codes through the WebSocket library, so say it in-band.
 			if raw, err := msgpack.Marshal(protocol.Message{Kind: protocol.Replaced}); err == nil {

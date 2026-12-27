@@ -148,7 +148,7 @@ Real environment variables win over the file. Copy `.env.example` to `.env`, whi
 | `PUBLIC_URL` | yes | The exact address players open: scheme, host and optional port, no path. |
 | `DISCORD_CLIENT_ID` | yes | OAuth2 client ID from the Discord developer portal |
 | `DISCORD_CLIENT_SECRET` | yes | OAuth2 client secret |
-| `TRUSTED_PROXY` | no | IP address of a reverse proxy whose `X-Forwarded-For` should be trusted |
+| `TRUSTED_PROXY` | no | Reverse proxies whose `X-Forwarded-For` should be trusted: IP addresses or CIDR ranges separated by commas, for example `127.0.0.1,::1`. See [Deployment](#deployment). |
 | `PVP_XP_MULTIPLIER` | no | Duel XP as a fraction of the same knockout in a wild or trainer battle, from `0` (off) to `1`. Default `0.5`. |
 | `STREAK_SNARE_DAY` | no | First streak day with a recurring daily Snare, integer `2` or higher. Default `2`. |
 | `STREAK_XP_DAY` | no | First streak day with a recurring daily XP bonus, integer at least `STREAK_SNARE_DAY`. Default `4`. |
@@ -1662,10 +1662,87 @@ PUBLIC_URL=https://game.example.org TRUSTED_PROXY=127.0.0.1 \
     ./build/lowtide -addr 127.0.0.1:8080 -db /var/lib/lowtide/world.db
 ```
 
-With `TRUSTED_PROXY` set to the proxy's IP address, sign-in rate limits use the last client
-address the proxy appended to `X-Forwarded-For`. Earlier entries can be forged and are
-ignored. Without it, every player behind the proxy shares one limit. The proxy should
-pass `Host`, `Origin`, `Upgrade` and `Connection` unchanged.
+`TRUSTED_PROXY` lists the reverse proxies allowed to say who the client is: IP addresses
+(`127.0.0.1` means exactly that address) or CIDR ranges (`10.88.0.0/16`), separated by
+commas or spaces. A middleware resolves each request's client address once, before any
+handler, and sign-in rate limits, WebSocket connections and logs all use it. When the
+connecting peer is a trusted proxy, the client is the rightmost `X-Forwarded-For` entry
+that isn't itself a trusted proxy; entries to its left can be forged by the client and are
+ignored. Requests from any other peer use the peer's address and their forwarded headers
+are ignored. IPv4-mapped IPv6 addresses such as `::ffff:127.0.0.1` count as their IPv4
+form, ports on entries are dropped, and a malformed entry stops the walk at the last
+trusted hop rather than guessing. `X-Real-IP` and `Forwarded` are not read. Without
+`TRUSTED_PROXY`, every player behind the proxy shares the proxy's address. To find the
+address the proxy connects from, start without it and read the `ip` of a `rejected game
+connection` or `player signed in` log line.
+
+The proxy should pass `Host`, `Origin`, `Upgrade` and `Connection` unchanged. The server
+pings each game connection every 20 seconds, so nginx's default 60-second
+`proxy_read_timeout` keeps idle riders connected.
+
+### Cloudflare, nginx and Podman
+
+For Cloudflare → nginx → Podman → Lowtide on one host, run the container with host
+networking so Lowtide sees nginx's real loopback address. With Podman's default bridge or
+rootless port forwarding, connections instead appear to come from the container network's
+gateway, which then would have to be trusted. Listen on loopback only, so players can't
+reach Lowtide without nginx:
+
+```yaml
+services:
+  lowtide:
+    image: ghcr.io/jrgp/lowtide:v0.0.24
+    network_mode: host
+    command: ["-addr", "127.0.0.1:8080", "-db", "/data/lowtide.db"]
+    # ports: is ignored with host networking; remove it.
+```
+
+and in `.env`:
+
+```sh
+PUBLIC_URL=https://game.example.org
+TRUSTED_PROXY=127.0.0.1,::1
+```
+
+`::1` covers an nginx `proxy_pass` to `localhost`, which nginx may reach over IPv6. nginx
+first restores the visitor's address from Cloudflare's ranges, then appends it to
+`X-Forwarded-For`:
+
+```nginx
+# http { } context. Cloudflare's ranges are published at https://www.cloudflare.com/ips/;
+# list every IPv4 and IPv6 range and keep them current.
+set_real_ip_from 173.245.48.0/20;
+set_real_ip_from 2400:cb00::/32;
+# ...the rest of Cloudflare's ranges...
+real_ip_header CF-Connecting-IP;
+
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+server {
+    listen 443 ssl;
+    server_name game.example.org;
+    # ssl_certificate and ssl_certificate_key as usual.
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+    }
+}
+```
+
+After `real_ip_header`, nginx's `$remote_addr` is the visitor, so
+`$proxy_add_x_forwarded_for` ends with it; whatever Cloudflare or the visitor put earlier in
+the header is ignored. `proxy_set_header X-Forwarded-For $remote_addr;` works the same. A
+visitor connecting to nginx directly, bypassing Cloudflare, is logged with their own
+address because nginx only honours `CF-Connecting-IP` from Cloudflare's ranges.
 
 ## Logs and metrics
 

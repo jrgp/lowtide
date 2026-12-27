@@ -317,9 +317,13 @@ func TestSimultaneousConnectionsTellTheLoser(t *testing.T) {
 
 func dial(t *testing.T, url string, c *http.Cookie) *websocket.Conn {
 	t.Helper()
+	return dialHeader(t, url, c, http.Header{})
+}
+
+func dialHeader(t *testing.T, url string, c *http.Cookie, h http.Header) *websocket.Conn {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	h := http.Header{}
 	h.Set("Origin", url)
 	h.Set("Cookie", c.Name+"="+c.Value)
 	conn, resp, err := websocket.Dial(ctx, "ws"+url[4:]+"/play", &websocket.DialOptions{HTTPHeader: h})

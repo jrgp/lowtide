@@ -10,8 +10,10 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"net/url"
 	"path/filepath"
 	"strings"
@@ -123,6 +125,8 @@ type world struct {
 	discord *fakeDiscord
 	stop    func()
 	logs    *logBuffer
+	// forwardedFor, when set, is sent as X-Forwarded-For as if a reverse proxy relayed every request.
+	forwardedFor string
 }
 
 // logBuffer collects a test world's logs.
@@ -180,6 +184,9 @@ func (w *world) do(method, path string, cookies ...*http.Cookie) *http.Response 
 	if method == http.MethodPost {
 		req.Header.Set("Origin", w.url)
 	}
+	if w.forwardedFor != "" {
+		req.Header.Set("X-Forwarded-For", w.forwardedFor)
+	}
 	for _, c := range cookies {
 		req.AddCookie(c)
 	}
@@ -234,13 +241,23 @@ func (w *world) login(u discordUser) *http.Cookie {
 	return session
 }
 
-func (w *world) dial(c *http.Cookie) *websocket.Conn { w.t.Helper(); return dial(w.t, w.url, c) }
+func (w *world) dial(c *http.Cookie) *websocket.Conn {
+	w.t.Helper()
+	h := http.Header{}
+	if w.forwardedFor != "" {
+		h.Set("X-Forwarded-For", w.forwardedFor)
+	}
+	return dialHeader(w.t, w.url, c, h)
+}
 
 func (w *world) dialStatus(c *http.Cookie) int {
 	w.t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	h := http.Header{"Origin": {w.url}}
+	if w.forwardedFor != "" {
+		h.Set("X-Forwarded-For", w.forwardedFor)
+	}
 	if c != nil {
 		h.Set("Cookie", c.Name+"="+c.Value)
 	}
@@ -423,7 +440,26 @@ func TestSignInIsRateLimited(t *testing.T) {
 	assert.Equal(t, 2, limited)
 }
 
-func TestClientAddrTrustsOnlyTheConfiguredProxy(t *testing.T) {
+func TestParseTrustedProxies(t *testing.T) {
+	trusted, err := ParseTrustedProxies(" 127.0.0.1, ::1 10.88.0.0/16,::ffff:192.0.2.9\t2001:db8::/32 ")
+	require.NoError(t, err)
+	assert.Equal(t, []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32"), netip.MustParsePrefix("::1/128"),
+		netip.MustParsePrefix("10.88.0.0/16"), netip.MustParsePrefix("192.0.2.9/32"), netip.MustParsePrefix("2001:db8::/32")}, trusted)
+	for _, bad := range []string{"localhost", "127.0.0.1:8080", "10.0.0.0/33", "fe80::1%eth0", "127.0.0.1;::1"} {
+		_, err := ParseTrustedProxies(bad)
+		assert.Error(t, err, bad)
+	}
+	env := map[string]string{"PUBLIC_URL": "https://game.example.org", "DISCORD_CLIENT_ID": testClientID, "DISCORD_CLIENT_SECRET": testSecret,
+		"TRUSTED_PROXY": "127.0.0.1,::1"}
+	c, err := ConfigFromEnv(func(k string) string { return env[k] })
+	require.NoError(t, err)
+	assert.Len(t, c.TrustedProxies, 2)
+	env["TRUSTED_PROXY"] = "nginx"
+	_, err = ConfigFromEnv(func(k string) string { return env[k] })
+	assert.ErrorContains(t, err, "TRUSTED_PROXY")
+}
+
+func TestClientIPTrustsOnlyConfiguredProxies(t *testing.T) {
 	req := func(remote string, forwarded ...string) *http.Request {
 		r := httptest.NewRequest(http.MethodGet, "/auth/discord/login", nil)
 		r.RemoteAddr = remote
@@ -433,12 +469,88 @@ func TestClientAddrTrustsOnlyTheConfiguredProxy(t *testing.T) {
 		return r
 	}
 	direct := New(nil, nil, Config{})
-	assert.Equal(t, "203.0.113.9", direct.clientAddr(req("203.0.113.9:5000", "198.51.100.1")), "without a proxy the header is ignored")
-	proxied := New(nil, nil, Config{TrustedProxy: "127.0.0.1"})
-	assert.Equal(t, "198.51.100.2", proxied.clientAddr(req("127.0.0.1:5000", "6.6.6.6, 198.51.100.2")), "the proxy's own hop wins over forged ones")
-	assert.Equal(t, "198.51.100.3", proxied.clientAddr(req("127.0.0.1:5000", "6.6.6.6", "198.51.100.3")))
-	assert.Equal(t, "203.0.113.9", proxied.clientAddr(req("203.0.113.9:5000", "198.51.100.1")), "only the proxy may forward")
-	assert.Equal(t, "127.0.0.1", proxied.clientAddr(req("127.0.0.1:5000")))
+	assert.Equal(t, "203.0.113.9", direct.resolveClientIP(req("203.0.113.9:5000", "198.51.100.1")), "without a proxy the header is ignored")
+	assert.Equal(t, "127.0.0.1", direct.resolveClientIP(req("127.0.0.1:5000", "198.51.100.1")), "loopback isn't trusted unless configured")
+	trusted, err := ParseTrustedProxies("127.0.0.1, ::1, 10.88.0.0/16")
+	require.NoError(t, err)
+	proxied := New(nil, nil, Config{TrustedProxies: trusted})
+	for _, c := range []struct {
+		name, remote string
+		forwarded    []string
+		want         string
+	}{
+		{"single client", "127.0.0.1:5000", []string{"198.51.100.1"}, "198.51.100.1"},
+		{"the proxy's own hop wins over forged ones", "127.0.0.1:5000", []string{"6.6.6.6, 198.51.100.2"}, "198.51.100.2"},
+		{"repeated headers form one list", "127.0.0.1:5000", []string{"6.6.6.6", "198.51.100.3"}, "198.51.100.3"},
+		{"nginx appending the client Cloudflare already listed", "127.0.0.1:5000", []string{"198.51.100.4, 198.51.100.4"}, "198.51.100.4"},
+		{"trusted hops are skipped", "127.0.0.1:5000", []string{"6.6.6.6, 198.51.100.5, 10.88.0.7, 127.0.0.1"}, "198.51.100.5"},
+		{"IPv6 loopback proxy", "[::1]:5000", []string{"2001:db8::7"}, "2001:db8::7"},
+		{"IPv4-mapped proxy", "[::ffff:127.0.0.1]:5000", []string{"198.51.100.6"}, "198.51.100.6"},
+		{"IPv4-mapped client", "127.0.0.1:5000", []string{"::ffff:198.51.100.7"}, "198.51.100.7"},
+		{"client with a port", "127.0.0.1:5000", []string{"198.51.100.8:4321"}, "198.51.100.8"},
+		{"proxy inside a CIDR range", "10.88.0.1:5000", []string{"198.51.100.9"}, "198.51.100.9"},
+		{"untrusted peers can't forward", "203.0.113.9:5000", []string{"198.51.100.1"}, "203.0.113.9"},
+		{"just outside the CIDR range", "10.89.0.1:5000", []string{"198.51.100.1"}, "10.89.0.1"},
+		{"no header", "127.0.0.1:5000", nil, "127.0.0.1"},
+		{"empty header", "127.0.0.1:5000", []string{""}, "127.0.0.1"},
+		{"malformed nearest hop", "127.0.0.1:5000", []string{"198.51.100.1, garbage"}, "127.0.0.1"},
+		{"malformed hop behind a trusted one", "127.0.0.1:5000", []string{"garbage, 10.88.0.2"}, "10.88.0.2"},
+		{"malformed entries beyond the client are ignored", "127.0.0.1:5000", []string{"garbage, 198.51.100.2"}, "198.51.100.2"},
+		{"only trusted hops", "127.0.0.1:5000", []string{"10.88.0.3, ::1"}, "10.88.0.3"},
+	} {
+		assert.Equal(t, c.want, proxied.resolveClientIP(req(c.remote, c.forwarded...)), c.name)
+	}
+}
+
+// TestProxiedClientIPReachesLogs mirrors Cloudflare → nginx → Lowtide: every request
+// comes from the loopback proxy with the client last in X-Forwarded-For.
+func TestProxiedClientIPReachesLogs(t *testing.T) {
+	w := newWorld(t)
+	var err error
+	w.s.trustedProxies, err = ParseTrustedProxies("127.0.0.1,::1")
+	require.NoError(t, err)
+	w.forwardedFor = "6.6.6.6, 198.51.100.7"
+	session := w.login(ana)
+	first := w.dial(session)
+	defer first.CloseNow()
+	next(t, first, protocol.State)
+	second := w.dial(session)
+	defer second.CloseNow()
+	next(t, first, protocol.Replaced)
+	next(t, second, protocol.State)
+	assert.Equal(t, http.StatusUnauthorized, w.dialStatus(nil))
+	logs := w.logs.String()
+	assert.Contains(t, logs, `msg="player signed in" player_id=1 ip=198.51.100.7`)
+	assert.Contains(t, logs, `msg="player connection replaced" player_id=1 ip=198.51.100.7`)
+	assert.Contains(t, logs, `msg="rejected game connection" ip=198.51.100.7 reason="not signed in"`)
+	assert.NotContains(t, logs, "127.0.0.1")
+	assert.NotContains(t, logs, "6.6.6.6", "forged entries are never used")
+}
+
+// TestClientIPOnDualStackListener listens like the container (-addr :8080) and checks
+// each loopback form a proxy on the same host can connect from.
+func TestClientIPOnDualStackListener(t *testing.T) {
+	logs := &logBuffer{}
+	trusted, err := ParseTrustedProxies("127.0.0.1, ::1")
+	require.NoError(t, err)
+	s := New(nil, nil, Config{PublicURL: "https://game.example.org", TrustedProxies: trusted, Logger: slog.New(slog.NewTextHandler(logs, nil))})
+	listener, err := net.Listen("tcp", ":0")
+	require.NoError(t, err)
+	ts := &httptest.Server{Listener: listener, Config: &http.Server{Handler: s.Handler()}}
+	ts.Start()
+	defer ts.Close()
+	port := listener.Addr().(*net.TCPAddr).Port
+	for i, host := range []string{"127.0.0.1", "[::1]", "[::ffff:127.0.0.1]"} {
+		req, err := http.NewRequest(http.MethodGet, fmt.Sprintf("http://%s:%d/play", host, port), nil)
+		require.NoError(t, err)
+		client := fmt.Sprintf("198.51.100.%d", 10+i)
+		req.Header.Set("X-Forwarded-For", client)
+		resp, err := http.DefaultClient.Do(req)
+		require.NoError(t, err, host)
+		resp.Body.Close()
+		assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+		assert.Contains(t, logs.String(), `msg="rejected game connection" ip=`+client+" ", host)
+	}
 }
 
 func TestExpiredAndRevokedSessionsCannotPlay(t *testing.T) {
