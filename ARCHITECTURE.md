@@ -1665,7 +1665,8 @@ Other tools:
   captures the frames; FFmpeg crossfades the scenes into a silent H.264 (yuv420p, faststart)
   MP4. It needs the Playwright setup above (`PYTHON=.venv/bin/python make trailer`), FFmpeg
   with `libx264` or `libopenh264`, and oxipng; neither `make` nor `make test` runs it. A failed
-  catch is replayed. Watch the result before committing it.
+  catch, or a wild monster other than one of its featured redesigned Sunline species, is
+  replayed. Watch the result before committing it.
   The README's map pictures (`carmel`, `st-augustine`, `fort-interior` and `tahoe`) are the matching files from
   `tools/screenshots.py`, copied into `docs/screenshots`.
 - After running the browser, appearance, travel, PvP, trade, layout, emblem, challenge, switch and battle dialogue smokes above, run

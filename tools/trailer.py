@@ -30,7 +30,7 @@ from playwright.sync_api import sync_playwright
 
 import browser_smoke as smoke
 from browser_smoke import GOLD, center
-from readme_screenshots import monster, save, seed
+from readme_screenshots import ROSTER, monster, save, seed
 from trade_smoke import answer
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -38,7 +38,15 @@ SIZE = {"width": 1280, "height": 720}  # The desktop layout fills 16:9 at exactl
 EXTRA = {"width": 426, "height": 240}
 FPS = 30
 FADE = 0.5  # Seconds of crossfade between scenes.
-TAKES = 6
+TAKES = 30
+# Sunline's monsters the trailer catches: Crimp, Kelp, Wisp, Fleck and Pod.
+FEATURED = {12, 15, 18, 19, 23}
+
+
+def lead(state, species, level):
+    """Put a monster that knows its first four learnset moves at the head of a party."""
+    state["Party"][0] = monster(1, species, level, ROSTER[species][5][1:5])
+    return state
 
 
 class Recorder:
@@ -145,7 +153,8 @@ def town(browser, url, db, work):
 
 def wild(browser, url, db, work, take):
     """Sunline's beach grass until a wild monster appears, then a strike and a Grip Snare
-    that holds. Returns None when the catch fails, so the take can be played again."""
+    that holds. Returns None when the wild monster isn't FEATURED or the catch fails, so the
+    take can be played again."""
     state = save("Marisol", 32, (1, 18, 6, 2), Bag=[3, 3, 2])
     state["Party"][0] = monster(1, 2, 9, [0, 6, 7, 1])
     g = rider(browser, url, db, state)
@@ -169,6 +178,11 @@ def wild(browser, url, db, work, take):
         east = not east
     met = time.time()
     foe = next(m for m in g.incoming[start:] if (m.get("Player") or {}).get("Battle"))["Player"]["Battle"]["Foes"][0]
+    if foe["Species"] not in FEATURED:
+        print(f"Take {take}: met {foe['Species']}, not a featured monster")
+        rec.stop()
+        g.page.context.close()
+        return None
     can_move(g)
     g.page.wait_for_timeout(500)
     rep = g.report()
@@ -206,7 +220,7 @@ def wild(browser, url, db, work, take):
 
 def gym(browser, url, db, work):
     """The Electric Gym's storm-lashed boardwalk: talk to its leader and accept the challenge."""
-    state = save("Marisol", 32, (22, 8, 7, 3), Badges=[True, True, True, False, False, False, False])
+    state = lead(save("Marisol", 32, (22, 8, 7, 3), Badges=[True, True, True, False, False, False, False]), 53, 22)
     g = rider(browser, url, db, state)
     rec = Recorder(g, work / "gym")
     g.launch(url, signed_in=True)
@@ -235,10 +249,10 @@ def gym(browser, url, db, work):
 
 def duel(browser, url, db, work):
     """Theo walks up the beach to Marisol, who offers a duel from the nearby riders; he accepts."""
-    theo = rider(browser, url, db, save("Theo", 27, (0, 18, 18, 1)), EXTRA)
+    theo = rider(browser, url, db, lead(save("Theo", 27, (0, 18, 18, 1)), 66, 24), EXTRA)
     theo.launch(url, signed_in=True)
     theo.report()
-    g = rider(browser, url, db, save("Marisol", 32, (0, 12, 18, 2)))
+    g = rider(browser, url, db, lead(save("Marisol", 32, (0, 12, 18, 2)), 50, 24))
     rec = Recorder(g, work / "duel")
     g.launch(url, signed_in=True)
     g.message(lambda m: m.get("Nearby"), "Theo nearby")

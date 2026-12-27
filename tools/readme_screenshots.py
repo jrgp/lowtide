@@ -199,7 +199,7 @@ def landing(browser, url, db, out):
         g.launch(url, signed_in=True)
         return g
 
-    ally, foe = 89, 20  # Fuse, an Electric fox squirrel, meets Drift, a Water moon jelly.
+    ally, foe = 78, 12  # Merrit, a Normal picnic-raiding raccoon, meets Crimp, a Water fiddler crab.
     wild = {"ID": 0, "Species": foe, "Level": 16, "HP": (BASE_HP[foe] + 4 * 16) * 2 // 3, "PP": [20] * 4}
     title = "Wild " + ROSTER[foe][1]
     state = save("Marisol", 32, (14, 14, 10, 0), Battle={"Wild": True, "Title": title, "Foes": [wild], "Log": [title + " appeared!"]})
