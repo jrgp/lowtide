@@ -35,6 +35,7 @@ const (
 
 type peer struct {
 	p           game.Player
+	ip          string // The client address resolved when the connection opened.
 	session     []byte
 	expires     time.Time
 	cancel      context.CancelFunc
@@ -223,7 +224,7 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		replaced = old
 		if s.closed {
-			s.leave(old.p.ID, old.p.Name)
+			s.leave(old)
 			s.mu.Unlock()
 			reject(http.StatusServiceUnavailable, "World is shutting down")
 			return
@@ -233,7 +234,7 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		if replaced != nil {
-			s.leave(replaced.p.ID, replaced.p.Name)
+			s.leave(replaced)
 		}
 		s.mu.Unlock()
 		s.log.Error("load player", "player_id", signedIn.PlayerID, "err", err)
@@ -241,7 +242,7 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx, cancel := context.WithCancel(r.Context())
-	c := &peer{p: p, session: signedIn.hash, expires: signedIn.Expires, cancel: cancel, done: make(chan struct{}), in: make(chan request, 8), out: make(chan []byte, 24), saved: p.Clone()}
+	c := &peer{p: p, ip: ip, session: signedIn.hash, expires: signedIn.Expires, cancel: cancel, done: make(chan struct{}), in: make(chan request, 8), out: make(chan []byte, 24), saved: p.Clone()}
 	resuming := s.duels[p.ID]
 	s.peers[p.ID] = c
 	s.mu.Unlock()
@@ -254,7 +255,7 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 		if s.peers[p.ID] == c {
 			// A replaced connection's rider stays connected through the newer one.
 			if !c.closing {
-				s.leave(c.p.ID, c.p.Name)
+				s.leave(c)
 			}
 			if c.invite != nil {
 				c.invite.clear("A rider disconnected.")
@@ -645,7 +646,7 @@ func (s *Server) Run(ctx context.Context) {
 					s.markSeen(c, time.Now())
 				}
 				s.countBattle(c, false)
-				s.leave(c.p.ID, c.p.Name)
+				s.leave(c)
 				c.cancel()
 			}
 			for id, m := range s.duels {

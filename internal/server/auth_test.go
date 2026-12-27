@@ -141,6 +141,36 @@ func (b *logBuffer) Write(p []byte) (int, error) {
 	return b.buf.Write(p)
 }
 
+// logged decodes every JSON log line, failing on any other output, and returns the
+// attributes of the events with the message, without their time.
+func (b *logBuffer) logged(t *testing.T, msg string) []map[string]any {
+	t.Helper()
+	var events []map[string]any
+	for line := range strings.Lines(b.String()) {
+		var e map[string]any
+		require.NoError(t, json.Unmarshal([]byte(line), &e), line)
+		require.Contains(t, e, "time")
+		delete(e, "time")
+		if e["msg"] == msg {
+			events = append(events, e)
+		}
+	}
+	return events
+}
+
+// event is an INFO event as logged decodes it.
+func event(t *testing.T, msg string, attrs ...any) map[string]any {
+	t.Helper()
+	e := map[string]any{"level": "INFO", "msg": msg}
+	for i := 0; i < len(attrs); i += 2 {
+		e[attrs[i].(string)] = attrs[i+1]
+	}
+	raw, err := json.Marshal(e)
+	require.NoError(t, err)
+	require.NoError(t, json.Unmarshal(raw, &e))
+	return e
+}
+
 func (b *logBuffer) String() string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -160,7 +190,7 @@ func startWorld(t *testing.T, path string, discord *fakeDiscord) *world {
 	w.s = New(db, gameFiles, Config{PublicURL: w.url, ClientID: testClientID, ClientSecret: testSecret,
 		Endpoint: oauth2.Endpoint{AuthURL: discord.URL + "/oauth2/authorize", TokenURL: discord.URL + "/api/oauth2/token"},
 		UserURL:  discord.URL + "/api/users/@me", PvPXPMultiplier: DefaultPvPXPMultiplier,
-		Logger: slog.New(slog.NewTextHandler(w.logs, nil))})
+		Logger: slog.New(slog.NewJSONHandler(w.logs, nil))})
 	w.s.authRate = rate.Inf
 	ts.Config.Handler = w.s.Handler()
 	ts.Start()
@@ -514,17 +544,34 @@ func TestProxiedClientIPReachesLogs(t *testing.T) {
 	first := w.dial(session)
 	defer first.CloseNow()
 	next(t, first, protocol.State)
+	assert.Equal(t, http.StatusUnauthorized, w.dialStatus(nil))
+
+	// The rider moves to another network: the newer connection's address is logged, and
+	// kept for the disconnect even after other requests arrive from elsewhere.
+	w.forwardedFor = "198.51.100.8"
 	second := w.dial(session)
 	defer second.CloseNow()
 	next(t, first, protocol.Replaced)
 	next(t, second, protocol.State)
+	w.forwardedFor = "198.51.100.9"
 	assert.Equal(t, http.StatusUnauthorized, w.dialStatus(nil))
+	second.Close(websocket.StatusNormalClosure, "")
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		assert.NotEmpty(c, w.logs.logged(t, "player disconnected"))
+	}, 3*time.Second, 10*time.Millisecond)
+
+	assert.Equal(t, []map[string]any{event(t, "player signed in", "player_id", 1, "ip", "198.51.100.7")}, w.logs.logged(t, "player signed in"))
+	assert.Equal(t, []map[string]any{event(t, "player connected", "player_id", 1, "nickname", "Ana Lopez", "ip", "198.51.100.7")}, w.logs.logged(t, "player connected"))
+	assert.Equal(t, []map[string]any{event(t, "player connection replaced", "player_id", 1, "ip", "198.51.100.8")}, w.logs.logged(t, "player connection replaced"))
+	assert.Equal(t, []map[string]any{event(t, "player disconnected", "player_id", 1, "nickname", "Ana Lopez", "ip", "198.51.100.8")}, w.logs.logged(t, "player disconnected"))
+	assert.Equal(t, []map[string]any{
+		event(t, "rejected game connection", "ip", "198.51.100.7", "reason", "not signed in"),
+		event(t, "rejected game connection", "ip", "198.51.100.9", "reason", "not signed in"),
+	}, w.logs.logged(t, "rejected game connection"))
 	logs := w.logs.String()
-	assert.Contains(t, logs, `msg="player signed in" player_id=1 ip=198.51.100.7`)
-	assert.Contains(t, logs, `msg="player connection replaced" player_id=1 ip=198.51.100.7`)
-	assert.Contains(t, logs, `msg="rejected game connection" ip=198.51.100.7 reason="not signed in"`)
 	assert.NotContains(t, logs, "127.0.0.1")
 	assert.NotContains(t, logs, "6.6.6.6", "forged entries are never used")
+	assert.NotContains(t, logs, session.Value, "session tokens are never logged")
 }
 
 // TestClientIPOnDualStackListener listens like the container (-addr :8080) and checks
@@ -533,7 +580,7 @@ func TestClientIPOnDualStackListener(t *testing.T) {
 	logs := &logBuffer{}
 	trusted, err := ParseTrustedProxies("127.0.0.1, ::1")
 	require.NoError(t, err)
-	s := New(nil, nil, Config{PublicURL: "https://game.example.org", TrustedProxies: trusted, Logger: slog.New(slog.NewTextHandler(logs, nil))})
+	s := New(nil, nil, Config{PublicURL: "https://game.example.org", TrustedProxies: trusted, Logger: slog.New(slog.NewJSONHandler(logs, nil))})
 	listener, err := net.Listen("tcp", ":0")
 	require.NoError(t, err)
 	ts := &httptest.Server{Listener: listener, Config: &http.Server{Handler: s.Handler()}}
@@ -549,7 +596,7 @@ func TestClientIPOnDualStackListener(t *testing.T) {
 		require.NoError(t, err, host)
 		resp.Body.Close()
 		assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
-		assert.Contains(t, logs.String(), `msg="rejected game connection" ip=`+client+" ", host)
+		assert.Contains(t, logs.logged(t, "rejected game connection"), event(t, "rejected game connection", "ip", client, "reason", "not signed in"), host)
 	}
 }
 

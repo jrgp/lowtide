@@ -48,7 +48,7 @@ func main() {
 		}
 		return
 	}
-	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, nil)))
+	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stderr, nil)))
 	metrics.ExposeMetadata(true)
 	serve()
 }

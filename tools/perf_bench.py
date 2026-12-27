@@ -269,7 +269,7 @@ class Version:
              "-env", str(self.scratch / "absent.env")],
             cwd=self.root, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, env=env)
         line = self.child.stderr.readline()
-        if "Lowtide is listening" not in line:
+        if not smoke.listening(line):
             self.child.terminate()
             raise RuntimeError(line or "Lowtide did not start")
 

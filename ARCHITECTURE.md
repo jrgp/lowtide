@@ -1746,24 +1746,31 @@ address because nginx only honours `CF-Connecting-IP` from Cloudflare's ranges.
 
 ## Logs and metrics
 
-The server logs with `log/slog`'s text handler to stderr, one `key=value` line per event,
-which Podman and journald capture as is. Errors are `level=ERROR`, recoverable problems
-such as a failed Discord sign-in are `WARN`, and lifecycle events are `INFO`. Session
-tokens, OAuth codes and Discord credentials are never logged. The gameplay lifecycle
-events are:
+The server logs with `log/slog`'s JSON handler to stderr, one JSON object per line with
+`time`, `level`, `msg` and the event's attributes, which Podman and journald capture as is
+and log tools can parse without patterns. Errors are `"level":"ERROR"`, recoverable
+problems such as a failed Discord sign-in are `WARN`, and lifecycle events are `INFO`.
+Session tokens, cookies, OAuth codes and Discord credentials are never logged. `ip` is the
+client address resolved as in [Deployment](#deployment): the visitor behind a trusted
+proxy, otherwise the connecting peer, without a port. The lifecycle events are:
 
 | `msg` | Attributes | When |
 |---|---|---|
-| `player connected` | `player_id`, `nickname` | A rider's game connection opens. A newer connection replacing an open one logs `player connection replaced` instead. |
-| `player disconnected` | `player_id`, `nickname` | The rider's last connection closes, including at shutdown. A replaced connection doesn't log it. |
+| `player signed in` | `player_id`, `ip` | A Discord sign-in creates a session. A failed one logs `Discord sign-in failed` at `WARN` with `ip` and `err`. |
+| `rejected game connection` | `ip`, `reason` | A game connection is refused: not signed in, wrong `Origin`, or the world is full or shutting down. |
+| `player connected` | `player_id`, `nickname`, `ip` | A rider's game connection opens. A newer connection replacing an open one logs `player connection replaced` with `player_id` and the newer connection's `ip` instead. |
+| `player disconnected` | `player_id`, `nickname`, `ip` | The rider's last connection closes, including at shutdown. `ip` is the address that connection opened from. A replaced connection doesn't log it. |
 | `duel started` | `duel_id`, `player_a_id`, `player_a`, `player_b_id`, `player_b` | A challenge is accepted. Player A accepted it. |
 | `duel completed` | the above, `outcome` (`knockout`, `forfeit`, `disconnect` or `timeout`), `draw`, and `winner_id` and `winner` unless drawn | The result is saved. |
 | `trade completed` | `trade_id`, both players as above, and for each player's monster `monster_a_species`, `monster_a_level`, `monster_a_id` (its ID with player A) and `monster_a_new_id` (its ID with player B), likewise `monster_b_*` | The exchange's transaction commits. Failed trades log `save trade` at `ERROR`. |
 
-For example:
+For example, behind nginx with `TRUSTED_PROXY=127.0.0.1,::1`:
 
-```text
-time=2026-12-25T19:19:34.601-08:00 level=INFO msg="duel completed" duel_id=1 player_a_id=2 player_a=ben player_b_id=1 player_b="Ana Lopez" outcome=forfeit draw=false winner_id=2 winner=ben
+```json
+{"time":"2026-12-26T20:41:31.134539237-08:00","level":"INFO","msg":"player signed in","player_id":1,"ip":"203.0.113.50"}
+{"time":"2026-12-26T20:41:31.135655162-08:00","level":"INFO","msg":"player connected","player_id":1,"nickname":"Smoke Rider 1","ip":"203.0.113.50"}
+{"time":"2026-12-26T20:41:34.601188403-08:00","level":"INFO","msg":"duel completed","duel_id":1,"player_a_id":2,"player_a":"ben","player_b_id":1,"player_b":"Smoke Rider 1","outcome":"forfeit","draw":false,"winner_id":2,"winner":"ben"}
+{"time":"2026-12-26T20:41:36.237500953-08:00","level":"INFO","msg":"player disconnected","player_id":1,"nickname":"Smoke Rider 1","ip":"203.0.113.50"}
 ```
 
 `GET /metrics` serves Prometheus text-format gauges on the game's own listener, without

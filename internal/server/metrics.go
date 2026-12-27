@@ -32,17 +32,18 @@ func (s *Server) join(c *peer) {
 	}
 	s.present[c.p.ID] = struct{}{}
 	s.connected.Add(1)
-	s.log.Info("player connected", "player_id", c.p.ID, "nickname", c.p.Name)
+	s.log.Info("player connected", "player_id", c.p.ID, "nickname", c.p.Name, "ip", c.ip)
 }
 
 // leave ends the rider's presence that join started. The caller holds s.mu.
-func (s *Server) leave(id int64, name string) {
-	if _, ok := s.present[id]; !ok {
+// c is the rider's last connection, so the log names the address it connected from.
+func (s *Server) leave(c *peer) {
+	if _, ok := s.present[c.p.ID]; !ok {
 		return
 	}
-	delete(s.present, id)
+	delete(s.present, c.p.ID)
 	s.connected.Add(-1)
-	s.log.Info("player disconnected", "player_id", id, "nickname", name)
+	s.log.Info("player disconnected", "player_id", c.p.ID, "nickname", c.p.Name, "ip", c.ip)
 }
 
 // countBattle counts c's wild or trainer battle while c is connected; duels are counted

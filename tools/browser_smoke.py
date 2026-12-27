@@ -105,6 +105,14 @@ def export_save(db, player_id):
     return json.loads(out)
 
 
+def listening(line):
+    """Whether a JSON log line is the server's startup event."""
+    try:
+        return json.loads(line).get("msg") == "Lowtide is listening"
+    except ValueError:
+        return False
+
+
 def start(db, addr):
     env = dict(os.environ, PUBLIC_URL=f"http://{addr}", DISCORD_CLIENT_ID=CLIENT_ID,
                DISCORD_CLIENT_SECRET=CLIENT_SECRET, DISCORD_URL=DISCORD.url)
@@ -116,7 +124,7 @@ def start(db, addr):
         env=env,
     )
     line = child.stderr.readline()
-    if "Lowtide is listening" not in line:
+    if not listening(line):
         child.terminate()
         child.wait(timeout=10)
         raise RuntimeError(line or "Lowtide did not start")
