@@ -150,6 +150,12 @@
         url("{{index .Art "sea.png"}}") left bottom / calc(var(--px) * 64) auto repeat-x;
       image-rendering: pixelated; }
 
+    /* Desktops put Discord beside Play Now so the side column stays as tall as the screenshots. */
+    @media (min-width: 1240px) {
+      .choices { display: flex; gap: 12px; }
+      .choices form { flex: 1; }
+      .choices .button.secondary { flex: none; min-height: 64px; margin-top: 0; padding: 8px 20px; }
+    }
     /* Shorter desktop windows tighten the side column so it stays as tall as the screenshots. */
     @media (min-width: 1240px) and (max-height: 860px) {
       h1 { font-size: 56px; }
@@ -230,9 +236,11 @@
       <div class="panel">
         <div class="signin">
           {{if .Error}}<p class="error" role="alert"><strong>{{if .Guest}}The game didn't start{{else}}Sign-in didn't finish{{end}}</strong>{{.Error}}</p>{{end}}
-          <form method="post" action="{{.Play}}"><button class="button" type="submit">Play Now</button></form>
-          <a class="button secondary" href="{{.Login}}"><span class="mark discord" aria-hidden="true"></span>{{if and .Error (not .Guest)}}Try again with Discord{{else}}Sign in with Discord{{end}}</a>
-          <p class="note">No account needed: your progress saves in this browser. Sign in with Discord to play on any device. Guest riders are deleted after 7 days without play unless linked to Discord in Settings.</p>
+          <div class="choices">
+            <form method="post" action="{{.Play}}"><button class="button" type="submit">Play Now</button></form>
+            <a class="button secondary" href="{{.Login}}"><span class="mark discord" aria-hidden="true"></span>{{if and .Error (not .Guest)}}Try again with Discord{{else}}Sign in with Discord{{end}}</a>
+          </div>
+          <p class="note">No account needed: progress saves in this browser. Guest riders are deleted after 7 days without play unless linked to Discord in Settings.</p>
           {{if .Online}}<p class="online">{{.Online}} players online</p>{{end}}
         </div>
         <ul class="features">

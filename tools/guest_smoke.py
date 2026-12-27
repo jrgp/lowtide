@@ -40,7 +40,9 @@ def landing(g, url):
     a, b = play.bounding_box(), discord.bounding_box()
     height = g.page.viewport_size["height"]
     assert a["y"] + a["height"] <= height and b["y"] + b["height"] <= height, "both buttons are above the fold"
-    assert a["y"] < b["y"] and a["height"] >= b["height"], (a, b)
+    # Play Now comes first (above on phones, left on desktops) and is the bigger button.
+    first = a["y"] < b["y"] or (a["y"] == b["y"] and a["x"] < b["x"])
+    assert first and a["width"] * a["height"] > b["width"] * b["height"], (a, b)
     g.page.screenshot(path=SHOTS / f"landing-{tag(g)}.png")
     print(f"landing {tag(g)}: Play Now {a}, Discord {b}")
     return play
