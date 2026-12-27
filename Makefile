@@ -11,7 +11,7 @@ CLIENT := $(shell find cmd/client internal/client internal/game internal/protoco
 SERVER := $(shell find cmd/server internal -name '*.go' -o -name '*.html' 2>/dev/null)
 # Fonts for the sign-in page, which is shown before the game client loads.
 LOGIN_FONTS := $(addprefix $(DIST)/fonts/,Galmuri11.ttf Galmuri11-Bold.ttf Silkscreen-Regular.ttf)
-# The sign-in page's scenery and icons, and the gameplay screenshots it shows.
+# The sign-in page's scenery and icons, the gameplay screenshots it shows, and its link preview image.
 LANDING_SHOTS := $(wildcard docs/screenshots/landing-*.png docs/screenshots/landing-*.mp4)
 GUIDE := docs/how-to-play.md
 GUIDE_IMAGES := $(sort $(shell grep -oE 'screenshots/guide-[a-z-]+\.png' $(GUIDE)))
@@ -32,9 +32,9 @@ $(DIST)/assets/.ready: $(wildcard tools/assetgen/*.py) $(CONTENT) $(ART) $(MONST
 	$(PYTHON) tools/assetgen/generate.py $(DIST)/assets
 	touch $@
 
-$(DIST)/landing/.ready: tools/assetgen/landing.py tools/assetgen/lpc.py $(DIST)/assets/.ready $(LANDING_SHOTS)
+$(DIST)/landing/.ready: tools/assetgen/landing.py tools/assetgen/lpc.py $(DIST)/assets/.ready $(LANDING_SHOTS) internal/client/fonts/Silkscreen-Regular.ttf
 	rm -rf $(DIST)/landing
-	$(PYTHON) tools/assetgen/landing.py $(DIST)/assets $(DIST)/landing
+	$(PYTHON) tools/assetgen/landing.py $(DIST)/assets docs/screenshots $(DIST)/landing
 	cp $(LANDING_SHOTS) $(DIST)/landing/
 	touch $@
 

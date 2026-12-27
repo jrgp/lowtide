@@ -1,18 +1,21 @@
-"""Draw the sign-in page's coastal sunset scenery and feature icons.
+"""Draw the sign-in page's coastal sunset scenery, feature icons and social preview image.
 
-    landing.py ASSETS OUT
+    landing.py ASSETS SCREENSHOTS OUT
 
 ASSETS is the generated game asset directory, whose Snare icon and monster sprites the page
-reuses. Everything else here is original art drawn from code. The sky between these sprites is the page's CSS
+reuses. SCREENSHOTS holds the page's gameplay screenshots, which the preview image shows.
+Everything else here is original art drawn from code. The sky between these sprites is the page's CSS
 gradient, so the sprites stay small and their transparent pixels let it show through.
 """
 import random
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 import lpc
+
+FONT = Path(__file__).resolve().parents[2] / "internal/client/fonts/Silkscreen-Regular.ttf"
 
 INK = "#263345"
 # The ocean's bands from the horizon down; the coast and its repeating edge share them.
@@ -322,14 +325,88 @@ def mark(drawing):
     return im
 
 
+def wordmark(scale):
+    """The page's LOWTIDE heading: Silkscreen at its native 8 px with one pixel of extra
+    letter spacing, in the sunset's amber over two hard shadows, scaled to whole pixels."""
+    font = ImageFont.truetype(str(FONT), 8)
+    word = Image.new("L", (64, 12))
+    d = ImageDraw.Draw(word)
+    d.fontmode = "1"
+    x = 0
+    for c in "LOWTIDE":
+        d.text((x, 0), c, 255, font)
+        x += round(d.textlength(c, font)) + 1
+    word = word.crop(word.getbbox())
+    word = word.resize((word.width * scale, word.height * scale), Image.Resampling.NEAREST)
+    shadow = scale // 2
+    im = Image.new("RGBA", (word.width, word.height + 2 * shadow))
+    for dy, color in ((2 * shadow, "#101d26"), (shadow, "#8c3b36"), (0, "#f5bc79")):
+        im.paste(color, (0, dy), word)
+    return im
+
+
+def framed(shot, height):
+    """A screenshot scaled to height, framed like the page's figures."""
+    shot = shot.convert("RGB")
+    shot = shot.resize((round(shot.width * height / shot.height), height), Image.Resampling.LANCZOS)
+    pad, border = 4, 2
+    w, h = shot.width + 2 * (pad + border), height + 2 * (pad + border)
+    im, d = art(w, h + 6)
+    d.rounded_rectangle((0, 6, w - 1, h + 5), 6, "#0d1820")
+    d.rounded_rectangle((0, 0, w - 1, h - 1), 6, "#101d26", "#578077", border)
+    im.paste(shot, (pad + border, pad + border))
+    return im
+
+
+def og(shots, scenery):
+    """The 1200x630 image link previews show: the heading over two gameplay screenshots,
+    above the page's coast at twice its pixel size."""
+    w, h, px = 1200, 630, 2
+    im = Image.new("RGBA", (w, h))
+    # The page's sky gradient, measured in its pixels from the bottom.
+    stops = [(56, "#6d6577"), (70, "#4d5468"), (100, "#33445a"), (150, "#23384a"), (220, "#1b2f3c"), (300, "#172932")]
+    d = ImageDraw.Draw(im)
+    for y in range(h):
+        up = (h - y) / px
+        lo = max([s for s in stops if s[0] <= up], default=stops[0], key=lambda s: s[0])
+        hi = min([s for s in stops if s[0] >= up], default=stops[-1], key=lambda s: s[0])
+        t = 0 if hi[0] == lo[0] else (up - lo[0]) / (hi[0] - lo[0])
+        a, b = lpc.hexrgb(lo[1]), lpc.hexrgb(hi[1])
+        d.line((0, y, w, y), tuple(round(a[i] + (b[i] - a[i]) * t) for i in range(3)))
+
+    def scaled(sprite, k=px):
+        return sprite.resize((sprite.width * k, sprite.height * k), Image.Resampling.NEAREST)
+
+    cloud = scaled(scenery["clouds"])
+    im.alpha_composite(cloud.crop((0, 0, 128, 64)), (-8, 120))
+    im.alpha_composite(cloud.crop((128, 0, 256, 64)), (w - 112, 168))
+    base = h - HEIGHT * px
+    sea_tile = scaled(scenery["sea"])
+    for x in range(0, w, sea_tile.width):
+        im.alpha_composite(sea_tile, (x, base))
+    im.alpha_composite(scaled(scenery["coast"]), (-40, base))
+    light = scaled(scenery["lighthouse"])
+    im.alpha_composite(light, (w - light.width, h - light.height))
+
+    logo = wordmark(12)
+    im.alpha_composite(logo, ((w - logo.width) // 2, 40))
+    trailer, battle = (framed(Image.open(shots / f"landing-{n}.png"), 250) for n in ("trailer", "battle"))
+    gap = 24
+    x = (w - trailer.width - gap - battle.width) // 2
+    im.alpha_composite(trailer, (x, 140))
+    im.alpha_composite(battle, (x + trailer.width + gap, 140))
+    return im.convert("RGB")
+
+
 def main():
-    assets, out = Path(sys.argv[1]), Path(sys.argv[2])
+    assets, shots, out = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
     out.mkdir(parents=True, exist_ok=True)
-    for name, im in (("sea", sea()), ("coast", coast()), ("lighthouse", lighthouse()),
-                     ("clouds", clouds()), ("icons", icons(assets)),
+    scenery = {"sea": sea(), "coast": coast(), "lighthouse": lighthouse(), "clouds": clouds()}
+    for name, im in (*scenery.items(), ("icons", icons(assets)),
                      ("lineup", lineup(assets)), ("discord", mark(DISCORD)), ("github", mark(GITHUB)),
                      ("phone", mark(PHONE)), ("desktop", mark(DESKTOP))):
         save(im, out / f"{name}.png")
+    og(shots, scenery).save(out / "og.png", optimize=True)
 
 
 if __name__ == "__main__":

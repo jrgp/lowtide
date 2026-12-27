@@ -366,6 +366,45 @@ func TestSignedOutVisitorsOnlyReachTheSignInPage(t *testing.T) {
 	assert.JSONEq(t, `{"discord":"Ana Lopez (@ana)"}`, body(t, info))
 }
 
+func TestSignInPageHasLinkPreviews(t *testing.T) {
+	w := newWorld(t)
+	w.s.origin = "https://lowtide.example.org"
+	w.s.landing = map[string]string{"og.png": "/landing/og.0123abcd.png"}
+	req, err := http.NewRequest(http.MethodGet, w.url+"/", nil)
+	require.NoError(t, err)
+	req.Host = "attacker.example"
+	req.Header.Set("User-Agent", "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)")
+	page, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, page.StatusCode)
+	html := body(t, page)
+	image := "https://lowtide.example.org/landing/og.0123abcd.png"
+	for _, tag := range []string{
+		`<link rel="canonical" href="https://lowtide.example.org/">`,
+		`<meta property="og:type" content="website">`,
+		`<meta property="og:title" content="Lowtide">`,
+		`<meta property="og:url" content="https://lowtide.example.org/">`,
+		`<meta property="og:image" content="` + image + `">`,
+		`<meta property="og:image:width" content="1200">`,
+		`<meta property="og:image:height" content="630">`,
+		`<meta property="og:image:alt" content="The Lowtide logo`,
+		`<meta property="og:description" content="A free, open-source multiplayer monster RPG`,
+		`<meta name="twitter:card" content="summary_large_image">`,
+		`<meta name="twitter:image" content="` + image + `">`,
+		`<meta name="twitter:image:alt" content="The Lowtide logo`,
+	} {
+		assert.Contains(t, html, tag)
+	}
+	assert.NotContains(t, html, "attacker.example", "preview URLs come from PUBLIC_URL, not the request")
+
+	for _, path := range []string{"/", "/landing/og.0123abcd.png", "/fonts/Galmuri11.ttf", "/docs", "/favicon.ico"} {
+		assert.Equal(t, http.StatusOK, w.do(http.MethodHead, path).StatusCode, "HEAD %s", path)
+	}
+	for _, path := range []string{"/game.wasm", "/assets/terrain.png", "/auth/session"} {
+		assert.Equal(t, http.StatusUnauthorized, w.do(http.MethodHead, path).StatusCode, "HEAD %s", path)
+	}
+}
+
 func TestSessionCookieAttributes(t *testing.T) {
 	w := newWorld(t)
 	_, attempt := w.begin()

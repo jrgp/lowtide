@@ -182,7 +182,7 @@ func TestLandingArtworkIsVersioned(t *testing.T) {
 	require.NoError(t, err)
 	urls, err := LandingURLs()
 	require.NoError(t, err)
-	for _, name := range []string{"coast.png", "sea.png", "lighthouse.png", "clouds.png", "icons.png", "discord.png", "github.png", "landing-trailer.png", "landing-battle.png"} {
+	for _, name := range []string{"coast.png", "sea.png", "lighthouse.png", "clouds.png", "icons.png", "discord.png", "github.png", "landing-trailer.png", "landing-battle.png", "og.png"} {
 		url := urls[name]
 		require.NotEmpty(t, url, name)
 		w := httptest.NewRecorder()
@@ -192,6 +192,11 @@ func TestLandingArtworkIsVersioned(t *testing.T) {
 		assert.Equal(t, "image/png", w.Header().Get("Content-Type"), url)
 		sum := sha256.Sum256(w.Body.Bytes())
 		assert.Equal(t, fmt.Sprintf("/landing/%s.%x.png", strings.TrimSuffix(name, ".png"), sum[:8]), url, "the version is the file's own hash")
+		if name == "og.png" {
+			preview, err := png.DecodeConfig(w.Body)
+			require.NoError(t, err)
+			assert.Equal(t, [2]int{1200, 630}, [2]int{preview.Width, preview.Height}, "the size login.html declares for link previews")
+		}
 	}
 }
 

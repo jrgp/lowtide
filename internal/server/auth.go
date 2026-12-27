@@ -171,6 +171,9 @@ type loginData struct {
 	Art    map[string]string
 	// Species is how many monsters there are to catch.
 	Species int
+	// Home and Preview are the absolute URLs of the page and its link preview image, which
+	// link previews need, built from PUBLIC_URL rather than from any request header.
+	Home, Preview string
 }
 
 func (s *Server) loginPage(w http.ResponseWriter, status int, problem string) {
@@ -179,7 +182,8 @@ func (s *Server) loginPage(w http.ResponseWriter, status int, problem string) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; media-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'")
 	w.WriteHeader(status)
-	data := loginData{Login: s.origin + "/auth/discord/login", Error: problem, Art: s.landing, Species: len(game.Dex)}
+	data := loginData{Login: s.origin + "/auth/discord/login", Error: problem, Art: s.landing, Species: len(game.Dex),
+		Home: s.origin + "/", Preview: s.origin + s.landing["og.png"]}
 	if n := s.connected.Load(); n >= minOnline {
 		data.Online = n
 	}

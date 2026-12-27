@@ -135,7 +135,12 @@ func (s *Server) Handler() http.Handler {
 			next.ServeHTTP(w, r)
 		})
 	})
-	r.Get("/", s.home)
+	// Public pages and files answer HEAD as well as GET, for link previews and checkers.
+	get := func(pattern string, h http.HandlerFunc) {
+		r.Get(pattern, h)
+		r.Head(pattern, h)
+	}
+	get("/", s.home)
 	r.Get("/auth/discord/login", s.discordLogin)
 	r.Get("/auth/discord/callback", s.discordCallback)
 	r.Post("/auth/logout", s.logout)
@@ -144,16 +149,16 @@ func (s *Server) Handler() http.Handler {
 		// The sign-in page's fonts, icons, artwork and screenshots, the artwork credits and the player guide with its
 		// screenshots, monster sprites and type emblems are the only game files served before
 		// signing in.
-		r.Get("/fonts/*", s.static.ServeHTTP)
-		r.Get("/landing/*", s.static.ServeHTTP)
-		r.Get("/assets/{sprite:beast-[0-9]+\\.png}", s.static.ServeHTTP)
-		r.Get("/assets/{emblem:emblem-[a-z]+\\.png}", s.static.ServeHTTP)
-		r.Get("/guide-images/{image:guide-[a-z-]+\\.png}", s.static.ServeHTTP)
+		get("/fonts/*", s.static.ServeHTTP)
+		get("/landing/*", s.static.ServeHTTP)
+		get("/assets/{sprite:beast-[0-9]+\\.png}", s.static.ServeHTTP)
+		get("/assets/{emblem:emblem-[a-z]+\\.png}", s.static.ServeHTTP)
+		get("/guide-images/{image:guide-[a-z-]+\\.png}", s.static.ServeHTTP)
 		for _, icon := range []string{"/favicon.ico", "/icon-192.png", "/apple-touch-icon.png"} {
-			r.Get(icon, s.static.ServeHTTP)
+			get(icon, s.static.ServeHTTP)
 		}
 		for page, file := range map[string]string{"/credits": "/credits.html", "/docs": "/docs.html"} {
-			r.Get(page, func(w http.ResponseWriter, r *http.Request) {
+			get(page, func(w http.ResponseWriter, r *http.Request) {
 				r = r.Clone(r.Context())
 				r.URL.Path = file
 				s.static.ServeHTTP(w, r)

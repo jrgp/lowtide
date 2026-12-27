@@ -162,7 +162,8 @@ malformed. It logs the Discord redirect URI at startup.
 never derived from request headers. Browser `Origin` checks for the WebSocket and logout
 only accept this address. Open the game only at that address: another host name or port
 for the same computer won't keep you signed in. With an `https://` URL, cookies are marked
-`Secure`.
+`Secure`. Link previews (Open Graph and X cards) name the page and its preview image by absolute
+URLs under `PUBLIC_URL`, so a public server should use its `https://` address.
 
 ### Server flags
 
@@ -271,7 +272,13 @@ sequenceDiagram
   count from `game.Dex`) come from
   `tools/assetgen/landing.py` (original, code-drawn) and its screenshot, trailer and poster from
   `docs/screenshots/landing-*.{png,mp4}`; `make` copies them to `dist/landing`, and the server
-  serves them at content-hashed, immutable `/landing/` URLs. Only `/landing/`, `/credits`, the `/docs` player
+  serves them at content-hashed, immutable `/landing/` URLs. For link previews the page's
+  `<head>` carries Open Graph and `summary_large_image` X card tags (title, description,
+  canonical URL and image with its size and alt text), all absolute URLs under `PUBLIC_URL`.
+  Their image, `og.png`, is 1200×630 and drawn by `landing.py` too: the `LOWTIDE` heading in
+  Silkscreen, the trailer poster and battle screenshot in the page's frames, over its sky and
+  coast at twice their pixel size. Public pages and files answer `HEAD` as well as `GET`, for
+  crawlers and link checkers. Only `/landing/`, `/credits`, the `/docs` player
   guide with its monster sprites (`/assets/beast-N.png`), type emblems (`/assets/emblem-<type>.png`) and screenshots (`/guide-images/`), the sign-in fonts and the site
   icons (`/favicon.ico`, `/icon-192.png`, `/apple-touch-icon.png`) are public. The WASM client, art, `/auth/session` and `/play` return 401.
 - **Settings → Account → Log out** posts to `/auth/logout` (Origin-checked). That revokes the
