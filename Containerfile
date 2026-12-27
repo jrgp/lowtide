@@ -53,7 +53,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 # or package manager.
 FROM gcr.io/distroless/static-debian13:nonroot
 LABEL org.opencontainers.image.title="Lowtide" \
-	org.opencontainers.image.description="A multiplayer monster-collecting RPG played in the browser" \
+	org.opencontainers.image.description="A free, open-source monster RPG played in the browser, alone or with friends" \
 	org.opencontainers.image.licenses="MIT AND CC-BY-SA-4.0 AND CC-BY-SA-3.0 AND CC-BY-3.0 AND OGA-BY-3.0 AND CC0-1.0 AND OFL-1.1" \
 	org.opencontainers.image.source="https://github.com/jrgp/lowtide"
 COPY --from=build /out/lowtide /usr/local/bin/lowtide

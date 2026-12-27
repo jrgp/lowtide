@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#172932">
-  <meta name="description" content="Lowtide is a free, open-source multiplayer monster RPG that plays in your browser. Explore towns, catch and train monsters, challenge gyms, and battle and trade with other players online.">
-  <title>Lowtide · A free, open-source multiplayer monster RPG</title>
+  <meta name="description" content="Lowtide is a free, open-source monster RPG that plays in your browser, on phone or desktop. Explore the coast, catch and train monsters, and beat the seven gyms on your own, or battle and trade with the other players who share its world.">
+  <title>Lowtide · A free, open-source monster RPG. Play alone or with friends.</title>
   <link rel="canonical" href="{{.Home}}">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Lowtide">
   <meta property="og:title" content="Lowtide">
-  <meta property="og:description" content="A free, open-source multiplayer monster RPG that plays in your browser, on phone or desktop.">
+  <meta property="og:description" content="A free, open-source monster RPG. Play alone or with friends, in your browser on phone or desktop.">
   <meta property="og:url" content="{{.Home}}">
   <meta property="og:image" content="{{.Preview}}">
   <meta property="og:image:type" content="image/png">
@@ -19,7 +19,7 @@
   <meta property="og:image:alt" content="The Lowtide logo over two screenshots of the game, exploring Key Largo's harbor and battling a wild monster on the beach, above a pixel-art sunset coast with a lighthouse.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Lowtide">
-  <meta name="twitter:description" content="A free, open-source multiplayer monster RPG that plays in your browser, on phone or desktop.">
+  <meta name="twitter:description" content="A free, open-source monster RPG. Play alone or with friends, in your browser on phone or desktop.">
   <meta name="twitter:image" content="{{.Preview}}">
   <meta name="twitter:image:alt" content="The Lowtide logo over two screenshots of the game, exploring Key Largo's harbor and battling a wild monster on the beach, above a pixel-art sunset coast with a lighthouse.">
   <link rel="icon" href="/favicon.ico" sizes="any">
@@ -77,6 +77,7 @@
       text-shadow: 0 4px 0 #8c3b36, 0 8px 0 #101d26; }
     .tagline { margin: 20px 0 0; font: var(--pixel); font-size: 24px; line-height: 1.25; text-wrap: balance; }
     .tagline em { font-style: normal; color: #f5bc79; }
+    .tagline span { white-space: nowrap; }
     /* "No ads" is a pennant of the sunset's amber across the page, unlike anything else on it. */
     .free { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 20px; margin: 16px 0 0; padding: 6px 12px;
       font: 16px/1.5 Silkscreen, monospace; text-transform: uppercase; color: #f5bc79; background: #101d26; border: 2px solid #f5bc79; border-radius: 4px;
@@ -143,13 +144,13 @@
     /* Shorter desktop windows tighten the side column so it stays as tall as the screenshots. */
     @media (min-width: 1240px) and (max-height: 860px) {
       h1 { font-size: 56px; }
-      .tagline { margin-top: 16px; }
+      .tagline { margin-top: 12px; }
       .free, .browser { margin-top: 12px; }
-      .side { gap: 14px; }
+      .side { gap: 10px; }
       .panel { padding: 18px 20px 12px; }
       .note { margin-top: 10px; }
       .features { margin-top: 16px; }
-      .features li { padding: 6px 0; }
+      .features li { padding: 2px 0; }
       .features span { line-height: 1.35; }
       .online { margin-top: 8px; }
       .lineup { padding-top: 8px; }
@@ -175,7 +176,8 @@
       .wrap { width: min(100% - 32px, 560px); }
       main { padding-top: 28px; }
       h1 { font-size: 48px; letter-spacing: 6px; margin-right: -6px; text-shadow: 0 3px 0 #8c3b36, 0 6px 0 #101d26; }
-      .tagline { margin-top: 18px; }
+      /* Lets "Play alone or with friends." keep to one line on a 375px-wide phone. */
+      .tagline { margin: 18px -8px 0; }
       .free { gap: 0 12px; margin-top: 14px; padding: 4px 8px; font: var(--pixel); letter-spacing: 1px; }
       .free span::before { margin-right: 6px; vertical-align: 2px; }
       .browser { margin-top: 12px; }
@@ -212,8 +214,8 @@
     <div class="side">
       <div class="hero">
         <h1>LOWTIDE</h1>
-        <p class="tagline">A <em>free</em>, open-source multiplayer monster RPG.</p>
-        <p class="free"><span>No ads.</span> <span>No microtransactions.</span> <span>No downloads.</span></p>
+        <p class="tagline">A <em>free</em>, <span>open-source</span> monster RPG.<br>Play alone or with friends.</p>
+        <p class="free"><span>No ads.</span> <span>No microtransactions.</span> <span>No installs.</span></p>
         <p class="browser"><span class="mark phone" aria-hidden="true"></span><span class="mark desktop" aria-hidden="true"></span> The whole game runs in your browser, on phone or desktop.</p>
       </div>
       <div class="panel">
@@ -224,9 +226,9 @@
           {{if .Online}}<p class="online">{{.Online}} players online</p>{{end}}
         </div>
         <ul class="features">
-          <li><i class="icon" aria-hidden="true"></i><div><strong>Catch and train monsters</strong><span>Snare wild monsters, level them up and teach them new moves.</span></div></li>
-          <li><i class="icon badge" aria-hidden="true"></i><div><strong>Challenge gyms and earn badges</strong><span>Beat each town's gym leader to win its badge.</span></div></li>
-          <li><i class="icon duel" aria-hidden="true"></i><div><strong>Battle and trade with other players</strong><span>Duel the riders you meet and swap monsters with them.</span></div></li>
+          <li><i class="icon" aria-hidden="true"></i><div><strong>Explore, catch and train</strong><span>Roam the coast, catch wild monsters and train a team.</span></div></li>
+          <li><i class="icon badge" aria-hidden="true"></i><div><strong>Conquer the seven gyms</strong><span>Beat every gym leader to collect all seven badges.</span></div></li>
+          <li><i class="icon duel" aria-hidden="true"></i><div><strong>Duel and trade, if you like</strong><span>Other riders share your world, but you can play entirely solo.</span></div></li>
         </ul>
         <div class="lineup">
           <ul>

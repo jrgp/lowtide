@@ -1,15 +1,16 @@
 <h1 align="center"><a href="https://lowtide.jrgp.org/"><img src="docs/screenshots/logo.png" width="328" alt="Lowtide"></a></h1>
 <p align="center"><a href="https://lowtide.jrgp.org/"><b>▶ Play Here</b></a></p>
 
-Lowtide is a multiplayer monster-collecting RPG you play in a web browser, sharing one
-world with everyone else on your server. It's live and playable at
+Lowtide is a free, open-source monster RPG you play in a web browser, on your phone or
+desktop. Play alone or with friends. It's live and playable at
 **[lowtide.jrgp.org](https://lowtide.jrgp.org/)**: sign in with Discord and you're in, with
-nothing to install.
+nothing to install, no ads and no microtransactions.
 
-You see other players walking the same towns and routes in real time, and you can check
-their trainer profiles, challenge them to a friendly duel or trade monsters with them.
-There's a full single-player adventure alongside them: wild monsters to catch, trainers
-to challenge, and seven gyms whose leaders guard their badges.
+The adventure is complete on its own: explore the coast, catch wild monsters and train a
+team, challenge trainers, and beat the seven gyms whose leaders guard their badges. You
+also share one world with everyone else on your server. You see other players walking the
+same towns and routes in real time, and you can check their trainer profiles, challenge
+them to a friendly duel or trade monsters with them, but you never have to.
 
 The world is an invented stretch of coast that borrows from California and Florida: eight
 towns and 28 connected maps across beach roads, dune routes, sawgrass wetlands, red-rock

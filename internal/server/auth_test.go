@@ -388,7 +388,7 @@ func TestSignInPageHasLinkPreviews(t *testing.T) {
 		`<meta property="og:image:width" content="1200">`,
 		`<meta property="og:image:height" content="630">`,
 		`<meta property="og:image:alt" content="The Lowtide logo`,
-		`<meta property="og:description" content="A free, open-source multiplayer monster RPG`,
+		`<meta property="og:description" content="A free, open-source monster RPG. Play alone or with friends`,
 		`<meta name="twitter:card" content="summary_large_image">`,
 		`<meta name="twitter:image" content="` + image + `">`,
 		`<meta name="twitter:image:alt" content="The Lowtide logo`,
