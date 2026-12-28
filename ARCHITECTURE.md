@@ -80,7 +80,7 @@ feels immediate, and reconciles against the server's acknowledgments.
 | `tools/contentreport`, `tools/scenepreview`, `tools/layoutreport` | Go tools that print the roster, render whole maps and print where controls are drawn |
 | `tools/docgen` | Go generator for `MONSTERS.md` and the `/docs` player guide |
 | `MONSTERS.md` | Generated monster catalog. Don't edit by hand. |
-| `assets/monsters` | Lowtide's original monster sprites, shipped by the game and shown in `MONSTERS.md` |
+| `assets/monsters` | Lowtide's original monster sprites, shipped by the game and shown in `MONSTERS.md`, drawn by `make monster-sprites` from `tools/assetgen/pixels` |
 | `docs/` | Player guide source, plus screenshots shared with the README gallery |
 | `Containerfile`, `.dockerignore` | Production container image ([Containers](#containers)) |
 | `compose.example.yaml` | Example deployment of the published image |
@@ -130,9 +130,19 @@ make
 | `make run` | Builds and runs on `ADDR` (default `127.0.0.1:8080`) with `DB` (default `lowtide.db`) |
 | `make test` | Builds everything, runs `make docs-check`, then runs `go test -race ./...` |
 | `make docs` | Regenerates `MONSTERS.md` from the game content |
-| `make monster-sprites` | Redraws `assets/monsters` from `tools/assetgen` after changing a monster's drawing |
+| `make monster-sprites` | Redraws `assets/monsters` from the pixel maps in `tools/assetgen/pixels` after changing a monster's drawing |
 | `make docs-check` | Fails if the committed generated docs are out of date. Writes nothing. |
 | `make clean` | Removes `build/` and `internal/web/dist/`. Saves are not touched. |
+
+**Monster sprites** are hand-placed pixel art in `tools/assetgen/pixels`, one module per
+type group (`starters.py`, `fire.py`, `water.py`, `grass.py`, `normal_ice.py`,
+`electric_poison.py`, `flying.py`). Each holds `SPRITES = {species ID: (palette, map)}`: a
+64×56 text map with one palette key per pixel and `.` for transparent, facing right, standing
+on the ground shadow (rows 46–53) that the loader draws underneath. Palettes use hue-shifted
+ramps per material, an outline tinted to the material, and light from the top left. Every
+species in `game.Dex` must have exactly one map. To change one, edit its map, run `make
+monster-sprites` to rewrite `assets/monsters/beast-N.png` (reproducibly, as exact-palette
+PNGs), then `make docs`, and commit the sprites, `MONSTERS.md` and the map together.
 
 The first build fetches pinned Go modules. It never downloads art or sound. Run `make`
 before using `go test` or `go vet` directly, because the server embeds `internal/web/dist`.
@@ -1772,7 +1782,7 @@ Other tools:
   captures the frames; FFmpeg crossfades the scenes into a silent H.264 (yuv420p, faststart)
   MP4. It needs the Playwright setup above (`PYTHON=.venv/bin/python make trailer`), FFmpeg
   with `libx264` or `libopenh264`, and oxipng; neither `make` nor `make test` runs it. A failed
-  catch, or a wild monster other than one of its featured redesigned Sunline species, is
+  catch, or a wild monster other than one of its featured Sunline species, is
   replayed. Watch the result before committing it.
   The README's map pictures (`carmel`, `st-augustine`, `fort-interior` and `tahoe`) are the matching files from
   `tools/screenshots.py`, copied into `docs/screenshots`.

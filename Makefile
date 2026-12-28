@@ -88,7 +88,7 @@ docs:
 docs-check:
 	$(GO) run ./tools/docgen -check
 
-# Redraw the committed monster sprites from tools/assetgen after changing their drawings.
+# Redraw the committed monster sprites from their pixel maps in tools/assetgen/pixels.
 monster-sprites:
 	$(PYTHON) tools/assetgen/generate.py --draw-monsters
 
