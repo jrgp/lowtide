@@ -21,12 +21,13 @@ from PIL import Image
 from playwright.sync_api import sync_playwright
 
 
-GOLD = (245, 188, 121)
+GOLD = (227, 175, 104)
 LEAF = (135, 205, 151)
-DISABLED = (23, 41, 50)
-INK = (16, 29, 38)
-PLATE = (37, 58, 65)
-BUTTON = (52, 79, 83)
+DISABLED = (15, 34, 42)
+INK = (9, 27, 34)
+PLATE = (21, 45, 54)
+BUTTON = (35, 63, 70)
+PRESSED = (19, 39, 46)
 
 
 CLIENT_ID = "1234567890"
@@ -317,11 +318,17 @@ class Game:
         return self.player(lambda p: p.get("Party") and p["Party"][0]["Species"] == i)
 
     def pad(self, direction):
-        return {"up": (57, self.h-92), "left": (26, self.h-62),
-                "right": (86, self.h-62), "down": (56, self.h-32)}[direction]
+        r = self.report()
+        return center(r["arrows"][r["directions"].index(direction)])
+
+    def pad_face(self, direction):
+        """A point on the D-pad arm's face, clear of its arrow."""
+        r = self.report()
+        arm = r["arrows"][r["directions"].index(direction)]
+        return arm["Min"]["X"] + 3, arm["Min"]["Y"] + 3
 
     def talk(self):
-        self.tap(175, self.h-83)
+        self.tap(*center(self.report()["talk"]))
 
     LAYOUTS = {}
 
@@ -360,25 +367,31 @@ class Game:
         self.tap(*center(self.prompt(label)))
         return offer
 
-    # Portrait (240-wide) Menu destinations and Settings rows; see tools/layoutreport.
-    MENU = {"Collection": (65, 78), "Records": (174, 78), "Learn moves": (65, 110),
-            "Map": (174, 110), "Guide": (65, 142), "Settings": (174, 142)}
-    SETTINGS = {"Sound": (120, 80), "Battle speed": (120, 117), "Battle text": (120, 154),
-                "On-screen D-pad": (120, 191), "Appearance": (120, 228), "Account": (120, 265)}
+    @property
+    def MENU(self):
+        """Menu destinations' centres at the current viewport; see tools/layoutreport."""
+        return {k: center(v) for k, v in self.report()["mainMenu"].items()}
+
+    @property
+    def SETTINGS(self):
+        """Settings rows' centres at the current viewport."""
+        return {k: center(v) for k, v in self.report()["settingsRows"].items()}
 
     def open_menu(self, label=None):
         """Open the toolbar's Menu, then optionally one of its destinations (portrait only)."""
-        self.tap(198, self.h-21)
+        r = self.report()
+        self.tap(*center(r["menuButton"]))
         if label:
-            self.color(60, 78, BUTTON, "main menu")
-            self.tap(*self.MENU[label])
+            button_color(self, r["mainMenu"]["Collection"], BUTTON, "main menu")
+            self.tap(*center(r["mainMenu"][label]))
 
     def open_settings(self, row=None):
         """Open Settings with the top bar's gear, then optionally one of its rows (portrait only)."""
-        self.tap(202, 11)
+        r = self.report()
+        self.tap(*center(r["settings"]))
         if row:
-            self.color(60, 80, BUTTON, "settings panel")
-            self.tap(*self.SETTINGS[row])
+            button_color(self, r["settingsRows"]["Sound"], BUTTON, "settings panel")
+            self.tap(*center(r["settingsRows"][row]))
 
     def move_until(self, dir_, pred, where, *, or_battle=False):
         since = len(self.incoming)
@@ -391,7 +404,8 @@ class Game:
             self.up(pid)
 
     def can_talk(self):
-        self.read_until(lambda: self.pixel(115, self.h-95) == GOLD, "overworld controls enabled")
+        talk = self.report()["talk"]
+        self.read_until(lambda: self.pixel(talk["Min"]["X"] + 4, talk["Min"]["Y"] + 4) == GOLD, "overworld controls enabled")
 
     def dialogue(self):
         """The battle message on screen and whether it waits for Continue; see lowtideDialogue."""
@@ -420,7 +434,8 @@ class Game:
         return texts
 
     def can_attack(self):
-        self.read_until(lambda: self.pixel(15, self.h-102) == GOLD, "battle controls enabled")
+        move = self.report()["moves"][0]
+        self.read_until(lambda: self.pixel(move["Min"]["X"] + 4, move["Min"]["Y"] + 4) == GOLD, "battle controls enabled")
 
     def read_until(self, pred, name, timeout=30):
         """Wait for pred(), first reading any battle messages with one Continue each, as a
@@ -428,7 +443,8 @@ class Game:
         self.read_on(name, until=lambda d: d["Steps"] == 0 and pred(), timeout=timeout)
 
     def bump(self):
-        self.tap(56, self.h-89)
+        """Tap the first battle move (or Bag item)."""
+        self.tap(*center(self.report()["moves"][0]))
 
 
 def multiplayer(browser, url):
@@ -457,21 +473,21 @@ def multiplayer(browser, url):
     a.page.bring_to_front()
     a.can_talk()
     since = len(a.incoming)
-    a.tap(130, 12)  # The top bar's online count opens the same list.
+    a.tap(*a.report()["onlineTop"].values())  # The top bar's online count opens the same list.
     a.message(lambda m: len(m.get("Riders", [])) == 2, "online list from the top bar", since=since)
     a.shot("online-mobile")
     a.landscape_shot("online-landscape")
-    a.tap(193, 46)  # Back from a directory opened in the overworld returns there.
+    a.tap(*center(a.report()["back"]))  # Back from a directory opened in the overworld returns there.
     a.can_talk()
     a.open_menu()
-    a.color(60, 78, BUTTON, "main menu")
+    button_color(a, a.report()["mainMenu"]["Collection"], BUTTON, "main menu")
     a.tap(*center(a.report()["nearbyRows"][0]))  # The main menu's first nearby rider
     a.message(lambda m: m["Kind"] == 8 and m["Profile"]["ID"] == two["ID"], "rider interaction")
     a.tap(*center(a.report()["riderMenu"]["View trainer profile"]))
     a.message(lambda m: m["Kind"] == 9 and m["Profile"]["Caught"] == 1, "trainer profile")
     a.shot("profile-mobile")
     a.landscape_shot("profile-landscape")
-    a.tap(193, 46)
+    a.tap(*center(a.report()["back"]))
     a.tap(*center(a.report()["riderMenu"]["Offer to Duel"]))
     b.message(lambda m: m.get("Challenge", {}).get("Rider", {}).get("ID") == one["ID"], "duel invite")
     b.page.bring_to_front()
@@ -482,7 +498,7 @@ def multiplayer(browser, url):
     a.can_attack()
     a.shot("duel-mobile")
     a.landscape_shot("duel-invite-landscape")
-    a.tap(52, a.h-85)
+    a.tap(*center(a.report()["moves"][0]))
     a.player(lambda p: p.get("Battle", {}).get("Waiting") if p.get("Battle") else False)
     b.page.bring_to_front()
     b.color(b.layout()[0]-155, 115, GOLD, "desktop move enabled")
@@ -491,7 +507,9 @@ def multiplayer(browser, url):
     a.page.bring_to_front()
     a.read_on("duel turn")
     a.can_attack()
-    a.tap(144, a.h-17)  # Forfeit via the battle menu
+    # Forfeit via the battle menu: a duel's three tabs (Move, Swap, Forfeit) sit where the
+    # report's Move, Bag and Swap do.
+    a.tap(*center(a.report()["tabs"]["Swap"]))
     a.message(lambda m: m.get("Result", {}).get("Duel", {}).get("Result") == -1, "forfeit summary")
     a.read_on("forfeit")
     a.color(17, a.h-20, GOLD, "duel results screen with Rematch")
@@ -504,7 +522,7 @@ def multiplayer(browser, url):
     a.can_talk()
 
     a.down(*a.pad("right"))
-    a.color(75, a.h-72, LEAF, "visible pressed direction")
+    a.color(*a.pad_face("right"), PRESSED, "visible pressed direction")
     a.message(lambda m: m.get("Pos", {}).get("X", 0) >= 8, "held touch moves multiple tiles")
     a.down(223, 11, pid=2)
     a.message(lambda m: m.get("Pos", {}).get("X", 0) >= 11, "other finger does not stop movement")
@@ -521,7 +539,7 @@ def multiplayer(browser, url):
         a.down(*a.pad("right"))
         wait(a.page, lambda: len(a.outgoing) > before, f"movement before {event}")
         cancel()
-        wait(a.page, lambda: a.pixel(75, a.h-72) != LEAF, f"direction released after {event}")
+        wait(a.page, lambda: a.pixel(*a.pad_face("right")) != PRESSED, f"direction released after {event}")
         a.page.wait_for_timeout(155)
         before = len(a.outgoing)
         a.page.wait_for_timeout(350)
@@ -723,28 +741,30 @@ def battles(browser, url, db):
             assert a.read_on("trainer introduction"), "the trainer's challenge is read first"
             a.can_attack()
             a.shot("battle-mobile")
-            a.tap(147, a.h-16)  # Swap
+            a.tap(*center(a.report()["tabs"]["Swap"]))
             since = len(a.incoming)
             a.switch_to(1, "swap list with the benched monster")
             a.message(lambda m: (m.get("Player") or {}).get("Battle", {}).get("Active") == 1, "swapped", since=since)
             a.read_on("swap messages")
-            a.color(126, a.h-102, GOLD, "moves menu after swapping")
-            a.color(15, a.h-102, GOLD, "first move enabled")
+            moves = a.report()["moves"]
+            button_color(a, moves[1], GOLD, "moves menu after swapping")
+            button_color(a, moves[0], GOLD, "first move enabled")
         elif mode == "capture":
             a.can_attack()
-            a.tap(89, a.h-16)  # Bag
-            a.color(15, a.h-102, GOLD, "snare button")
+            cells = a.report()["moves"]
+            a.tap(*center(a.report()["tabs"]["Bag"]))
+            button_color(a, cells[0], GOLD, "snare button")
             a.shot("snare-mobile")
-            a.tap(175, a.h-54)  # Item info, below the Grip Snare
-            a.color(9, 32, (37, 58, 65), "battle item descriptions panel")
-            a.tap(202, 46)  # Back to battle Bag
-            a.color(15, a.h-102, GOLD, "snare button after returning from item info")
-            a.tap(56, a.h-89)
+            a.tap(*center(cells[3]))  # Item info, below the Grip Snare
+            a.color(9, 32, PLATE, "battle item descriptions panel")
+            a.tap(*center(a.report()["back"]))  # Back to battle Bag
+            button_color(a, cells[0], GOLD, "snare button after returning from item info")
+            a.bump()
             res = a.message(lambda m: any(b["Kind"] == 5 for b in m.get("Result", {}).get("Beats", [])),
                             "resolved capture")
             beat = res["Result"]["Beats"][0]
             assert beat["Text"] == "You threw a Snare." and res["Player"]["Bag"][0] == 4
-            wait(a.page, lambda: a.pixel(15, a.h-102) != GOLD, "capture anticipation blocks battle actions")
+            wait(a.page, lambda: a.pixel(cells[0]["Min"]["X"] + 4, cells[0]["Min"]["Y"] + 4) != GOLD, "capture anticipation blocks battle actions")
             button_color(a, a.report()["continue"], GOLD, "capture outcome waits for Continue")
             a.shot("capture-mobile")
             a.read_on("capture messages")

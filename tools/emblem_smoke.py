@@ -121,7 +121,7 @@ class Run:
         cx, cy = smoke.center(r)
         (x0, y0), (x1, y1) = g.xy(cx + 4, cy + 10), g.xy(cx + 90, cy + 28)
         crop = img.crop((x0 * k, y0 * k, x1 * k, y1 * k))
-        return sum(n for n, c in crop.getcolors(1 << 16) if c == (255, 236, 208)) > 15
+        return sum(n for n, c in crop.getcolors(1 << 16) if c == (248, 227, 194)) > 15
 
     def wild(self):
         state = save("Marisol", 32, (1, 17, 10, 3))
@@ -288,7 +288,7 @@ class Run:
                           monster(4, 26, 30, [0]), monster(5, 0, 30, [0]), monster(6, 1, 30, [0])]
         g = self.rider(state)
         g.can_talk()
-        g.tap(141, g.h - 54)  # Party
+        g.tap(*smoke.center(g.report()["party"]))
         g.color(9, 32, smoke.PLATE, "party panel")
         g.tap(*smoke.center(g.report()["roster"]["party"]["cards"][0]))  # Select the lead
         g.page.wait_for_timeout(300)

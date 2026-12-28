@@ -37,7 +37,7 @@ def seed(game, url, db, name, pos, party):
 
 def attack(g):
     g.can_attack()
-    g.tap(52, g.h - 85)
+    g.tap(*smoke.center(g.report()["moves"][0]))
 
 
 def results(g):
@@ -50,20 +50,22 @@ def challenge(a, b, b_id):
     since = [len(a.incoming), len(b.incoming)]
     a.can_talk()
     a.open_menu()
-    a.color(60, 78, smoke.BUTTON, "main menu")
+    smoke.button_color(a, a.report()["mainMenu"]["Collection"], smoke.BUTTON, "main menu")
     a.tap(*smoke.center(a.report()["nearbyRows"][0]))  # The nearby rider
     a.message(lambda m: m["Kind"] == 8 and m["Profile"]["ID"] == b_id, "rider interaction", since=since[0])
     a.tap(*smoke.center(a.report()["riderMenu"]["Offer to Duel"]))
     b.message(lambda m: m.get("Challenge"), "challenge", since=since[1])
-    b.color(20, b.h - 85, GOLD, "accept button")
-    b.tap(120, b.h - 78)
+    accept = b.report()["invite"][0]
+    smoke.button_color(b, accept, GOLD, "accept button")
+    b.tap(*smoke.center(accept))
 
 
 def rematch(a, b):
     a.tap(17, a.h - 20)  # Rematch on the results screen
     b.message(lambda m: m.get("Challenge"), "rematch invite", since=len(b.incoming) - 1)
-    b.color(20, b.h - 85, GOLD, "accept button")
-    b.tap(120, b.h - 78)
+    accept = b.report()["invite"][0]
+    smoke.button_color(b, accept, GOLD, "accept button")
+    b.tap(*smoke.center(accept))
 
 
 def duel(a, b, b_id, shots=False, again=False):
@@ -169,7 +171,7 @@ def offline_directory(a, b, b_id, browser, url):
     a.launch(url, signed_in=True)
     a.message(lambda m: m.get("Online") == 1, "other rider is offline", since=start)
     a.can_talk()
-    tap_until(a, lambda: a.tap(130, 12), lambda m: len(m.get("Riders", [])) == 1, "online tab")
+    tap_until(a, lambda: a.tap(*a.report()["onlineTop"].values()), lambda m: len(m.get("Riders", [])) == 1, "online tab")
     start = len(a.incoming)
     a.tap(116, 75)  # All Players
     first = a.message(lambda m: m.get("Directory"), "first directory page", since=start)["Directory"]

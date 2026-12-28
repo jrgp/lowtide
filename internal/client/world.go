@@ -117,12 +117,14 @@ func (c *client) spriteTile(sp scenery.Sprite, frame int) *ebiten.Image {
 	return tile
 }
 
-// tag is a rider's name, drawn at interface resolution above their head.
+// tag is a rider's name above their head: x and y in the view's UI pixels, and artX and
+// artY in its artwork pixels, where the nameplate is drawn.
 type tag struct {
-	id       int64
-	x, y     int
-	name     string
-	battling bool
+	id         int64
+	x, y       int
+	artX, artY int
+	name       string
+	battling   bool
 }
 
 // cameraLift is how many artwork pixels at the bottom of the view the dialogue box covers,
@@ -272,7 +274,8 @@ func (c *client) drawOverworld(dst *ebiten.Image, p *game.Player, now time.Time)
 		}
 		objects = append(objects, sp)
 		if name != "" {
-			tags = append(tags, tag{id, c.worldFit.artToUI(sp.X - camX + sp.Src.Dx()/2), c.worldFit.artToUI(sp.Y - camY + 10), name, a.Battling})
+			ax, ay := sp.X-camX+sp.Src.Dx()/2, sp.Y-camY+10
+			tags = append(tags, tag{id, c.worldFit.artToUI(ax), c.worldFit.artToUI(ay), ax, ay, name, a.Battling})
 		}
 	}
 	for id, a := range c.actors {

@@ -161,7 +161,7 @@ func (a *atlasView) district(id int) (game.District, bool) {
 func (c *client) atlasMenu(dst *ebiten.Image) {
 	a := &c.atlas
 	r := c.layout.menu.Inset(6)
-	panel(dst, c.layout.menu)
+	menuPanel(dst, c.layout)
 	enabled := a.closed.IsZero()
 	c.button(dst, box(r.Min.X, r.Min.Y, 60, 22), "Region", named("atlas-region"), enabled, a.mode == regionView)
 	c.button(dst, box(r.Min.X+64, r.Min.Y, 56, 22), "Local", named("atlas-local"), enabled, a.mode == localView)

@@ -10,12 +10,11 @@ import (
 	"lowtide/internal/client/fonts"
 )
 
-//go:embed fonts/Galmuri11.ttf fonts/Galmuri9.ttf fonts/Silkscreen-Regular.ttf
+//go:embed fonts/Galmuri11.ttf fonts/Galmuri9.ttf
 var fontFiles embed.FS
 
 // The game's pixel fonts, by file and native size.
 var (
-	logoSpec  = fontSpec{"Silkscreen-Regular.ttf", 16}
 	titleSpec = fontSpec{"Galmuri11-Bold.ttf", 12}
 	bodySpec  = fontSpec{"Galmuri11.ttf", 12}
 	smallSpec = fontSpec{"Galmuri9.ttf", 10}

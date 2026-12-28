@@ -19,7 +19,7 @@ const caughtSize = len(caughtCheck) + 2
 
 // caughtTint is a bright green apart from the HP gauge's and the element colors, outlined
 // in the type emblems' ink.
-var caughtTint, caughtInk = color.RGBA{112, 224, 96, 255}, color.RGBA{16, 29, 38, 255}
+var caughtTint, caughtInk = color.RGBA{112, 224, 96, 255}, ink
 
 func caughtImage() *image.NRGBA {
 	img := image.NewNRGBA(image.Rect(0, 0, caughtSize, caughtSize))

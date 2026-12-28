@@ -11,8 +11,8 @@ import (
 )
 
 func (c *client) appearanceMenu(dst *ebiten.Image, p *game.Player, working bool) {
+	menuPanel(dst, c.layout)
 	r := c.layout.menu.Inset(2)
-	panel(dst, r)
 	titleFont.draw(dst, r.Min.X+7, r.Min.Y+10, "Appearance", gold)
 	c.button(dst, box(r.Max.X-57, r.Min.Y+4, 51, 24), "Back", named("back"), true, false)
 	g := customizationGeometry(c.layout)
@@ -24,7 +24,7 @@ func (c *client) appearanceMenu(dst *ebiten.Image, p *game.Player, working bool)
 		y = min(y, g.name.Min.Y-135)
 	}
 	x := (r.Min.X + r.Max.X) / 2
-	panel(dst, box(x-39, y-12, 78, 71))
+	inset(dst, box(x-39, y-12, 78, 71))
 	if dst != nil {
 		t := c.now.UnixMilli() / 90
 		sp := scenery.PersonFrame(look.Sheet, x-16, y+18, int(t/8%4), 1+int(t%8))

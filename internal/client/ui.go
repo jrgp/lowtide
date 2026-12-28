@@ -18,19 +18,6 @@ import (
 	"lowtide/internal/protocol"
 )
 
-var (
-	ink   = color.RGBA{16, 29, 38, 255}
-	deep  = color.RGBA{23, 41, 50, 255}
-	plate = color.RGBA{37, 58, 65, 255}
-	tile  = color.RGBA{52, 79, 83, 255}
-	rim   = color.RGBA{87, 128, 119, 255}
-	paper = color.RGBA{255, 236, 208, 255}
-	mist  = color.RGBA{170, 201, 188, 255}
-	gold  = color.RGBA{245, 188, 121, 255}
-	leaf  = color.RGBA{135, 205, 151, 255}
-	ember = color.RGBA{231, 138, 108, 255}
-)
-
 var uiFonts = fontSet{&titleFont.fontMetrics, &bodyFont.fontMetrics, &smallFont.fontMetrics}
 
 // LayoutF draws at the canvas's device resolution, so the browser never resamples the
@@ -70,13 +57,15 @@ func rect(dst *ebiten.Image, r image.Rectangle, tint color.Color) {
 	}
 }
 
-func panel(dst *ebiten.Image, r image.Rectangle) {
-	rect(dst, r, rim)
-	rect(dst, r.Inset(1), ink)
-	rect(dst, r.Inset(2), plate)
+// button is a bevelled button with a label: gold when primary, sunk while pressed or held,
+// flat and dim when disabled. Called with a nil dst, it adds the button to the input's.
+func (c *client) button(dst *ebiten.Image, r image.Rectangle, label string, cmd command, enabled, primary bool) {
+	c.iconLabel(dst, r, labelIcons[label], label, cmd, enabled, primary)
 }
 
-func (c *client) button(dst *ebiten.Image, r image.Rectangle, label string, cmd command, enabled, primary bool) {
+// buttonFrame adds a button or draws its frame. ok is false when it only added the button;
+// otherwise content is where its content goes and t how it looks.
+func (c *client) buttonFrame(dst *ebiten.Image, r image.Rectangle, cmd command, enabled, primary bool) (content image.Rectangle, t tone, ok bool) {
 	b := button{r, cmd}
 	i := &c.input
 	if dst == nil {
@@ -85,43 +74,38 @@ func (c *client) button(dst *ebiten.Image, r image.Rectangle, label string, cmd 
 		} else {
 			i.disabled = append(i.disabled, r)
 		}
-		return
+		return r, t, false
 	}
 	active := enabled && (i.pressed(b) || (cmd.op == game.ActMove && cmd.arg == i.dir))
-	focused := enabled && i.focus >= 0 && i.focus < len(i.buttons) && i.buttons[i.focus] == b
-	bg, fg, edge := tile, paper, rim
-	if primary {
-		bg, fg = gold, ink
+	t = buttonTone(enabled, primary, active)
+	return bevel(dst, r, t, active, enabled && c.focused(b)), t, true
+}
+
+// iconLabel is a button with an icon and a label: the icon above the label when the button
+// is tall enough, beside it when wide enough, and otherwise the label alone.
+func (c *client) iconLabel(dst *ebiten.Image, r image.Rectangle, icon, label string, cmd command, enabled, primary bool) {
+	content, t, ok := c.buttonFrame(dst, r, cmd, enabled, primary)
+	if !ok {
+		return
 	}
-	if active {
-		bg, fg = leaf, ink
+	fg := t.text
+	content.Max.Y -= 2 // Center on the face above its lip.
+	g := iconLabelGeometry(content, iconSize(icon), label, uiFonts)
+	if g.icon.Empty() {
+		titleFont.center(dst, content, titleFont.fit(label, labelRoom(r)), fg)
+		return
 	}
-	if !enabled {
-		bg, fg, edge = deep, mist, tile
+	c.icon(dst, icon, g.icon.Min.X, g.icon.Min.Y, fg)
+	if g.small {
+		smallFont.draw(dst, g.label.Min.X, g.label.Min.Y, label, fg)
+	} else {
+		titleFont.draw(dst, g.label.Min.X, g.label.Min.Y, label, fg)
 	}
-	if focused {
-		edge = gold
-	}
-	rect(dst, r, edge)
-	rect(dst, box(r.Min.X+1, r.Min.Y+1, r.Dx()-2, r.Dy()-2), ink)
-	h := r.Dy() - 3
-	if active {
-		r = r.Add(image.Pt(0, 1))
-		h--
-	}
-	rect(dst, box(r.Min.X+2, r.Min.Y+1, r.Dx()-4, h), bg)
-	bodyFont.center(dst, r, bodyFont.fit(label, labelRoom(r)), fg)
 }
 
 // buttonText is the color of text drawn on a button made by button.
 func buttonText(enabled, primary, pressed bool) color.RGBA {
-	switch {
-	case !enabled:
-		return mist
-	case primary, pressed:
-		return ink
-	}
-	return paper
+	return buttonTone(enabled, primary, pressed).text
 }
 
 // cell is a button showing a name with a detail, beside it or below it as space allows.
@@ -137,15 +121,15 @@ func (c *client) cell(dst *ebiten.Image, r image.Rectangle, name, detail string,
 	fg := buttonText(enabled, primary, pressed)
 	nameAt, detailAt, ok := cellText(r, name, detail, uiFonts)
 	if !ok {
-		name, detail = bodyFont.fit(name, labelRoom(r)), smallFont.fit(detail, labelRoom(r))
+		name, detail = titleFont.fit(name, labelRoom(r)), smallFont.fit(detail, labelRoom(r))
 		nameAt, detailAt, _ = cellText(r, name, detail, uiFonts)
 	}
-	bodyFont.draw(dst, nameAt.Min.X, nameAt.Min.Y, name, fg)
+	titleFont.draw(dst, nameAt.Min.X, nameAt.Min.Y, name, fg)
 	smallFont.draw(dst, detailAt.Min.X, detailAt.Min.Y, detail, fg)
 }
 
 func gauge(dst *ebiten.Image, r image.Rectangle, value, total int, tint color.RGBA) {
-	rect(dst, r, ink)
+	rounded(dst, r, ink)
 	inside := r.Inset(1)
 	w := inside.Dx() * min(total, max(0, value)) / max(1, total)
 	rect(dst, box(inside.Min.X, inside.Min.Y, w, inside.Dy()), tint)
@@ -228,15 +212,15 @@ func (c *client) interfaceAt(dst *ebiten.Image) {
 			kind, wants, cancel, accept = "Trade offer", " wants to trade monsters.", "Cancel offer", "Accept trade"
 		}
 		title := fmt.Sprintf("%s · %ds", kind, secondsLeft(c.now, c.inviteUntil))
-		r := l.controls.Inset(6)
-		panel(dst, l.dialogue)
+		first, second := inviteButtons(l)
+		noticePanel(dst, l.dialogue)
 		if i.Outgoing {
 			c.dialog(dst, title, "Waiting for "+i.Rider.Name+" to answer.", 1000)
-			c.button(dst, box(r.Min.X, r.Min.Y+12, r.Dx(), 30), cancel, action(game.ActCancelInvite, int(i.Rider.ID)), working, false)
+			c.button(dst, first, cancel, action(game.ActCancelInvite, int(i.Rider.ID)), working, false)
 		} else {
 			c.dialog(dst, title, i.Rider.Name+wants, 1000)
-			c.button(dst, box(r.Min.X, r.Min.Y+12, r.Dx(), 30), accept, action(game.ActAccept, int(i.Rider.ID)), working, true)
-			c.button(dst, box(r.Min.X, r.Min.Y+48, r.Dx(), 30), "Decline", action(game.ActDecline, int(i.Rider.ID)), working, false)
+			c.button(dst, first, accept, action(game.ActAccept, int(i.Rider.ID)), working, true)
+			c.button(dst, second, "Decline", action(game.ActDecline, int(i.Rider.ID)), working, false)
 		}
 		return
 	}
@@ -298,8 +282,8 @@ func (c *client) placeCard(dst *ebiten.Image, p *game.Player) {
 		return
 	}
 	g := placeCardGeometry(c.layout.view, m.Name, m.Subtitle, uiFonts)
-	rect(dst, g.panel, fade(plate, alpha))
-	rect(dst, box(g.panel.Min.X, g.panel.Max.Y-1, g.panel.Dx(), 1), fade(rim, alpha))
+	rounded(dst, g.panel, fade(rim, alpha))
+	rounded(dst, g.panel.Inset(1), fade(plate, alpha))
 	titleFont.center(dst, g.name, g.nameText, fade(paper, alpha))
 	for i, line := range g.subtitleLines {
 		row := box(g.subtitle.Min.X, g.subtitle.Min.Y+i*uiFonts.small.line(), g.subtitle.Dx(), uiFonts.small.line())
@@ -359,7 +343,7 @@ func (c *client) revealNotice() bool {
 // controls. The focused answer is highlighted; it starts on the one that does nothing.
 func (c *client) promptUI(dst *ebiten.Image, said line, working bool) {
 	g := promptGeometry(c.layout, said, uiFonts)
-	panel(dst, g.panel)
+	noticePanel(dst, g.panel)
 	x := g.panel.Min.X + 8
 	titleFont.draw(dst, x, g.nameY, g.name, gold)
 	smallFont.draw(dst, x, g.roleY, said.role, mist)
@@ -490,35 +474,35 @@ func (c *client) headerLayout() headerLayout {
 	if c.wire != nil {
 		online = c.online
 	}
-	return headerGeometry(c.layout, &logoFont.fontMetrics, &smallFont.fontMetrics, online)
+	return headerGeometry(c.layout, &smallFont.fontMetrics, online)
 }
 
 // header draws the top bar and adds its buttons. The online count opens the player
-// directory and looks like the status text until pressed or focused.
+// directory and looks like the status text until hovered, pressed or focused.
 func (c *client) header(dst *ebiten.Image, p *game.Player, working, movingScene bool) {
 	g := c.headerLayout()
 	rect(dst, g.bar, plate)
 	rect(dst, box(0, g.bar.Max.Y, g.bar.Dx(), headerHeight-g.bar.Dy()), rim)
+	for _, x := range g.separators {
+		separator(dst, x, g.bar.Min.Y+5, g.bar.Max.Y-5)
+	}
 	if !g.logo.Empty() {
-		logoFont.draw(dst, g.logo.Min.X, logoFont.capTop(g.logo), "LOWTIDE", gold)
+		y := g.logo.Min.Y + (g.logo.Dy()-len(wordmark))/2
+		c.icon(dst, "wordmark", g.logo.Min.X+1, y+1, ink)
+		c.icon(dst, "wordmark", g.logo.Min.X, y, paper)
 	}
 	menus := p != nil && len(p.Party) > 0 && p.Battle == nil && !movingScene && c.invite == nil && c.trade == nil && !c.npcDialogueActive()
 	connection, dot := c.connection, ember
 	if c.wire != nil {
 		connection, dot = onlineText(c.online), leaf
 	}
-	b := button{g.online, action(game.ActOnline, 0)}
-	i := &c.input
-	fg := mist
+	fg := paper
 	if c.wire != nil && working && menus {
-		if dst == nil {
-			i.buttons = append(i.buttons, b)
-		} else if i.pressed(b) || c.focused(b) {
-			rect(dst, g.online, tile)
-			fg = paper
-		}
+		c.flat(dst, g.online, action(game.ActOnline, 0), true)
+	} else {
+		fg = mist
 	}
-	rect(dst, g.dot, dot)
+	rounded(dst, g.dot, dot)
 	smallFont.draw(dst, g.label.Min.X, smallFont.capTop(g.label), smallFont.fit(connection, g.label.Dx()), fg)
 	if c.wire != nil && !g.area.Empty() {
 		if p != nil && len(p.Party) > 0 {
@@ -527,12 +511,12 @@ func (c *client) header(dst *ebiten.Image, p *game.Player, working, movingScene 
 			smallFont.draw(dst, g.area.Min.X, smallFont.capTop(g.area), smallFont.fit("The Coastal League", g.area.Dx()), mist)
 		}
 	}
-	sound, soundTip := speakerIcon, "Mute sound"
+	sound, soundTip := "sound", "Mute sound"
 	if c.snd.silent() {
-		sound, soundTip = mutedIcon, "Unmute sound"
+		sound, soundTip = "muted", "Unmute sound"
 	}
-	c.iconButton(dst, g.atlas, mapIcon, "Map", named("atlas"), menus && !c.streakOpen)
-	c.iconButton(dst, g.settings, gearIcon, "Settings", named("settings"), menus && !c.streakOpen)
+	c.iconButton(dst, g.atlas, "map", "Map", named("atlas"), menus && !c.streakOpen)
+	c.iconButton(dst, g.settings, "gear", "Settings", named("settings"), menus && !c.streakOpen)
 	c.iconButton(dst, g.sound, sound, soundTip, named("mute"), true)
 }
 
@@ -540,21 +524,14 @@ func (c *client) header(dst *ebiten.Image, p *game.Player, working, movingScene 
 // profile. Like the online count, it looks like status text until hovered, pressed or focused.
 func (c *client) headerName(dst *ebiten.Image, g headerLayout, p *game.Player, enabled bool) {
 	r := headerName(g, smallFont.width(p.Name))
-	b := button{r, action(game.ActDirectoryProfile, int(p.ID))}
+	cmd := action(game.ActDirectoryProfile, int(p.ID))
 	fg := mist
 	if enabled {
-		if dst == nil {
-			c.input.buttons = append(c.input.buttons, b)
+		if _, ok := c.flat(dst, r, cmd, true); !ok {
 			return
 		}
-		mx, my := c.cursor()
-		if c.input.pressed(b) || c.focused(b) {
-			rect(dst, r, tile)
-			fg = paper
-		} else if c.input.hover && image.Pt(mx, my).In(r) {
-			fg = paper
-		}
-		c.tip(dst, r, b.command, "Your trainer profile")
+		fg = paper
+		c.tip(dst, r, cmd, "Your trainer profile")
 	}
 	text := r.Inset(headerNamePad)
 	smallFont.draw(dst, text.Min.X, smallFont.capTop(g.area), smallFont.fit(p.Name, text.Dx()), fg)
@@ -565,86 +542,54 @@ func (c *client) focused(b button) bool {
 	return i.focus >= 0 && i.focus < len(i.buttons) && i.buttons[i.focus] == b
 }
 
-// Pixel-art icons: '#' is drawn in the button's text color and 'x' in ember.
-var (
-	speakerIcon = []string{
-		".....#......",
-		"....##...#..",
-		"...###....#.",
-		"######.#...#",
-		"######..#..#",
-		"######..#..#",
-		"######..#..#",
-		"######.#...#",
-		"...###....#.",
-		"....##...#..",
-		".....#......",
-	}
-	mutedIcon = []string{
-		".....#......",
-		"....##......",
-		"...###......",
-		"######.x...x",
-		"######..x.x.",
-		"######...x..",
-		"######..x.x.",
-		"######.x...x",
-		"...###......",
-		"....##......",
-		".....#......",
-	}
-	mapIcon = []string{
-		"####...####",
-		"#..#####..#",
-		"#..#...#xx#",
-		"#..#...#xx#",
-		"#..#.###..#",
-		"#..##..#..#",
-		"#.##...#..#",
-		"##.#...#..#",
-		"#..#...#..#",
-		"####...####",
-		"...#####...",
-	}
-	gearIcon = []string{
-		"....###....",
-		".##.###.##.",
-		".#########.",
-		"..#######..",
-		"####...####",
-		"####...####",
-		"####...####",
-		"..#######..",
-		".#########.",
-		".##.###.##.",
-		"....###....",
-	}
-)
-
-// iconButton is a square button showing a pixel-art icon, with a tooltip on mouse hover
-// or keyboard focus.
-func (c *client) iconButton(dst *ebiten.Image, r image.Rectangle, icon []string, tip string, cmd command, enabled bool) {
-	c.button(dst, r, "", cmd, enabled, false)
+// flat adds a borderless button, as in the top bar, or draws its feedback: a sunken face while
+// pressed, a gold outline when focused and a lighter face under the mouse. ok is false when
+// it only added the button.
+func (c *client) flat(dst *ebiten.Image, r image.Rectangle, cmd command, enabled bool) (pressed, ok bool) {
+	b := button{r, cmd}
+	i := &c.input
 	if dst == nil {
+		if enabled {
+			i.buttons = append(i.buttons, b)
+		} else {
+			i.disabled = append(i.disabled, r)
+		}
+		return false, false
+	}
+	if !enabled {
+		return false, true
+	}
+	pressed = i.pressed(b)
+	mx, my := c.cursor()
+	switch {
+	case pressed:
+		rounded(dst, r, ink)
+	case c.focused(b):
+		rounded(dst, r, gold)
+		rounded(dst, r.Inset(1), tile)
+	case i.hover && image.Pt(mx, my).In(r):
+		rounded(dst, r, tile)
+	}
+	return pressed, true
+}
+
+// iconButton is a borderless button showing a pixel-art icon, with a tooltip on mouse hover
+// or keyboard focus.
+func (c *client) iconButton(dst *ebiten.Image, r image.Rectangle, icon string, tip string, cmd command, enabled bool) {
+	pressed, ok := c.flat(dst, r, cmd, enabled)
+	if !ok {
 		return
 	}
-	b := button{r, cmd}
-	pressed := enabled && c.input.pressed(b)
-	fg := buttonText(enabled, false, pressed)
-	x, y := r.Min.X+(r.Dx()-len(icon[0]))/2, r.Min.Y+(r.Dy()-len(icon))/2
+	fg := paper
+	if !enabled {
+		fg = rim
+	}
+	s := iconSize(icon)
+	y := r.Min.Y + (r.Dy()-s.Y)/2
 	if pressed {
 		y++
 	}
-	for row, line := range icon {
-		for col, px := range line {
-			switch px {
-			case '#':
-				rect(dst, box(x+col, y+row, 1, 1), fg)
-			case 'x':
-				rect(dst, box(x+col, y+row, 1, 1), ember)
-			}
-		}
-	}
+	c.icon(dst, icon, r.Min.X+(r.Dx()-s.X)/2, y, fg)
 	if enabled && !pressed {
 		c.tip(dst, r, cmd, tip)
 	}
@@ -676,8 +621,8 @@ func (c *client) drawTooltip(dst *ebiten.Image) {
 		return
 	}
 	r := tooltipBox(c.layout.bounds, t.at, smallFont.width(t.text), smallFont.cap)
-	rect(dst, r, rim)
-	rect(dst, r.Inset(1), ink)
+	rounded(dst, r, rim)
+	rounded(dst, r.Inset(1), ink)
 	smallFont.draw(dst, r.Min.X+4, smallFont.capTop(r), t.text, paper)
 }
 
@@ -706,7 +651,7 @@ func (c *client) starters(dst *ebiten.Image, p *game.Player, working bool) {
 			clip := dst.SubImage(r.Inset(2)).(*ebiten.Image)
 			scale := max(float64(r.Dx())/240, float64(r.Dy())/140)
 			draw(clip, scene, float64(r.Min.X)+(float64(r.Dx())-240*scale)/2, float64(r.Min.Y), scale, scale)
-			rect(clip, r, color.NRGBA{16, 29, 38, 158})
+			rect(clip, r, color.NRGBA{9, 27, 34, 158})
 		}
 	}
 	title := box(r.Min.X, y-49, r.Dx(), 22)
@@ -771,42 +716,99 @@ func (c *client) battleEmblems(dst *ebiten.Image) {
 func (c *client) overworldControls(dst *ebiten.Image, working bool) {
 	l := overworldControls(c.layout, uiFonts)
 	if c.layout.compact {
-		c.button(dst, l.toggle, showPadLabel, named("controls"), true, false)
+		c.iconLabel(dst, l.toggle, "up", showPadLabel, named("controls"), true, false)
 		c.tip(dst, l.toggle, named("controls"), "Show the on-screen D-pad")
 	} else {
-		c.button(dst, l.toggle, hidePadLabel, named("controls"), true, false)
+		c.hideControl(dst, l.toggle)
 		c.tip(dst, l.toggle, named("controls"), "Hide the on-screen D-pad")
 	}
-	for dir, button := range l.arrows {
-		if button.Empty() {
-			continue // The compact toolbar has no D-pad.
+	if !l.hub.Empty() {
+		c.dpad(dst, l, working)
+	}
+	c.iconLabel(dst, l.talk, "talk", "Talk", action(game.ActTalk, 0), working, true)
+	c.iconLabel(dst, l.party, "party", "Party", named("party"), true, false)
+	c.iconLabel(dst, l.bag, "bag", "Bag", named("bag"), true, false)
+	c.iconLabel(dst, l.menu, "menu", menuLabel, named("main"), true, false)
+}
+
+// hideControl is the small text control on the D-pad panel's lower edge that hides the pad.
+func (c *client) hideControl(dst *ebiten.Image, r image.Rectangle) {
+	if _, ok := c.flat(dst, r, named("controls"), true); !ok {
+		return
+	}
+	s := iconSize("down")
+	w := smallFont.width(hidePadLabel) + 1 + iconGap + s.X
+	x, y := r.Min.X+(r.Dx()-w)/2, smallFont.capTop(image.Rect(r.Min.X, r.Min.Y, r.Max.X, r.Max.Y-2))
+	smallFont.draw(dst, x, y, hidePadLabel, mist)
+	top := y + smallFont.ascent - smallFont.cap
+	c.icon(dst, "down", x+w-s.X, top+(smallFont.cap-s.Y+1)/2, mist)
+}
+
+// dpad draws the D-pad as one cross: four arms, each a direction's button, around a recessed
+// center. A held or pressed arm sinks.
+func (c *client) dpad(dst *ebiten.Image, l padLayout, working bool) {
+	if dst == nil {
+		for dir, r := range l.arrows {
+			c.buttonFrame(nil, r, action(game.ActMove, dir), working, false)
 		}
-		c.button(dst, button, "", action(game.ActMove, dir), working, false)
-		at := button.Min.Add(image.Pt(button.Dx()/2, button.Dy()/2))
-		tint := paper
-		if c.input.dir == dir {
-			tint = ink
+		return
+	}
+	t := buttonTone(working, false, false)
+	s := l.hub.Dx()
+	across := image.Rect(l.arrows[1].Min.X, l.hub.Min.Y, l.arrows[2].Max.X, l.hub.Max.Y)
+	down := image.Rect(l.hub.Min.X, l.arrows[3].Min.Y, l.hub.Max.X, l.arrows[0].Max.Y)
+	bars := [2]image.Rectangle{across, down}
+	for _, r := range bars {
+		rounded(dst, r, ink)
+	}
+	for _, r := range bars {
+		rounded(dst, r.Inset(1), t.lo)
+	}
+	faces := bars
+	for i := range faces {
+		faces[i] = faces[i].Inset(1)
+		faces[i].Max.Y -= 2
+		rounded(dst, faces[i], t.face)
+	}
+	if working {
+		rect(dst, image.Rect(faces[1].Min.X+2, faces[1].Min.Y, faces[1].Max.X-2, faces[1].Min.Y+1), t.hi)
+		rect(dst, image.Rect(faces[0].Min.X+2, faces[0].Min.Y, l.hub.Min.X+1, faces[0].Min.Y+1), t.hi)
+		rect(dst, image.Rect(l.hub.Max.X-1, faces[0].Min.Y, faces[0].Max.X-2, faces[0].Min.Y+1), t.hi)
+	}
+	inset(dst, l.hub.Inset(s/5))
+	for dir, r := range l.arrows {
+		b := button{r, action(game.ActMove, dir)}
+		bar := bars[1]
+		if dir == 1 || dir == 2 {
+			bar = bars[0]
+		}
+		arm := r.Intersect(bar.Inset(1))
+		pressed := working && (c.input.pressed(b) || c.input.dir == dir)
+		if pressed {
+			rect(dst, arm, pressedTone.face)
+			rect(dst, box(arm.Min.X, arm.Min.Y, arm.Dx(), 1), pressedTone.lo)
+		}
+		if working && c.focused(b) {
+			outline(dst, r, gold)
+		}
+		at := r.Min.Add(image.Pt(r.Dx()/2, r.Dy()/2-1))
+		if pressed {
 			at.Y++
 		}
 		for i := range 5 {
 			w := 2*i + 1
-			r := box(at.X-i, at.Y+i-2, w, 1)
+			tri := box(at.X-i, at.Y+i-2, w, 1)
 			switch dir {
 			case 0:
-				r = box(at.X-i, at.Y+2-i, w, 1)
+				tri = box(at.X-i, at.Y+2-i, w, 1)
 			case 1:
-				r = box(at.X+i-2, at.Y-i, 1, w)
+				tri = box(at.X+i-2, at.Y-i, 1, w)
 			case 2:
-				r = box(at.X+2-i, at.Y-i, 1, w)
+				tri = box(at.X+2-i, at.Y-i, 1, w)
 			}
-			rect(dst, r, tint)
+			rect(dst, tri, t.text)
 		}
 	}
-	rect(dst, l.hub, deep)
-	c.button(dst, l.talk, "Talk", action(game.ActTalk, 0), working, true)
-	c.button(dst, l.party, "Party", named("party"), true, false)
-	c.button(dst, l.bag, "Bag", named("bag"), true, false)
-	c.button(dst, l.menu, menuLabel, named("main"), true, false)
 }
 
 func (c *client) battleMenu(dst *ebiten.Image, p *game.Player, working bool) {
@@ -983,8 +985,28 @@ func (c *client) battleTabs(dst *ebiten.Image, p *game.Player, tabs []image.Rect
 		default:
 			cmd, allowed = action(game.ActFlee, 0), working
 		}
-		c.button(dst, tabs[i], label, cmd, allowed, false)
+		if label == "Run" {
+			c.button(dst, tabs[i], label, cmd, allowed, false)
+		} else {
+			c.tab(dst, tabs[i], label, cmd, true, !allowed)
+		}
 	}
+}
+
+// tab is one of a row of tabs. The current one sinks, with a gold label and underline.
+func (c *client) tab(dst *ebiten.Image, r image.Rectangle, label string, cmd command, enabled, current bool) {
+	if !current {
+		c.button(dst, r, label, cmd, enabled, false)
+		return
+	}
+	if dst == nil {
+		c.input.disabled = append(c.input.disabled, r)
+		return
+	}
+	in := bevel(dst, r, pressedTone, true, false)
+	rect(dst, box(r.Min.X+4, r.Max.Y-4, r.Dx()-8, 1), gold)
+	in.Max.Y -= 3
+	titleFont.center(dst, in, titleFont.fit(label, labelRoom(r)), gold)
 }
 
 func (c *client) menu(dst *ebiten.Image, p *game.Player, working bool) {
@@ -993,7 +1015,7 @@ func (c *client) menu(dst *ebiten.Image, p *game.Player, working bool) {
 		return
 	}
 	r := c.layout.menu
-	panel(dst, r)
+	menuPanel(dst, c.layout)
 	i := r.Inset(7)
 	// Party and Storage show their tabs instead of a title.
 	title := map[string]string{"main": "Menu", "settings": "Settings", "guide": "Guide", "account": "Account", "catalog": "Collection", "lessons": "Learn moves", "online": "Player directory", "rider": "Nearby rider", "profile": "Trainer profile", "duel-result": "Duel results", "record": "Battle record", "history": "Battle history", "duel": "Duel details"}[c.panel]
@@ -1180,7 +1202,7 @@ func (c *client) rosterCard(dst *ebiten.Image, k rosterCard, m game.Monster, cmd
 // Bag without using anything.
 func (c *client) tonicMenu(dst *ebiten.Image, p *game.Player, working bool) {
 	g := tonicGeometry(c.layout, uiFonts)
-	panel(dst, c.layout.menu)
+	menuPanel(dst, c.layout)
 	titleFont.center(dst, box(g.heading.Min.X, g.heading.Min.Y, titleFont.width(tonicHeading), g.heading.Dy()), tonicHeading, gold)
 	c.button(dst, g.back, "Back", named("back"), true, false)
 	ok := tonicTargets(p.Party)
@@ -1297,8 +1319,8 @@ func (c *client) guideMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle,
 		}
 		// An unearned badge's emblem stays hidden until its gym is beaten.
 		mark := box(x, top+smallFont.ascent+1-emblemBox, emblemBox, emblemBox)
-		rect(dst, mark, tile)
-		rect(dst, mark.Inset(1), ink)
+		rounded(dst, mark, rim)
+		rounded(dst, mark.Inset(1), deep)
 		smallFont.draw(dst, x+emblemBox+emblemGap, top, name, mist)
 	}
 }

@@ -37,8 +37,8 @@ func resultTint(result int) color.RGBA {
 // chip is a small result square with its letter.
 func chip(dst *ebiten.Image, x, y, result int) {
 	r := box(x, y, 13, 13)
-	rect(dst, r, ink)
-	rect(dst, r.Inset(1), resultTint(result))
+	rounded(dst, r, ink)
+	rounded(dst, r.Inset(1), resultTint(result))
 	smallFont.center(dst, r, resultMark(result), ink)
 }
 
@@ -50,7 +50,7 @@ func chips(dst *ebiten.Image, x, y int, results []int) {
 
 // winBar splits a bar into wins, draws and losses.
 func winBar(dst *ebiten.Image, r image.Rectangle, rec game.DuelRecord) {
-	rect(dst, r, ink)
+	rounded(dst, r, ink)
 	inside := r.Inset(1)
 	n := max(1, rec.Duels())
 	x := inside.Min.X
@@ -336,7 +336,7 @@ func (c *client) teamCard(dst *ebiten.Image, r image.Rectangle, id int, m game.T
 	}
 	c.beast(dst, m.Species, float64(r.Min.X+3), float64(r.Min.Y+1), .43, 0, false)
 	if m.Fainted {
-		rect(dst, box(r.Min.X+2, r.Min.Y+1, r.Dx()-4, 25), color.NRGBA{16, 29, 38, 150})
+		rect(dst, box(r.Min.X+2, r.Min.Y+1, r.Dx()-4, 25), color.NRGBA{9, 27, 34, 150})
 	}
 	fg, dim := paper, mist
 	if c.selected == id {

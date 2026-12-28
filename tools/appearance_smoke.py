@@ -91,7 +91,7 @@ def main():
             looks = []
             g.page.on("request", lambda r: looks.append(r.url) if re.search(r"/assets/[0-9a-f]+/look-", r.url) else None)
             g.launch(url)
-            g.color(23, g.h - 30, (52, 79, 83), "onboarding appearance button")
+            g.color(23, g.h - 30, smoke.BUTTON, "onboarding appearance button")
             assert not looks
             g.tap(64, g.h - 26)
             y = 30 + (g.h - 150) // 2

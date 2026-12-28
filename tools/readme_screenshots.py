@@ -120,15 +120,23 @@ def logo(out):
     img = Image.open(out / "key-largo.png").convert("RGB")
     k = 2 * SCALE  # screenshot pixels per interface pixel
     bar = img.crop((0, 0, img.width, math.ceil(23 * k)))
-    gold = Image.new("RGB", bar.size, (245, 188, 121))
-    found = ImageChops.difference(bar, gold).convert("L").point(lambda v: 255 * (v == 0)).getbbox()
+    cream = Image.new("RGB", bar.size, (248, 227, 194))
+    mask = ImageChops.difference(bar, cream).convert("L").point(lambda v: 255 * (v == 0))
+    found = mask.getbbox()
+    if found is not None:
+        # The wordmark is the first run of cream columns; letters are a pixel apart, and the
+        # streak count and other cream text come after a wider gap.
+        cols = [x for x in range(found[0], found[2]) if mask.crop((x, 0, x + 1, mask.height)).getbbox()]
+        end = next((a for a, b in zip(cols, cols[1:]) if b - a > 3 * k), cols[-1]) + 1
+        found = mask.crop((0, 0, end, mask.height)).getbbox()
     if found is None:
         # Narrow portrait top bars leave the wordmark out; keep the logo already cut.
         assert (out / "logo.png").exists(), "no wordmark to cut the logo from"
         return
     # Sample the middle of each interface pixel to undo the canvas's scale.
     left, top = int(found[0] / k), int(found[1] / k)
-    right, bottom = math.ceil(found[2] / k), math.ceil(found[3] / k)
+    # One more pixel right and down keeps the wordmark's drop shadow.
+    right, bottom = math.ceil(found[2] / k) + 1, math.ceil(found[3] / k) + 1
     mark = Image.new("RGB", (right - left, bottom - top))
     for y in range(mark.height):
         for x in range(mark.width):
@@ -154,12 +162,12 @@ def guide(browser, url, db, out):
 
     g = rider(browser, url, db, save("Marisol", 32, (0, 10, 11, 2)))
     g.can_talk()
-    g.tap(141, g.h - 54)  # Party
-    g.color(9, 32, (37, 58, 65), "Party panel")
+    g.tap(*smoke.center(g.report()["party"]))
+    g.color(9, 32, smoke.PLATE, "Party panel")
     g.tap(*smoke.center(g.report()["roster"]["party"]["cards"][0]))  # Select the lead monster to show its XP.
     g.page.set_viewport_size({"width": 844, "height": 390})
     lead = g.report()["roster"]["party"]["cards"][0]
-    g.color(lead["Min"]["X"] + 2, lead["Min"]["Y"] + 2, smoke.GOLD, "selected lead in landscape")
+    g.color(lead["Min"]["X"] + 4, lead["Min"]["Y"] + 4, smoke.GOLD, "selected lead in landscape")
     keep(g, out, "guide-party")
     g.page.context.close()
     print(f"Wrote {len(GUIDE_SHOTS) + 2} guide screenshots to {out}")

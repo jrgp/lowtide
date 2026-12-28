@@ -30,8 +30,7 @@ func LayoutReport(cssW, cssH int) map[string]any {
 		tabs[labels[i]] = r
 	}
 	_, streakClose, _ := streakGeometry(l)
-	logo := logoSpec.metrics()
-	header := headerGeometry(l, &logo, &small, 1)
+	header := headerGeometry(l, &small, 1)
 	streak := header.streak
 	chart := atlasChart(l)
 	_, atlasTravel := atlasInfoGeometry(l.menu.Inset(6), chart, l.wide, true)
@@ -77,6 +76,7 @@ func LayoutReport(cssW, cssH int) map[string]any {
 		ok := promptGeometry(l, line{speaker: "Trainer", text: "Later.", responses: []response{{label: "OK"}}}, f)
 		return map[string]image.Rectangle{"Not Now": challenge.buttons[0], "Challenge": challenge.buttons[1], "OK": ok.buttons[0]}
 	}
+	accept, decline := inviteButtons(l)
 	return map[string]any{
 		"size": image.Pt(w, h), "wide": l.wide, "controls": l.controls, "menu": l.menu,
 		"arrows": pad.arrows, "talk": pad.talk, "party": pad.party, "bag": pad.bag, "menuButton": pad.menu, "toggle": pad.toggle,
@@ -98,6 +98,8 @@ func LayoutReport(cssW, cssH int) map[string]any {
 		"continue": continueButton(l, f),
 		// A trainer's challenge prompt: Challenge (or Rematch) and Not Now, or OK when unavailable.
 		"prompt": answers(l),
+		// A duel or trade invite's Accept (or Cancel) and Decline.
+		"invite": [2]image.Rectangle{accept, decline},
 		"moves":  battleControls(l.controls, 2, 2, labels, f).cells,
 		// The monster selection's cards in party order, and their HP bars with the HP label.
 		"switch": cards, "switchBars": bars,

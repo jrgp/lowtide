@@ -96,7 +96,8 @@ def ends_after_ack(g, last, name):
     stays(g, d, 1.5, f"{name} outcome waits")
     assert g.dialogue()["Steps"] > 0, f"{name}: the battle closed before the outcome was read"
     if g.mobile:
-        assert g.pixel(115, g.h - 95) != GOLD, f"{name}: the overworld came back before the outcome was read"
+        t = g.report()["talk"]["Min"]
+        assert g.pixel(t["X"] + 4, t["Y"] + 4) != GOLD, f"{name}: the overworld came back before the outcome was read"
     g.press_continue()
     g.read_on(f"{name} after the outcome")
     overworld(g, name)
@@ -183,10 +184,10 @@ def endings(browser, url, db):
     smoke.seed(g, url, db, "capture")
     g.launch(url, signed_in=True)
     g.can_attack()
-    g.tap(89, g.h - 16)  # Bag
-    g.color(15, g.h - 102, GOLD, "snare button")
+    g.tap(*center(g.report()["tabs"]["Bag"]))
+    smoke.button_color(g, g.report()["moves"][0], GOLD, "snare button")
     since = len(g.incoming)
-    g.tap(56, g.h - 89)
+    g.bump()
     res = g.message(lambda m: any(b["Kind"] == 5 for b in m.get("Result", {}).get("Beats", [])), "capture", since=since)
     caught = res["Result"]["Beats"][0]["Value"] > 0
     d = waiting(g, "capture result", manual=True)

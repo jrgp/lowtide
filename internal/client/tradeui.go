@@ -47,7 +47,7 @@ func (c *client) tradeUpdate(v *protocol.TradeView, reason string) {
 func (c *client) tradeMenu(dst *ebiten.Image, working bool) {
 	t := *c.trade
 	g := tradeGeometry(c.layout, uiFonts)
-	panel(dst, c.layout.menu)
+	menuPanel(dst, c.layout)
 	titleFont.draw(dst, g.title.Min.X, g.title.Min.Y+(g.title.Dy()-titleFont.line())/2, titleFont.fit("Trade with "+t.Partner.Name, g.title.Dx()), gold)
 	c.button(dst, g.cancel, "Cancel", action(game.ActTradeCancel, t.ID), working, false)
 	bodyFont.paragraph(dst, g.status, tradeStatus(t), paper, 1000)
@@ -67,8 +67,8 @@ func (c *client) tradeCard(dst *ebiten.Image, k tradeCard, label string, tint co
 	if dst == nil {
 		return
 	}
-	rect(dst, k.card, tint)
-	rect(dst, k.card.Inset(1), deep)
+	rounded(dst, k.card, tint)
+	rounded(dst, k.card.Inset(1), deep)
 	smallFont.draw(dst, k.label.Min.X, k.label.Min.Y, label, tint)
 	if confirmed {
 		smallFont.draw(dst, k.label.Max.X-smallFont.width("Confirmed"), k.label.Min.Y, "Confirmed", leaf)

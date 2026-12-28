@@ -1394,8 +1394,8 @@ battle menu's tab (`Menu`) and the overworld dialogue line (`Notice`), for `tool
     empty bar and "Fainted" and, like the active monster, are disabled. Cards read the
     player state the server sends, whose party is the live battle party; a duel's state
     carries the duel's copy of each party. A test checks the cards at least 44 CSS px tall
-    with every species name and level 50 in every viewport. The landscape D-pad is centered
-    vertically with Talk, Party, Bag, Menu and Hide in a column beside it.
+    with every species name and level 50 in every viewport. The landscape D-pad sits at the top
+    of the column with Talk and Hide beside it and Party, Bag and Menu in a row below.
   - The overworld has a compact mode (`screenLayout(..., compact)`) with the D-pad hidden:
     a short toolbar (Talk, Party, Bag, Menu, D-pad) and a smaller location panel whose
     title wraps instead of shortening. The scene keeps its origin and scale and grows
@@ -1419,7 +1419,8 @@ battle menu's tab (`Menu`) and the overworld dialogue line (`Notice`), for `tool
     touch with the D-pad hidden and shown, and that the choice survives a reload.
 - The overworld is drawn in layers: ground, animated water, shoreline foam and ripples,
   then one depth-sorted pass of objects, then falling snow, with name tags and battle markers
-  on top. Every prop, building, tall-grass tuft, swinging door, NPC and rider (local or
+  on top. Name tags are drawn in artwork pixels, finer than the interface's, so they stay
+  compact; `canvasFit.nameScale` keeps each font pixel at least 0.6 interface pixels. Every prop, building, tall-grass tuft, swinging door, NPC and rider (local or
   remote) is a `scenery.Sprite` whose `Depth` is the bottom pixel of the row its base stands
   on (a building's is its footprint's bottom row; a moving character's is its feet, so it
   changes smoothly). `scenery.SortObjects` orders them by `Depth`, then `Layer` (scenery,
@@ -1485,9 +1486,29 @@ battle menu's tab (`Menu`) and the overworld dialogue line (`Notice`), for `tool
   are measured with `x/image/font` advances, which `text/v2` also draws with, so layout
   tests measure exactly what the browser renders:
   Galmuri11 (12 px) for body text and menus, Galmuri11 Bold for headings and names,
-  Galmuri9 (10 px) for secondary text, and Silkscreen for the LOWTIDE wordmark. Text is
+  Galmuri9 (10 px) for secondary text. Button labels use Galmuri11 Bold. Text is
   measured, wrapped and truncated by pixel width. See
   [internal/client/fonts/README.md](internal/client/fonts/README.md).
+- One visual style covers every screen. `palette.go` holds the palette (deep teal surfaces,
+  muted gold, cream text), the button tones (primary gold, secondary teal, pressed,
+  disabled) and the pixel icons, which are text grids, as is the top bar's slab-serif
+  LOWTIDE wordmark. `style.go` draws the shapes: rounded panels with a thin light rim,
+  full-screen menu panels, gold-rimmed notices for invites and confirmations, recessed
+  insets, separators, the dark name labels over riders, and the bevelled button
+  (`bevel`). A button has a light top edge and a darker bottom lip. Pressed, it sinks a
+  pixel with no lip; focused, it gets a gold outline; disabled, it is flat and subdued.
+  Buttons whose label is in `labelIcons` (Back, Close, Confirm, Duel, Trade, Tonic, Fast
+  Travel…) show the icon beside the label, or above it in the small face when the button
+  is squarish (`iconLabelGeometry`). Icons in `iconScale`, such as Talk's speech bubble,
+  are drawn at twice the pixel size. The current tab of a tab row is sunk with a gold underline.
+  Icon images are built once and cached, so drawing allocates nothing per frame.
+- The overworld's portrait control panel follows the same style: one connected cross
+  D-pad on the left, whose four arms are still separate buttons with held movement, a
+  wide gold Talk button with a speech bubble, Party, Bag and Menu below it with their
+  icons above the labels, and a small Hide control on the lower edge. The world view runs
+  full width from the top bar to the panel. The top bar shows the wordmark, the streak
+  flame, the online dot and count, and the map, gear and speaker icons, with thin
+  separators between the sections.
 - The dialogue box's heading names whoever is speaking. NPC lines, including refusals such
   as a gym leader's "You've already earned my badge.", carry the NPC's name from
   `game.World` in `Result.Speaker` or `Message.Speaker`. A refusal is a `game.Speech`

@@ -81,6 +81,7 @@ type client struct {
 	tapped                       int
 	tappedUntil                  time.Time
 	emblems                      [len(game.Elements)]*ebiten.Image
+	iconCache                    map[iconKey]*ebiten.Image
 	caughtBadge                  *ebiten.Image
 	connection, connectionDetail string
 	discord                      string

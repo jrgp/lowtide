@@ -22,6 +22,7 @@ VIEWPORTS = [(390, 844), (844, 390), (768, 1024), (1024, 768), (1280, 800), (128
 DESKTOP = [(1280, 800), (1920, 1080), (2560, 1080), (844, 390), (390, 844), (1366, 768)]
 ACT_MOVE, ACT_SWITCH, ACT_BUY = 1, 5, 8
 EMBER = (231, 138, 108)
+PAPER = (248, 227, 194)
 
 
 def monster(i, species, moves):
@@ -33,6 +34,12 @@ def save(**extra):
     party = [monster(i + 1, s, [0]) for i, s in enumerate([45, 49, 25, 36, 45, 49])]
     return {"Name": "Marisol", "Appearance": 32, "Party": party, "NextID": 8, "Bag": [3, 3, 3], "Money": 100,
             "Pos": {"Map": 3, "X": 9, "Y": 8}, "Dir": 1, "Visits": 0b11111} | extra
+
+
+def flame(r):
+    """A point in the lit streak flame's ember body: its 11 px tall icon sits 2 px in,
+    centered on the bar (see streakHUD)."""
+    return r["Min"]["X"] + 4, r["Min"]["Y"] + (r["Max"]["Y"] - r["Min"]["Y"] - 11) // 2 + 5
 
 
 def rider(browser, url, db, state, streak=False, mobile=True):
@@ -113,10 +120,10 @@ def overworld(browser, url, db, layouts):
             g.tap(online["X"], online["Y"])
             smoke.wait(g.page, lambda: any(m.get("Riders") for m in g.incoming), f"online list at {w}x{h}")
             g.page.wait_for_timeout(300)
-            button_color(g, l["streak"], smoke.BUTTON, f"streak badge stays with the online list at {w}x{h}")
+            g.color(*flame(l["streak"]), EMBER, f"streak badge stays with the online list at {w}x{h}")
             g.page.keyboard.press("Escape")
             button_color(g, l["talk"], smoke.GOLD, f"overworld after the online list at {w}x{h}")
-            button_color(g, l["streak"], smoke.BUTTON, f"streak badge after the online list at {w}x{h}")
+            g.color(*flame(l["streak"]), EMBER, f"streak badge after the online list at {w}x{h}")
         # The speaker icon shows a red cross while muted.
         sound = l["sound"]
         g.tap(*center(sound))
@@ -158,7 +165,7 @@ def compact_controls(browser, url, db, layouts):
         button_color(g, bar["talk"], smoke.GOLD, f"compact toolbar at {w}x{h}")
         talk = l["talk"]["Min"]
         assert g.pixel(talk["X"] + 4, talk["Y"] + 4) != smoke.GOLD, f"no D-pad layout at {w}x{h}"
-        assert g.pixel(1, 1) != (255, 236, 208), f"no stray D-pad arrows in the corner at {w}x{h}"
+        assert g.pixel(1, 1) != PAPER, f"no stray D-pad arrows in the corner at {w}x{h}"
         g.page.screenshot(path=f"build/layout-compact-{w}x{h}.png")
         since = len(g.incoming)
         stepped(g, 1 + n % 2, since, f"keyboard step with the D-pad hidden at {w}x{h}", key=("ArrowLeft", "ArrowRight")[n % 2])

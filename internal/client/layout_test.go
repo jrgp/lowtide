@@ -68,7 +68,7 @@ func separate(t *testing.T, area image.Rectangle, rects map[string]image.Rectang
 // fits asserts that a button label fits inside the button.
 func fits(t *testing.T, f fontSet, r image.Rectangle, label string) {
 	t.Helper()
-	assert.LessOrEqual(t, f.body.width(label), labelRoom(r), "%q in %v", label, r)
+	assert.LessOrEqual(t, f.title.width(label), labelRoom(r), "%q in %v", label, r)
 }
 
 func TestNicknameControlsFit(t *testing.T) {
@@ -188,10 +188,9 @@ func TestStreakLayout(t *testing.T) {
 }
 
 func TestHeaderLayout(t *testing.T) {
-	logo := logoSpec.metrics()
 	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
 		for _, online := range []int{-1, 1, 99, 999} {
-			g := headerGeometry(l, &logo, f.small, online)
+			g := headerGeometry(l, f.small, online)
 			assert.Equal(t, box(0, 0, l.bounds.Dx(), headerHeight-1), g.bar)
 			rects := map[string]image.Rectangle{"streak": g.streak, "online": g.online, "atlas": g.atlas, "settings": g.settings, "sound": g.sound}
 			if online < 100 {
@@ -225,7 +224,7 @@ func TestHeaderLayout(t *testing.T) {
 			for _, text := range []struct {
 				m *fontMetrics
 				r image.Rectangle
-			}{{&logo, g.logo}, {f.small, g.label}, {f.small, g.area}} {
+			}{{f.small, g.label}, {f.small, g.area}} {
 				if text.r.Empty() {
 					continue
 				}
@@ -234,14 +233,13 @@ func TestHeaderLayout(t *testing.T) {
 			}
 			assert.InDelta(t, g.bar.Min.Y+g.bar.Max.Y, g.dot.Min.Y+g.dot.Max.Y, 1, "connection dot")
 		}
-		assert.Equal(t, headerGeometry(l, &logo, f.small, 1), headerGeometry(l, &logo, f.small, 99), "the bar doesn't shift as riders come and go")
+		assert.Equal(t, headerGeometry(l, f.small, 1), headerGeometry(l, f.small, 99), "the bar doesn't shift as riders come and go")
 	})
 }
 
 func TestHeaderNameOpensTheProfile(t *testing.T) {
-	logo := logoSpec.metrics()
 	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
-		g := headerGeometry(l, &logo, f.small, 99)
+		g := headerGeometry(l, f.small, 99)
 		if !l.wide {
 			assert.True(t, headerName(g, f.small.width("Rider 1")).Empty(), "portrait has no room for the name; Menu opens the profile")
 			return
@@ -292,17 +290,81 @@ func TestOverworldControlsDoNotOverlap(t *testing.T) {
 				target(t, "arrow", r)
 			}
 		}
-		separate(t, l.controls.Inset(2), rects)
+		area := l.controls.Inset(2)
+		if !l.compact && !l.wide {
+			// Hide sits on the panel's lower edge and its target reaches the screen's.
+			assert.Equal(t, l.bounds.Max.Y, p.toggle.Max.Y)
+			area.Max.Y = l.bounds.Max.Y
+		}
+		separate(t, area, rects)
+		icons := map[string]string{"Talk": "talk", "Party": "party", "Bag": "bag", menuLabel: "menu", showPadLabel: "up"}
 		for _, label := range []string{"Talk", "Party", "Bag", menuLabel, toggle} {
-			target(t, label, rects[label])
-			fits(t, f, rects[label], label)
+			r := rects[label]
+			target(t, label, r)
+			if label == hidePadLabel {
+				assert.LessOrEqual(t, f.small.width(label)+1+iconGap+iconSize("down").X, r.Dx()-8, "Hide fits")
+				continue
+			}
+			face := r
+			face.Max.Y -= 2
+			if g := iconLabelGeometry(face, iconSize(icons[label]), label, f); !g.icon.Empty() {
+				m := f.title
+				if g.small {
+					m = f.small
+				}
+				glyphs := image.Rect(g.label.Min.X, g.label.Min.Y+m.ascent-m.cap, g.label.Max.X, g.label.Min.Y+m.ascent)
+				assert.True(t, g.icon.In(face.Inset(2)) && glyphs.In(face.Inset(2)), "%q and its icon fit %v: %+v", label, r, g)
+				assert.False(t, g.icon.Overlaps(g.label), label)
+			} else {
+				fits(t, f, r, label)
+			}
+		}
+		if !l.compact {
+			for _, label := range []string{"Talk", "Party", "Bag", menuLabel} {
+				face := rects[label]
+				face.Max.Y -= 2
+				assert.False(t, iconLabelGeometry(face, iconSize(icons[label]), label, f).icon.Empty(), "%s shows its icon", label)
+			}
 		}
 	})
 }
 
+func TestDPadIsOneCross(t *testing.T) {
+	eachOverworld(t, func(t *testing.T, l layout, f fontSet) {
+		if l.compact {
+			return
+		}
+		p := overworldControls(l, f)
+		down, left, right, up := p.arrows[0], p.arrows[1], p.arrows[2], p.arrows[3]
+		assert.Equal(t, p.hub.Size(), up.Size(), "the arms are as big as the center")
+		assert.Equal(t, image.Pt(p.hub.Min.X, p.hub.Min.Y), image.Pt(up.Min.X, up.Max.Y), "up adjoins the center")
+		assert.Equal(t, image.Pt(p.hub.Min.X, p.hub.Max.Y), down.Min, "down adjoins the center")
+		assert.Equal(t, image.Pt(p.hub.Min.X, p.hub.Min.Y), image.Pt(left.Max.X, left.Min.Y), "left adjoins the center")
+		assert.Equal(t, image.Pt(p.hub.Max.X, p.hub.Min.Y), right.Min, "right adjoins the center")
+		pad := image.Rect(left.Min.X, up.Min.Y, right.Max.X, down.Max.Y).Inset(-4)
+		for _, b := range []image.Rectangle{p.talk, p.party, p.bag, p.menu, p.toggle} {
+			assert.False(t, b.Overlaps(pad), "buttons stay clear of the pad")
+		}
+	})
+}
+
+func TestPortraitShowsMoreOfTheWorld(t *testing.T) {
+	f := testFonts()
+	for _, v := range viewports {
+		w, h := uiSize(v.X, v.Y)
+		if w > h {
+			continue
+		}
+		l := screenLayout(w, h, f, false)
+		// The old layout framed a 228-wide view from y=28 down to the dialogue's bottom, h-116.
+		old := box(6, 28, 228, h-144)
+		assert.GreaterOrEqual(t, l.view.Dy(), old.Dy()+20, "%dx%d: the controls are shorter", v.X, v.Y)
+		assert.Greater(t, l.view.Dx(), old.Dx(), "%dx%d: the view runs edge to edge", v.X, v.Y)
+	}
+}
+
 func TestCompactLayoutShowsMoreOfTheMap(t *testing.T) {
 	f := testFonts()
-	logo := logoSpec.metrics()
 	for _, v := range viewports {
 		w, h := uiSize(v.X, v.Y)
 		pad, bar := screenLayout(w, h, f, false), screenLayout(w, h, f, true)
@@ -313,7 +375,7 @@ func TestCompactLayoutShowsMoreOfTheMap(t *testing.T) {
 		assert.Equal(t, pad.scene.Min, bar.scene.Min, name)
 		assert.Equal(t, pad.menu, bar.menu, "%s: menus don't move", name)
 		assert.Equal(t, pad.bounds, bar.bounds, name)
-		assert.Equal(t, headerGeometry(pad, &logo, f.small, 1), headerGeometry(bar, &logo, f.small, 1), name)
+		assert.Equal(t, headerGeometry(pad, f.small, 1), headerGeometry(bar, f.small, 1), name)
 		// The dialogue gives way to the map: shorter in portrait, narrower in landscape.
 		if pad.wide {
 			assert.Less(t, bar.dialogue.Dx(), pad.dialogue.Dx(), name)
@@ -409,7 +471,7 @@ func TestTransitionLayoutFits(t *testing.T) {
 	eachOverworld(t, func(t *testing.T, l layout, f fontSet) {
 		for _, title := range titles {
 			g := transitionGeometry(l, title, f)
-			assert.Equal(t, image.Rect(l.dialogue.Min.X, l.dialogue.Min.Y, l.controls.Max.X, l.controls.Max.Y), g.panel,
+			assert.Equal(t, l.dialogue.Union(l.controls), g.panel,
 				"one panel takes the dialogue box and the controls")
 			if title != long {
 				assert.Equal(t, title, strings.Join(g.title, " "), "titles are never shortened")
@@ -482,23 +544,26 @@ func TestLandscapeColumnFitsMoves(t *testing.T) {
 	assert.Equal(t, w, screenLayout(425, 240, f, false).controls.Dx())
 }
 
-func TestPortraitLayoutIsUnchanged(t *testing.T) {
+func TestPortraitLayout(t *testing.T) {
 	f := testFonts()
 	for _, h := range []int{340, 500, 600} {
 		l := screenLayout(240, h, f, false)
-		assert.Equal(t, layout{bounds: box(0, 0, 240, h), scene: box(6, 28, 228, h-219), dialogue: box(6, h-186, 228, 70),
-			controls: box(6, h-111, 228, 103), menu: box(6, 28, 228, h-36), view: box(6, 28, 228, h-144)}, l)
+		assert.Equal(t, layout{bounds: box(0, 0, 240, h), scene: box(4, 26, 232, h-205), dialogue: box(4, h-175, 232, 70),
+			controls: box(2, h-102, 236, 100), menu: box(4, 26, 232, h-30), view: box(0, 22, 240, h-124)}, l)
 		p := overworldControls(l, f)
-		assert.Equal(t, box(12+30, h-106, 29, 29), p.arrows[3])
-		assert.Equal(t, box(12+97, h-106+6, 228-6-97-6, 36), p.talk)
-		// Menu keeps the right of its row, beside the button that hides the D-pad.
-		assert.Equal(t, box(12+158, h-106+74, 57, 22), p.menu)
-		assert.Equal(t, box(12+97, h-106+74, 57, 22), p.toggle)
+		assert.Equal(t, box(34, h-91, 26, 26), p.arrows[3])
+		assert.Equal(t, box(34, h-65, 26, 26), p.hub)
+		assert.Equal(t, box(92, h-97, 140, 30), p.talk)
+		// Party, Bag and Menu share a row below Talk equally, and Hide sits under Menu.
+		assert.Equal(t, box(92, h-64, 44, 31), p.party)
+		assert.Equal(t, box(140, h-64, 44, 31), p.bag)
+		assert.Equal(t, box(188, h-64, 44, 31), p.menu)
+		assert.Equal(t, image.Rect(191, h-32, 234, h), p.toggle)
 		// Battle cells are two columns and tabs are quarter-width slots from the left.
-		b := battleControls(box(6, h-111, 228, 103), 2, 3, battleTabLabels(true, false), f)
-		assert.Equal(t, box(11+107+3, h-106+2*(20+3), 107, 20), b.cells[5])
+		b := battleControls(l.controls, 2, 3, battleTabLabels(true, false), f)
+		assert.Equal(t, box(121, h-53, 111, 19), b.cells[5])
 		for i, tab := range b.tabs {
-			assert.Equal(t, box(11+i*(53+2), h-13-21, 53, 21), tab)
+			assert.Equal(t, box(7+i*57, h-28, 55, 21), tab)
 		}
 	}
 }
@@ -540,7 +605,7 @@ func TestRosterFitsTheMenu(t *testing.T) {
 				fits(t, f, g.tabs[i], label)
 			}
 			for i, b := range labelRow(g.actions, partyActions, 2, f) {
-				assert.GreaterOrEqual(t, b.Dx(), f.body.width(partyActions[i])+2*buttonPad, "%q is never cut", partyActions[i])
+				assert.GreaterOrEqual(t, b.Dx(), f.title.width(partyActions[i])+2*buttonPad, "%q is never cut", partyActions[i])
 				assert.True(t, b.In(g.actions), "%q stays in its row", partyActions[i])
 			}
 			fits(t, f, g.actions, addLabel)
@@ -598,7 +663,7 @@ func TestRosterEntriesPerViewport(t *testing.T) {
 		w, h          int
 		columns, rows int
 	}{
-		{390, 844, 1, 10}, {844, 390, 3, 3}, {1280, 800, 3, 3}, {1920, 1080, 3, 3}, {768, 1024, 1, 5}, {2560, 1080, 3, 3},
+		{390, 844, 1, 11}, {844, 390, 3, 4}, {1280, 800, 3, 4}, {1920, 1080, 3, 4}, {768, 1024, 1, 5}, {2560, 1080, 3, 4},
 	} {
 		w, h := uiSize(c.w, c.h)
 		g := rosterGeometry(screenLayout(w, h, f, false), 65, f)
@@ -928,10 +993,14 @@ func TestCameraShowsMoreOfTheWorld(t *testing.T) {
 		assert.True(t, l.scene.In(l.view), "the view %v holds the scene %v", l.view, l.scene)
 		assert.True(t, l.view.In(l.bounds))
 		assert.False(t, l.view.Overlaps(l.controls), "%v overlaps the controls %v", l.view, l.controls)
+		assert.Equal(t, headerHeight, l.view.Min.Y, "the view starts below the top bar")
 		if l.wide {
-			assert.Equal(t, l.scene, l.view, "the dialogue column stays beside the view")
+			assert.LessOrEqual(t, l.view.Max.X, l.dialogue.Min.X, "the dialogue column stays beside the view")
+			assert.Equal(t, image.Pt(0, l.bounds.Max.Y), image.Pt(l.view.Min.X, l.view.Max.Y), "the view runs to the screen's edges")
 		} else {
-			assert.Equal(t, l.dialogue.Max.Y, l.view.Max.Y, "the view reaches under the dialogue box")
+			assert.Equal(t, l.controls.Min.Y, l.view.Max.Y, "the view reaches the controls")
+			assert.True(t, l.dialogue.In(l.view), "the dialogue box covers the view's bottom")
+			assert.Equal(t, l.bounds.Dx(), l.view.Dx(), "the view runs edge to edge")
 		}
 	})
 	f := testFonts()
@@ -1149,4 +1218,16 @@ func TestTradeTurns(t *testing.T) {
 	assert.Equal(t, "Waiting for Ben to confirm.", tradeStatus(ana))
 	assert.True(t, tradeCanConfirm(ben))
 	assert.Equal(t, "Ana confirmed. Review, then confirm to trade.", tradeStatus(ben))
+}
+
+// Nameplates are drawn finer than the interface's text, but never so fine they're illegible.
+func TestNameScale(t *testing.T) {
+	for _, v := range []struct{ w, h, dpr float64 }{
+		{360, 780, 3}, {390, 844, 3}, {430, 932, 3}, {844, 390, 3}, {820, 1180, 2}, {1280, 800, 1}, {1920, 1080, 1}, {360, 640, 1},
+	} {
+		f := fitCanvas(v.w, v.h, v.dpr)
+		ui := float64(f.nameScale()) * f.world / f.scale
+		assert.GreaterOrEqual(t, ui, .6, "%v", v)
+		assert.LessOrEqual(t, ui, 1.0, "%v", v)
+	}
 }

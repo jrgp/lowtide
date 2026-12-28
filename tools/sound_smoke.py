@@ -461,10 +461,10 @@ def capture(browser, url, db):
     g = open_game(browser, url, db, save((1, 17, 10), battle=wild(foe(9))))
     g.can_attack()
     unlock(g)
-    g.tap(89, g.h-16)  # Bag
-    g.color(15, g.h-102, smoke.GOLD, "snare button")
+    g.tap(*smoke.center(g.report()["tabs"]["Bag"]))
+    smoke.button_color(g, g.report()["moves"][0], smoke.GOLD, "snare button")
     since, at = mark(g), len(g.incoming)
-    g.tap(56, g.h-89)
+    g.bump()
     res = g.message(lambda m: any(b["Kind"] == 5 for b in (m.get("Result") or {}).get("Beats", [])), "capture")
     caught = next(b for b in res["Result"]["Beats"] if b["Kind"] == 5)["Value"] > 0
     outcome = "capture" if caught else "break"

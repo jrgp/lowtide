@@ -4,6 +4,7 @@ package client
 
 import (
 	"fmt"
+	"image"
 	"image/color"
 	"time"
 
@@ -12,26 +13,25 @@ import (
 
 func (c *client) streakHUD(dst *ebiten.Image) {
 	r := c.headerLayout().streak
-	c.button(dst, r, "", named("streak"), true, c.streakOpen)
-	count := fmt.Sprint(c.streak.Current)
-	if c.streak.Current > 999 {
-		count = "999+"
+	cmd := named("streak")
+	pressed, ok := c.flat(dst, r, cmd, true)
+	if !ok {
+		return
 	}
-	flame, core, text := mist, paper, paper
+	if c.streakOpen && !pressed {
+		rounded(dst, r, tile)
+	}
+	flame := "ember"
 	if c.streak.PlayedToday {
-		flame, core = ember, gold
+		flame = "flame"
 	}
-	if c.streakOpen {
-		text = ink
+	s := iconSize(flame)
+	y := r.Min.Y + (r.Dy()-s.Y)/2
+	if pressed {
+		y, r = y+1, r.Add(image.Pt(0, 1))
 	}
-	rows := [][2]int{{4, 1}, {4, 2}, {3, 3}, {1, 6}, {1, 7}, {0, 8}, {0, 8}, {0, 9}, {0, 9}, {1, 7}, {2, 5}}
-	x, y := r.Min.X+4, r.Min.Y+(r.Dy()-len(rows))/2
-	for row, span := range rows {
-		rect(dst, box(x+span[0], y+row, span[1], 1), flame)
-	}
-	rect(dst, box(x+4, y+6, 1, 2), core)
-	rect(dst, box(x+3, y+8, 3, 2), core)
-	smallFont.center(dst, box(r.Min.X+14, r.Min.Y, r.Dx()-16, r.Dy()), count, text)
+	c.icon(dst, flame, r.Min.X+2, y, mist)
+	smallFont.draw(dst, r.Min.X+2+s.X+3, smallFont.capTop(r), streakCount(c.streak.Current), paper)
 }
 
 func (c *client) streakDetails(dst *ebiten.Image) {
@@ -40,7 +40,8 @@ func (c *client) streakDetails(dst *ebiten.Image) {
 	rect(dst, c.layout.bounds, color.NRGBA{0, 0, 0, 130})
 	panel(dst, r)
 	x, y, w := r.Min.X+10, r.Min.Y+9, r.Dx()-20
-	titleFont.draw(dst, x, y, "Daily streak", gold)
+	c.icon(dst, "flame", x, y+1, gold)
+	titleFont.draw(dst, x+iconSize("flame").X+4, y, "Daily streak", gold)
 	y += titleFont.line() + 4
 	bodyFont.draw(dst, x, y, bodyFont.fit(fmt.Sprintf("Current: %d  ·  Longest: %d", v.Current, v.Longest), w), paper)
 	y += bodyFont.line() + 5
@@ -77,6 +78,6 @@ func (c *client) streakDetails(dst *ebiten.Image) {
 
 func (c *client) drawStreakNotice(dst *ebiten.Image) {
 	_, _, r := streakGeometry(c.layout)
-	panel(dst, r)
+	noticePanel(dst, r)
 	smallFont.center(dst, r, c.streakNotice, gold)
 }

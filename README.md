@@ -1,4 +1,4 @@
-<h1 align="center"><a href="https://lowtide.jrgp.org/"><img src="docs/screenshots/logo.png" width="328" alt="Lowtide"></a></h1>
+<h1 align="center"><a href="https://lowtide.jrgp.org/"><img src="docs/screenshots/logo.png" width="284" alt="Lowtide"></a></h1>
 <p align="center"><a href="https://lowtide.jrgp.org/"><b>▶ Play Here</b></a></p>
 
 Lowtide is a free, open-source monster RPG you play in a web browser, on your phone or

@@ -222,10 +222,10 @@ def diagnostics(browser, url, db):
     g.can_talk()
     assert not g.outgoing, "diagnostics must be off by default"
     g.open_settings("Account")
-    g.color(30, 144, (52, 79, 83), "diagnostics toggle rendered")
-    g.tap(120, 144)
-    g.tap(195, 47)  # Back to Settings
-    g.tap(195, 47)  # Back to overworld
+    smoke.button_color(g, g.report()["accountDiagnostics"], smoke.BUTTON, "diagnostics toggle rendered")
+    g.tap(*smoke.center(g.report()["accountDiagnostics"]))
+    g.tap(*smoke.center(g.report()["back"]))  # Back to Settings
+    g.tap(*smoke.center(g.report()["back"]))  # Back to overworld
     g.can_talk()
     g.message(lambda m: m.get("ProbeID"), "diagnostic RTT reply")
     g.page.wait_for_timeout(1150)

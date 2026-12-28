@@ -17,7 +17,6 @@ type typeface struct {
 }
 
 var (
-	logoFont  = loadFont(logoSpec)
 	titleFont = loadFont(titleSpec)
 	bodyFont  = loadFont(bodySpec)
 	smallFont = loadFont(smallSpec)
@@ -29,11 +28,17 @@ func loadFont(s fontSpec) *typeface {
 
 // draw places the top of the line box at y; the baseline is y+ascent.
 func (t *typeface) draw(dst *ebiten.Image, x, y int, s string, tint color.Color) {
+	t.drawScaled(dst, x, y, 1, s, tint)
+}
+
+// drawScaled draws s with each of the font's pixels n destination pixels across.
+func (t *typeface) drawScaled(dst *ebiten.Image, x, y, n int, s string, tint color.Color) {
 	if dst == nil || s == "" {
 		return
 	}
 	op := &text.DrawOptions{}
-	op.GeoM.Translate(float64(x), float64(y)+t.shift)
+	op.GeoM.Scale(float64(n), float64(n))
+	op.GeoM.Translate(float64(x), float64(y)+float64(n)*t.shift)
 	op.ColorScale.ScaleWithColor(tint)
 	text.Draw(dst, s, t.face, op)
 }

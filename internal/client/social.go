@@ -37,13 +37,8 @@ func (c *client) directoryMenu(dst *ebiten.Image, r image.Rectangle, y int, work
 	}
 	g := directoryGeometry(r, y, bottom, c.layout.wide)
 	all := c.directory != nil
-	c.button(dst, g.online, "Online", named("directory-online"), working && all, false)
-	c.button(dst, g.all, "All Players", directoryQuery(0), working && !all, false)
-	tab := g.online
-	if all {
-		tab = g.all
-	}
-	rect(dst, box(tab.Min.X+2, tab.Max.Y-2, tab.Dx()-4, 2), gold)
+	c.tab(dst, g.online, "Online", named("directory-online"), working, !all)
+	c.tab(dst, g.all, "All Players", directoryQuery(0), working, all)
 	if all {
 		c.allPlayersMenu(dst, g, working)
 		return
@@ -164,8 +159,8 @@ func (c *client) riderMenu(dst *ebiten.Image, r image.Rectangle, y int, working 
 		}
 		if rec := a.Rivalry; rec != nil {
 			card := box(side.Min.X, y, side.Dx(), 60)
-			rect(dst, card, rim)
-			rect(dst, card.Inset(1), deep)
+			rounded(dst, card, rim)
+			rounded(dst, card.Inset(1), deep)
 			smallFont.draw(dst, card.Min.X+6, card.Min.Y+5, smallFont.fit("Your record against "+a.Name, card.Dx()-12), mist)
 			titleFont.draw(dst, card.Min.X+6, card.Min.Y+18, score(*rec), gold)
 			smallFont.paragraph(dst, box(card.Min.X+6, card.Min.Y+36, card.Dx()-12, 2*smallFont.line()), rivalryLine(*rec, a.Name), paper, 1000)

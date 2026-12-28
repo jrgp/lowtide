@@ -35,6 +35,56 @@ const buttonPad = 4
 // labelRoom is the width a button leaves for its label.
 func labelRoom(r image.Rectangle) int { return r.Dx() - 2*buttonPad }
 
+// iconLabelLayout is where a button's icon and label go. The label is in the title font, or
+// the small font when only that fits below the icon.
+type iconLabelLayout struct {
+	icon, label image.Rectangle
+	small       bool
+}
+
+// iconGap is the space between an icon and its label.
+const iconGap = 3
+
+// iconLabelGeometry places an icon of size s and a label inside a button's content
+// rectangle r: the icon above the label in a squarish button, beside it in a wide one, and
+// otherwise no icon, leaving the label alone.
+func iconLabelGeometry(r image.Rectangle, s image.Point, label string, f fontSet) iconLabelLayout {
+	var g iconLabelLayout
+	if s == (image.Point{}) {
+		return g
+	}
+	if label == "" {
+		g.icon = box(r.Min.X+(r.Dx()-s.X)/2, r.Min.Y+(r.Dy()-s.Y)/2, s.X, s.Y)
+		return g
+	}
+	// A squarish button stacks its icon above the label when both fit; a wide one puts them
+	// side by side.
+	stack := r.Dx() < 2*r.Dy() && r.Dy() >= s.Y+iconGap+f.small.cap+2 && f.small.width(label) <= labelRoom(r)
+	lw := f.title.width(label)
+	// Side by side, a tight fit narrows the gap and the margins to keep the icon.
+	gap, room := 2*iconGap, labelRoom(r)
+	if s.X+gap+lw > room {
+		gap, room = iconGap, r.Dx()-6
+	}
+	if w := s.X + gap + lw; !stack && w <= room && r.Dy() >= s.Y+4 {
+		x := r.Min.X + (r.Dx()-w)/2
+		g.icon = box(x, r.Min.Y+(r.Dy()-s.Y)/2, s.X, s.Y)
+		g.label = box(x+s.X+gap, f.title.capTop(r), lw, f.title.line())
+		return g
+	}
+	// Stacked, the label is in the small face, so the icon has room above it.
+	m := f.small
+	lw, h := m.width(label), s.Y+iconGap+m.cap
+	if r.Dy() < h+2 || lw > labelRoom(r) {
+		return g
+	}
+	top := r.Min.Y + (r.Dy()-h+1)/2
+	g.icon = box(r.Min.X+(r.Dx()-s.X)/2, top, s.X, s.Y)
+	g.label = box(r.Min.X+(r.Dx()-lw)/2, top+s.Y+iconGap-(m.ascent-m.cap), lw, m.line())
+	g.small = true
+	return g
+}
+
 // fontSet is the fonts that layout measures with.
 type fontSet struct{ title, body, small *fontMetrics }
 
@@ -62,7 +112,7 @@ func itemListGeometry(l layout, mode string, snares bool, f fontSet) itemListLay
 	nameWidth, buyWidth := 0, 0
 	for _, item := range game.Items {
 		nameWidth = max(nameWidth, f.body.width(item.Name))
-		buyWidth = max(buyWidth, f.body.width(purchaseLabel(item))+2*buttonPad+6)
+		buyWidth = max(buyWidth, f.title.width(purchaseLabel(item))+2*buttonPad+6)
 	}
 	ownedWidth := f.small.width(ownedItems(game.ItemStackMax))
 	itemWidth := iconSize + iconGap + nameWidth + gap + ownedWidth
@@ -129,35 +179,41 @@ func uiSize(w, h int) (int, int) {
 
 // screenLayout places the scene, dialogue and controls. Portrait stacks them; landscape
 // keeps the playfield at handheld size and puts the dialogue and controls in a column to
-// its right, as wide as the controls' longest labels need. A compact layout swaps the D-pad
-// for a toolbar and shortens the dialogue (portrait) or narrows the column (landscape), and
-// the scene takes the room; the menu area is the same in both.
+// its right, as wide as the controls' longest labels need. The overworld's view runs from
+// the top bar to the controls, edge to edge, and the dialogue box covers its bottom only
+// while it has something to say. A compact layout swaps the D-pad for a toolbar and
+// shortens the dialogue (portrait) or narrows the column (landscape), and the scene and view
+// take the room; the menu area is the same in both.
 func screenLayout(w, h int, f fontSet, compact bool) layout {
 	if w <= h {
-		l := layout{bounds: box(0, 0, w, h), scene: box(6, 28, 228, h-219), dialogue: box(6, h-186, 228, 70),
-			controls: box(6, h-111, 228, 103), menu: box(6, 28, 228, h-36), compact: compact}
+		l := layout{bounds: box(0, 0, w, h), controls: box(2, h-2-padPanel, w-4, padPanel), menu: box(4, 26, w-8, h-30), compact: compact}
+		dialogue := 70
 		if compact {
-			l.controls = box(6, h-8-compactBar, 228, compactBar)
-			l.dialogue = box(6, l.controls.Min.Y-5-compactDialogue, 228, compactDialogue)
-			l.scene.Max.Y = l.dialogue.Min.Y - 5
+			l.controls = box(2, h-2-compactBar, w-4, compactBar)
+			dialogue = compactDialogue
 		}
-		l.view = image.Rectangle{l.scene.Min, l.dialogue.Max}
+		l.dialogue = box(4, l.controls.Min.Y-3-dialogue, w-8, dialogue)
+		l.scene = image.Rect(4, 26, w-4, l.dialogue.Min.Y-4)
+		l.view = image.Rect(0, headerHeight, w, l.controls.Min.Y)
 		return l
 	}
 	column := controlWidth(f)
 	if compact {
 		column = compactWidth(f)
 	}
-	side := w - column - 8
-	l := layout{bounds: box(0, 0, w, h), scene: box(8, 29, side-14, 202), dialogue: box(side, 29, column, 72),
-		controls: box(side, 106, column, 125), menu: box(8, 28, w-16, 204), wide: true, compact: compact}
+	side := w - column - 4
+	l := layout{bounds: box(0, 0, w, h), scene: box(4, 26, side-8, h-30), dialogue: box(side, 26, column, 74),
+		controls: box(side, 104, column, h-108), menu: box(4, 26, w-8, h-30), wide: true, compact: compact}
 	if compact {
-		l.controls = box(side, 231-compactToolbar, column, compactToolbar)
-		l.dialogue.Max.Y = l.controls.Min.Y - 5
+		l.controls = box(side, h-4-compactToolbar, column, compactToolbar)
+		l.dialogue.Max.Y = l.controls.Min.Y - 4
 	}
-	l.view = l.scene
+	l.view = image.Rect(0, headerHeight, side-4, h)
 	return l
 }
+
+// padPanel is the height of portrait's D-pad panel.
+const padPanel = 100
 
 // oldTile is the size in UI pixels the overworld's tiles had when the camera drew them at
 // the interface's scale; worldScale picks a finer scale that shows more of the map.
@@ -217,6 +273,13 @@ func (f canvasFit) visibleTiles(view image.Rectangle) (float64, float64) {
 func (f canvasFit) artSize(view image.Rectangle) image.Point {
 	d := f.toDevice(view)
 	return image.Pt(int(math.Ceil(float64(d.Dx())/f.world)), int(math.Ceil(float64(d.Dy())/f.world)))
+}
+
+// nameScale is how many artwork pixels across each pixel of a nameplate's font covers.
+// Nameplates are drawn in artwork pixels, finer than the interface's, so they stay compact,
+// but each font pixel covers at least 0.6 interface pixels to stay legible.
+func (f canvasFit) nameScale() int {
+	return max(1, int(math.Ceil(.6*f.scale/f.world)))
 }
 
 // artToUI converts a length in artwork pixels to UI pixels, and uiToArt back.
@@ -326,7 +389,7 @@ const (
 func compactWidth(f fontSet) int {
 	label := 0
 	for _, l := range []string{"Party", "Bag", menuLabel, showPadLabel} {
-		label = max(label, f.body.width(l)+2*buttonPad+2)
+		label = max(label, f.title.width(l)+2*buttonPad+2)
 	}
 	word := 0
 	for _, m := range game.World {
@@ -380,53 +443,79 @@ func streakGeometry(l layout) (details, close, notice image.Rectangle) {
 }
 
 // The top bar is headerHeight pixels tall including its 1-pixel rim; everything in it is
-// centered on the rows above the rim.
+// centered on the rows above the rim. Its sections are divided by thin separators and its
+// buttons are borderless.
 const (
-	headerHeight   = 24
-	headerControlY = 1
+	headerHeight   = 22
+	headerControlY = 0
 	headerControlH = headerHeight - 1 - 2*headerControlY
 	headerIcon     = 20
-	headerMargin   = 4
-	headerGap      = 2
-	streakWidth    = 32
+	headerMargin   = 2
+	headerGap      = 1
+	// headerSection is the space either side of a separator.
+	headerSection = 2
 )
 
 // onlineText is the top bar's count of riders online.
 func onlineText(n int) string { return fmt.Sprintf("%d online", n) }
+
+// streakCount is the top bar's streak count.
+func streakCount(n int) string {
+	if n > 999 {
+		return "999+"
+	}
+	return fmt.Sprint(n)
+}
 
 type headerLayout struct {
 	// bar is the top bar above its rim.
 	bar, logo, streak, area, online, atlas, settings, sound image.Rectangle
 	// dot is the connection light; label is where the connection text goes.
 	dot, label image.Rectangle
+	// separators are the x of the lines between sections.
+	separators []int
 }
 
 // headerGeometry lays out the top bar for online riders, or a negative count while
 // disconnected: the wordmark and streak on the left, the area or rider name (landscape
 // only) in the middle, and the online count, map, settings and sound buttons on the right.
-// The count keeps the width of "99 online" up to 99 riders so nothing shifts as riders come
-// and go; only when a longer count leaves no room does the bar drop the wordmark.
-func headerGeometry(l layout, logo, small *fontMetrics, online int) headerLayout {
+// Text is measured in the font text, drawn a pixel heavier. The count keeps the width of "99 online" up to 99
+// riders so nothing shifts as riders come and go; only when a longer count leaves no room
+// does the bar drop the wordmark.
+func headerGeometry(l layout, text *fontMetrics, online int) headerLayout {
 	w := l.bounds.Dx()
 	g := headerLayout{bar: box(0, 0, w, headerHeight-1)}
 	g.sound = box(w-headerMargin-headerIcon, headerControlY, headerIcon, headerControlH)
 	g.settings = g.sound.Sub(image.Pt(headerIcon+headerGap, 0))
 	g.atlas = g.settings.Sub(image.Pt(headerIcon+headerGap, 0))
-	const pad, dot, gap = 2, 5, 2
-	width := pad + dot + gap + small.width(onlineText(max(online, 99))) + pad
-	g.online = box(g.atlas.Min.X-headerGap-width, headerControlY, width, headerControlH)
+	const pad, dot, gap = 2, 5, 3
+	width := pad + dot + gap + text.width(onlineText(max(online, 99))) + 1 + pad
+	g.online = box(g.atlas.Min.X-2*headerSection-1-width, headerControlY, width, headerControlH)
 	g.dot = box(g.online.Min.X+pad, (g.bar.Dy()-dot)/2, dot, dot)
 	g.label = image.Rect(g.dot.Max.X+gap, g.online.Min.Y, g.online.Max.X-pad, g.online.Max.Y)
-	x := headerMargin
-	if wordmark := logo.width("LOWTIDE"); x+wordmark+headerGap+streakWidth+headerGap <= g.online.Min.X {
+	streak := streakWidth(text)
+	x := headerMargin + 1
+	wordmark := iconSize("wordmark").X + 1
+	if x+wordmark+2*headerSection+1+streak+2*headerSection+1 <= g.online.Min.X {
 		g.logo = box(x, 0, wordmark, g.bar.Dy())
-		x = g.logo.Max.X + headerGap
+		x = g.logo.Max.X + headerSection
+		g.separators = append(g.separators, x)
+		x += 1 + headerSection
+	} else {
+		x = headerMargin
 	}
-	g.streak = box(x, headerControlY, streakWidth, headerControlH)
+	g.streak = box(x, headerControlY, streak, headerControlH)
+	g.separators = append(g.separators, g.streak.Max.X+headerSection, g.online.Max.X+headerSection)
 	if l.wide {
-		g.area = image.Rect(g.streak.Max.X+8, 0, g.online.Min.X-8, g.bar.Dy())
+		g.separators = append(g.separators, g.online.Min.X-headerSection-1)
+		g.area = image.Rect(g.streak.Max.X+2*headerSection+1+4, 0, g.online.Min.X-2*headerSection-1-4, g.bar.Dy())
 	}
 	return g
+}
+
+// streakWidth is the width of the top bar's streak: its flame and room for "999+".
+func streakWidth(text *fontMetrics) int {
+	return 2 + iconSize("flame").X + 3 + text.width(streakCount(1000)) + 1 + 2
 }
 
 // headerNamePad is the room the top bar's name button leaves around the name.
@@ -611,7 +700,7 @@ func battleControls(controls image.Rectangle, columns, rows int, labels []string
 
 func equalFits(labels []string, w int, f fontSet) bool {
 	for _, label := range labels {
-		if f.body.width(label)+2*buttonPad > w {
+		if f.title.width(label)+2*buttonPad > w {
 			return false
 		}
 	}
@@ -635,7 +724,7 @@ func labelRow(row image.Rectangle, labels []string, gap int, f fontSet) []image.
 	spare := row.Dx() - gap*(n-1)
 	equal := equalFits(labels, spare/n, f)
 	for i, label := range labels {
-		need[i] = f.body.width(label) + 2*buttonPad + 2
+		need[i] = f.title.width(label) + 2*buttonPad + 2
 		if equal {
 			need[i] = spare / n
 		}
@@ -661,7 +750,7 @@ func labelRow(row image.Rectangle, labels []string, gap int, f fontSet) []image.
 func rowWidth(labels []string, gap int, f fontSet) int {
 	w := gap * (len(labels) - 1)
 	for _, l := range labels {
-		w += f.body.width(l) + 2*buttonPad + 2
+		w += f.title.width(l) + 2*buttonPad + 2
 	}
 	return w
 }
@@ -678,7 +767,7 @@ const skipHint = "Tap Continue or press Enter"
 // cellText places a name and a detail inside a button: side by side when both fit on one
 // line, otherwise stacked and centered. ok is false when neither arrangement fits.
 func cellText(r image.Rectangle, name, detail string, f fontSet) (nameAt, detailAt image.Rectangle, ok bool) {
-	nw, dw := f.body.width(name), f.small.width(detail)
+	nw, dw := f.title.width(name), f.small.width(detail)
 	room := r.Inset(buttonPad + 3)
 	if nw+6+dw <= room.Dx() {
 		y := r.Min.Y + (r.Dy()-f.body.cap+1)/2 - (f.body.ascent - f.body.cap)
@@ -706,7 +795,7 @@ func overworldControls(l layout, f fontSet) padLayout {
 	var p padLayout
 	r := l.controls
 	if l.compact {
-		inside := r.Inset(5)
+		inside := r.Inset(4)
 		if !l.wide {
 			row := labelRow(inside, []string{"Talk", "Party", "Bag", menuLabel, showPadLabel}, toolbarGap, f)
 			p.talk, p.party, p.bag, p.menu, p.toggle = row[0], row[1], row[2], row[3], row[4]
@@ -720,37 +809,41 @@ func overworldControls(l layout, f fontSet) padLayout {
 		}
 		return p
 	}
-	size, x, y := 30, r.Min.X+6, r.Min.Y+5
+	// One connected cross: four arms around a recessed center, each arm a direction's target.
+	size, x, y := padArm, r.Min.X+6, r.Min.Y+(r.Dy()-3*padArm)/2
 	if l.wide {
-		// The pad fills the panel's height; the actions take a column to its right.
-		size = min(34, (r.Dy()-10)/3)
-		y = r.Min.Y + (r.Dy()-3*size)/2
+		size, x, y = padArmWide, r.Min.X+5, r.Min.Y+5
 	}
 	for _, d := range []struct{ x, y, dir int }{{1, 0, 3}, {0, 1, 1}, {2, 1, 2}, {1, 2, 0}} {
-		p.arrows[d.dir] = box(x+d.x*size, y+d.y*size, size-1, size-1)
+		p.arrows[d.dir] = box(x+d.x*size, y+d.y*size, size, size)
 	}
-	p.hub = box(x+size, y+size, size-1, size-1)
+	p.hub = box(x+size, y+size, size, size)
 	right := x + 3*size + 6
 	w := r.Max.X - 6 - right
+	labels := []string{"Party", "Bag", menuLabel}
 	if l.wide {
-		inside := r.Inset(5)
-		h := min(24, (inside.Dy()-4*toolbarGap)/5)
-		talk := inside.Dy() - 4*toolbarGap - 4*h
-		p.talk = box(right, inside.Min.Y, w, talk)
-		for i, b := range []*image.Rectangle{&p.party, &p.bag, &p.menu, &p.toggle} {
-			*b = box(right, inside.Min.Y+talk+toolbarGap+i*(h+toolbarGap), w, h)
-		}
+		// Talk and Hide beside the pad, and Party, Bag and Menu in a row below it.
+		right -= 2
+		w += 1
+		p.talk = box(right, y, w, 2*size-8)
+		p.toggle = box(right, p.talk.Max.Y+2, w, y+3*size-p.talk.Max.Y-2)
+		row := labelRow(image.Rect(r.Min.X+5, y+3*size+5, r.Max.X-5, r.Max.Y-5), labels, 4, f)
+		p.party, p.bag, p.menu = row[0], row[1], row[2]
 		return p
 	}
-	right++
-	w--
-	p.talk = box(right, y+6, w, 36)
-	p.party = box(right, y+46, (w-4)/2, 24)
-	p.bag = box(right+(w+4)/2, y+46, (w-4)/2, 24)
-	p.toggle = box(right, y+74, (w-4)/2, 22)
-	p.menu = box(right+(w+4)/2, y+74, (w-4)/2, 22)
+	top := r.Min.Y + 5
+	p.talk = box(right, top, w, 30)
+	third := (w - 8) / 3
+	p.party, p.bag = box(right, top+33, third, 31), box(right+third+4, top+33, third, 31)
+	p.menu = image.Rect(p.bag.Max.X+4, top+33, right+w, top+64)
+	// Hide is small text on the panel's lower edge whose target reaches the screen's.
+	hide := f.small.width(hidePadLabel) + 1 + iconGap + iconSize("down").X + 12
+	p.toggle = image.Rect(r.Max.X-4-hide, p.party.Max.Y+1, r.Max.X-4, l.bounds.Max.Y)
 	return p
 }
+
+// padArm is the size of the D-pad's arms in portrait, and padArmWide in landscape.
+const padArm, padArmWide = 26, 26
 
 // transitionLayout is a scene transition's message box: one panel over the dialogue box and
 // the controls, with the title, Continue in the top right, the message, the » that shows it
@@ -768,14 +861,21 @@ type transitionLayout struct {
 // message have no button there, so a tap meant for Continue as a message reads on by itself
 // lands on nothing.
 func continueButton(l layout, f fontSet) image.Rectangle {
-	w := f.body.width(continueLabel) + 2*buttonPad + 2
+	w := f.title.width(continueLabel) + 2*buttonPad + 2
 	return box(l.dialogue.Max.X-4-w, l.dialogue.Min.Y+3, w, 20)
+}
+
+// inviteButtons are a duel or trade invite's buttons in the control panel: Accept (or
+// Cancel, for the rider who sent it) above Decline.
+func inviteButtons(l layout) (first, second image.Rectangle) {
+	r := l.controls.Inset(6)
+	return box(r.Min.X, r.Min.Y+12, r.Dx(), 30), box(r.Min.X, r.Min.Y+48, r.Dx(), 30)
 }
 
 // transitionGeometry lays out a transition titled title. The title wraps beside Continue,
 // or below it in a narrow column, rather than being shortened, and the message starts below both.
 func transitionGeometry(l layout, title string, f fontSet) transitionLayout {
-	g := transitionLayout{panel: image.Rect(l.dialogue.Min.X, l.dialogue.Min.Y, l.dialogue.Max.X, l.controls.Max.Y)}
+	g := transitionLayout{panel: l.dialogue.Union(l.controls)}
 	g.cont = continueButton(l, f)
 	inside := g.panel.Inset(6)
 	room := g.cont.Min.X - 4 - inside.Min.X
@@ -962,7 +1062,7 @@ func rosterGeometry(l layout, n int, f fontSet) rosterLayout {
 	g.back = backButton(r)
 	longest := rosterTabLabels(game.PartyMax, game.StorageMax)
 	for i := range g.tabs {
-		w := f.body.width(longest[i]) + 2*buttonPad + 2
+		w := f.title.width(longest[i]) + 2*buttonPad + 2
 		x := r.Min.X
 		if i > 0 {
 			x = g.tabs[i-1].Max.X + 2
@@ -993,8 +1093,8 @@ func rosterGeometry(l layout, n int, f fontSet) rosterLayout {
 	}
 	g.rows = fit()
 	if n > g.columns*g.rows {
-		prev := f.body.width(prevLabel) + 2*buttonPad + 2
-		next := f.body.width(nextLabel) + 2*buttonPad + 2
+		prev := f.title.width(prevLabel) + 2*buttonPad + 2
+		next := f.title.width(nextLabel) + 2*buttonPad + 2
 		position := f.small.width(rosterPosition(game.StorageMax, game.StorageMax, game.StorageMax))
 		if free := g.back.Min.X - 4 - (g.tabs[1].Max.X + 4); free >= prev+next+position+8 {
 			g.next = box(g.back.Min.X-4-next, r.Min.Y, next, 23)
@@ -1388,7 +1488,7 @@ func backButton(r image.Rectangle) image.Rectangle {
 
 // guideHelp is the guide's link to the How to play page, left of Back.
 func guideHelp(r image.Rectangle, f fontSet) image.Rectangle {
-	w := f.body.width(helpLabel) + 2*buttonPad + 2
+	w := f.title.width(helpLabel) + 2*buttonPad + 2
 	return box(r.Max.X-backWidth-4-w, r.Min.Y, w, 23)
 }
 
@@ -1476,7 +1576,7 @@ const tradeOfferLabel = "Offer this monster"
 func tradeGeometry(l layout, f fontSet) tradeLayout {
 	r := l.menu.Inset(7)
 	var g tradeLayout
-	cancel := max(backWidth, f.body.width("Cancel")+2*buttonPad+2)
+	cancel := max(backWidth, f.title.width("Cancel")+2*buttonPad+2)
 	g.cancel = box(r.Max.X-cancel, r.Min.Y, cancel, 23)
 	g.title = image.Rect(r.Min.X, r.Min.Y, g.cancel.Min.X-4, r.Min.Y+23)
 	lines := 2

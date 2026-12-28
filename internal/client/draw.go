@@ -56,20 +56,12 @@ func (c *client) Draw(screen *ebiten.Image) {
 			}
 			c.world = resize(c.world, c.worldFit.artSize(r))
 			c.world.Fill(ink)
-			tags := c.drawOverworld(c.world, p, now)
+			n := c.worldFit.nameScale()
+			for _, t := range c.drawOverworld(c.world, p, now) {
+				nameplate(c.world, smallFont, t.artX, t.artY, n, t.name, t.battling)
+			}
 			c.present(screen, c.world, r, c.worldFit.world)
 			covered = c.fit.toDevice(r)
-			for _, t := range tags {
-				px, py := r.Min.X+t.x-smallFont.width(t.name)/2, r.Min.Y+t.y-smallFont.line()
-				smallFont.draw(ui, px+1, py+1, t.name, ink)
-				smallFont.draw(ui, px, py, t.name, paper)
-				if t.battling {
-					x := r.Min.X + t.x
-					badge := box(x-5, py-smallFont.line()-2, 10, smallFont.line()+2)
-					rect(ui, badge, ink)
-					smallFont.center(ui, badge, "!", gold)
-				}
-			}
 		}
 		if !c.ready(p) {
 			bodyFont.center(ui, r, "Charting the coast…", paper)
@@ -86,9 +78,9 @@ func (c *client) Draw(screen *ebiten.Image) {
 					rect(ui, box(r.Max.X-w, r.Min.Y, w, r.Dy()), ink)
 				}
 			case fadeOut:
-				rect(ui, r, color.NRGBA{16, 29, 38, uint8(255 * min(1, k*1.6))})
+				rect(ui, r, color.NRGBA{9, 27, 34, uint8(255 * min(1, k*1.6))})
 			case fadeIn:
-				rect(ui, r, color.NRGBA{16, 29, 38, uint8(255 * (1 - min(1, k*2)))})
+				rect(ui, r, color.NRGBA{9, 27, 34, uint8(255 * (1 - min(1, k*2)))})
 			case recovery:
 				rect(ui, r, ink)
 				titleFont.center(ui, r, "Back to safety", gold)
