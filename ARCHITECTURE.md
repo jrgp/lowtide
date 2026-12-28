@@ -266,8 +266,8 @@ sequenceDiagram
   fold, beside the hero and a sign-in panel that stretches to match; narrower screens get one
   column with the trailer above the buttons. The panel's primary button is **Play Now**, a
   plain `<form method="post">` to `/auth/guest` (see [Guests](#guests-linking-and-expiry));
-  **Sign in with Discord** is the smaller secondary link below it, followed by the 7-day
-  guest policy. The trailer is a native `<video>` with a
+  **Sign in with Discord** is the smaller secondary link beside or below it, followed by a
+  note that no account is needed (the landing page doesn't mention guest expiry). The trailer is a native `<video>` with a
   poster and `preload="none"`, so nothing of it downloads until it is played (the CSP allows
   `media-src 'self'`); the server serves it as `video/mp4` with byte ranges, which Safari
   requires, and never compresses it. Headings use the
@@ -333,7 +333,7 @@ sequenceDiagram
   landing page explaining it. Guests start with the same look and starter onboarding;
   **Appearance → Use Discord** is disabled until they link, and the server rejects it.
 - **Linking.** **Settings → Account** shows a guest "Guest in this browser", why to link
-  (other devices, cleared cookies, 7-day expiry) and a primary **Link Discord** button
+  (other devices, cleared cookies, 30-day expiry) and a primary **Link Discord** button
   that navigates the tab to `/auth/discord/login`. For a browser with a guest session
   that starts a sign-in in link mode: the attempt, keyed by the single-use `state` that
   must match the browser's `lowtide_oauth` cookie, stores the guest's session hash and
@@ -360,7 +360,7 @@ sequenceDiagram
 - **Signing in with Discord** from the landing page is unchanged: it is only shown without
   a session, and finds or creates the Discord account's rider. With a guest session the
   browser is in the game, where Discord is only reached through **Link Discord**.
-- **Expiry.** A guest whose `last_seen` is more than 7 days old is deleted. `last_seen` is
+- **Expiry.** A guest whose `last_seen` is more than 30 days old is deleted. `last_seen` is
   the existing activity time, written when a rider connects and disconnects (and at
   shutdown), never per tick; the hourly maintenance run also writes it for guests that are
   connected, so a crash can't leave a long session looking idle. The hourly `expire` job

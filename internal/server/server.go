@@ -120,7 +120,7 @@ type Server struct {
 const (
 	guestBurst = 5
 	// guestLifetime is how long a guest can go without playing before it is deleted.
-	guestLifetime = 7 * 24 * time.Hour
+	guestLifetime = 30 * 24 * time.Hour
 )
 
 // New expects a Config validated by ConfigFromEnv or built by tests.

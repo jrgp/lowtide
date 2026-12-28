@@ -3,7 +3,7 @@
 Press **Play Now**, choose your rider's look, and pick a starter monster. You begin in
 **Del Mar**. Your progress saves automatically. As a guest it belongs to this browser:
 link Discord in **Settings → Account** to continue on another device and to keep it if
-your cookies are cleared. Guest riders nobody plays for 7 days are deleted; linked riders
+your cookies are cleared. Guest riders nobody plays for 30 days are deleted; linked riders
 never expire. See [Your account](#your-account).
 
 <a id="how-to-play"></a>
@@ -318,7 +318,7 @@ Travel is free. Finish battles, pending duel invites, and open dialogue first.
 **Play Now** makes a guest rider, kept on the server and found again by a cookie in this
 browser. Guests can do everything: every map, gym and monster, duels, trades, streaks and
 fast travel. Reloading, closing the tab or a server restart don't lose anything, but
-clearing the browser's cookies does, and a guest rider nobody plays for **7 days** is
+clearing the browser's cookies does, and a guest rider nobody plays for **30 days** is
 deleted. Duels and trades you already had with other riders stay in their records.
 
 Open **Settings → Account** and choose **Link Discord** at any time. Discord asks you to
@@ -330,5 +330,5 @@ it.
 If the Discord account already has a rider, Lowtide shows both riders, with their badges,
 monsters and when they were last played, and asks which to continue with. **Keep playing
 as guest** changes nothing. **Continue with my Discord rider** signs this browser in to the
-Discord rider; the guest rider can't be reopened and is deleted after 7 days. Lowtide never
+Discord rider; the guest rider can't be reopened and is deleted after 30 days. Lowtide never
 merges riders, so pick the one you want to keep.

@@ -114,7 +114,8 @@ func TestPlayNowCreatesAndResumesAGuest(t *testing.T) {
 	page := body(t, w.do(http.MethodGet, "/"))
 	assert.Contains(t, page, `<form method="post" action="`+w.url+`/auth/guest"><button class="button" type="submit">Play Now</button></form>`)
 	assert.Contains(t, page, "Sign in with Discord")
-	assert.Contains(t, page, "deleted after 7 days without play")
+	assert.Contains(t, page, "No account needed: your progress saves automatically.")
+	assert.NotContains(t, page, "deleted")
 	assert.NotContains(t, page, "<script", "the landing page has no JavaScript")
 
 	crossSite, err := http.NewRequest(http.MethodPost, w.url+"/auth/guest", nil)
@@ -286,7 +287,7 @@ func TestLinkingAnotherPlayersAccountAsksFirst(t *testing.T) {
 		require.Equal(t, http.StatusOK, resp.StatusCode)
 		assert.Nil(t, cookie(resp, cookieName), "nothing changes yet")
 		page := body(t, resp)
-		for _, s := range []string{"Rider 2", "Ana Lopez", "Keep playing as guest", "Continue with my Discord rider", "never merges", "deleted after 7 days"} {
+		for _, s := range []string{"Rider 2", "Ana Lopez", "Keep playing as guest", "Continue with my Discord rider", "never merges", "deleted after 30 days"} {
 			assert.Contains(t, page, s)
 		}
 		assert.Contains(t, resp.Header.Get("Content-Security-Policy"), "form-action 'self'")

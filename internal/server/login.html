@@ -240,7 +240,7 @@
             <form method="post" action="{{.Play}}"><button class="button" type="submit">Play Now</button></form>
             <a class="button secondary" href="{{.Login}}"><span class="mark discord" aria-hidden="true"></span>{{if and .Error (not .Guest)}}Try again with Discord{{else}}Sign in with Discord{{end}}</a>
           </div>
-          <p class="note">No account needed: progress saves in this browser. Guest riders are deleted after 7 days without play unless linked to Discord in Settings.</p>
+          <p class="note">No account needed: your progress saves automatically. Link Discord in Settings anytime to keep it across devices.</p>
           {{if .Online}}<p class="online">{{.Online}} players online</p>{{end}}
         </div>
         <ul class="features">

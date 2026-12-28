@@ -36,7 +36,7 @@ def landing(g, url):
     fetched = g.page.evaluate("performance.getEntriesByType('resource').map(r => r.name)")
     assert not any(".wasm" in r or "/game." in r or "boot." in r for r in fetched), fetched
     text = g.page.locator("main").inner_text()
-    assert "7 days" in text, text
+    assert "No account needed" in text and "deleted" not in text, text
     a, b = play.bounding_box(), discord.bounding_box()
     height = g.page.viewport_size["height"]
     assert a["y"] + a["height"] <= height and b["y"] + b["height"] <= height, "both buttons are above the fold"

@@ -1131,7 +1131,7 @@ func accountLayout(r image.Rectangle, y, notice int, wide bool, f fontSet) accou
 const accountText = "Your rider, monsters and badges are saved to this Discord account. Sign in with it on any device to continue."
 
 // guestAccountText is the guest's account text, beside the Link Discord button.
-const guestAccountText = "Saved only in this browser. Link Discord to play anywhere and keep it if cookies are cleared. Guests idle for 7 days are deleted."
+const guestAccountText = "Saved only in this browser. Link Discord to play anywhere and keep it if cookies are cleared. Guests idle for 30 days are deleted."
 
 // The overworld's Menu button opens the main menu, whose destinations are these.
 const menuLabel = "Menu"

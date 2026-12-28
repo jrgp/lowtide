@@ -42,7 +42,7 @@
           <dt>Monsters</dt><dd>{{.Guest.Party}} in party, {{.Guest.Stored}} stored</dd>
           <dt>Last played</dt><dd>{{date .Guest.LastSeen}}</dd>
         </dl>
-        <p>Keep playing as a guest. Discord stays unlinked, and this rider is deleted after 7 days without play.</p>
+        <p>Keep playing as a guest. Discord stays unlinked, and this rider is deleted after 30 days without play.</p>
         <button name="account" value="guest">Keep playing as guest</button>
       </form>
       <form method="post" action="{{.Choose}}">
@@ -52,7 +52,7 @@
           <dt>Monsters</dt><dd>{{.Owner.Party}} in party, {{.Owner.Stored}} stored</dd>
           <dt>Last played</dt><dd>{{date .Owner.LastSeen}}</dd>
         </dl>
-        <p>Sign in to your Discord rider instead. This browser leaves the guest rider, which can't be reopened and is deleted after 7 days.</p>
+        <p>Sign in to your Discord rider instead. This browser leaves the guest rider, which can't be reopened and is deleted after 30 days.</p>
         <button name="account" value="discord">Continue with my Discord rider</button>
       </form>
     </div>

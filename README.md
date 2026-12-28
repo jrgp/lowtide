@@ -225,7 +225,7 @@ There is no save button. Catches, purchases, badges and other progress are saved
 happen, and your position is saved every few seconds. **Play Now** starts you as a guest
 with no account: your rider is saved on the server and this browser keeps it with a
 cookie, so reloads and server restarts don't lose anything. Guests can do everything,
-including duels and trades. A guest rider nobody plays for 7 days is deleted, and it's
+including duels and trades. A guest rider nobody plays for 30 days is deleted, and it's
 lost if the browser's cookies are cleared.
 
 To keep it safe, open **Settings → Account** and choose **Link Discord**. Your rider,
