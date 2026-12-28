@@ -46,13 +46,15 @@ def results(g):
 
 
 def challenge(a, b, b_id):
+    # Only replies to this challenge count: a relaunched page keeps the earlier duels' messages.
+    since = [len(a.incoming), len(b.incoming)]
     a.can_talk()
     a.open_menu()
     a.color(60, 78, smoke.BUTTON, "main menu")
     a.tap(*smoke.center(a.report()["nearbyRows"][0]))  # The nearby rider
-    a.message(lambda m: m["Kind"] == 8 and m["Profile"]["ID"] == b_id, "rider interaction")
+    a.message(lambda m: m["Kind"] == 8 and m["Profile"]["ID"] == b_id, "rider interaction", since=since[0])
     a.tap(*smoke.center(a.report()["riderMenu"]["Offer to Duel"]))
-    b.message(lambda m: m.get("Challenge"), "challenge")
+    b.message(lambda m: m.get("Challenge"), "challenge", since=since[1])
     b.color(20, b.h - 85, GOLD, "accept button")
     b.tap(120, b.h - 78)
 
