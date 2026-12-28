@@ -39,7 +39,8 @@ func (s *Server) travel(c *peer, i protocol.Intent) bool {
 					occupied[rider.p.Pos] = true
 				}
 			}
-			dest, ok = game.RiderLanding(target.p.Pos, func(p game.Pos) bool { return occupied[p] })
+			here := s.crowd.Map(target.p.Pos.Map)
+			dest, ok = game.RiderLanding(target.p.Pos, func(p game.Pos) bool { return occupied[p] || !here.Passable(p.X, p.Y) })
 		}
 		if !ok {
 			c.reject("There is no safe landing near that trainer right now.")

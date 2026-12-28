@@ -166,7 +166,7 @@ func (s *Server) profile(c *peer, player game.Player, rider protocol.Presence) {
 }
 
 func (s *Server) talkRider(c *peer, now time.Time) bool {
-	if c.p.HasLocalInteraction() {
+	if c.p.HasLocalInteraction(s.crowd) {
 		return false
 	}
 	var nearest *peer

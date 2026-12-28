@@ -115,6 +115,11 @@ type Server struct {
 	// connectedGuests counts the connected riders that are guests.
 	connectedGuests atomic.Int64
 	battles         atomic.Int64 // Wild and trainer battles of connected riders, plus duels.
+	// crowd is where the patrolling trainers stand; the simulation alone moves them.
+	crowd *game.Crowd
+	// walkers and walked are replicate's reusable buffers for NPC positions.
+	walkers []game.NPCStep
+	walked  []protocol.AvatarStep
 }
 
 const (
@@ -139,7 +144,7 @@ func New(db *storage.DB, static http.Handler, c Config) *Server {
 		oauth: newOAuth(c), userURL: userURL, client: &http.Client{Timeout: 10 * time.Second},
 		peers: make(map[int64]*peer), duels: make(map[int64]*match), attempts: make(map[string]attempt), choices: make(map[string]choice), limits: make(map[string]*rate.Limiter), authRate: rate.Every(3 * time.Second),
 		guestLimits: make(map[string]*rate.Limiter), guestRate: rate.Every(30 * time.Second), guestLimit: rate.NewLimiter(rate.Every(3*time.Second), 30), trustedProxies: c.TrustedProxies, pvpXP: c.PvPXPMultiplier, streak: c.Streak,
-		log: c.Logger, present: make(map[int64]struct{})}
+		log: c.Logger, present: make(map[int64]struct{}), crowd: game.NewCrowd(time.Now())}
 	s.metrics = s.newMetrics()
 	return s
 }
@@ -514,12 +519,17 @@ func (s *Server) process(c *peer, i protocol.Intent, now time.Time) (travelled b
 		before = c.p.Clone()
 	}
 	next := before.Streak.Qualify(now)
-	result, err := c.p.ActWithXP(i.Op, i.Arg, i.Turn, now, s.streak.Multiplier(next, now))
+	result, err := c.p.ActWithXP(i.Op, i.Arg, i.Turn, now, s.streak.Multiplier(next, now), s.crowd)
 	if err != nil {
 		var speech game.Speech
 		errors.As(err, &speech)
 		c.send(protocol.Message{Kind: protocol.Error, Error: err.Error(), Speaker: speech.Speaker})
 		return
+	}
+	if o := result.Offer; o != nil {
+		s.hold(c, o.NPC, now.Add(talkHold))
+	} else if b := c.p.Battle; i.Op == game.ActBattle && b != nil {
+		s.hold(c, b.Trainer, now.Add(talkHold))
 	}
 	var streak *game.StreakStatus
 	if next != before.Streak && qualifies(i.Op, before, c.p) {
@@ -580,7 +590,44 @@ func (s *Server) flush(peers ...*peer) {
 	}
 }
 
-func (s *Server) replicate(tick int64) {
+// talkHold is how long a patrolling trainer stands still after a rider talks to them; a
+// battle with them holds them for as long as it lasts (npcWait).
+const talkHold = 8 * time.Second
+
+// hold stops NPC n on c's map until until, turned toward c.
+func (s *Server) hold(c *peer, n int, until time.Time) {
+	m := s.crowd.Map(c.p.Pos.Map)
+	if n < 0 || n >= len(m.NPCs) {
+		return
+	}
+	npc := m.NPCs[n]
+	for d := range game.DX {
+		if npc.X+game.DX[d] == c.p.Pos.X && npc.Y+game.DY[d] == c.p.Pos.Y {
+			s.crowd.Hold(c.p.Pos.Map, n, until, d)
+		}
+	}
+}
+
+// npcWait keeps NPC n of map m from stepping from one tile to the next while a rider stands
+// there, faces it from beside it, or battles it.
+func (s *Server) npcWait(m, n int, from, to game.Pos) bool {
+	for _, c := range s.peers {
+		if !c.online() || c.p.Pos.Map != m || len(c.p.Party) == 0 {
+			continue
+		}
+		if c.p.Pos == to || c.p.Pos.X+game.DX[c.p.Dir] == from.X && c.p.Pos.Y+game.DY[c.p.Dir] == from.Y {
+			return true
+		}
+		if b := c.p.Battle; b != nil && !b.Wild && !b.Duel && b.Trainer == n {
+			return true
+		}
+	}
+	return false
+}
+
+// replicate sends each rider what changed on their map this tick: other riders, and npcs,
+// the patrolling NPCs that stepped or turned.
+func (s *Server) replicate(tick int64, npcs []game.NPCStep) {
 	var candidates [maxPeers]protocol.Avatar
 	n, online := 0, 0
 	for _, c := range s.peers {
@@ -643,13 +690,25 @@ func (s *Server) replicate(tick int64) {
 				departed = append(departed, a.ID)
 			}
 		}
-		if !reset && !c.moveChanged && c.pos == c.p.Pos && c.dir == c.p.Dir && c.visits == c.p.Visits && c.onlineCount == online && len(updates)+len(steps)+len(departed) == 0 {
+		changes := npcs
+		if reset {
+			s.walkers = s.crowd.Walkers(c.p.Pos.Map, s.walkers[:0])
+			changes = s.walkers
+		}
+		walked := s.walked[:0]
+		for _, step := range changes {
+			if step.Map == c.p.Pos.Map {
+				walked = append(walked, protocol.AvatarStep{ID: int64(step.NPC), X: step.X, Y: step.Y, Dir: step.Dir})
+			}
+		}
+		s.walked = walked
+		if !reset && len(walked) == 0 && !c.moveChanged && c.pos == c.p.Pos && c.dir == c.p.Dir && c.visits == c.p.Visits && c.onlineCount == online && len(updates)+len(steps)+len(departed) == 0 {
 			continue
 		}
 		c.pos, c.dir, c.seen = c.p.Pos, c.p.Dir, true
 		c.nearby = append(c.nearby[:0], view...)
-		packet := protocol.Message{Kind: protocol.World, Pos: &c.pos, Dir: c.dir, Nearby: updates, Steps: steps, Left: departed, Reset: reset}
-		if len(updates)+len(steps) != 0 {
+		packet := protocol.Message{Kind: protocol.World, Pos: &c.pos, Dir: c.dir, Nearby: updates, Steps: steps, Left: departed, NPCs: walked, Reset: reset}
+		if len(updates)+len(steps)+len(walked) != 0 {
 			packet.Tick = tick
 		}
 		if reset || c.onlineCount != online {
@@ -734,7 +793,7 @@ func (s *Server) Run(ctx context.Context) {
 					t.end("The trade timed out. Nothing was traded.")
 				}
 			}
-			s.replicate(slot)
+			s.replicate(slot, s.crowd.Advance(now, s.npcWait))
 			s.mu.Unlock()
 		}
 	}

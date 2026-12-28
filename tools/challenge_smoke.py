@@ -6,6 +6,7 @@ portrait (390x844) and landscape (844x390) phone sizes with touch and the keyboa
 1280x800 desktop with the keyboard and mouse. Talking only shows the prompt; the interact press,
 a held key, a quick second tap or Enter all fail to confirm; Not Now and Escape decline without
 sending anything; only a later, deliberate Challenge starts the battle with its usual intro.
+First checks that Dale, a patrolling trainer, visibly walks between the stops the server sends.
 
 Usage: python3 tools/challenge_smoke.py [OUTPUT_DIR]   (screenshots npc-confirm-*.png; default build/)
 """
@@ -13,6 +14,7 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from PIL import ImageChops
 from playwright.sync_api import sync_playwright
 
 import browser_smoke as smoke
@@ -49,6 +51,9 @@ class Run:
         g.page.set_viewport_size({"width": size[0], "height": size[1]})
         seed(g, self.url, self.db, save("Marisol", 32, where, **extra), records)
         g.launch(self.url, signed_in=True)
+        if where[0] == 1:
+            # Dale patrols; once home he stays put while the rider below faces him.
+            smoke.wait(g.page, lambda: g.npc(0) == (17, 9), "Dale back home", timeout=30)
         talk = LAYOUTS[key(size)]["talk" if mobile else "compact"]
         button_color(g, talk if mobile else talk["talk"], GOLD, f"{scene} overworld at {key(size)}")
         return g
@@ -184,6 +189,34 @@ class Run:
         assert not g.errors, g.errors
         g.page.context.close()
 
+    def patrol(self, size):
+        """Dale walks his patrol in the real client: shots differ where he left and arrived."""
+        mobile = size != DESKTOP
+        g = smoke.Game(self.browser, mobile=mobile)
+        g.page.set_viewport_size({"width": size[0], "height": size[1]})
+        seed(g, self.url, self.db, save("Marisol", 32, (1, 17, 10, 0)))
+        g.launch(self.url, signed_in=True)
+
+        def stop(x, y, name):
+            smoke.wait(g.page, lambda: g.npc(0) == (x, y), name, timeout=30)
+            g.page.wait_for_timeout(700)  # Let the client finish drawing the last step.
+            return g.shot(), g.shot()
+
+        far, far2 = stop(14, 7, "Dale at his far corner")
+        since = len(g.incoming)
+        g.message(lambda m: m.get("NPCs"), "Dale walking", since=since, timeout=10)
+        g.page.wait_for_timeout(150)
+        g.page.screenshot(path=self.out / f"npc-patrol-walking-{key(size)}.png")
+        home, home2 = stop(17, 9, "Dale home again")
+        g.page.screenshot(path=self.out / f"npc-patrol-home-{key(size)}.png")
+        moved = ImageChops.difference(far, home).convert("L").point(lambda v: 255 if v > 24 else 0)
+        idle = ImageChops.lighter(ImageChops.difference(far, far2), ImageChops.difference(home, home2))
+        moved = ImageChops.subtract(moved, idle.convert("L").point(lambda v: 255 if v else 0))
+        changed = moved.histogram()[255]
+        assert changed > 150, f"Dale's walk barely changed the screen at {key(size)}: {changed} pixels"
+        assert not g.errors, g.errors
+        g.page.context.close()
+
     def closed(self, g, size):
         talk = LAYOUTS[key(size)]["talk" if size != DESKTOP else "compact"]
         button_color(g, talk if size != DESKTOP else talk["talk"], GOLD, "the prompt closed")
@@ -198,13 +231,15 @@ def main():
         child, url = smoke.start(db, smoke.free_addr())
         try:
             run = Run(pw.chromium.launch(), url, db, out)
+            run.patrol(PORTRAIT)
+            run.patrol(DESKTOP)
             for scene in SCENES:
                 run.touch(scene, PORTRAIT)
                 run.keyboard(scene, LANDSCAPE)
                 run.keyboard(scene, DESKTOP)
         finally:
             smoke.stop(child)
-    print("Passed: trainer, trainer rematch, gym leader, rematch and unavailable prompts at 390x844 (touch), 844x390 and "
+    print("Passed: Dale visibly walks his patrol at 390x844 and 1280x800; trainer, trainer rematch, gym leader, rematch and unavailable prompts at 390x844 (touch), 844x390 and "
           "1280x800 (keyboard and mouse) wait for a deliberate confirmation and decline without a battle.")
 
 

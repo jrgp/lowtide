@@ -282,10 +282,12 @@ func (s Speech) Error() string { return s.Text }
 const SignSpeaker = "Sign"
 
 func (p *Player) Act(op, a, turn int, now time.Time) (Result, error) {
-	return p.ActWithXP(op, a, turn, now, 1)
+	return p.ActWithXP(op, a, turn, now, 1, nil)
 }
 
-func (p *Player) ActWithXP(op, a, turn int, now time.Time, xpMultiplier float64) (Result, error) {
+// ActWithXP is Act with battle experience scaled by xpMultiplier, among the NPCs of crowd
+// where they stand now.
+func (p *Player) ActWithXP(op, a, turn int, now time.Time, xpMultiplier float64, crowd *Crowd) (Result, error) {
 	if op == ActAppearance && p.Battle == nil {
 		if _, ok := FindLook(a); !ok {
 			return reject("That appearance is unavailable.")
@@ -335,7 +337,7 @@ func (p *Player) ActWithXP(op, a, turn int, now time.Time, xpMultiplier float64)
 			return reject("Invalid direction.")
 		}
 		p.Dir = a
-		dest, ok := Step(p.Pos, a)
+		dest, ok := crowd.Map(p.Pos.Map).Step(p.Pos, a)
 		if !ok {
 			return Result{}, nil
 		}
@@ -345,9 +347,9 @@ func (p *Player) ActWithXP(op, a, turn int, now time.Time, xpMultiplier float64)
 			return Result{Sound: "encounter"}, nil
 		}
 	case ActTalk:
-		n, npc := p.neighbor("")
+		m := crowd.Map(p.Pos.Map)
+		n, npc := p.neighbor(m, "")
 		if npc == nil {
-			m := World[p.Pos.Map]
 			if m.Tile(p.Pos.X+DX[p.Dir], p.Pos.Y+DY[p.Dir]) == SignTile {
 				return Result{Speaker: SignSpeaker, Text: m.Name + " — " + m.Subtitle + ". " + Directions(p.Pos.Map), Sound: "select"}, nil
 			}
@@ -372,9 +374,9 @@ func (p *Player) ActWithXP(op, a, turn int, now time.Time, xpMultiplier float64)
 			return Result{Speaker: npc.Name, Text: npc.Text, Sound: "select"}, nil
 		}
 	case ActBattle:
-		return p.acceptBattle(a, turn)
+		return p.acceptBattle(crowd.Map(p.Pos.Map), a, turn)
 	case ActBuy:
-		if _, npc := p.neighbor("shop"); npc == nil || a < 0 || a >= len(Items) {
+		if _, npc := p.neighbor(crowd.Map(p.Pos.Map), "shop"); npc == nil || a < 0 || a >= len(Items) {
 			return reject("Items can only be bought next to a shop clerk.")
 		}
 		if p.Bag[a] >= ItemStackMax || p.Money < Items[a].Price {
@@ -445,8 +447,7 @@ func nurseName(id int) string {
 	return "A nurse"
 }
 
-func (p *Player) neighbor(role string) (int, *NPC) {
-	m := &World[p.Pos.Map]
+func (p *Player) neighbor(m Map, role string) (int, *NPC) {
 	best := -1
 	for i := range m.NPCs {
 		n := &m.NPCs[i]
@@ -469,10 +470,12 @@ func (p *Player) neighbor(role string) (int, *NPC) {
 	return -1, nil
 }
 
-// HasLocalInteraction gives existing NPCs and signs priority over nearby riders.
-func (p *Player) HasLocalInteraction() bool {
-	_, npc := p.neighbor("")
-	return npc != nil || World[p.Pos.Map].Tile(p.Pos.X+DX[p.Dir], p.Pos.Y+DY[p.Dir]) == SignTile
+// HasLocalInteraction gives existing NPCs, where they stand in crowd, and signs priority
+// over nearby riders.
+func (p *Player) HasLocalInteraction(crowd *Crowd) bool {
+	m := crowd.Map(p.Pos.Map)
+	_, npc := p.neighbor(m, "")
+	return npc != nil || m.Tile(p.Pos.X+DX[p.Dir], p.Pos.Y+DY[p.Dir]) == SignTile
 }
 
 func (p *Player) firstHealthy(exclude int) int {

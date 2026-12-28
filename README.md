@@ -141,7 +141,8 @@ battle experience and currency, and never awards another badge. Before then, tal
 leader shows that gym's wins, losses, win rate, current and longest streaks, and recent
 results; records are saved separately for each gym.
 
-Ordinary trainers can be rematched indefinitely. Each victory makes that trainer's
+Trainers on the routes walk short loops near their spot, pausing now and then, and stop
+to face you when you talk to them. Ordinary trainers can be rematched indefinitely. Each victory makes that trainer's
 next team 3–5 levels stronger (up to the level cap) and reshuffles it with other
 monsters of the same element. Progress is per rider, and losing or leaving a battle
 never rerolls the opponent.

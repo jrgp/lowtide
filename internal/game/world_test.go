@@ -703,11 +703,11 @@ func TestClinicsAndShopsAreRooms(t *testing.T) {
 		seen := walk(enter, func(to int) bool { return to == id })
 		assert.True(t, seen[front], "%s: the counter cannot be reached", m.Name)
 		p := Player{Pos: front, Dir: North}
-		_, got := p.neighbor(n.Role)
+		_, got := p.neighbor(World[p.Pos.Map], n.Role)
 		require.NotNil(t, got, "%s: %s cannot be talked to across the counter", m.Name, n.Name)
 		assert.Equal(t, n.Name, got.Name)
 		p.Dir = West
-		_, got = p.neighbor("")
+		_, got = p.neighbor(World[p.Pos.Map], "")
 		assert.NotNil(t, got, "%s: the only one nearby answers whichever way the rider faces", m.Name)
 		// Every floor tile is part of the room, and furniture fills the rest.
 		for y := range m.H {

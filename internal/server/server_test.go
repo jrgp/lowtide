@@ -373,7 +373,7 @@ func BenchmarkReplicate64Moving(b *testing.B) {
 			p.p.Pos.Y = 5 + rider/16 + (i/3)%2
 			p.p.Dir = 3 * ((i / 3) % 2)
 		}
-		s.replicate(int64(i + 1))
+		s.replicate(int64(i+1), nil)
 		for _, p := range s.peers {
 			select {
 			case packet := <-p.out:

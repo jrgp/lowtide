@@ -25,6 +25,10 @@ talking to someone in Del Mar before heading out. What people and signs say stay
 dialogue box until you walk away. A question, such as a trainer's challenge, stays until
 you answer it, and you can't walk off while it's open.
 
+Trainers on the routes don't stand still: each walks a short loop near their spot,
+pausing now and then. Walk up, face them and talk; they stop and turn to you while you
+talk and battle, and wait if you stand in their way. Every rider sees them in the same place.
+
 The toolbar's **Menu** leads to **Collection**, **Records**, **Learn moves**, **Map**,
 **Guide**, **Settings** and **My profile**, and lists the riders nearby. **Guide** keeps this help: a
 **How to play** link, the controls and your badges. **My profile** opens your own trainer

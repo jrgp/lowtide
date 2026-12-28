@@ -246,7 +246,7 @@ func TestDefeatReturnsToLastNurse(t *testing.T) {
 	assert.Equal(t, 3, p.Dir, "facing the nurse")
 	assert.Equal(t, "You woke up in the Key Largo Clinic. Nurse Coral healed your party.", result.Text)
 	assert.Equal(t, p.Party[0].MaxHP(), p.Party[0].HP)
-	_, npc := p.neighbor("heal")
+	_, npc := p.neighbor(World[p.Pos.Map], "heal")
 	assert.NotNil(t, npc, "the nurse is right there")
 }
 

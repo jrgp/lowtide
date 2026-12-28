@@ -115,6 +115,7 @@ type client struct {
 	frame, world, ui *ebiten.Image
 	scenes           map[int]*scene
 	actors           map[int64]remoteActor
+	walk             walkers
 	fx               effects
 	seen             fxSeen
 	flake            *ebiten.Image
@@ -146,7 +147,7 @@ func Run() error {
 	c := &client{
 		connection: "Connecting", selected: -1, sub: "moves", network: make(chan networkEvent, 32), resume: make(chan struct{}, 1), out: make(chan protocol.Intent, 8),
 		atlas: atlasView{data: game.WorldAtlas()}, images: make(map[string]*ebiten.Image), pending: make(map[string]time.Time),
-		results: make(chan asset, 16), audio: js.Global().Get("lowtideAudio"), actors: make(map[int64]remoteActor), scenes: make(map[int]*scene),
+		results: make(chan asset, 16), audio: js.Global().Get("lowtideAudio"), actors: make(map[int64]remoteActor), scenes: make(map[int]*scene), walk: walkers{m: -1},
 	}
 	doc := js.Global().Get("document")
 	canvas := doc.Call("querySelector", "canvas")
@@ -415,7 +416,7 @@ func (c *client) submit(op, arg, turn int) {
 			return
 		}
 		var ok bool
-		dest, ok = c.move.candidate(game.World[c.p.Pos.Map], arg, now)
+		dest, ok = c.move.candidate(c.here(c.p.Pos.Map), arg, now)
 		if !ok {
 			return
 		}
@@ -538,6 +539,9 @@ func (c *client) message(m protocol.Message) {
 			clear(c.actors)
 			c.remoteTick = 0
 		}
+		if m.Reset || len(m.NPCs) > 0 || c.walk.m != m.Pos.Map {
+			c.walk.place(m.Pos.Map, m.NPCs, c.now, m.Reset || c.walk.m != m.Pos.Map)
+		}
 		if m.Online != 0 {
 			c.online = m.Online
 		}
@@ -564,7 +568,7 @@ func (c *client) message(m protocol.Message) {
 				c.fx.entry = entry{}
 			}
 			if c.p.Battle == nil {
-				c.move.reconcile(game.World[m.Pos.Map], *m.Pos, m.Dir, *m.Move, c.now, rejected)
+				c.move.reconcile(c.here(m.Pos.Map), *m.Pos, m.Dir, *m.Move, c.now, rejected)
 			}
 		} else if c.move.n == 0 && c.p.Battle == nil && (c.move.local.Pos != *m.Pos || c.move.local.Dir != m.Dir) {
 			c.move.reset(*m.Pos, m.Dir)
@@ -700,6 +704,7 @@ func (c *client) Update() error {
 			c.directory = nil
 			c.input.reset()
 			clear(c.actors)
+			c.walk = walkers{m: -1}
 			c.p = nil
 			// Battle messages still to be read, such as a victory's rewards, outlast a
 			// dropped connection: the server sends no result twice.

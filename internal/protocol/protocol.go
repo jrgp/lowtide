@@ -237,10 +237,13 @@ type Message struct {
 	Nearby   []Avatar
 	Steps    []AvatarStep
 	Left     []int64
-	Reset    bool
-	Visits   uint64
-	Result   *game.Result
-	Error    string
+	// NPCs are the patrolling NPCs of the recipient's map that stepped or turned, with the
+	// NPC's index in game.Map.NPCs as the ID. A Reset lists every one where it stands.
+	NPCs   []AvatarStep
+	Reset  bool
+	Visits uint64
+	Result *game.Result
+	Error  string
 	// Speaker is who says Error when an NPC turns an action down (game.Speech).
 	Speaker   string `msgpack:",omitempty"`
 	Move      *MoveAck

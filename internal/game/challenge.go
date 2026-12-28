@@ -55,16 +55,16 @@ func (p *Player) offer(n int) (BattleOffer, Trainer) {
 
 // acceptBattle starts the battle the rider accepted with ActBattle, checking again that they
 // stand beside that trainer and that the battle is still available.
-func (p *Player) acceptBattle(arg, turn int) (Result, error) {
+func (p *Player) acceptBattle(here Map, arg, turn int) (Result, error) {
 	m, n := arg>>8, arg&0xff
-	if m != p.Pos.Map || n >= len(World[m].NPCs) || World[m].NPCs[n].Role != "trainer" ||
-		abs(World[m].NPCs[n].X-p.Pos.X)+abs(World[m].NPCs[n].Y-p.Pos.Y) != 1 {
+	if m != p.Pos.Map || n >= len(here.NPCs) || here.NPCs[n].Role != "trainer" ||
+		abs(here.NPCs[n].X-p.Pos.X)+abs(here.NPCs[n].Y-p.Pos.Y) != 1 {
 		return reject("Move next to that trainer to battle.")
 	}
 	if turn != p.Turn {
 		return reject("That challenge is no longer available.")
 	}
-	npc := World[m].NPCs[n]
+	npc := here.NPCs[n]
 	o, t := p.offer(n)
 	if o.Reason != "" {
 		return Result{}, Speech{npc.Name, o.Reason}

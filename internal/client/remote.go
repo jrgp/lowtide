@@ -3,6 +3,7 @@
 package client
 
 import (
+	"slices"
 	"time"
 
 	"lowtide/internal/game"
@@ -31,4 +32,49 @@ func (c *client) mergeAvatar(a protocol.Avatar, at time.Time, reset bool) {
 	old.n++
 	old.target = a.Pos
 	c.actors[a.ID] = old
+}
+
+// walkers are the patrolling NPCs of map m as the server last placed them: npcs is the
+// map's NPC list with them where they stand, for collision and talking, and actors animates
+// them, keyed by NPC index. A map without patrols has neither.
+type walkers struct {
+	m      int
+	npcs   []game.NPC
+	actors map[int]actor
+}
+
+// place applies the server's NPC steps for map id; reset places them without walking.
+func (w *walkers) place(id int, steps []protocol.AvatarStep, now time.Time, reset bool) {
+	patrols := game.Patrols[id]
+	if reset || w.m != id {
+		w.m, w.npcs, w.actors = id, nil, nil
+		if patrols != nil {
+			w.npcs, w.actors = slices.Clone(game.World[id].NPCs), make(map[int]actor, len(patrols))
+		}
+	}
+	for _, s := range steps {
+		p, ok := patrols[int(s.ID)]
+		if !ok {
+			continue
+		}
+		n := &w.npcs[s.ID]
+		at := game.Pos{Map: id, X: s.X, Y: s.Y}
+		a, seen := w.actors[int(s.ID)]
+		if !seen || reset {
+			a = actor{}
+			a.Pos, a.Dir = at, s.Dir
+		} else {
+			a = a.retarget(at, s.Dir, now, p.Pace)
+		}
+		w.actors[int(s.ID)], n.X, n.Y = a, s.X, s.Y
+	}
+}
+
+// here is map id with its patrolling NPCs where the server last placed them.
+func (c *client) here(id int) game.Map {
+	m := game.World[id]
+	if c.walk.m == id && c.walk.npcs != nil {
+		m.NPCs = c.walk.npcs
+	}
+	return m
 }

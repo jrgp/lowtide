@@ -166,6 +166,9 @@ def button_color(g, r, color, name):
     g.color(r["Min"]["X"] + 4, r["Min"]["Y"] + 4, color, name)
 
 
+WORLD = 2  # protocol.World
+
+
 class Game:
     users = 0
 
@@ -213,6 +216,27 @@ class Game:
 
     def message(self, pred, name, *, since=0, timeout=7):
         return wait(self.page, lambda: next((m for m in self.incoming[since:] if pred(m)), None), name, timeout)
+
+    def patroller_ahead(self):
+        """On a map with patrolling trainers, wait until one stands on the tile the rider faces.
+
+        A trainer stays put while a rider faces it, so seeded riders facing a patrol's start
+        just wait for the trainer to come home."""
+        world = next((m for m in reversed(self.incoming) if m.get("Pos") and m.get("Kind") == WORLD), None)
+        if not world or not any(m.get("NPCs") for m in self.incoming):
+            return
+        dx, dy = ((0, 1), (-1, 0), (1, 0), (0, -1))[world["Dir"]]
+        ahead = (world["Pos"]["X"] + dx, world["Pos"]["Y"] + dy)
+        npcs = {step[0] for m in self.incoming for step in m.get("NPCs") or ()}
+        wait(self.page, lambda: any(self.npc(i) == ahead for i in npcs), "patrolling trainer ahead", timeout=30)
+
+    def npc(self, i):
+        """Where the server last placed patrolling NPC i of the rider's map, or None."""
+        for m in reversed(self.incoming):
+            for step in m.get("NPCs") or ():
+                if step[0] == i:
+                    return step[1], step[2]
+        return None
 
     def player(self, pred, *, since=0):
         return self.message(lambda m: m.get("Player") and pred(m["Player"]), "rider state", since=since)["Player"]
@@ -324,6 +348,7 @@ class Game:
 
     def challenge(self, rematch=False):
         """Talk to the trainer ahead, then accept the challenge once the prompt is armed."""
+        self.patroller_ahead()
         since = len(self.incoming)
         self.talk()
         offer = self.offer(since)

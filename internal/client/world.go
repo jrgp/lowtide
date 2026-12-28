@@ -229,9 +229,16 @@ func (c *client) drawOverworld(dst *ebiten.Image, p *game.Player, now time.Time)
 		objects = append(objects, sp)
 	}
 	// An NPC someone is talking to turns to face them, and back once they step away.
+	// Patrolling trainers walk where the server sends them.
 	speaker := c.said().speaker
-	for _, n := range s.npcs {
-		sp := n.Sprite
+	for i, n := range s.npcs {
+		sp, step := n.Sprite, standingFrame(now, n.phase)
+		walker, walking := c.walk.actors[i]
+		if walking && c.walk.m == pos.Map {
+			x, y := walker.point(now)
+			n.at, step = walker.Pos, walker.frame(now, n.phase)
+			sp = scenery.PersonAt(n.look, int(math.Round(x*t)), int(math.Round(y*t)), walker.Dir, 0)
+		}
 		if speaker != "" && n.name == speaker {
 			if dir := facing(n.at, local.Pos, 0); dir != 0 {
 				sp = scenery.Person(n.look, n.at.X, n.at.Y, dir, 0)
@@ -241,7 +248,7 @@ func (c *client) drawOverworld(dst *ebiten.Image, p *game.Player, now time.Time)
 			}
 		}
 		if visible.Overlaps(sp.Src.Sub(sp.Src.Min).Add(image.Pt(sp.X, sp.Y))) {
-			objects = append(objects, frame(sp, standingFrame(now, n.phase)))
+			objects = append(objects, frame(sp, step))
 		}
 	}
 	// Doors swinging open are drawn over their building and under anyone in the doorway.

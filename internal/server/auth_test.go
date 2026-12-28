@@ -193,6 +193,8 @@ func startWorld(t *testing.T, path string, discord *fakeDiscord) *world {
 		Logger: slog.New(slog.NewJSONHandler(w.logs, nil))})
 	w.s.authRate = rate.Inf
 	w.s.guestRate, w.s.guestLimit = rate.Inf, rate.NewLimiter(rate.Inf, 0)
+	// Trainers stand at home unless a test sets them walking.
+	w.s.crowd = game.NewCrowd(time.Now().Add(time.Hour))
 	ts.Config.Handler = w.s.Handler()
 	ts.Start()
 	ctx, cancel := context.WithCancel(context.Background())
