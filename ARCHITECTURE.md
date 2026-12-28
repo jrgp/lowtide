@@ -592,8 +592,8 @@ cleanly.
 1. Expire duel turn deadlines and reconnect grace periods.
 2. Process each connection's queued intents (`processQueue`).
 3. Cancel invitations that expired or whose riders became unavailable.
-4. Walk the patrolling trainers (`game.Crowd.Advance`) and replicate positions to other
-   riders and the trainers' steps (`replicate`).
+4. Walk the patrolling NPCs (`game.Crowd.Advance`) and replicate positions to other
+   riders and the NPCs' steps (`replicate`).
 
 Each WebSocket has a reader goroutine that decodes intents and puts them on a bounded
 queue (8). It drops the connection if a client exceeds 16 intents per second. A writer
@@ -649,7 +649,7 @@ connection.
 | Kind | Sent when | Contents |
 |---|---|---|
 | `State` | After actions, battle turns, resyncs | The player's own full state, and optional `Result` (text, speaker, sound, battle beats, and a trainer's battle `Offer`) |
-| `World` | Replication, at most once per tick per client | Own position and facing, movement ack, other riders, the patrolling trainers' steps (`NPCs`), online count |
+| `World` | Replication, at most once per tick per client | Own position and facing, movement ack, other riders, the patrolling NPCs' steps (`NPCs`), online count |
 | `Error` | Rejected action | Message text, and the speaker when an NPC refuses |
 | `Invite` | Duel challenge or trade offer sent, received, canceled or expired | Challenger summary, invitation ID, time left, and `Trade` for a trade offer |
 | `Trade` | A trade opens, an offer or confirmation changes, or it ends | A `TradeView` (trade ID, `Rev`, partner, whether this rider offered first, both offered monsters, both confirmations); nil with `Error` when it ends |
@@ -717,31 +717,36 @@ sequenceDiagram
   applied every frame as they fall due, and each one stirs tall grass and doors the same
   way the local rider's steps do (see Overworld animations below).
 
-**Patrolling trainers** (`internal/game/patrol.go`):
+**Patrolling NPCs** (`internal/game/patrol.go`):
 
-- The seven outdoor ordinary trainers walk short authored loops (`game.Patrols`, keyed by
-  map and NPC index): straight runs between stops, each with its own wait, and a pace
-  per trainer (300–450 ms a step). Indoor trainers, gym leaders and other NPCs stay put.
-  `TestPatrolsKeepClearOfPaths` keeps every route within four tiles of home, on passable
-  tiles off roads, paths, plazas, decks, doors and tall grass, a tile clear of exits,
-  exit arrivals, landings, signs and other NPCs, apart from other routes, and checks
-  that no route cuts a map in two.
+- Every outdoor NPC (the seven ordinary trainers and the 26 guides and townsfolk) walks a
+  short authored loop (`game.Patrols`, keyed by map and NPC index): straight runs between
+  stops, each with its own wait, and a pace per NPC (300–450 ms a step for trainers, a
+  slower 440–680 ms stroll for townsfolk). Indoor trainers, gym leaders, nurses and shop
+  clerks stay put. `TestPatrolsKeepClearOfPaths` (`patrolProblems`) keeps every route
+  within four tiles of home, on passable tiles off roads, paths, doors and tall grass, a
+  tile clear of exits, exit arrivals, landings, signs, other NPCs and other routes, and
+  checks that no route cuts a map in two. Townsfolk who live on a plaza or dock may
+  stroll there, but only on tiles a rider can step around (`sidestep`), so no one plugs
+  a walkway.
 - The server owns them. `game.Crowd` holds a copy of each patrolled map's NPCs; the
   simulation advances them once per tick without allocating and replicates a step only
-  when a trainer moves or turns, as `World.NPCs` (`[npc index, x, y, dir]`) to riders on
-  that map; a `Reset` lists every walker where it stands. An idle rider beside a trainer
-  receives one ~56-byte message per step.
-- A trainer waits (retrying each second, no pathfinding) while a rider stands on its next
+  when an NPC moves or turns, as `World.NPCs` (`[npc index, x, y, dir]`) to riders on
+  that map; a `Reset` lists every walker where it stands. An idle rider receives one
+  ~56-byte message per step; in Del Mar, the busiest town with four walkers, that is
+  about three a second (~160 B/s).
+- An NPC waits (retrying each second, no pathfinding) while a rider stands on its next
   tile or faces it from an adjacent tile, while a rider battles it, and for 8 s after a
   rider talks to it, turned toward that rider (`Server.hold`, `Server.npcWait`). Riders
-  can't walk through a trainer where it stands now, Talk, offers and battles use its
+  can't walk through an NPC where it stands now, Talk, offers and battles use its
   current position, and fast travel never lands on it.
 - The client keeps the same live positions (`walkers` in `remote.go`): it uses them for
-  movement prediction and Talk, and walks each trainer between tiles at its pace with the
-  same walk cycle as other riders. The atlas still marks trainers at home.
-- Server tests freeze the crowd (`startWorld`) so trainers stay home unless a test sets
-  them walking; `TestPatrollingTrainersAreSharedAndYieldToRiders` drives two real
-  WebSocket riders, and `challenge_smoke.py` checks the walk on screen.
+  movement prediction and Talk, and walks each NPC between tiles at its pace with the
+  same walk cycle as other riders. The Local map marks them where they stand.
+- Server tests freeze the crowd (`startWorld`) so NPCs stay home unless a test sets
+  them walking; `TestPatrollingTrainersAreSharedAndYieldToRiders` and
+  `TestTalkingStopsWanderingTownsfolk` drive real WebSocket riders, and
+  `challenge_smoke.py` checks the walk on screen and on the Local map.
 
 ## Multiplayer
 

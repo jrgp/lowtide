@@ -530,6 +530,13 @@ func (s *Server) process(c *peer, i protocol.Intent, now time.Time) (travelled b
 		s.hold(c, o.NPC, now.Add(talkHold))
 	} else if b := c.p.Battle; i.Op == game.ActBattle && b != nil {
 		s.hold(c, b.Trainer, now.Add(talkHold))
+	} else if i.Op == game.ActTalk && result.Speaker != "" {
+		at := game.Pos{Map: c.p.Pos.Map, X: c.p.Pos.X + game.DX[c.p.Dir], Y: c.p.Pos.Y + game.DY[c.p.Dir]}
+		for n, npc := range s.crowd.Map(at.Map).NPCs {
+			if npc.X == at.X && npc.Y == at.Y {
+				s.hold(c, n, now.Add(talkHold))
+			}
+		}
 	}
 	var streak *game.StreakStatus
 	if next != before.Streak && qualifies(i.Op, before, c.p) {
@@ -590,8 +597,8 @@ func (s *Server) flush(peers ...*peer) {
 	}
 }
 
-// talkHold is how long a patrolling trainer stands still after a rider talks to them; a
-// battle with them holds them for as long as it lasts (npcWait).
+// talkHold is how long a patrolling NPC stands still after a rider talks to them; a battle
+// with a trainer holds them for as long as it lasts (npcWait).
 const talkHold = 8 * time.Second
 
 // hold stops NPC n on c's map until until, turned toward c.

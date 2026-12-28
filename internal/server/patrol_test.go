@@ -1,6 +1,7 @@
 package server
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -108,4 +109,45 @@ func TestPatrollingTrainersAreSharedAndYieldToRiders(t *testing.T) {
 	assert.True(t, w.s.npcWait(1, 0, from, to), "Dale waits while battling")
 	w.s.peers[a.id].p.Battle = nil
 	assert.False(t, w.s.npcWait(1, 0, from, to))
+}
+
+func TestTalkingStopsWanderingTownsfolk(t *testing.T) {
+	w := newWorld(t)
+	a, b := newChallenger(t, w, ana), newChallenger(t, w, ben)
+	gus := game.World[0].NPCs[0]
+	require.Equal(t, "guide", gus.Role)
+	a.place(game.Pos{Map: 0, X: gus.X + 1, Y: gus.Y}, [7]bool{})
+	b.place(below(0, gus), [7]bool{})
+	w.s.mu.Lock()
+	w.s.peers[a.id].p.Dir = game.West
+	start := time.Now()
+	w.s.crowd = game.NewCrowd(start)
+	w.s.mu.Unlock()
+
+	// Old Gus answers where he stands and turns to the rider, for everyone on the map.
+	talk := a.talk()
+	assert.Equal(t, "Old Gus", talk.Speaker)
+	turned := protocol.AvatarStep{ID: 0, X: gus.X, Y: gus.Y, Dir: game.East}
+	for _, r := range []*challenger{a, b} {
+		for m := next(t, r.c, protocol.World); !slices.Contains(m.NPCs, turned); m = next(t, r.c, protocol.World) {
+		}
+	}
+
+	// He'd have set off after his first wait, but stays to chat until the talk hold ends.
+	never := func(int, int, game.Pos, game.Pos) bool { return false }
+	gusSteps := func(at time.Time) int {
+		n := 0
+		for _, s := range w.s.crowd.Advance(at, never) {
+			if s.Map == 0 && s.NPC == 0 {
+				n++
+			}
+		}
+		return n
+	}
+	w.s.mu.Lock()
+	defer w.s.mu.Unlock()
+	w.s.peers[a.id].p.Pos.X += 3 // Step away so only the hold keeps him.
+	require.Less(t, game.Patrols[0][0].Stops[0].Wait, talkHold-time.Second)
+	assert.Zero(t, gusSteps(start.Add(talkHold-time.Second)), "Gus stays put while held")
+	assert.Equal(t, 1, gusSteps(start.Add(talkHold+time.Second)), "then strolls on")
 }

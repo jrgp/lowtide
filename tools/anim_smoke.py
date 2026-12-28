@@ -161,6 +161,8 @@ def doors(browser, url, db):
 
 def npc(browser, url, db):
     g = open_at(browser, url, db, 2, 29, 10, 1)
+    # Rafe strolls the dock; standing in his way, the rider catches him when he comes home.
+    smoke.wait(g.page, lambda: g.npc(1) == (28, 10), "Rafe home", timeout=30)
     g.talk()
     g.message(lambda m: (m.get("Result") or {}).get("Speaker") == "Dockhand Rafe", "Rafe answers")
     g.page.wait_for_timeout(250)

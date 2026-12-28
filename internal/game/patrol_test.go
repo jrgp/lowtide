@@ -1,6 +1,7 @@
 package game
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -9,104 +10,192 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// route is every tile of patrol p in the order a trainer walks them, starting at home.
-func route(t *testing.T, p Patrol) []Pos {
-	t.Helper()
+// patrolProblems is what's wrong with patrol p of NPC n on map id: anything that would put
+// the walker on a path, near where riders arrive, beside someone else or another patrol, or
+// let it cut the map in two. claimed holds the tiles of the map's other patrols.
+func patrolProblems(id, n int, p Patrol, claimed map[Pos]int) []string {
+	var out []string
+	m := World[id]
+	npc := m.NPCs[n]
+	bad := func(format string, args ...any) { out = append(out, fmt.Sprintf(npc.Name+": "+format, args...)) }
+	if len(p.Stops) < 2 {
+		return []string{npc.Name + ": fewer than two stops"}
+	}
+	if npc.X != p.Stops[0].X || npc.Y != p.Stops[0].Y {
+		bad("the patrol doesn't start at home")
+	}
+	if p.Pace < 250*time.Millisecond || p.Pace > 700*time.Millisecond {
+		bad("pace %v isn't a stroll", p.Pace)
+	}
+	if !slices.ContainsFunc(p.Stops, func(s Stop) bool { return s.Wait >= 2*time.Second }) {
+		bad("never stops to stand around")
+	}
+	for _, s := range p.Stops {
+		if s.Wait > 6*time.Second {
+			bad("waits %v", s.Wait)
+		}
+	}
+	tiles, ok := routeTiles(p)
+	if !ok {
+		return append(out, npc.Name+": a leg isn't one straight line")
+	}
+	arrivals := map[Pos]bool{}
+	for _, w := range World {
+		for _, e := range w.Exits {
+			arrivals[e.To] = true
+		}
+	}
+	// Where the NPC is gone from home, the map is as if no one stood there.
+	empty := m
+	empty.NPCs = slices.Delete(slices.Clone(m.NPCs), n, n+1)
+	whole := reach(empty, id)
+	if !whole[npc.Y*m.W+npc.X] {
+		bad("home isn't reachable")
+	}
+	for _, at := range tiles {
+		where := fmt.Sprintf("(%d, %d) ", at.X, at.Y)
+		if max(abs(at.X-npc.X), abs(at.Y-npc.Y)) > 4 {
+			bad(where + "is far from home")
+		}
+		if !empty.Passable(at.X, at.Y) {
+			bad(where + "isn't open ground")
+		}
+		switch m.Tile(at.X, at.Y) {
+		case Road, RoadLower, Path, Walk, Door, Brush:
+			bad(where + "is a path, doorway or tall grass")
+		case Plaza, Deck:
+			// Townsfolk who live on a plaza or dock may stroll there, where riders can
+			// step around them.
+			if home := m.Tile(npc.X, npc.Y); home != Plaza && home != Deck {
+				bad(where + "is a plaza or dock")
+			} else if !sidestep(empty, at) {
+				bad(where + "blocks a walkway")
+			}
+		}
+		for dx := -1; dx <= 1; dx++ {
+			for dy := -1; dy <= 1; dy++ {
+				x, y := at.X+dx, at.Y+dy
+				if other, ok := claimed[Pos{X: x, Y: y}]; ok && other != n {
+					bad(where+"is on or beside %s's patrol", m.NPCs[other].Name)
+				}
+				if arrivals[Pos{id, x, y}] {
+					bad(where + "is beside where riders arrive")
+				}
+				if x == m.Landing.X && y == m.Landing.Y {
+					bad(where + "is beside the fast travel landing")
+				}
+				if slices.ContainsFunc(m.Exits, func(e Exit) bool { return e.X == x && e.Y == y }) {
+					bad(where + "is beside an exit")
+				}
+				if t := m.Tile(x, y); t == Door || t == SignTile {
+					bad(where + "is beside a door or sign")
+				}
+				if slices.ContainsFunc(empty.NPCs, func(o NPC) bool { return o.X == x && o.Y == y }) {
+					bad(where + "is beside someone else")
+				}
+			}
+		}
+		// Standing anywhere on the patrol, the NPC never cuts anywhere off.
+		there := empty
+		there.NPCs = append(slices.Clone(empty.NPCs), NPC{X: at.X, Y: at.Y})
+		got := reach(there, id)
+		for i, ok := range whole {
+			if ok && !got[i] && i != at.Y*m.W+at.X {
+				bad(where+"cuts off (%d, %d)", i%m.W, i/m.W)
+				break
+			}
+		}
+	}
+	return out
+}
+
+// sidestep reports whether a rider can get between any two open tiles beside at without
+// crossing it, by way of the eight tiles around it.
+func sidestep(m Map, at Pos) bool {
+	ring := [8][2]int{{-1, -1}, {0, -1}, {1, -1}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}}
+	open := func(i int) bool { return m.Passable(at.X+ring[i%8][0], at.Y+ring[i%8][1]) }
+	// Walking round the ring, open sides joined by open tiles form runs; one run means the
+	// sides all connect. Corners only join the sides beside them.
+	runs, start := 0, -1
+	for i := range 8 {
+		if !open(i) {
+			start = i
+		}
+	}
+	if start < 0 {
+		return true
+	}
+	in, sides := false, false
+	for k := 1; k <= 8; k++ {
+		i := (start + k) % 8
+		if open(i) {
+			if !in {
+				in, sides = true, false
+			}
+			sides = sides || i%2 == 1
+			continue
+		}
+		if in && sides {
+			runs++
+		}
+		in = false
+	}
+	return runs <= 1
+}
+
+// routeTiles is every tile of patrol p in walking order from home, or false if a leg bends.
+func routeTiles(p Patrol) ([]Pos, bool) {
 	tiles := []Pos{{X: p.Stops[0].X, Y: p.Stops[0].Y}}
 	for i := range p.Stops {
 		to := p.Stops[(i+1)%len(p.Stops)]
 		at := tiles[len(tiles)-1]
-		require.True(t, (at.X == to.X) != (at.Y == to.Y), "stop %d to %d is one straight line", i, i+1)
+		if (at.X == to.X) == (at.Y == to.Y) {
+			return nil, false
+		}
 		for at.X != to.X || at.Y != to.Y {
 			d := toward(at.X, at.Y, to.X, to.Y)
 			at = Pos{X: at.X + DX[d], Y: at.Y + DY[d]}
 			tiles = append(tiles, at)
 		}
 	}
-	return tiles[:len(tiles)-1]
+	return tiles[:len(tiles)-1], true
 }
 
 func TestPatrolsKeepClearOfPaths(t *testing.T) {
-	patrolled := 0
-	for m, trainers := range Trainers {
-		for n := range trainers {
-			_, ok := Patrols[m][n]
-			assert.Equal(t, World[m].Outdoors(), ok, "%s: exactly the outdoor trainers patrol", World[m].NPCs[n].Name)
-		}
-	}
-	arrivals := map[Pos]bool{}
-	for _, m := range World {
-		for _, e := range m.Exits {
-			arrivals[e.To] = true
+	for id, m := range World {
+		for n, npc := range m.NPCs {
+			_, ok := Patrols[id][n]
+			assert.Equal(t, m.Outdoors(), ok, "%s: exactly the outdoor NPCs patrol", npc.Name)
 		}
 	}
 	paces, waits := map[time.Duration]bool{}, map[time.Duration]bool{}
 	for id, patrols := range Patrols {
 		claimed := map[Pos]int{}
 		for n, p := range patrols {
-			patrolled++
-			m := World[id]
-			npc := m.NPCs[n]
-			require.Equal(t, "trainer", npc.Role)
-			require.GreaterOrEqual(t, len(p.Stops), 2, npc.Name)
-			assert.Equal(t, [2]int{npc.X, npc.Y}, [2]int{p.Stops[0].X, p.Stops[0].Y}, "%s: the patrol starts at home", npc.Name)
-			assert.True(t, p.Pace >= 250*time.Millisecond && p.Pace <= 500*time.Millisecond, "%s walks at a stroll", npc.Name)
+			tiles, ok := routeTiles(p)
+			require.True(t, ok, World[id].NPCs[n].Name)
+			for _, at := range tiles {
+				claimed[at] = n
+			}
+		}
+		for n, p := range patrols {
+			assert.Empty(t, patrolProblems(id, n, p, claimed))
 			paces[p.Pace] = true
 			for _, s := range p.Stops {
-				assert.LessOrEqual(t, s.Wait, 6*time.Second, npc.Name)
 				waits[s.Wait] = true
-			}
-			assert.True(t, slices.ContainsFunc(p.Stops, func(s Stop) bool { return s.Wait >= 2*time.Second }), "%s stops to stand around", npc.Name)
-
-			// Where the trainer is gone from home, the map is as if no one stood there.
-			empty := m
-			empty.NPCs = slices.Delete(slices.Clone(m.NPCs), n, n+1)
-			whole := reach(empty, id)
-			require.True(t, whole[npc.Y*m.W+npc.X], "%s: home is reachable", npc.Name)
-			for _, at := range route(t, p) {
-				where := "%s: (%d, %d) "
-				if other, ok := claimed[at]; ok {
-					assert.Equal(t, n, other, where+"is on one patrol", npc.Name, at.X, at.Y)
-				}
-				claimed[at] = n
-				assert.LessOrEqual(t, max(abs(at.X-npc.X), abs(at.Y-npc.Y)), 4, where+"is near home", npc.Name, at.X, at.Y)
-				assert.True(t, empty.Passable(at.X, at.Y), where+"is open ground", npc.Name, at.X, at.Y)
-				switch m.Tile(at.X, at.Y) {
-				case Road, RoadLower, Path, Walk, Plaza, Deck, Door, Brush:
-					t.Errorf(where+"is a path, doorway or tall grass", npc.Name, at.X, at.Y)
-				}
-				for dx := -1; dx <= 1; dx++ {
-					for dy := -1; dy <= 1; dy++ {
-						x, y := at.X+dx, at.Y+dy
-						assert.False(t, arrivals[Pos{id, x, y}], where+"is beside where riders arrive", npc.Name, at.X, at.Y)
-						assert.False(t, x == m.Landing.X && y == m.Landing.Y, where+"is beside the fast travel landing", npc.Name, at.X, at.Y)
-						assert.False(t, slices.ContainsFunc(m.Exits, func(e Exit) bool { return e.X == x && e.Y == y }), where+"is beside an exit", npc.Name, at.X, at.Y)
-						assert.NotContains(t, []int{Door, SignTile}, m.Tile(x, y), where+"is beside a door or sign", npc.Name, at.X, at.Y)
-						assert.False(t, slices.ContainsFunc(empty.NPCs, func(o NPC) bool { return o.X == x && o.Y == y }), where+"is beside someone else", npc.Name, at.X, at.Y)
-					}
-				}
-				// Standing anywhere on the patrol, the trainer never cuts anywhere off.
-				there := empty
-				there.NPCs = append(slices.Clone(empty.NPCs), NPC{X: at.X, Y: at.Y})
-				got := reach(there, id)
-				for i, ok := range whole {
-					if ok && i != at.Y*m.W+at.X {
-						assert.True(t, got[i], where+"cuts off (%d, %d)", npc.Name, at.X, at.Y, i%m.W, i/m.W)
-					}
-				}
 			}
 		}
 	}
-	assert.Equal(t, 7, patrolled)
-	assert.GreaterOrEqual(t, len(paces), 5, "trainers walk at different speeds")
-	assert.GreaterOrEqual(t, len(waits), 5, "and stand around for different times")
+	assert.GreaterOrEqual(t, len(paces), 10, "NPCs walk at different speeds")
+	assert.GreaterOrEqual(t, len(waits), 10, "and stand around for different times")
 }
 
 func TestCrowdWalksPatrolsInTurn(t *testing.T) {
 	start := time.Unix(1_000, 0)
 	c := NewCrowd(start)
 	p := Patrols[1][0]
-	tiles := route(t, p)
+	tiles, ok := routeTiles(p)
+	require.True(t, ok)
 	never := func(int, int, Pos, Pos) bool { return false }
 	var at []Pos
 	var times []time.Time
