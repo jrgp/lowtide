@@ -300,9 +300,9 @@ DESKTOP = """
 ................
 ................
 """
-# One monster of each element, in the order login.html names them: Burr, Wick, Gulp, Jolt,
-# Cornice, Sour, Merrit and Suncup.
-LINEUP = [2, 4, 5, 50, 81, 53, 78, 55]
+# One monster of each element, in the order login.html names them: Burr, Smog, Taffy, Watt,
+# Nippy, Puffcap, Merrit and Suncup.
+LINEUP = [2, 0, 14, 70, 56, 88, 78, 55]
 
 
 def lineup(assets):

@@ -39,8 +39,8 @@ EXTRA = {"width": 426, "height": 240}
 FPS = 30
 FADE = 0.5  # Seconds of crossfade between scenes.
 TAKES = 30
-# Sunline's monsters the trailer catches: Crimp, Kelp, Wisp, Fleck and Pod.
-FEATURED = {12, 15, 18, 19, 23}
+# Sunline's monsters the trailer catches: Chips, Crimp, Foam, Taffy, Wisp and Drift.
+FEATURED = {10, 12, 13, 14, 18, 20}
 
 
 def lead(state, species, level):
@@ -252,7 +252,7 @@ def duel(browser, url, db, work):
     theo = rider(browser, url, db, lead(save("Theo", 27, (0, 18, 18, 1)), 66, 24), EXTRA)
     theo.launch(url, signed_in=True)
     theo.report()
-    g = rider(browser, url, db, lead(save("Marisol", 32, (0, 12, 18, 2)), 50, 24))
+    g = rider(browser, url, db, lead(save("Marisol", 32, (0, 12, 18, 2)), 70, 24))
     rec = Recorder(g, work / "duel")
     g.launch(url, signed_in=True)
     g.message(lambda m: m.get("Nearby"), "Theo nearby")
