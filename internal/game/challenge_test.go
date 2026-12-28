@@ -23,7 +23,6 @@ func accept(t *testing.T, p *Player, now time.Time) Result {
 }
 
 func TestEveryTrainerOffersAGreetingAndTeamSummary(t *testing.T) {
-	now := time.Now()
 	for id, m := range World {
 		for n, npc := range m.NPCs {
 			if npc.Role != "trainer" {
@@ -35,7 +34,7 @@ func TestEveryTrainerOffersAGreetingAndTeamSummary(t *testing.T) {
 			p := NewPlayer()
 			p.Party = []Monster{createMonster(1, 9, MaxLevel)}
 			p.Pos, p.Dir = Pos{id, npc.X, npc.Y + 1}, North
-			o, _ := p.offer(n, now)
+			o, _ := p.offer(n)
 			assert.Equal(t, BattleOffer{Map: id, NPC: n, Name: npc.Name, Role: TrainerRole(id, n), Greeting: trainer.Greeting,
 				Monsters: len(trainer.Team), MinLevel: trainer.Level, MaxLevel: trainer.Level + len(trainer.Team) - 1}, o)
 		}
@@ -95,15 +94,19 @@ func TestTrainerBattlesStartOnlyWhenAccepted(t *testing.T) {
 	assert.Nil(t, p.Battle)
 	assert.Equal(t, money, p.Money)
 
+	assert.Equal(t, map[int]int{Trainers[1][0].ID: 1}, p.TrainerWins, "the victory is counted")
+
 	talk, err = p.Act(ActTalk, 0, 0, now)
 	require.NoError(t, err)
-	assert.Equal(t, "I'm taking a breather. Try again shortly.", talk.Offer.Reason)
-	assert.Zero(t, talk.Offer.Monsters)
+	rematch := Trainers[1][0].Rematch(p.ID, 1)
+	assert.Equal(t, BattleOffer{Map: 1, NPC: 0, Name: "Dale", Role: "Trainer", Greeting: Trainers[1][0].Greeting,
+		Monsters: 2, MinLevel: rematch.Level, MaxLevel: rematch.Level + 1, Rematch: true}, *talk.Offer, "a beaten trainer can be rematched at once")
 	_, err = p.Act(ActBattle, talk.Offer.Arg(), p.Turn, now)
-	var speech Speech
-	require.ErrorAs(t, err, &speech, "a resting trainer can't be challenged")
-	assert.Equal(t, Speech{"Dale", talk.Offer.Reason}, speech)
-	assert.Nil(t, p.Battle)
+	require.NoError(t, err)
+	require.True(t, p.Battle.Rematch)
+	for i, foe := range p.Battle.Foes {
+		assert.Equal(t, NewRematchMonster(rematch.Team[i], rematch.Level+i), foe)
+	}
 }
 
 func TestAcceptingABattleRequiresStandingBesideThatTrainer(t *testing.T) {

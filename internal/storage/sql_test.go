@@ -69,7 +69,7 @@ func TestNewColumnsDontBreakQueries(t *testing.T) {
 	require.NoError(t, err)
 	_, err = pa.Act(game.ActStarter, 0, 0, time.Now())
 	require.NoError(t, err)
-	pa.Bag[1], pa.Badges[0], pa.ReadyAt[1][0] = 2, true, time.Now().Unix()
+	pa.Bag[1], pa.Badges[0], pa.TrainerWins = 2, true, map[int]int{1: 3}
 	pa.Storage = append(pa.Storage, pa.Party[0])
 	pa.Storage[0].ID, pa.NextID = pa.NextID, pa.NextID+1
 	pa.Party[0].Pending = 1 << 5

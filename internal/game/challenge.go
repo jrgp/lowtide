@@ -1,7 +1,5 @@
 package game
 
-import "time"
-
 // BattleOffer is what an NPC trainer says when talked to: who they are and how big and
 // strong their team is, never which monsters or moves. Talking never starts the battle;
 // the rider accepts with ActBattle and Arg, which the server validates again. Reason,
@@ -31,8 +29,8 @@ func TrainerRole(m, n int) string {
 	return "Trainer"
 }
 
-// offer is the battle trainer n on the rider's map offers now, and the team they would use.
-func (p *Player) offer(n int, now time.Time) (BattleOffer, Trainer) {
+// offer is the battle trainer n on the rider's map offers, and the team they would use.
+func (p *Player) offer(n int) (BattleOffer, Trainer) {
 	m := p.Pos.Map
 	t := Trainers[m][n]
 	o := BattleOffer{Map: m, NPC: n, Name: World[m].NPCs[n].Name, Role: TrainerRole(m, n)}
@@ -48,17 +46,16 @@ func (p *Player) offer(n int, now time.Time) (BattleOffer, Trainer) {
 			return o, Trainer{}
 		}
 		o.Rematch, t = true, rematch
-	case now.Unix() < p.ReadyAt[m][n]:
-		o.Reason = "I'm taking a breather. Try again shortly."
-		return o, Trainer{}
+	case t.Badge == 0 && p.TrainerWins[t.ID] > 0:
+		o.Rematch, t = true, t.Rematch(p.ID, p.TrainerWins[t.ID])
 	}
-	o.Greeting, o.Monsters, o.MinLevel, o.MaxLevel = t.Greeting, len(t.Team), t.Level, t.Level+len(t.Team)-1
+	o.Greeting, o.Monsters, o.MinLevel, o.MaxLevel = t.Greeting, len(t.Team), t.level(0), t.level(len(t.Team)-1)
 	return o, t
 }
 
 // acceptBattle starts the battle the rider accepted with ActBattle, checking again that they
 // stand beside that trainer and that the battle is still available.
-func (p *Player) acceptBattle(arg, turn int, now time.Time) (Result, error) {
+func (p *Player) acceptBattle(arg, turn int) (Result, error) {
 	m, n := arg>>8, arg&0xff
 	if m != p.Pos.Map || n >= len(World[m].NPCs) || World[m].NPCs[n].Role != "trainer" ||
 		abs(World[m].NPCs[n].X-p.Pos.X)+abs(World[m].NPCs[n].Y-p.Pos.Y) != 1 {
@@ -68,7 +65,7 @@ func (p *Player) acceptBattle(arg, turn int, now time.Time) (Result, error) {
 		return reject("That challenge is no longer available.")
 	}
 	npc := World[m].NPCs[n]
-	o, t := p.offer(n, now)
+	o, t := p.offer(n)
 	if o.Reason != "" {
 		return Result{}, Speech{npc.Name, o.Reason}
 	}
@@ -77,9 +74,11 @@ func (p *Player) acceptBattle(arg, turn int, now time.Time) (Result, error) {
 	if o.Rematch {
 		p.Battle.Rematch = true
 		for i, species := range t.Team {
-			p.Battle.Foes[i] = NewRematchMonster(species, t.Level+i)
+			p.Battle.Foes[i] = NewRematchMonster(species, t.level(i))
 		}
-		text += " " + p.GymRecords[t.Badge-1].summary()
+		if t.Badge > 0 {
+			text += " " + p.GymRecords[t.Badge-1].summary()
+		}
 	}
 	return Result{Speaker: npc.Name, Text: text, Sound: "encounter"}, nil
 }

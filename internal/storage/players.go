@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math/bits"
 	"slices"
 	"strings"
@@ -106,11 +107,10 @@ type (
 		PlayerID int64 `db:"player_id"`
 		Map      int   `db:"map"`
 	}
-	rematchRow struct {
-		PlayerID int64 `db:"player_id"`
-		Map      int   `db:"map"`
-		Trainer  int   `db:"trainer"`
-		ReadyAt  int64 `db:"ready_at"`
+	trainerWinRow struct {
+		PlayerID  int64 `db:"player_id"`
+		TrainerID int   `db:"trainer_id"`
+		Wins      int   `db:"wins"`
 	}
 	gymRecordRow struct {
 		PlayerID      int64  `db:"player_id"`
@@ -194,12 +194,12 @@ var (
 		delete: `DELETE FROM player_discoveries WHERE player_id=:player_id AND map=:map`,
 		key:    func(r discoveryRow) any { return r.Map },
 	}
-	rematches = table[rematchRow]{
-		load:   `SELECT player_id, map, trainer, ready_at FROM player_trainer_rematches WHERE player_id=? ORDER BY map, trainer`,
-		insert: `INSERT INTO player_trainer_rematches(player_id, map, trainer, ready_at) VALUES (:player_id, :map, :trainer, :ready_at)`,
-		update: `UPDATE player_trainer_rematches SET ready_at=:ready_at WHERE player_id=:player_id AND map=:map AND trainer=:trainer`,
-		delete: `DELETE FROM player_trainer_rematches WHERE player_id=:player_id AND map=:map AND trainer=:trainer`,
-		key:    func(r rematchRow) any { return [2]int{r.Map, r.Trainer} },
+	trainerWins = table[trainerWinRow]{
+		load:   `SELECT player_id, trainer_id, wins FROM player_trainer_wins WHERE player_id=? ORDER BY trainer_id`,
+		insert: `INSERT INTO player_trainer_wins(player_id, trainer_id, wins) VALUES (:player_id, :trainer_id, :wins)`,
+		update: `UPDATE player_trainer_wins SET wins=:wins WHERE player_id=:player_id AND trainer_id=:trainer_id`,
+		delete: `DELETE FROM player_trainer_wins WHERE player_id=:player_id AND trainer_id=:trainer_id`,
+		key:    func(r trainerWinRow) any { return r.TrainerID },
 	}
 	gymRecords = table[gymRecordRow]{
 		load: `SELECT player_id, gym_id, wins, losses, current_streak, longest_streak, recent_history
@@ -268,7 +268,7 @@ type record struct {
 	badges      []badgeRow
 	collection  []collectionRow
 	discoveries []discoveryRow
-	rematches   []rematchRow
+	trainerWins []trainerWinRow
 	gymRecords  []gymRecordRow
 }
 
@@ -367,12 +367,8 @@ func toRecord(p game.Player) (record, error) {
 	for _, m := range ids(p.Visits) {
 		r.discoveries = append(r.discoveries, discoveryRow{PlayerID: id, Map: m})
 	}
-	for m, trainers := range p.ReadyAt {
-		for trainer, at := range trainers {
-			if at != 0 {
-				r.rematches = append(r.rematches, rematchRow{PlayerID: id, Map: m, Trainer: trainer, ReadyAt: at})
-			}
-		}
+	for _, trainer := range slices.Sorted(maps.Keys(p.TrainerWins)) {
+		r.trainerWins = append(r.trainerWins, trainerWinRow{PlayerID: id, TrainerID: trainer, Wins: p.TrainerWins[trainer]})
 	}
 	for gymID, record := range p.GymRecords {
 		if record.Wins+record.Losses == 0 {
@@ -554,11 +550,14 @@ func (r record) toPlayer() (game.Player, error) {
 		}
 		p.Visits |= 1 << d.Map
 	}
-	for _, t := range r.rematches {
-		if t.Map < 0 || t.Map >= len(p.ReadyAt) || t.Trainer < 0 || t.Trainer >= len(p.ReadyAt[0]) {
-			return p, fmt.Errorf("unknown trainer %d on map %d", t.Trainer, t.Map)
+	for _, t := range r.trainerWins {
+		if !game.KnownTrainer(t.TrainerID) || t.Wins <= 0 {
+			return p, fmt.Errorf("%d wins over unknown trainer %d", t.Wins, t.TrainerID)
 		}
-		p.ReadyAt[t.Map][t.Trainer] = t.ReadyAt
+		if p.TrainerWins == nil {
+			p.TrainerWins = map[int]int{}
+		}
+		p.TrainerWins[t.TrainerID] = t.Wins
 	}
 	for _, row := range r.gymRecords {
 		if row.GymID < 0 || row.GymID >= len(p.GymRecords) {
@@ -600,9 +599,9 @@ func load(tx txn, id int64) (record, error) {
 		func() (err error) { r.badges, err = badges.read(tx, id); return },
 		func() (err error) { r.collection, err = collection.read(tx, id); return },
 		func() (err error) { r.discoveries, err = discoveries.read(tx, id); return },
-		func() (err error) { r.rematches, err = rematches.read(tx, id); return },
 	}
 	if !tx.legacyPlayerSchema {
+		reads = append(reads, func() (err error) { r.trainerWins, err = trainerWins.read(tx, id); return })
 		reads = append(reads, func() (err error) { r.gymRecords, err = gymRecords.read(tx, id); return })
 		reads = append(reads, func() error {
 			err := tx.get(&r.streak, loadStreak, id)
@@ -675,9 +674,9 @@ func write(tx txn, old, new record) error {
 		func() error { return badges.sync(tx, old.badges, new.badges) },
 		func() error { return collection.sync(tx, old.collection, new.collection) },
 		func() error { return discoveries.sync(tx, old.discoveries, new.discoveries) },
-		func() error { return rematches.sync(tx, old.rematches, new.rematches) },
 	}
 	if !tx.legacyPlayerSchema {
+		syncs = append(syncs, func() error { return trainerWins.sync(tx, old.trainerWins, new.trainerWins) })
 		syncs = append(syncs, func() error { return gymRecords.sync(tx, old.gymRecords, new.gymRecords) })
 	}
 	for _, sync := range syncs {

@@ -389,7 +389,6 @@ func TestGymRematchesRequireCampaignAndUseFixedTeams(t *testing.T) {
 			assert.Nil(t, p.Battle)
 
 			p.Badges[missingBadge] = true
-			p.ReadyAt[test.mapID][1] = now.Add(time.Hour).Unix()
 			talk, err = p.Act(ActTalk, 0, 0, now)
 			require.NoError(t, err)
 			require.NotNil(t, talk.Offer)
@@ -443,11 +442,10 @@ func TestGymRematchesCanBeRepeatedWithoutCooldown(t *testing.T) {
 	}
 	p.Badges = [7]bool{true, true, true, true, true, true, true}
 	p.Pos = Pos{Map: 7, X: 8, Y: 5}
-	p.ReadyAt[7][1] = now.Add(time.Hour).Unix()
 
 	for attempt := 0; attempt < 2; attempt++ {
 		result := accept(t, &p, now)
-		assert.True(t, p.Battle.Rematch, "attempt %d starts despite a future cooldown", attempt+1)
+		assert.True(t, p.Battle.Rematch, "attempt %d", attempt+1)
 		if attempt == 1 {
 			assert.Contains(t, result.Text, "Gym record: 1W–0L")
 		}
@@ -700,12 +698,11 @@ func TestTalkingNamesTheSpeaker(t *testing.T) {
 	trainer := World[route].NPCs[0]
 	p.Pos.Map = route
 	facing(&p, trainer.X, trainer.Y)
-	p.ReadyAt[route][0] = now.Add(time.Minute).Unix()
-	refusal, err = p.Act(ActTalk, 0, 0, now)
+	offer, err := p.Act(ActTalk, 0, 0, now)
 	require.NoError(t, err)
-	require.NotNil(t, refusal.Offer)
-	assert.Equal(t, trainer.Name, refusal.Speaker)
-	assert.Equal(t, "I'm taking a breather. Try again shortly.", refusal.Offer.Reason)
+	require.NotNil(t, offer.Offer)
+	assert.Equal(t, trainer.Name, offer.Speaker)
+	assert.Equal(t, Trainers[route][0].Greeting, offer.Text)
 
 	// Reading a sign is headed "Sign"; a purchase is a system message with no speaker.
 	signs := 0

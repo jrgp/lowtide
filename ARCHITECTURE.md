@@ -456,7 +456,7 @@ stays in the game definitions; tables store their IDs.
 | `player_badges` | `(player_id, badge)` | Earned badges | |
 | `player_collection` | `(player_id, species)` | Seen, and whether caught | |
 | `player_discoveries` | `(player_id, map)` | Districts visited, for the Pocket Atlas | |
-| `player_trainer_rematches` | `(player_id, map, trainer)` | When a beaten trainer can be fought again (Unix seconds) | |
+| `player_trainer_wins` | `(player_id, trainer_id)` | Victories over an ordinary trainer (`game.Trainer.ID`) | No row until the first victory; rematch teams are derived from the count, never stored |
 | `player_gym_records` | `(player_id, gym_id)` | Wins, losses, current and longest winning streaks, and the newest ten outcomes as JSON; win percentage is derived from wins and losses | One-to-many: a rider can have an independent persistent record for each gym. |
 | `sessions` | `token_hash` | `player_id`, `expires` | Hashed session tokens of Discord riders and guests; indexed by player and expiry |
 | `duels` | `id`; `match_key` unique | `started`, `finished` (Unix ms), `turns`, `reason` | One immutable row per completed duel |
@@ -557,6 +557,7 @@ foreign_key_check` must pass before it commits. Released migrations are never ed
 | 9 | Adds nullable `players.discord_username` and `players.discord_display_name`, populated only by a verified sign-in; existing presentation names are unchanged |
 | 10 | Queues the new Flying lessons of Pip, Prick, Kite, Knack and Mottle as pending `monster_moves` rows for owned monsters already at or past each lesson's level |
 | 11 | Rebuilds the `players_directory` partial index to also cover guests (`discord_id IS NOT NULL OR last_seen IS NOT NULL`); no table changes |
+| 12 | Replaces the 45-second `player_trainer_rematches` cooldowns with `player_trainer_wins(player_id, trainer_id, wins)`: every saved cooldown proves one victory, so it becomes one win for the trainer that stood at that map and index; rows for other slots are dropped |
 
 Version 5 keeps every player ID, so sessions and duel records stay valid. It fills in what
 old saves lacked: the current district as visited and party and storage species as caught.
@@ -627,7 +628,7 @@ confirm is rejected once the battle has started. Talking to a trainer only retur
 (name, role, greeting, team size and level range, whether it is a rematch, or why the battle
 is unavailable) and changes nothing. The server keeps no pending challenge: at confirm time
 it checks again that the rider is on that map beside that trainer, that the battle is still
-available (badges, rematch eligibility, cooldown), that no battle, duel or duel challenge is
+available (badges, rematch eligibility), that no battle, duel or duel challenge is
 in progress, and only then starts it. Older clients ignore `Offer` and show its text.
 `ActItem` (6) in a battle takes `monster<<8 | item` (`game.ItemTarget`): a tonic goes to
 the party monster with that ID, which needn't be the one out, and a monster of 0 (older
@@ -911,7 +912,7 @@ battles and duels use the same `strike`, turn-order and technique code.
   in the Tahoe Clinic. Nurse Linnea healed your party."). Respawn points
   saved outdoors before the clinics had interiors are moved inside on load
   (`game.RelocateRespawn`). Each town's nurse, clerk and guide has their own name, look and line. Ordinary trainers can
-  be fought again after 45 seconds. Each gym leader awards a one-time badge; defeated
+  be fought again immediately and indefinitely (see progressive rematches below). Each gym leader awards a one-time badge; defeated
   leaders explain that rematches unlock after the campaign. With all seven badges, the gym
   leader offers its fixed stronger six-monster rematch team, repeatable without cooldown. Rematches use ordinary battle experience and currency
   and cannot award another badge. At battle completion, wins and losses, derived win
@@ -921,14 +922,27 @@ battles and duels use the same `strike`, turn-order and technique code.
 - **What progress is keyed by:** badges (`Player.Badges`) and gym records
   (`player_gym_records.gym_id`) are keyed by badge number, and rematch eligibility follows
   from the badges and the leader's `Trainer.Badge`, so none of them depends on where an NPC
-  sits in a map's list. A battle in progress saves its own badge and prize. Only the
-  45-second trainer cooldown (`Player.ReadyAt[map][npc]`, `player_trainer_rematches`) is
-  keyed by NPC index. When nurses and clerks moved indoors, the trainers in Carmel, Sierra
-  Vista, St. Augustine and Tahoe moved from index 3 to 1. A cooldown saved under the old
-  index now sits on a slot no trainer reads and had expired anyway, and a battle in progress
-  across the upgrade starts its cooldown on that slot, so at worst one trainer can be fought
-  again 45 seconds early. That drift is harmless, so there is no migration; renumbering a
-  gym's NPCs would carry the same small risk.
+  sits in a map's list. A battle in progress saves its own badge and prize. Victories over
+  ordinary trainers (`Player.TrainerWins`, `player_trainer_wins`) are keyed by the explicit,
+  never-reused `Trainer.ID` (1–17; gym leaders have 0), so moving or reordering NPCs can't
+  move progress to another trainer.
+- **Progressive trainer rematches** (`internal/game/rematch.go`): an ordinary trainer's first
+  battle is its authored team and levels. Each victory saved for that rider and trainer adds
+  one to `player_trainer_wins.wins` (the row is inserted on the first victory, in the same
+  transaction as the battle's final turn). `Trainer.Rematch(playerID, wins)` derives the
+  next team from that count alone: victory *k* draws a 3–5 level increase from
+  `rand.New(rand.NewPCG(playerID, trainerID<<32 | k))` (`math/rand/v2`), the increases are
+  summed while the lead stays below `game.MaxLevel` and the result is capped there, so
+  levels only ever rise. The same generator for *k* = wins then refills each team slot
+  with a different species of that slot's element, taken from `game.Dex` in species order
+  without repeats, and shuffles the team. Team size and elemental specialisation are
+  kept (a single-element trainer stays single-element; a mixed team keeps its mix), and
+  monsters use the same moves as other rematch foes (`NewRematchMonster`). Nothing about
+  the team is stored: the count changes only on victory, so losing, abandoning,
+  reconnecting or restarting the server reproduces the same opponent, and a battle in
+  progress saves its foes like any other. Gym leaders and their fixed rematch teams are
+  unchanged. Guests keep their wins when linked (same player row) and lose them with
+  the rest of their rows when they expire.
 - Private wild and trainer battles are part of the saved player and survive reconnects and
   restarts.
 - Talking to a trainer never starts a battle. `ActTalk` returns a `game.BattleOffer`: the
@@ -994,7 +1008,7 @@ battle menu's tab (`Menu`) and the overworld dialogue line (`Notice`), for `tool
   The eight towns are Del Mar, Key Largo, Palmetto, Mesa Vista, Carmel, Sierra Vista,
   St. Augustine and Tahoe. IDs 0–21 are preserved; new gyms are IDs 22–25, the Castillo
   is 26 and the ski lodge is 27. Clinics and shops are IDs 28–43, a clinic then a shop
-  per town in `game.Towns` order (`game.FirstRoom`, `game.RoomOf`). Saves, trainers, discoveries and cooldowns refer to these
+  per town in `game.Towns` order (`game.FirstRoom`, `game.RoomOf`). Saves, trainers and discoveries refer to these
   IDs, so append new maps instead of renumbering.
   Each map has an ASCII `layout`, one rune per tile in tile-constant order (the legend is
   `tileRunes`), parsed at start-up into `W`, `H` and `Tiles`; maps need not be square. A map
@@ -1118,8 +1132,7 @@ battle menu's tab (`Menu`) and the overworld dialogue line (`Notice`), for `tool
   each way into a town to the clinic and shop doors and the gym door) can be walked on
   tiles with a fully open 3×3 square around them and is at most four steps longer than the
   shortest walk, with three clear tiles in front of each clinic and shop door, that encounter maps have
-  tall grass, that trainers fit the per-map cooldown slots (`Player.ReadyAt`, 32 maps with eight
-  trainer slots each) and that atlas points are distinct. `buildWorld` panics on malformed layouts or
+  tall grass, that ordinary trainers have unique positive IDs and leaders none, and that atlas points are distinct. `buildWorld` panics on malformed layouts or
   mismatched openings, so mistakes fail every test run. `internal/web` renders every map's
   real artwork over a rider on each walkable tile and fails if one object sorted on its row
   mostly overlaps it (art from rows in front may hide it: that's depth sorting), and checks

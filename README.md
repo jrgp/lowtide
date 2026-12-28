@@ -141,6 +141,11 @@ battle experience and currency, and never awards another badge. Before then, tal
 leader shows that gym's wins, losses, win rate, current and longest streaks, and recent
 results; records are saved separately for each gym.
 
+Ordinary trainers can be rematched indefinitely. Each victory makes that trainer's
+next team 3–5 levels stronger (up to the level cap) and reshuffles it with other
+monsters of the same element. Progress is per rider, and losing or leaving a battle
+never rerolls the opponent.
+
 Talking to a trainer or gym leader never starts a battle on its own. They introduce
 themselves, say a line of their own, and show how many monsters they have and their level
 range, but not which ones. **Challenge** (or **Rematch**) starts the battle and **Not Now**

@@ -3,6 +3,7 @@ package game
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"math/rand/v2"
 	"slices"
 	"strings"
@@ -168,9 +169,12 @@ type Player struct {
 	// Respawn is where the player last stood when a nurse healed them. Nil means Start.
 	Respawn    *Pos `json:",omitempty"`
 	RespawnDir int  `json:",omitempty"`
-	ReadyAt    [32][8]int64
-	Battle     *Battle
-	Turn       int
+	// TrainerWins counts the rider's victories over each ordinary trainer, by Trainer.ID; it
+	// picks the team of their next rematch (see Trainer.Rematch). Trainers never beaten
+	// have no entry.
+	TrainerWins map[int]int `json:",omitempty" msgpack:"-"`
+	Battle      *Battle
+	Turn        int
 	// UnseenDuel is a recorded duel that ended while the rider was away. Its results
 	// screen is shown, and this cleared, when they next connect.
 	UnseenDuel int64 `json:"-" msgpack:"-"`
@@ -239,6 +243,7 @@ func (p *Player) MarkCurrentVisit() {
 func (p Player) Clone() Player {
 	p.Party = slices.Clone(p.Party)
 	p.Storage = slices.Clone(p.Storage)
+	p.TrainerWins = maps.Clone(p.TrainerWins)
 	for i := range p.GymRecords {
 		p.GymRecords[i].Recent = slices.Clone(p.GymRecords[i].Recent)
 	}
@@ -357,7 +362,7 @@ func (p *Player) ActWithXP(op, a, turn int, now time.Time, xpMultiplier float64)
 		case "shop":
 			return Result{Speaker: npc.Name, Text: npc.Text, Panel: "shop", Sound: "select"}, nil
 		case "trainer":
-			o, _ := p.offer(n, now)
+			o, _ := p.offer(n)
 			text := o.Greeting
 			if o.Reason != "" {
 				text = o.Reason
@@ -367,7 +372,7 @@ func (p *Player) ActWithXP(op, a, turn int, now time.Time, xpMultiplier float64)
 			return Result{Speaker: npc.Name, Text: npc.Text, Sound: "select"}, nil
 		}
 	case ActBattle:
-		return p.acceptBattle(a, turn, now)
+		return p.acceptBattle(a, turn)
 	case ActBuy:
 		if _, npc := p.neighbor("shop"); npc == nil || a < 0 || a >= len(Items) {
 			return reject("Items can only be bought next to a shop clerk.")
@@ -852,8 +857,11 @@ func (p *Player) battleAction(op, a int, now time.Time, xpMultiplier float64) (R
 			prize := b.Prize
 			if b.Wild {
 				prize = 8 + enemy.Level*3
-			} else if b.Badge == 0 {
-				p.ReadyAt[p.Pos.Map][b.Trainer] = now.Add(45 * time.Second).Unix()
+			} else if t := Trainers[p.Pos.Map][b.Trainer]; b.Badge == 0 && t.ID != 0 {
+				if p.TrainerWins == nil {
+					p.TrainerWins = map[int]int{}
+				}
+				p.TrainerWins[t.ID]++
 			}
 			p.Money += prize
 			// One summary of the rewards, read once at the end, rather than a message each.

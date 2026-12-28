@@ -1,7 +1,7 @@
 """Check that NPC trainer and gym battles wait for an explicit, deliberate confirmation.
 
 Runs the real server on a temporary database and drives the compiled WASM client in Chromium.
-Talks to a route trainer, a gym leader, an eligible gym rematch and an unavailable rematch at
+Talks to a route trainer, a route trainer already beaten twice (a stronger rematch), a gym leader, an eligible gym rematch and an unavailable rematch at
 portrait (390x844) and landscape (844x390) phone sizes with touch and the keyboard, and at a
 1280x800 desktop with the keyboard and mouse. Talking only shows the prompt; the interact press,
 a held key, a quick second tap or Enter all fail to confirm; Not Now and Escape decline without
@@ -26,6 +26,7 @@ RECORD = (3, 7, 2, 3, 4, ["W", "W", "L", "W"])
 SCENES = {
     # name: (save position and facing, extra save fields, gym records, expected answer)
     "trainer": ((1, 17, 10, 3), {}, (), "Challenge"),
+    "trainer-rematch": ((1, 17, 10, 3), {"TrainerWins": {"1": 2}}, (), "Rematch"),
     "gym-leader": ((22, 8, 5, 3), {"Badges": [True, True, True, False, False, False, False]}, (), "Challenge"),
     "rematch": ((22, 8, 5, 3), {}, [RECORD], "Rematch"),
     "unavailable": ((22, 8, 5, 3), {"Badges": [True, True, True, True, False, False, False]}, [RECORD], "OK"),
@@ -105,6 +106,8 @@ class Run:
             return
         assert offer["Greeting"] and offer["Monsters"] > 0 and offer["MinLevel"] <= offer["MaxLevel"], offer
         assert bool(offer.get("Rematch")) == (label == "Rematch"), offer
+        if scene == "trainer-rematch":
+            assert offer["MinLevel"] >= 4 + 2 * 3, f"two wins raise Dale's level 4 team by 6-10: {offer}"
         before = len(g.outgoing)
         g.tap(*target)  # Straight after the Talk tap, like a double tap.
         g.page.wait_for_timeout(100)
@@ -201,7 +204,7 @@ def main():
                 run.keyboard(scene, DESKTOP)
         finally:
             smoke.stop(child)
-    print("Passed: trainer, gym leader, rematch and unavailable prompts at 390x844 (touch), 844x390 and "
+    print("Passed: trainer, trainer rematch, gym leader, rematch and unavailable prompts at 390x844 (touch), 844x390 and "
           "1280x800 (keyboard and mouse) wait for a deliberate confirmation and decline without a battle.")
 
 

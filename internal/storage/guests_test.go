@@ -32,7 +32,7 @@ func newGuest(t *testing.T, db *DB) (game.Player, []byte) {
 	require.NoError(t, err)
 	_, err = p.Act(game.ActStarter, 0, 0, time.Now())
 	require.NoError(t, err)
-	p.Badges[0], p.Bag[1] = true, 3
+	p.Badges[0], p.Bag[1], p.TrainerWins = true, 3, map[int]int{1: 2}
 	require.NoError(t, db.Save(p))
 	return p, hash
 }
@@ -129,6 +129,7 @@ func TestExpiredGuestsLeaveOtherPlayersIntact(t *testing.T) {
 	require.NoError(t, err)
 	_, err = dee.Act(game.ActStarter, 1, 0, time.Now())
 	require.NoError(t, err)
+	dee.TrainerWins = map[int]int{1: 1}
 	require.NoError(t, db.Save(dee))
 	remembered, rememberedSession := newGuest(t, db)
 	forgotten, _ := newGuest(t, db)

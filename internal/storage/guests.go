@@ -103,7 +103,7 @@ func (db *DB) StaleGuests(cutoff time.Time, after int64, limit int) ([]int64, er
 
 // guestTables hold only the guest's own data, children before parents.
 var guestTables = []string{"monster_moves", "battle_foes", "player_monsters", "player_positions", "player_inventory",
-	"player_badges", "player_collection", "player_discoveries", "player_trainer_rematches", "player_gym_records",
+	"player_badges", "player_collection", "player_discoveries", "player_trainer_wins", "player_gym_records",
 	"player_streaks", "sessions"}
 
 // DeleteGuest deletes a guest last active before cutoff, with its sessions, monsters and

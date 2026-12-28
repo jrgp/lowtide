@@ -79,6 +79,9 @@ type Map struct {
 }
 
 type Trainer struct {
+	// ID identifies an ordinary trainer in saved progress (player_trainer_wins), so it never
+	// changes once released. Gym leaders and GymRematches have none.
+	ID                  int
 	Team                []int
 	Level, Badge, Prize int
 	// Greeting is the challenge the trainer offers when talked to, before the rider
@@ -103,25 +106,25 @@ var GymRematches = map[int]Trainer{
 var (
 	Start    = Pos{0, 6, 12}
 	Trainers = map[int]map[int]Trainer{
-		1:  {0: {[]int{9, 13}, 4, 0, 65, "Sunline's dunes make a perfect practice ring. Care to trade a few moves?"}},
-		3:  {0: {[]int{2, 25}, 8, 0, 90, "The wetlands toughen up every team. Want to see how yours holds up?"}},
-		5:  {0: {[]int{40, 7}, 12, 0, 115, "This red rock makes a fine arena. Fancy a match on the climb?"}},
-		10: {1: {[]int{50, 58}, 21, 0, 260, "Carmel's cliffs echo every hit. Let's make some noise!"}},
-		11: {1: {[]int{51, 71}, 27, 0, 330, "I haul stone all day, and my monsters are just as sturdy. Want to find out?"}},
-		12: {1: {[]int{53, 73}, 33, 0, 390, "I keep these marsh paths clear. Prove your team can handle them."}},
-		13: {1: {[]int{52, 72}, 39, 0, 450, "The next lift won't be along for a while. A quick battle to pass the time?"}},
-		7:  {0: {[]int{1}, 6, 0, 70, "Captain Rio's crew warms up here. Splash around with me first?"}, 1: {[]int{30, 6}, 8, 1, 210, "Welcome to the Key Largo Gym! Can your team weather my Water monsters?"}},
-		8:  {0: {[]int{2, 28}, 10, 0, 95, "Every gardener starts with the basics. Warm up against my sprouts?"}, 1: {[]int{7, 29}, 12, 2, 290, "Welcome to the Palmetto Gym! Think your team can handle my Grass monsters?"}},
-		9:  {0: {[]int{0, 42}, 14, 0, 130, "Feel that heat? That's just the warm-up. Ready?"}, 1: {[]int{3, 45, 0}, 16, 3, 380, "Welcome to the Mesa Vista Gym! Let's see if your team can stand my Fire monsters."}},
-		22: {0: {[]int{50, 58}, 23, 0, 300, "The boardwalk crackles before a storm. Race you to the first spark?"}, 1: {[]int{50, 58, 70}, 24, 4, 720, "Welcome to the Carmel Gym! My Electric monsters ride every storm. Can you keep up?"}},
-		23: {0: {[]int{51, 66}, 29, 0, 380, "Updrafts carry riders up to the leader. Test your wings with me first?"}, 1: {[]int{55, 71, 43}, 30, 5, 930, "Welcome to the Sierra Vista Gym! Can your team keep pace with my Flying monsters?"}},
-		24: {0: {[]int{53, 57}, 35, 0, 480, "These old halls test everyone who enters. Shall we begin?"}, 1: {[]int{53, 57, 73}, 36, 6, 1_160, "Welcome to the St. Augustine Gym. My Poison monsters are an education. Ready to learn?"}},
-		25: {0: {[]int{52, 56}, 41, 0, 600, "Stretch those legs! A practice run before the summit?"}, 1: {[]int{52, 56, 72}, 42, 7, 1_420, "Welcome to the Tahoe Gym. My Ice monsters reward patience. Do you have it?"}},
+		1:  {0: {1, []int{9, 13}, 4, 0, 65, "Sunline's dunes make a perfect practice ring. Care to trade a few moves?"}},
+		3:  {0: {2, []int{2, 25}, 8, 0, 90, "The wetlands toughen up every team. Want to see how yours holds up?"}},
+		5:  {0: {3, []int{40, 7}, 12, 0, 115, "This red rock makes a fine arena. Fancy a match on the climb?"}},
+		10: {1: {4, []int{50, 58}, 21, 0, 260, "Carmel's cliffs echo every hit. Let's make some noise!"}},
+		11: {1: {5, []int{51, 71}, 27, 0, 330, "I haul stone all day, and my monsters are just as sturdy. Want to find out?"}},
+		12: {1: {6, []int{53, 73}, 33, 0, 390, "I keep these marsh paths clear. Prove your team can handle them."}},
+		13: {1: {7, []int{52, 72}, 39, 0, 450, "The next lift won't be along for a while. A quick battle to pass the time?"}},
+		7:  {0: {8, []int{1}, 6, 0, 70, "Captain Rio's crew warms up here. Splash around with me first?"}, 1: {0, []int{30, 6}, 8, 1, 210, "Welcome to the Key Largo Gym! Can your team weather my Water monsters?"}},
+		8:  {0: {9, []int{2, 28}, 10, 0, 95, "Every gardener starts with the basics. Warm up against my sprouts?"}, 1: {0, []int{7, 29}, 12, 2, 290, "Welcome to the Palmetto Gym! Think your team can handle my Grass monsters?"}},
+		9:  {0: {10, []int{0, 42}, 14, 0, 130, "Feel that heat? That's just the warm-up. Ready?"}, 1: {0, []int{3, 45, 0}, 16, 3, 380, "Welcome to the Mesa Vista Gym! Let's see if your team can stand my Fire monsters."}},
+		22: {0: {11, []int{50, 58}, 23, 0, 300, "The boardwalk crackles before a storm. Race you to the first spark?"}, 1: {0, []int{50, 58, 70}, 24, 4, 720, "Welcome to the Carmel Gym! My Electric monsters ride every storm. Can you keep up?"}},
+		23: {0: {12, []int{51, 66}, 29, 0, 380, "Updrafts carry riders up to the leader. Test your wings with me first?"}, 1: {0, []int{55, 71, 43}, 30, 5, 930, "Welcome to the Sierra Vista Gym! Can your team keep pace with my Flying monsters?"}},
+		24: {0: {13, []int{53, 57}, 35, 0, 480, "These old halls test everyone who enters. Shall we begin?"}, 1: {0, []int{53, 57, 73}, 36, 6, 1_160, "Welcome to the St. Augustine Gym. My Poison monsters are an education. Ready to learn?"}},
+		25: {0: {14, []int{52, 56}, 41, 0, 600, "Stretch those legs! A practice run before the summit?"}, 1: {0, []int{52, 56, 72}, 42, 7, 1_420, "Welcome to the Tahoe Gym. My Ice monsters reward patience. Do you have it?"}},
 		26: {
-			0: {[]int{51, 55}, 31, 0, 360, "Few riders make it this deep into the fort. A match in the courtyard?"},
-			1: {[]int{53, 57}, 33, 0, 400, "I watch for riders who think they're ready. Are you one of them?"},
+			0: {15, []int{51, 55}, 31, 0, 360, "Few riders make it this deep into the fort. A match in the courtyard?"},
+			1: {16, []int{53, 57}, 33, 0, 400, "I watch for riders who think they're ready. Are you one of them?"},
 		},
-		27: {0: {[]int{52, 56}, 40, 0, 520, "Patrol's quiet today. Fancy a practice run against my team?"}},
+		27: {0: {17, []int{52, 56}, 40, 0, 520, "Patrol's quiet today. Fancy a practice run against my team?"}},
 	}
 )
 

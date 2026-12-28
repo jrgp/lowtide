@@ -220,6 +220,12 @@ use the arrow keys or `Tab` to pick an answer, then `Enter`, `Space` or `E`, or 
 `Escape` to decline. When a battle isn't available yet, the
 trainer says why and offers only **OK**.
 
+Ordinary trainers can be challenged again as often as you like. Each time you beat
+one, their next team is a little different (monsters of the same element) and
+3–5 levels stronger, up to level 50. Your rematches are your own: other riders
+start from the trainer's original team. Losing or walking away never changes the
+next opponent.
+
 [![A gym leader's challenge with their greeting, team size and levels, and the Not Now and highlighted Challenge buttons](screenshots/guide-challenge.png)](screenshots/guide-challenge.png)
 
 Once you have **all seven badges**, talk to any leader and choose **Rematch** for

@@ -143,15 +143,21 @@ func TestRouteAndRegionData(t *testing.T) {
 	require.Len(t, towns, 8)
 
 	points := map[RegionPoint]string{}
+	trainerIDs := map[int]string{}
 	for id, m := range World {
 		if m.Region != nil {
 			assert.Empty(t, points[*m.Region], "%s shares a region point", m.Name)
 			points[*m.Region] = m.Name
 		}
-		for n := range Trainers[id] {
-			assert.Less(t, id, len(Player{}.ReadyAt), "trainers on %s need cooldown slots", m.Name)
-			assert.Less(t, n, len(Player{}.ReadyAt[0]))
+		for n, trainer := range Trainers[id] {
 			assert.Equal(t, "trainer", m.NPCs[n].Role)
+			if trainer.Badge > 0 {
+				assert.Zero(t, trainer.ID, "gym leader %s keeps its own rematches", m.NPCs[n].Name)
+				continue
+			}
+			assert.Positive(t, trainer.ID, "%s needs a saved ID", m.NPCs[n].Name)
+			assert.Empty(t, trainerIDs[trainer.ID], "%s shares trainer ID %d", m.NPCs[n].Name, trainer.ID)
+			trainerIDs[trainer.ID] = m.NPCs[n].Name
 		}
 	}
 	for _, id := range WildRoutes() {

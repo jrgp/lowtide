@@ -186,6 +186,21 @@ var migrations = []migration{
 	// Guests are players without Discord that have played, and join the directory.
 	script(`DROP INDEX players_directory;
 	CREATE INDEX players_directory ON players(last_seen DESC, id) WHERE discord_id IS NOT NULL OR last_seen IS NOT NULL;`),
+	// Ordinary trainers can be rematched at once and grow stronger with each victory, so
+	// the 45-second cooldowns give way to a count of victories per trainer, by its stable
+	// game.Trainer.ID. A rider only had a cooldown after beating that trainer, so each one
+	// becomes a first victory.
+	script(`CREATE TABLE player_trainer_wins (
+		player_id INTEGER NOT NULL REFERENCES players(id),
+		trainer_id INTEGER NOT NULL CHECK (trainer_id > 0),
+		wins INTEGER NOT NULL CHECK (wins > 0),
+		PRIMARY KEY (player_id, trainer_id)
+	) WITHOUT ROWID;
+	WITH trainers(map, trainer, id) AS (VALUES (1, 0, 1), (3, 0, 2), (5, 0, 3), (10, 1, 4), (11, 1, 5), (12, 1, 6), (13, 1, 7),
+		(7, 0, 8), (8, 0, 9), (9, 0, 10), (22, 0, 11), (23, 0, 12), (24, 0, 13), (25, 0, 14), (26, 0, 15), (26, 1, 16), (27, 0, 17))
+	INSERT INTO player_trainer_wins(player_id, trainer_id, wins)
+	SELECT r.player_id, t.id, 1 FROM player_trainer_rematches r JOIN trainers t ON t.map = r.map AND t.trainer = r.trainer;
+	DROP TABLE player_trainer_rematches;`),
 }
 
 func setup(db *sqlx.DB) error {

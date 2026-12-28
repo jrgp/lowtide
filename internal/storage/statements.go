@@ -21,7 +21,7 @@ func prepare(db *sqlx.DB) (statements, error) {
 	reads, writes := []string{loadPlayer, loadPosition, loadStreak}, []string{updatePlayer, upsertPosition}
 	for _, queries := range [][2][]string{
 		pair(monsters.queries()), pair(foes.queries()), pair(moves.queries()), pair(inventory.queries()),
-		pair(badges.queries()), pair(collection.queries()), pair(discoveries.queries()), pair(rematches.queries()), pair(gymRecords.queries()),
+		pair(badges.queries()), pair(collection.queries()), pair(discoveries.queries()), pair(trainerWins.queries()), pair(gymRecords.queries()),
 	} {
 		reads, writes = append(reads, queries[0]...), append(writes, queries[1]...)
 	}
