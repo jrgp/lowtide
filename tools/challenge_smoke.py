@@ -10,6 +10,7 @@ First checks that Dale, a patrolling trainer, visibly walks between the stops th
 
 Usage: python3 tools/challenge_smoke.py [OUTPUT_DIR]   (screenshots npc-confirm-*.png; default build/)
 """
+import json
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -214,6 +215,14 @@ class Run:
         moved = ImageChops.subtract(moved, idle.convert("L").point(lambda v: 255 if v else 0))
         changed = moved.histogram()[255]
         assert changed > 150, f"Dale's walk barely changed the screen at {key(size)}: {changed} pixels"
+        if size == PORTRAIT:
+            # The Local map marks Dale where he stands, not at his home tile.
+            g.page.keyboard.press("m")
+            menu = g.report()["menu"]
+            g.tap(menu["Min"]["X"] + 98, menu["Min"]["Y"] + 17)  # Local
+            trainers = lambda: json.loads(g.page.evaluate("lowtidePanel()")).get("Trainers") or {}
+            smoke.wait(g.page, lambda: trainers().get("Dale") == [17, 9], "Dale's Local map marker at home")
+            smoke.wait(g.page, lambda: trainers().get("Dale") == [14, 7], "Dale's marker follows his patrol", timeout=30)
         assert not g.errors, g.errors
         g.page.context.close()
 

@@ -87,6 +87,10 @@ func (c *client) refreshAtlas() {
 			a.local = localChart{id: c.p.Pos.Map, layer: chartTiles(m), landmarks: a.data.Landmarks(m)}
 			c.mapMode(localView)
 		}
+		// Patrolling trainers are marked where they stand now, not at their home tiles.
+		if c.walk.m == a.local.id && c.walk.npcs != nil {
+			a.local.landmarks = a.data.Landmarks(c.here(a.local.id))
+		}
 		if _, ok := c.selectedRider(); !ok {
 			a.rider = 0
 		}

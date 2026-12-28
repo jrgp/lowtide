@@ -5,6 +5,7 @@ package client
 import (
 	"encoding/json"
 	"image"
+	"lowtide/internal/game"
 	"net/url"
 	"strings"
 	"syscall/js"
@@ -78,9 +79,10 @@ type panelReport struct {
 	// Party or Storage's page, page count and the IDs of the monsters on that page.
 	Page, Pages int
 	Shown       []int
-	// The map's details title and, on the Local map, its rider markers.
-	MapTitle string           `json:",omitempty"`
-	Riders   []mapRiderReport `json:",omitempty"`
+	// The map's details title and, on the Local map, its rider and trainer markers.
+	MapTitle string            `json:",omitempty"`
+	Riders   []mapRiderReport  `json:",omitempty"`
+	Trainers map[string][2]int `json:",omitempty"`
 }
 
 // mapRiderReport is a rider's marker on the Local map, at its centre in UI pixels.
@@ -101,6 +103,16 @@ func (c *client) bindPanelDebug() {
 			for _, m := range c.localRiders() {
 				x, y := c.atlas.camera.screen(c.chartViewport(), w, h, (m.X+.5)*4, (m.Y+.5)*4)
 				r.Riders = append(r.Riders, mapRiderReport{m.ID, m.Name, image.Pt(int(x), int(y))})
+			}
+			if c.atlas.mode == localView {
+				for _, l := range c.atlas.local.landmarks {
+					if l.Icon == game.MarkTrainer {
+						if r.Trainers == nil {
+							r.Trainers = map[string][2]int{}
+						}
+						r.Trainers[l.Label] = [2]int{int(l.X), int(l.Y)}
+					}
+				}
 			}
 		}
 		if c.panel == "profile" && c.profile != nil {
