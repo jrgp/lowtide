@@ -336,7 +336,7 @@ func TestSignedOutVisitorsOnlyReachTheSignInPage(t *testing.T) {
 	assert.Contains(t, html, `<video controls playsinline muted preload="none"`, "the trailer downloads only once played")
 	assert.NotContains(t, html, "autoplay")
 	assert.Contains(t, page.Header.Get("Content-Security-Policy"), "media-src 'self'", "the policy allows the trailer")
-	for _, path := range []string{"/game.wasm", "/wasm_exec.js", "/boot.js", "/assets/terrain.png", "/auth/session"} {
+	for _, path := range []string{"/game.wasm", "/wasm_exec.js", "/boot.js", "/index.html", "/assets/terrain.png", "/assets/sprites/terrain.png", "/auth/session"} {
 		assert.Equal(t, http.StatusUnauthorized, w.do(http.MethodGet, path).StatusCode, path)
 	}
 	assert.Equal(t, http.StatusOK, w.do(http.MethodGet, "/fonts/Galmuri11.ttf").StatusCode, "sign-in page fonts are public")
@@ -347,6 +347,9 @@ func TestSignedOutVisitorsOnlyReachTheSignInPage(t *testing.T) {
 	assert.Equal(t, "game file /assets/beast-12.png", body(t, w.do(http.MethodGet, "/assets/beast-12.png")), "the guide's monster sprites are public")
 	assert.Equal(t, "game file /assets/emblem-flying.png", body(t, w.do(http.MethodGet, "/assets/emblem-flying.png")), "the guide's type emblems are public")
 	assert.Equal(t, "game file /landing/coast.0123abcd.png", body(t, w.do(http.MethodGet, "/landing/coast.0123abcd.png")), "the sign-in page's artwork is public")
+	for _, path := range []string{"/game.0123abcd0123abcd.wasm", "/boot.0123abcd0123abcd.js", "/wasm_exec.0123abcd0123abcd.js", "/style.0123abcd0123abcd.css", "/assets/0123abcd/terrain.png"} {
+		assert.Equal(t, "game file "+path, body(t, w.do(http.MethodGet, path)), "versioned game files are public, so a CDN can cache them")
+	}
 	assert.Contains(t, html, fmt.Sprintf("%d monsters to discover", len(game.Dex)), "the monster count comes from the game's content")
 	assert.Contains(t, html, `href="/credits"`)
 	assert.Contains(t, html, `href="/docs"`)

@@ -181,6 +181,12 @@ func (s *Server) Handler() http.Handler {
 		get("/assets/{sprite:beast-[0-9]+\\.png}", s.static.ServeHTTP)
 		get("/assets/{emblem:emblem-[a-z]+\\.png}", s.static.ServeHTTP)
 		get("/guide-images/{image:guide-[a-z-]+\\.png}", s.static.ServeHTTP)
+		// Versioned game files (name.<content hash>.ext and /assets/<revision>/…) are public
+		// too, so a CDN can cache them: each URL names one file's content forever, and the
+		// static handler 404s any hash or revision that isn't today's. Unversioned names
+		// such as /game.wasm still need a session.
+		get("/{file:[a-z_]+\\.[0-9a-f]+\\.(js|css|wasm)}", s.static.ServeHTTP)
+		get("/assets/{revision:[0-9a-f]+}/*", s.static.ServeHTTP)
 		for _, icon := range []string{"/favicon.ico", "/icon-192.png", "/apple-touch-icon.png"} {
 			get(icon, s.static.ServeHTTP)
 		}

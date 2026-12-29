@@ -294,7 +294,7 @@ sequenceDiagram
   coast at twice their pixel size. Public pages and files answer `HEAD` as well as `GET`, for
   crawlers and link checkers. Only `/landing/`, `/credits`, the `/docs` player
   guide with its monster sprites (`/assets/beast-N.png`), type emblems (`/assets/emblem-<type>.png`) and screenshots (`/guide-images/`), the sign-in fonts and the site
-  icons (`/favicon.ico`, `/icon-192.png`, `/apple-touch-icon.png`) are public. The WASM client, art, `/auth/session` and `/play` return 401 without a session, guest or Discord.
+  icons (`/favicon.ico`, `/icon-192.png`, `/apple-touch-icon.png`) are public, and so are the versioned game files (`name.<content hash>.ext` and `/assets/<revision>/…`, see Loading and caching) so a CDN can cache them for everyone. Unversioned game files, `/auth/session` and `/play` return 401 without a session, guest or Discord.
 - **Settings → Account → Log out** posts to `/auth/logout` (Origin-checked). That revokes the
   session, saves and closes that browser's connection, and clears the cookie. The rider is
   never deleted.
@@ -1596,8 +1596,10 @@ keep the manifests complete.
   The client loads artwork from `/assets/<revision>/`, where the revision is a hash of all
   assets written into `index.html`. Those URLs are served
   `Cache-Control: public, max-age=31536000, immutable`, and any other version is a 404, so
-  no cache stores new content under an old URL. The page and unversioned URLs use
-  `no-cache` with an ETag, so a normal reload picks up a new build.
+  no cache stores new content under an old URL. They are served without a session, so a
+  CDN caches one copy for every player rather than passing each download to the origin.
+  The page and unversioned URLs use `no-cache` with an ETag, so a normal reload picks up a
+  new build, and unversioned game files still need a session.
 - `game.wasm` is built with `-trimpath -ldflags="-s -w"`, which drops the DWARF debug
   information, the symbol table and the `name` section (about 0.45 MB) and build paths.
   Go's own function table stays, so panics still print function names, files and lines in
