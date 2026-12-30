@@ -163,6 +163,7 @@ func Run() error {
 	c.bindDialogueDebug()
 	c.bindPanelDebug()
 	c.bindSoundDebug()
+	c.bindControlsDebug()
 	doc.Call("getElementById", "boot-status").Set("hidden", true)
 	canvas.Call("focus")
 	go c.connect()

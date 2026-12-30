@@ -151,10 +151,16 @@ func hpBarLabeled(dst *ebiten.Image, r image.Rectangle, hp, total int, label col
 	gauge(dst, image.Rect(r.Min.X+hpLabelWidth, r.Min.Y, r.Max.X, r.Max.Y), hp, total, tint)
 }
 
+// working is whether the interface takes actions for p, the player shown: connected, not
+// waiting for a reply, and with the scene's images loaded.
+func (c *client) working(p *game.Player) bool {
+	return c.wire != nil && c.awaiting.IsZero() && c.ready(p)
+}
+
 func (c *client) interfaceAt(dst *ebiten.Image) {
 	l := c.layout
 	p := c.view.shown
-	working := c.wire != nil && c.awaiting.IsZero() && c.ready(p)
+	working := c.working(p)
 	s, movingScene := c.view.current()
 	c.header(dst, p, working, movingScene)
 	if c.streak != nil {
@@ -725,8 +731,9 @@ func (c *client) overworldControls(dst *ebiten.Image, working bool) {
 	if !l.hub.Empty() {
 		c.dpad(dst, l, working)
 	}
-	c.iconLabel(dst, l.talk, "talk", "Talk", action(game.ActTalk, 0), working, true)
-	c.iconLabel(dst, l.party, "party", "Party", named("party"), true, false)
+	// Talk is subdued while nothing is in reach, so it never sends a Talk with no answer.
+	c.iconLabel(dst, l.talk, "talk", "Talk", action(game.ActTalk, 0), working && c.talkable(), true)
+	c.iconLabel(dst, l.party, "party", monstersLabel, named("party"), true, false)
 	c.iconLabel(dst, l.bag, "bag", "Bag", named("bag"), true, false)
 	c.iconLabel(dst, l.menu, "menu", menuLabel, named("main"), true, false)
 }
@@ -745,10 +752,10 @@ func (c *client) hideControl(dst *ebiten.Image, r image.Rectangle) {
 }
 
 // dpad draws the D-pad as one cross: four arms, each a direction's button, around a recessed
-// center. A held or pressed arm sinks.
+// center. A held or pressed arm sinks. Each arm takes touches anywhere in its target.
 func (c *client) dpad(dst *ebiten.Image, l padLayout, working bool) {
 	if dst == nil {
-		for dir, r := range l.arrows {
+		for dir, r := range l.targets {
 			c.buttonFrame(nil, r, action(game.ActMove, dir), working, false)
 		}
 		return
@@ -777,7 +784,7 @@ func (c *client) dpad(dst *ebiten.Image, l padLayout, working bool) {
 	}
 	inset(dst, l.hub.Inset(s/5))
 	for dir, r := range l.arrows {
-		b := button{r, action(game.ActMove, dir)}
+		b := button{l.targets[dir], action(game.ActMove, dir)}
 		bar := bars[1]
 		if dir == 1 || dir == 2 {
 			bar = bars[0]

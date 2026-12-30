@@ -84,8 +84,7 @@ def overworld(g, name):
     if g.mobile:
         g.can_talk()
     else:
-        t = g.report()["compact"]["talk"]["Min"]
-        g.color(t["X"] + 4, t["Y"] + 4, GOLD, f"{name}: desktop overworld controls")
+        smoke.talk_ready(g, g.report()["compact"]["talk"], f"{name}: desktop overworld controls")
 
 
 def ends_after_ack(g, last, name):
@@ -96,8 +95,7 @@ def ends_after_ack(g, last, name):
     stays(g, d, 1.5, f"{name} outcome waits")
     assert g.dialogue()["Steps"] > 0, f"{name}: the battle closed before the outcome was read"
     if g.mobile:
-        t = g.report()["talk"]["Min"]
-        assert g.pixel(t["X"] + 4, t["Y"] + 4) != GOLD, f"{name}: the overworld came back before the outcome was read"
+        assert not g.talk_drawn(g.report()["talk"]), f"{name}: the overworld came back before the outcome was read"
     g.press_continue()
     g.read_on(f"{name} after the outcome")
     overworld(g, name)

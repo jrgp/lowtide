@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -383,13 +384,29 @@ const (
 	toolbarGap     = 3
 )
 
-// compactWidth is the width of the compact landscape column: room for the toolbar's labels
-// two to a row, and for every place and speaker name to wrap in the dialogue's title without
-// breaking a word.
+// compactRows is how wide the buttons of the compact landscape toolbar's two rows below Talk
+// must be: Monsters and Bag, then Menu and D-pad, each with its icon beside its label except
+// Monsters, whose label alone keeps the column, and so the map, as wide as before.
+func compactRows(f fontSet) [2][]int {
+	return [2][]int{
+		{f.title.width(monstersLabel) + 2*buttonPad, iconLabelWidth("bag", "Bag", f)},
+		{iconLabelWidth("menu", menuLabel, f), iconLabelWidth("up", showPadLabel, f)},
+	}
+}
+
+// iconLabelWidth is the narrowest button that shows icon beside label (iconLabelGeometry's
+// tight fit).
+func iconLabelWidth(icon, label string, f fontSet) int {
+	return iconSize(icon).X + iconGap + f.title.width(label) + 6
+}
+
+// compactWidth is the width of the compact landscape column: room for the toolbar's buttons
+// two to a row with their icons, and for every place and speaker name to wrap in the
+// dialogue's title without breaking a word.
 func compactWidth(f fontSet) int {
 	label := 0
-	for _, l := range []string{"Party", "Bag", menuLabel, showPadLabel} {
-		label = max(label, f.title.width(l)+2*buttonPad+2)
+	for _, need := range compactRows(f) {
+		label = max(label, need[0]+toolbarGap+need[1]+8)
 	}
 	word := 0
 	for _, m := range game.World {
@@ -403,7 +420,7 @@ func compactWidth(f fontSet) int {
 			}
 		}
 	}
-	return max(2*label+toolbarGap+10, word+30+12)
+	return max(label, word+30+12)
 }
 
 // Labels of the buttons that show and hide the D-pad.
@@ -746,6 +763,35 @@ func labelRow(row image.Rectangle, labels []string, gap int, f fontSet) []image.
 	return out
 }
 
+// fitRow divides row into buttons gap pixels apart, each at least as wide as its need, and
+// gives what's left a pixel at a time to the narrowest, so the row is as even as it can be.
+func fitRow(row image.Rectangle, need []int, gap int) []image.Rectangle {
+	w := slices.Clone(need)
+	spare := row.Dx() - gap*(len(w)-1)
+	for _, n := range w {
+		spare -= n
+	}
+	for ; spare > 0; spare-- {
+		w[slices.Index(w, slices.Min(w))]++
+	}
+	out := make([]image.Rectangle, len(w))
+	x := row.Min.X
+	for i, n := range w {
+		out[i] = box(x, row.Min.Y, n, row.Dy())
+		x += n + gap
+	}
+	return out
+}
+
+// stackedNeeds is how wide buttons must be to show labels in the small face below an icon.
+func stackedNeeds(labels []string, f fontSet) []int {
+	need := make([]int, len(labels))
+	for i, l := range labels {
+		need[i] = f.small.width(l) + 2*buttonPad + 2
+	}
+	return need
+}
+
 // rowWidth is the narrowest row that fits labels as buttons gap pixels apart.
 func rowWidth(labels []string, gap int, f fontSet) int {
 	w := gap * (len(labels) - 1)
@@ -784,9 +830,11 @@ func cellText(r image.Rectangle, name, detail string, f fontSet) (nameAt, detail
 
 // padLayout is the overworld controls: arrows by direction (down, left, right, up), the
 // pad's center, the action buttons and the button that shows or hides the D-pad. A compact
-// layout has no arrows or center.
+// layout has no arrows or center. targets are where each arrow takes a touch: the arm
+// itself and, in portrait, the free space beyond it, so a thumb that drifts off the pad
+// still steers.
 type padLayout struct {
-	arrows                         [4]image.Rectangle
+	arrows, targets                [4]image.Rectangle
 	hub                            image.Rectangle
 	talk, party, bag, menu, toggle image.Rectangle
 }
@@ -797,45 +845,56 @@ func overworldControls(l layout, f fontSet) padLayout {
 	if l.compact {
 		inside := r.Inset(4)
 		if !l.wide {
-			row := labelRow(inside, []string{"Talk", "Party", "Bag", menuLabel, showPadLabel}, toolbarGap, f)
+			// Labels alone, as narrow as they fit, to leave Monsters room.
+			labels := []string{"Talk", monstersLabel, "Bag", menuLabel, showPadLabel}
+			need := make([]int, len(labels))
+			for i, label := range labels {
+				need[i] = f.title.width(label) + 2*buttonPad
+			}
+			row := fitRow(inside, need, compactBarGap)
 			p.talk, p.party, p.bag, p.menu, p.toggle = row[0], row[1], row[2], row[3], row[4]
 			return p
 		}
-		h, half := (inside.Dy()-2*toolbarGap)/3, (inside.Dx()-toolbarGap)/2
+		h := (inside.Dy() - 2*toolbarGap) / 3
 		p.talk = box(inside.Min.X, inside.Min.Y, inside.Dx(), h)
-		for i, b := range []*image.Rectangle{&p.party, &p.bag, &p.menu, &p.toggle} {
-			x := inside.Min.X + i%2*(inside.Dx()-half)
-			*b = box(x, inside.Min.Y+(1+i/2)*(h+toolbarGap), half, h)
+		needs := compactRows(f)
+		for i, b := range [][2]*image.Rectangle{{&p.party, &p.bag}, {&p.menu, &p.toggle}} {
+			row := fitRow(box(inside.Min.X, inside.Min.Y+(1+i)*(h+toolbarGap), inside.Dx(), h), needs[i], toolbarGap)
+			*b[0], *b[1] = row[0], row[1]
 		}
 		return p
 	}
 	// One connected cross: four arms around a recessed center, each arm a direction's target.
-	size, x, y := padArm, r.Min.X+6, r.Min.Y+(r.Dy()-3*padArm)/2
+	size, x, y, gap := padArm, r.Min.X+5, r.Min.Y+5, 5
 	if l.wide {
-		size, x, y = padArmWide, r.Min.X+5, r.Min.Y+5
+		size, gap = padArmWide, 4
 	}
 	for _, d := range []struct{ x, y, dir int }{{1, 0, 3}, {0, 1, 1}, {2, 1, 2}, {1, 2, 0}} {
 		p.arrows[d.dir] = box(x+d.x*size, y+d.y*size, size, size)
 	}
+	p.targets = p.arrows
 	p.hub = box(x+size, y+size, size, size)
-	right := x + 3*size + 6
-	w := r.Max.X - 6 - right
-	labels := []string{"Party", "Bag", menuLabel}
+	right := x + 3*size + gap
+	labels := []string{monstersLabel, "Bag", menuLabel}
 	if l.wide {
-		// Talk and Hide beside the pad, and Party, Bag and Menu in a row below it.
-		right -= 2
-		w += 1
+		// Talk and Hide beside the pad, and Monsters, Bag and Menu in a row below it.
+		w := r.Max.X - 5 - right
 		p.talk = box(right, y, w, 2*size-8)
 		p.toggle = box(right, p.talk.Max.Y+2, w, y+3*size-p.talk.Max.Y-2)
-		row := labelRow(image.Rect(r.Min.X+5, y+3*size+5, r.Max.X-5, r.Max.Y-5), labels, 4, f)
+		row := fitRow(image.Rect(r.Min.X+5, y+3*size+5, r.Max.X-5, r.Max.Y-5), stackedNeeds(labels, f), 4)
 		p.party, p.bag, p.menu = row[0], row[1], row[2]
 		return p
 	}
-	top := r.Min.Y + 5
-	p.talk = box(right, top, w, 30)
-	third := (w - 8) / 3
-	p.party, p.bag = box(right, top+33, third, 31), box(right+third+4, top+33, third, 31)
-	p.menu = image.Rect(p.bag.Max.X+4, top+33, right+w, top+64)
+	// In portrait the arms' targets reach past the cross: up to the panel's top, left and
+	// down to the screen's edges, and right halfway to the buttons.
+	p.targets[3].Min.Y = r.Min.Y
+	p.targets[1].Min.X = l.bounds.Min.X
+	p.targets[0].Max.Y = l.bounds.Max.Y
+	p.targets[2].Max.X += gap / 2
+	w := r.Max.X - 5 - right
+	p.talk = box(right, y, w, 30)
+	row := fitRow(box(right, y+33, w, 31), stackedNeeds(labels, f), 4)
+	p.party, p.bag, p.menu = row[0], row[1], row[2]
 	// Hide is small text on the panel's lower edge whose target reaches the screen's.
 	hide := f.small.width(hidePadLabel) + 1 + iconGap + iconSize("down").X + 12
 	p.toggle = image.Rect(r.Max.X-4-hide, p.party.Max.Y+1, r.Max.X-4, l.bounds.Max.Y)
@@ -843,7 +902,10 @@ func overworldControls(l layout, f fontSet) padLayout {
 }
 
 // padArm is the size of the D-pad's arms in portrait, and padArmWide in landscape.
-const padArm, padArmWide = 26, 26
+const padArm, padArmWide = 30, 26
+
+// compactBarGap is the gap between the compact portrait toolbar's five buttons.
+const compactBarGap = 2
 
 // transitionLayout is a scene transition's message box: one panel over the dialogue box and
 // the controls, with the title, Continue in the top right, the message, the » that shows it
@@ -1236,6 +1298,9 @@ const guestAccountText = "Saved only in this browser. Link Discord to play anywh
 // The overworld's Menu button opens the main menu, whose destinations are these.
 const menuLabel = "Menu"
 
+// monstersLabel names the overworld button that opens the Party and Storage screen.
+const monstersLabel = "Monsters"
+
 var mainMenuLabels = []string{"Collection", "Records", "Learn moves", "Map", "Guide", "Settings", "My profile"}
 
 var rivalOrders = []string{"Recent", "Most", "Win %"}
@@ -1303,7 +1368,7 @@ func settingsLayout(r image.Rectangle, y int, wide bool) []image.Rectangle {
 
 // Guide reference text: the keyboard, then touch controls and where things are.
 const (
-	keyboardHelp = "Keyboard: arrows or WASD move, E talks, Enter confirms or reads on, Tab picks a button, Esc goes back. M opens the map, P your Party and B the bag."
+	keyboardHelp = "Keyboard: arrows or WASD move, E talks, Enter confirms or reads on, Tab picks a button, Esc goes back. M opens the map, P your monsters and B the bag."
 	touchHelp    = "Touch: the D-pad moves and Talk speaks to whoever you face. The top bar's map button opens the map. Menu holds Collection, Records, Learn moves and My profile. The gear opens Settings for sound, battle speed, battle text and the D-pad."
 )
 

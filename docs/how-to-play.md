@@ -15,11 +15,12 @@ never expire. See [Your account](#your-account).
 | Walk | Hold the on-screen D-pad | Arrow keys or WASD |
 | Show or hide the D-pad | **D-pad** or **Hide** | |
 | Talk or read a sign | **Talk** | `E` |
-| Open Party or Bag | **Party** or **Bag** | `P` or `B` |
+| Open your monsters or Bag | **Monsters** or **Bag** | `P` or `B` |
 | Open the map | The **map** button in the top bar, or **Menu → Map** | `M` |
 | Use menus | Tap a button | `Tab` to move, `Enter` to choose, `Esc` to go back |
 
-Stand next to a person or sign, or across a counter from them, and face it before using **Talk**. Nurses heal your
+Stand next to a person or sign, or across a counter from them, and face it before using **Talk**. **Talk** turns
+gold when there's someone or something to talk to, and stays dimmed otherwise. Nurses heal your
 team, shopkeepers sell supplies, and trainers offer battles you can accept or decline. Try
 talking to someone in Del Mar before heading out. What people and signs say stays in the
 dialogue box until you walk away. A question, such as a trainer's challenge, stays until
@@ -50,7 +51,7 @@ map, speaker or gear for its name. Links in the game, such as **How to play** an
 [![The Del Mar waterfront and the on-screen D-pad and Talk controls](screenshots/guide-del-mar.png)](screenshots/guide-del-mar.png)
 
 On a computer with a mouse or trackpad, the D-pad starts hidden so you can see more of
-the map. **Talk**, **Party**, **Bag** and **Menu** stay in a small toolbar, and the
+the map. **Talk**, **Monsters**, **Bag** and **Menu** stay in a small toolbar, and the
 keyboard works as usual. Press **D-pad** to show the on-screen pad and **Hide** to put it
 away. Phones and tablets start with the D-pad shown. Your browser remembers your choice.
 
@@ -147,8 +148,8 @@ difference in the final chance.
 
 ## Train and heal your party
 
-- **Party** holds up to six monsters; the rest wait in **Storage** (up to 120). Select a
-  monster in your Party and choose **Lead** to send it out first, or **Move to Storage**
+- **Party** holds up to six monsters; the rest wait in **Storage** (up to 120). Both are
+  under the **Monsters** button. Select a monster in your Party and choose **Lead** to send it out first, or **Move to Storage**
   to take it out of your Party. In Storage, choose **Add to Party** to bring one back
   while your Party has room. Each card shows the monster's sprite, type, level and HP, so
   two of the same species are easy to tell apart. Your whole Party fits on one screen;

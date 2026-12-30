@@ -167,6 +167,12 @@ def button_color(g, r, color, name):
     g.color(r["Min"]["X"] + 4, r["Min"]["Y"] + 4, color, name)
 
 
+def talk_ready(g, r, name):
+    """Wait for the overworld's controls to take actions with the Talk button drawn at r:
+    gold when Talk has something in reach, and dimmed when it hasn't (see lowtideControls)."""
+    wait(g.page, lambda: g.talk_drawn(r), name)
+
+
 WORLD = 2  # protocol.World
 
 
@@ -328,7 +334,10 @@ class Game:
         return arm["Min"]["X"] + 3, arm["Min"]["Y"] + 3
 
     def talk(self):
-        self.tap(*center(self.report()["talk"]))
+        """Tap Talk once it lights up for something in reach, as a player would."""
+        talk = self.report()["talk"]
+        wait(self.page, lambda: self.controls()["Talk"] and self.talk_drawn(talk), "Talk has something in reach")
+        self.tap(*center(talk))
 
     LAYOUTS = {}
 
@@ -403,9 +412,22 @@ class Game:
         finally:
             self.up(pid)
 
+    def controls(self):
+        """Whether the overworld's controls take actions (Working) and whether Talk has
+        anything in reach (Talk); see lowtideControls."""
+        raw = self.page.evaluate("window.lowtideControls ? lowtideControls() : null")
+        return json.loads(raw) if raw else {"Working": False, "Talk": False}
+
+    def talk_drawn(self, r):
+        """Whether the controls take actions and the Talk button at r shows it: gold when
+        Talk has something in reach, dimmed when it hasn't."""
+        c = self.controls()
+        return c["Working"] and self.pixel(r["Min"]["X"] + 4, r["Min"]["Y"] + 4) == (GOLD if c["Talk"] else DISABLED)
+
     def can_talk(self):
+        """Wait until the overworld's controls take actions."""
         talk = self.report()["talk"]
-        self.read_until(lambda: self.pixel(talk["Min"]["X"] + 4, talk["Min"]["Y"] + 4) == GOLD, "overworld controls enabled")
+        self.read_until(lambda: self.talk_drawn(talk), "overworld controls enabled")
 
     def dialogue(self):
         """The battle message on screen and whether it waits for Continue; see lowtideDialogue."""
@@ -817,7 +839,7 @@ def header_tooltip(g):
     g.page.mouse.move(*g.xy(x, h // 2))
     g.page.keyboard.press("Escape")  # Back to the overworld
     talk = l["talk"] if g.mobile else l["compact"]["talk"]  # Desktops hide the D-pad.
-    button_color(g, talk, GOLD, "overworld controls after Settings")
+    talk_ready(g, talk, "overworld controls after Settings")
 
 
 def crop(g, x0, y0, x1, y1):

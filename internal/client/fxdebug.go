@@ -135,6 +135,15 @@ func (c *client) bindPanelDebug() {
 	}))
 }
 
+// bindControlsDebug lets browser tests tell whether the overworld's controls take actions
+// (Working) apart from whether Talk has anything to act on (Talk).
+func (c *client) bindControlsDebug() {
+	js.Global().Set("lowtideControls", js.FuncOf(func(js.Value, []js.Value) any {
+		raw, _ := json.Marshal(struct{ Working, Talk bool }{c.working(c.view.shown), c.talkable()})
+		return string(raw)
+	}))
+}
+
 // bindSoundDebug lets browser tests check which cues played without listening.
 func (c *client) bindSoundDebug() {
 	js.Global().Set("lowtideSound", js.FuncOf(func(js.Value, []js.Value) any {

@@ -79,7 +79,7 @@ func LayoutReport(cssW, cssH int) map[string]any {
 	accept, decline := inviteButtons(l)
 	return map[string]any{
 		"size": image.Pt(w, h), "wide": l.wide, "controls": l.controls, "menu": l.menu,
-		"arrows": pad.arrows, "talk": pad.talk, "party": pad.party, "bag": pad.bag, "menuButton": pad.menu, "toggle": pad.toggle,
+		"arrows": pad.arrows, "padTargets": pad.targets, "talk": pad.talk, "party": pad.party, "bag": pad.bag, "menuButton": pad.menu, "toggle": pad.toggle,
 		"scene": l.scene,
 		// The overworld's view, which in portrait reaches under the dialogue box.
 		"view": l.view, "dialogue": l.dialogue,

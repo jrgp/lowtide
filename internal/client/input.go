@@ -400,7 +400,7 @@ func (c *client) keyboard() bool {
 		} else if i.focus >= 0 && i.focus < len(i.buttons) && i.buttons[i.focus].op != game.ActMove {
 			c.activate(i.buttons[i.focus].command)
 		} else if c.walkable() {
-			if !c.revealNotice() {
+			if !c.revealNotice() && c.talkable() {
 				c.send(game.ActTalk, 0)
 			}
 		} else if c.view.shown != nil && len(c.view.shown.Party) == 0 {

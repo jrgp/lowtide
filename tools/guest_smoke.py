@@ -72,7 +72,7 @@ def discord_id(db, pid):
 
 
 def ready(g):
-    smoke.button_color(g, trade_smoke.overworld(g)["talk"], GOLD, "overworld controls enabled")
+    smoke.talk_ready(g, trade_smoke.overworld(g)["talk"], "overworld controls enabled")
 
 
 def account(g, shot=None):

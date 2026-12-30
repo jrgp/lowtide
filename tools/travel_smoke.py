@@ -63,7 +63,7 @@ def travel(browser, url, db):
                                                     [(11, 112, 72), (1, 38, 164)]):
         l = layouts[key]
         a.page.set_viewport_size({"width": width, "height": height})
-        shot_menu(a, l["talk"], "overworld controls")
+        smoke.talk_ready(a, l["talk"], "overworld controls")
         if label == "portrait":
             # The header's map button opens the atlas; landscape uses the M key.
             r = l["mapButton"]
@@ -78,7 +78,7 @@ def travel(browser, url, db):
         a.shot(f"travel-atlas-{label}")
         p = fly(a, l["atlasTravel"], dest)
         assert p["Visits"] & (1 << dest)
-        shot_menu(a, l["talk"], "atlas closes after the fade")
+        smoke.talk_ready(a, l["talk"], "atlas closes after the fade")
 
         since = len(a.incoming)
         a.tap(*l["onlineTop"].values())
@@ -102,7 +102,7 @@ def travel(browser, url, db):
         assert p["Visits"] & (1 << 11)
         b.message(lambda m: any(r["ID"] == p["ID"] and r["Pos"] == p["Pos"] for r in m.get("Nearby", [])),
                   "target sees incoming rider", since=since)
-        shot_menu(a, l["talk"], "rider menu closes after the fade")
+        smoke.talk_ready(a, l["talk"], "rider menu closes after the fade")
 
     since = len(a.incoming)
     a.page.reload()

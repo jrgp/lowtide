@@ -473,7 +473,12 @@ func (p *Player) neighbor(m Map, role string) (int, *NPC) {
 // HasLocalInteraction gives existing NPCs, where they stand in crowd, and signs priority
 // over nearby riders.
 func (p *Player) HasLocalInteraction(crowd *Crowd) bool {
-	m := crowd.Map(p.Pos.Map)
+	return p.Interacts(crowd.Map(p.Pos.Map))
+}
+
+// Interacts is whether Talk reaches an NPC or a sign on m, the rider's map with its NPCs
+// where they stand, by ActTalk's rules.
+func (p *Player) Interacts(m Map) bool {
 	_, npc := p.neighbor(m, "")
 	return npc != nil || m.Tile(p.Pos.X+DX[p.Dir], p.Pos.Y+DY[p.Dir]) == SignTile
 }

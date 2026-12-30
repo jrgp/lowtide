@@ -126,8 +126,8 @@ Every monster that damaged a foe shares the experience when it's knocked out. Mo
 level up to 50. Monsters learn Normal moves and moves of their own element. When one
 learns a fifth move, you choose which move to replace, or skip the new one.
 
-Your **Party** holds six monsters; the rest go to **Storage** (up to 120). Open **Party**,
-select a monster and choose **Move to Storage**, or open **Storage** and choose
+Your **Party** holds six monsters; the rest go to **Storage** (up to 120). Open **Monsters**,
+select a monster in **Party** and choose **Move to Storage**, or open **Storage** and choose
 **Add to Party** to bring one back. Each card shows the monster's sprite, type, level and
 HP, and the screen shows as many cards as fit: the whole Party at once, and pages of
 Storage you can turn with **Next**, **Prev**, Page Up/Down or the mouse wheel. **Menu → Collection**
@@ -252,7 +252,7 @@ Start with the **[illustrated beginner guide](docs/how-to-play.md)**, or open
 | Walk | Hold the on-screen D-pad | Arrow keys or WASD |
 | Show/hide the D-pad | **D-pad**, **Hide** | |
 | Talk, check a sign | **Talk** | `E` |
-| Party, Bag | **Party**, **Bag** | `P`, `B` |
+| Monsters (Party and Storage), Bag | **Monsters**, **Bag** | `P`, `B` |
 | Map | **Menu → Map** | `M` |
 | Menus | Tap | `Tab` to move, `Enter` to choose, `Esc` to go back |
 

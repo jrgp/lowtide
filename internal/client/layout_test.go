@@ -279,7 +279,7 @@ func TestOverworldControlsDoNotOverlap(t *testing.T) {
 		if l.compact {
 			toggle = showPadLabel
 		}
-		rects := map[string]image.Rectangle{"Talk": p.talk, "Party": p.party, "Bag": p.bag, menuLabel: p.menu, toggle: p.toggle}
+		rects := map[string]image.Rectangle{"Talk": p.talk, monstersLabel: p.party, "Bag": p.bag, menuLabel: p.menu, toggle: p.toggle}
 		if l.compact {
 			assert.Equal(t, [4]image.Rectangle{}, p.arrows, "the compact toolbar has no D-pad")
 			assert.True(t, p.hub.Empty())
@@ -297,8 +297,8 @@ func TestOverworldControlsDoNotOverlap(t *testing.T) {
 			area.Max.Y = l.bounds.Max.Y
 		}
 		separate(t, area, rects)
-		icons := map[string]string{"Talk": "talk", "Party": "party", "Bag": "bag", menuLabel: "menu", showPadLabel: "up"}
-		for _, label := range []string{"Talk", "Party", "Bag", menuLabel, toggle} {
+		icons := map[string]string{"Talk": "talk", monstersLabel: "party", "Bag": "bag", menuLabel: "menu", showPadLabel: "up"}
+		for _, label := range []string{"Talk", monstersLabel, "Bag", menuLabel, toggle} {
 			r := rects[label]
 			target(t, label, r)
 			if label == hidePadLabel {
@@ -320,7 +320,7 @@ func TestOverworldControlsDoNotOverlap(t *testing.T) {
 			}
 		}
 		if !l.compact {
-			for _, label := range []string{"Talk", "Party", "Bag", menuLabel} {
+			for _, label := range []string{"Talk", monstersLabel, "Bag", menuLabel} {
 				face := rects[label]
 				face.Max.Y -= 2
 				assert.False(t, iconLabelGeometry(face, iconSize(icons[label]), label, f).icon.Empty(), "%s shows its icon", label)
@@ -345,7 +345,42 @@ func TestDPadIsOneCross(t *testing.T) {
 		for _, b := range []image.Rectangle{p.talk, p.party, p.bag, p.menu, p.toggle} {
 			assert.False(t, b.Overlaps(pad), "buttons stay clear of the pad")
 		}
+		for dir, r := range p.targets {
+			assert.True(t, p.arrows[dir].In(r), "arrow %d's target %v holds its arm", dir, r)
+			assert.True(t, r.In(l.bounds), "arrow %d's target %v is on screen", dir, r)
+			assert.False(t, r.Overlaps(p.hub), "arrow %d's target leaves the center alone", dir)
+			for other, o := range p.targets {
+				assert.True(t, dir == other || !r.Overlaps(o), "arrow %d's target overlaps %d's", dir, other)
+			}
+			for _, b := range []image.Rectangle{p.talk, p.party, p.bag, p.menu, p.toggle} {
+				assert.False(t, r.Overlaps(b), "arrow %d's target %v overlaps a button %v", dir, r, b)
+			}
+		}
+		if l.wide {
+			assert.Equal(t, p.arrows, p.targets, "landscape's targets are its arms")
+		}
 	})
+}
+
+// TestPortraitDPadIsThumbSized checks that the portrait D-pad's arms are big enough to find
+// and hold with a thumb on a phone, without taking any of the world's view.
+func TestPortraitDPadIsThumbSized(t *testing.T) {
+	f := testFonts()
+	for _, v := range append([]image.Point{{360, 780}, {430, 932}}, viewports...) {
+		w, h := uiSize(v.X, v.Y)
+		if w > h || v.X < 360 {
+			continue
+		}
+		l := screenLayout(w, h, f, false)
+		css := float64(v.X) / float64(w)
+		p := overworldControls(l, f)
+		for dir, r := range p.arrows {
+			assert.GreaterOrEqual(t, r.Dx(), padArm, "%v: arm %d", v, dir)
+			assert.GreaterOrEqual(t, float64(min(r.Dx(), r.Dy()))*css, 44.0, "%v: arm %d is at least 44 CSS px", v, dir)
+			assert.GreaterOrEqual(t, float64(min(p.targets[dir].Dx(), p.targets[dir].Dy()))*css, 44.0, "%v: target %d", v, dir)
+		}
+		assert.Equal(t, image.Rect(0, headerHeight, w, h-2-padPanel), l.view, "%v: the view still reaches the panel", v)
+	}
 }
 
 func TestPortraitShowsMoreOfTheWorld(t *testing.T) {
@@ -551,13 +586,18 @@ func TestPortraitLayout(t *testing.T) {
 		assert.Equal(t, layout{bounds: box(0, 0, 240, h), scene: box(4, 26, 232, h-205), dialogue: box(4, h-175, 232, 70),
 			controls: box(2, h-102, 236, 100), menu: box(4, 26, 232, h-30), view: box(0, 22, 240, h-124)}, l)
 		p := overworldControls(l, f)
-		assert.Equal(t, box(34, h-91, 26, 26), p.arrows[3])
-		assert.Equal(t, box(34, h-65, 26, 26), p.hub)
-		assert.Equal(t, box(92, h-97, 140, 30), p.talk)
-		// Party, Bag and Menu share a row below Talk equally, and Hide sits under Menu.
-		assert.Equal(t, box(92, h-64, 44, 31), p.party)
-		assert.Equal(t, box(140, h-64, 44, 31), p.bag)
-		assert.Equal(t, box(188, h-64, 44, 31), p.menu)
+		assert.Equal(t, box(37, h-97, 30, 30), p.arrows[3])
+		assert.Equal(t, box(37, h-67, 30, 30), p.hub)
+		assert.Equal(t, box(37, h-102, 30, 35), p.targets[3], "up's target reaches the panel's top")
+		assert.Equal(t, box(0, h-67, 37, 30), p.targets[1], "left's target reaches the screen's edge")
+		assert.Equal(t, box(67, h-67, 32, 30), p.targets[2])
+		assert.Equal(t, box(37, h-37, 30, 37), p.targets[0], "down's target reaches the screen's bottom")
+		assert.Equal(t, box(102, h-97, 131, 30), p.talk)
+		// Monsters, Bag and Menu share a row below Talk, as evenly as their labels allow,
+		// and Hide sits under Menu.
+		assert.Equal(t, box(102, h-64, 54, 31), p.party)
+		assert.Equal(t, box(160, h-64, 35, 31), p.bag)
+		assert.Equal(t, box(199, h-64, 34, 31), p.menu)
 		assert.Equal(t, image.Rect(191, h-32, 234, h), p.toggle)
 		// Battle cells are two columns and tabs are quarter-width slots from the left.
 		b := battleControls(l.controls, 2, 3, battleTabLabels(true, false), f)

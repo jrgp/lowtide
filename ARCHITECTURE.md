@@ -768,7 +768,11 @@ Riders see everyone on the same map, including interiors, regardless of distance
 **Presence and interaction** (`internal/server/presence.go`): the top bar's online count requests the
 roster (at most once per second). Tapping a rider, selecting one under **Menu**, or pressing
 **Talk** next to one sends `ActInteract`. **Talk** only goes to a rider when no NPC or sign
-is in front of you. The server checks that the target is online, on the same map and
+is in front of you. The client enables **Talk** (and `E`) only when it would reach something
+by these rules (`canTalk` in `internal/client/talk.go`): an NPC or sign by
+`game.Player.Interacts`, the server's own check, on the map with NPCs where they walk, or a
+rider within a tile. It doesn't know whether a rider has a monster, so it errs toward
+enabling. Disabled, Talk sends nothing; `E` still reads on a pending notice. The server checks that the target is online, on the same map and
 within five tiles before replying, and rate-limits these requests (250 ms).
 
 The roster is the **Online** tab of the directory. **All Players** loads one page at a
@@ -1395,9 +1399,9 @@ battle menu's tab (`Menu`) and the overworld dialogue line (`Notice`), for `tool
     player state the server sends, whose party is the live battle party; a duel's state
     carries the duel's copy of each party. A test checks the cards at least 44 CSS px tall
     with every species name and level 50 in every viewport. The landscape D-pad sits at the top
-    of the column with Talk and Hide beside it and Party, Bag and Menu in a row below.
+    of the column with Talk and Hide beside it and Monsters, Bag and Menu in a row below.
   - The overworld has a compact mode (`screenLayout(..., compact)`) with the D-pad hidden:
-    a short toolbar (Talk, Party, Bag, Menu, D-pad) and a smaller location panel whose
+    a short toolbar (Talk, Monsters, Bag, Menu, D-pad) and a smaller location panel whose
     title wraps instead of shortening. The scene keeps its origin and scale and grows
     into the freed space, so more tiles show; the camera centers or clamps as before.
     Battles and duel invites always use the full layout. The D-pad starts hidden when the
@@ -1503,8 +1507,10 @@ battle menu's tab (`Menu`) and the overworld dialogue line (`Notice`), for `tool
   are drawn at twice the pixel size. The current tab of a tab row is sunk with a gold underline.
   Icon images are built once and cached, so drawing allocates nothing per frame.
 - The overworld's portrait control panel follows the same style: one connected cross
-  D-pad on the left, whose four arms are still separate buttons with held movement, a
-  wide gold Talk button with a speech bubble, Party, Bag and Menu below it with their
+  D-pad on the left, whose four arms are still separate buttons with held movement and
+  whose touch targets reach past the cross into the free space around it (`padLayout.targets`;
+  a test keeps arms and targets at least 44 CSS px on phones 360 px and wider), a
+  wide gold Talk button with a speech bubble, dimmed when nothing is in reach, Monsters, Bag and Menu below it with their
   icons above the labels, and a small Hide control on the lower edge. The world view runs
   full width from the top bar to the panel. The top bar shows the wordmark, the streak
   flame, the online dot and count, and the map, gear and speaker icons, with thin

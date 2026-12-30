@@ -39,7 +39,7 @@ def overworld(g):
 
 
 def ready(g):
-    smoke.button_color(g, overworld(g)["talk"], GOLD, "overworld controls enabled")
+    smoke.talk_ready(g, overworld(g)["talk"], "overworld controls enabled")
 
 
 def view(g, pred, name, since=0):
