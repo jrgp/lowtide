@@ -201,6 +201,14 @@ var migrations = []migration{
 	INSERT INTO player_trainer_wins(player_id, trainer_id, wins)
 	SELECT r.player_id, t.id, 1 FROM player_trainer_rematches r JOIN trainers t ON t.map = r.map AND t.trainer = r.trainer;
 	DROP TABLE player_trainer_rematches;`),
+	// Where each monster came from: origin_kind is game.OriginKind, origin_map the map a
+	// monster was caught on or chosen as a starter, and origin_name the rider it was traded
+	// from, named as they were then. Monsters from before stay NULL: their origin is unknown.
+	script(`ALTER TABLE player_monsters ADD COLUMN origin_kind INTEGER CHECK (origin_kind BETWEEN 1 AND 3);
+	ALTER TABLE player_monsters ADD COLUMN origin_map INTEGER
+		CHECK (origin_map >= 0 AND (origin_map IS NOT NULL) = (COALESCE(origin_kind, 0) IN (1, 3)));
+	ALTER TABLE player_monsters ADD COLUMN origin_name TEXT
+		CHECK (origin_name <> '' AND (origin_name IS NOT NULL) = (COALESCE(origin_kind, 0) = 2));`),
 }
 
 func setup(db *sqlx.DB) error {

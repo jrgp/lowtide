@@ -149,9 +149,14 @@ difference in the final chance.
 ## Train and heal your party
 
 - **Party** holds up to six monsters; the rest wait in **Storage** (up to 120). Both are
-  under the **Monsters** button. Select a monster in your Party and choose **Lead** to send it out first, or **Move to Storage**
-  to take it out of your Party. In Storage, choose **Add to Party** to bring one back
-  while your Party has room. Each card shows the monster's sprite, type, level and HP, so
+  under the **Monsters** button. Select a monster in your Party or Storage to open its
+  profile: its type, level, HP and XP to the next level, every move it knows with the
+  move's type, power and remaining PP, and where it came from (the road where you caught
+  it, the rider who traded it to you, or the town where you chose your starter; monsters
+  from before the game recorded this say "Origin unknown"). From a Party monster's profile,
+  choose **Lead** to send it out first or **Move to Storage** to take it out of your Party;
+  from a stored monster's, choose **Add to Party** to bring it back while your Party has
+  room. **Back** (or `Esc`) returns to the same tab and page. Each card shows the monster's sprite, type, level and HP, so
   two of the same species are easy to tell apart. Your whole Party fits on one screen;
   Storage shows as many monsters as your screen fits, and **Next** and **Prev** (or
   Page Up/Down and the mouse wheel) turn its pages. **Menu → Collection** tracks seen and caught species and reveals
@@ -165,6 +170,8 @@ difference in the final chance.
 - Knocking out foes earns XP. The active monster and conscious teammates that
   helped damage the foe can share it. Monsters level up to 50. When all four
   move slots are full, use **Menu → Learn moves** to replace a move or skip the lesson.
+
+[![A monster's profile with its type, level, HP and XP bars, its four moves with type, power and PP, where it came from, and its Lead, Move to Storage and Tonic buttons](screenshots/guide-monster-profile.png)](screenshots/guide-monster-profile.png)
 
 [![The Party screen with monster cards, the selected lead's XP and its Lead, Move to Storage and Tonic buttons](screenshots/guide-party.png)](screenshots/guide-party.png)
 

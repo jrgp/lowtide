@@ -449,7 +449,7 @@ stays in the game definitions; tables store their IDs.
 |---|---|---|---|
 | `players` | `id` | Discord ID (unique), account label, verified username and optional global display name, in-game nickname, look, `last_seen` (nullable Unix ms), money, next monster ID, action turn, respawn point and facing, earlier duel totals, `unseen_duel_id`, and the battle in progress as `battle_*` columns (title, wild, trainer, badge, rematch marker, prize, active monster, current opponent, log) | One row per rider. `battle_title` is null outside battles. |
 | `player_positions` | `player_id` (rowid) | Map, x, y, facing | Walking changes it constantly. Small rowid-keyed rows are batched and don't rewrite the wider `players` row. |
-| `player_monsters` | `(player_id, id)` | Species, level, XP, HP, battle stages and condition; `party_slot` or `storage_slot`; `battle_hit_order` | One-to-many. Exactly one slot is set; partial unique indexes keep slots unique. `battle_hit_order` marks party monsters that damaged the current opponent, in order, since they share its XP. |
+| `player_monsters` | `(player_id, id)` | Species, level, XP, HP, battle stages and condition; `party_slot` or `storage_slot`; `battle_hit_order`; origin (`origin_kind`, `origin_map`, `origin_name`) | One-to-many. Exactly one slot is set; partial unique indexes keep slots unique. `battle_hit_order` marks party monsters that damaged the current opponent, in order, since they share its XP. The origin columns are `game.Origin`: null for monsters from before version 13 (shown as "Origin unknown"), `1` caught on map `origin_map`, `2` traded from `origin_name` (the sender's name when the trade completed) or `3` the starter chosen on map `origin_map`; CHECKs require exactly the columns each kind uses. |
 | `battle_foes` | `(player_id, slot)` | The battle's opponents in send-out order: species, level, HP, PP of move slots 0–3 (`pp_0`–`pp_3`), battle stages and condition | One-to-many, and changed every turn. Opponents' moves follow from species and level, so only their PP is stored; saving refuses an opponent whose moves differ. |
 | `monster_moves` | `(player_id, monster_id, move)` | `slot` 0–3 and PP; a null slot means the move waits in Learn moves | Up to four moves plus waiting lessons per monster. A partial unique index keeps slots unique. Its foreign key is deferred so a monster row can be replaced within a save. |
 | `player_inventory` | `(player_id, item)` | Quantity (above 0) | Items held |
@@ -558,6 +558,7 @@ foreign_key_check` must pass before it commits. Released migrations are never ed
 | 10 | Queues the new Flying lessons of Pip, Prick, Kite, Knack and Mottle as pending `monster_moves` rows for owned monsters already at or past each lesson's level |
 | 11 | Rebuilds the `players_directory` partial index to also cover guests (`discord_id IS NOT NULL OR last_seen IS NOT NULL`); no table changes |
 | 12 | Replaces the 45-second `player_trainer_rematches` cooldowns with `player_trainer_wins(player_id, trainer_id, wins)`: every saved cooldown proves one victory, so it becomes one win for the trainer that stood at that map and index; rows for other slots are dropped |
+| 13 | Adds nullable `player_monsters.origin_kind`, `origin_map` and `origin_name`; existing monsters keep nulls, an unknown origin, since nothing recorded where they came from |
 
 Version 5 keeps every player ID, so sessions and duel records stay valid. It fills in what
 old saves lacked: the current district as visited and party and storage species as caught.
@@ -895,7 +896,8 @@ stateDiagram-v2
 - `game.Trade` swaps the two monsters in place: each takes the other's slot in Party or
   Storage, so neither container grows and capacity can't overflow. A received monster gets
   its new owner's next monster ID (IDs are per rider) and keeps its species, level, XP, HP,
-  PP, learned moves, pending lessons and status. Each rider's collection gains the received
+  PP, learned moves, pending lessons and status. Its origin becomes "traded from" the
+  other rider's name at that moment, so later renames don't change it. Each rider's collection gains the received
   species, and caught bits are never cleared, so the species traded away stays collected.
 - The exchange is applied to clones of both riders, then `SaveTrade` writes both in one
   SQLite transaction. Only after it commits does the server replace the in-memory riders,
@@ -1304,6 +1306,20 @@ battle menu's tab (`Menu`) and the overworld dialogue line (`Notice`), for `tool
   which read like a shop. Server replies name the monster and the list ("Moved Pogo to
   Storage.", "Added Pogo to your Party.", "Your Party is full. Move a monster to Storage
   first."), and so do catches with a full Party.
+- **Monster profile** (`profileGeometry`, `monsterProfile`, panel `"monster"`): selecting
+  a Party or Storage card (outside a trade's monster pick) opens the monster's profile,
+  remembering the tab it came from in `monsterFrom`. It shows the sprite, name, level, type
+  emblem, HP and XP gauges, a row per known move (emblem, name, type, power, PP and max PP)
+  and `originText` of `Monster.Origin`, sent as an omitempty msgpack field (`Kind`, `Map`,
+  `From`) so unknown origins cost nothing. The map name comes from `game.World` when drawn.
+  The footer hosts the card's actions (Lead, Move to Storage and Tonic, or Add to Party), so
+  every common task still takes two taps, and the profile stays open after them. Wide
+  layouts put the moves in a right column so four moves and a two-line origin need no
+  scrolling; otherwise the content scrolls inside its clipped view with ↑/↓ beside Back,
+  a finger drag, the mouse wheel, Page Up/Down and Home/End. Back and `Esc` return to the
+  same tab and page with the card still selected. A server reply that would switch to Party
+  (Add to Party) leaves the profile in place. Battle swaps, the Tonic picker and trade
+  offers pick a monster and never open the profile.
 - **Party and Storage layout** (`rosterGeometry`, `partyMenu`): one responsive screen with
   **Party N** and **Storage N** tabs in place of a title, a grid of monster cards, and the
   selected monster's summary (sprite, name, XP gauge) beside or above its action row. Each
@@ -1775,6 +1791,11 @@ the same gesture and Ring/Silent rules. `sound.js` stays.
   concurrent offers and confirmations, actions held during a trade, disconnects, timeouts,
   and a failing save (an SQLite trigger) that leaves both riders and the database unchanged,
   and the `trade completed` log line, written only for a committed exchange.
+- Monster origins (`storage.TestMonsterOriginsPersist`,
+  `TestTradedOriginOutlivesRenamesMovesAndRestarts`, the catch and starter tests in
+  `internal/game`): caught, starter and traded origins through saves, Party↔Storage moves,
+  renames, reconnects and restarts; pre-version-13 monsters load as unknown, and the CHECKs
+  reject inconsistent columns. `TestMonsterProfileFits` checks the profile at every viewport.
 - Logs and metrics (`TestMetricsAndLifecycleLogs`): `/metrics` exposition and uptime, the
   connected and battle gauges through wild battles, duels, a replaced connection, a
   disconnect mid-battle, its resumption and shutdown, while another goroutine keeps scraping
@@ -1828,7 +1849,7 @@ python tools/emblem_smoke.py       # type emblems in every battle mode and size,
 python tools/tonic_smoke.py        # battle Bag tonic picker: eligible cards only, Back/Escape spend nothing, a benched monster healed and saved, 390x844, 844x390 and 1280x800
 python tools/switch_smoke.py       # battle monster selection: forced and voluntary, wild/trainer/gym/rematch/PvP, 390x844, 844x390 and 1280x800
 python tools/challenge_smoke.py    # trainer, gym, rematch and unavailable battle prompts: touch, keyboard and mouse at 390x844, 844x390 and 1280x800
-python tools/party_smoke.py        # own profile from the top bar name and Menu; Party and Storage pages, Move to Storage and Add to Party at four sizes
+python tools/party_smoke.py        # own profile from the top bar name and Menu; Party and Storage pages, Move to Storage and Add to Party at four sizes; monster profiles from Party and Storage (origins, scrolling, Back to the same tab, page and card, no tap-through) at six sizes
 python tools/interior_smoke.py [dir] # into Del Mar's shop to buy and its clinic to heal beside a second rider, its line closing as the rider walks away, and out; into St. Augustine's fort from the bottom, north through it into the Poison Gym and back
 python tools/battle_dialogue_smoke.py # routine battle messages read on alone, outcomes wait for one Continue by touch, mouse and keyboard; held and action-picking input; run returns with no input; win/capture/loss; Auto; a slow duel reader; rapid, held and stalled presses as the battle menu returns pick no action
 python tools/anim_smoke.py [dir]   # doors on entry and exit, NPC facing, local and remote grass, sway, foam, ripples and snow via ?fx; frame times at 390x844

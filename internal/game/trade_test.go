@@ -19,15 +19,18 @@ func TestTradeExchangesMonstersInPlace(t *testing.T) {
 	gift.XP, gift.HP, gift.PP = 41, 9, [4]int{1, 2, 0, 3}
 	gift.Learned = [4]int{5, 9, 0, 0}
 	gift.Pending = 1 << 7
+	gift.Origin = Origin{Kind: OriginCaught, Map: 1}
 	a := trader(4, []Monster{createMonster(1, 0, 5), gift}, nil)
 	got := createMonster(7, 3, 8)
 	b := trader(12, []Monster{createMonster(1, 1, 5)}, []Monster{createMonster(6, 2, 4), got})
+	a.Name, b.Name = "Ana", "Ben"
 	require.False(t, a.CaughtSpecies(3))
 	require.False(t, b.CaughtSpecies(70))
 
 	require.NoError(t, Trade(&a, &b, 2, 7))
 
 	got.ID, gift.ID = 4, 12
+	got.Origin, gift.Origin = Origin{Kind: OriginTraded, From: "Ben"}, Origin{Kind: OriginTraded, From: "Ana"}
 	assert.Equal(t, []Monster{createMonster(1, 0, 5), got}, a.Party, "the received monster takes the given one's Party slot")
 	assert.Equal(t, []Monster{createMonster(6, 2, 4), gift}, b.Storage, "and its Storage slot")
 	assert.Equal(t, 5, a.NextID)

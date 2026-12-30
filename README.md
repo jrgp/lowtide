@@ -126,9 +126,10 @@ Every monster that damaged a foe shares the experience when it's knocked out. Mo
 level up to 50. Monsters learn Normal moves and moves of their own element. When one
 learns a fifth move, you choose which move to replace, or skip the new one.
 
-Your **Party** holds six monsters; the rest go to **Storage** (up to 120). Open **Monsters**,
-select a monster in **Party** and choose **Move to Storage**, or open **Storage** and choose
-**Add to Party** to bring one back. Each card shows the monster's sprite, type, level and
+Your **Party** holds six monsters; the rest go to **Storage** (up to 120). Open **Monsters**
+and select a monster to see its profile: HP, XP, every move's type, power and PP, and
+where it came from (caught on a road, traded from a rider, or chosen as your starter).
+There, choose **Move to Storage** for a Party monster or **Add to Party** for a stored one. Each card shows the monster's sprite, type, level and
 HP, and the screen shows as many cards as fit: the whole Party at once, and pages of
 Storage you can turn with **Next**, **Prev**, Page Up/Down or the mouse wheel. **Menu → Collection**
 tracks which species you've seen and caught, and reveals where each one lives once caught.

@@ -58,9 +58,10 @@ func keepsConscious(p Player, give int, got Monster) bool {
 
 // Trade exchanges a's monster aID for b's monster bID. Each received monster takes the
 // given one's place in the Party or Storage, so neither side needs more room, and gets
-// a fresh ID from its new owner. Everything else about it, from its level, XP and HP to
-// its moves and their PP, travels with it. Each new owner's collection records the
-// species; the collection entries for the monster given away remain.
+// a fresh ID from its new owner and an origin naming its previous rider as they are now.
+// Everything else about it, from its level, XP and HP to its moves and their PP, travels
+// with it. Each new owner's collection records the species; the collection entries for
+// the monster given away remain.
 func Trade(a, b *Player, aID, bID int) error {
 	if aID == 0 || bID == 0 {
 		return ErrTradeMonster
@@ -71,6 +72,7 @@ func Trade(a, b *Player, aID, bID int) error {
 	ma, mb := a.monster(aID), b.monster(bID)
 	give, got := *ma, *mb
 	got.ID, give.ID = a.NextID, b.NextID
+	got.Origin, give.Origin = Origin{Kind: OriginTraded, From: b.Name}, Origin{Kind: OriginTraded, From: a.Name}
 	a.NextID++
 	b.NextID++
 	*ma, *mb = got, give

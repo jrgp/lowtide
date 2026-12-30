@@ -1021,6 +1021,10 @@ func (c *client) menu(dst *ebiten.Image, p *game.Player, working bool) {
 		c.itemList(dst, p, c.panel, true, working)
 		return
 	}
+	if c.panel == "monster" {
+		c.monsterProfile(dst, p, working)
+		return
+	}
 	r := c.layout.menu
 	menuPanel(dst, c.layout)
 	i := r.Inset(7)
@@ -1127,7 +1131,12 @@ func (c *client) partyMenu(dst *ebiten.Image, p *game.Player, working bool) {
 	first := page * g.perPage()
 	for j := first; j < min(first+g.perPage(), len(list)); j++ {
 		m := list[j]
-		c.rosterCard(dst, g.cards[j-first], m, choice("select", m.ID), true, m.ID == c.selected)
+		// Outside a trade a card opens the monster's profile; in one it picks the offer.
+		cmd := choice("monster", m.ID)
+		if c.trade != nil {
+			cmd = choice("select", m.ID)
+		}
+		c.rosterCard(dst, g.cards[j-first], m, cmd, true, m.ID == c.selected)
 	}
 	if len(list) == 0 && dst != nil {
 		empty := "No monsters in Storage yet."
@@ -1151,23 +1160,138 @@ func (c *client) partyMenu(dst *ebiten.Image, p *game.Player, working bool) {
 		if t := c.trade; t != nil {
 			offered := t.Mine != nil && t.Mine.ID == m.ID
 			c.button(dst, g.actions, tradeOfferLabel, action(game.ActTradeOffer, m.ID), working && !offered && tradeCanOffer(*t), true)
-		} else if c.panel == "storage" {
-			c.button(dst, g.actions, addLabel, action(game.ActWithdraw, m.ID), working && len(p.Party) < game.PartyMax, true)
 		} else {
-			b := labelRow(g.actions, partyActions, 2, uiFonts)
-			c.button(dst, b[0], "Lead", action(game.ActLead, m.ID), working && m.HP > 0 && m.ID != list[0].ID, false)
-			c.button(dst, b[1], moveLabel, action(game.ActDeposit, m.ID), working && len(list) > 1, false)
-			c.button(dst, b[2], "Tonic", action(game.ActUse, m.ID), working && p.Bag[2] > 0 && m.HP > 0 && m.HP < m.MaxHP(), false)
+			c.rosterActions(dst, g.actions, p, m, c.panel == "storage", working)
 		}
 		return
 	}
 	if len(list) > 0 && dst != nil {
-		hint := "Select a monster to see its actions."
+		hint := "Select a monster to see its profile."
 		if c.trade != nil {
 			hint = "Select a monster to offer " + c.trade.Partner.Name + "."
 		}
 		smallFont.draw(dst, g.summary.Min.X, smallFont.capTop(g.summary), smallFont.fit(hint, g.summary.Dx()), mist)
 	}
+}
+
+// rosterActions are what can be done with monster m where it is: Lead, Move to Storage and
+// Tonic in the Party, or Add to Party from Storage.
+func (c *client) rosterActions(dst *ebiten.Image, r image.Rectangle, p *game.Player, m game.Monster, stored, working bool) {
+	if stored {
+		c.button(dst, r, addLabel, action(game.ActWithdraw, m.ID), working && len(p.Party) < game.PartyMax, true)
+		return
+	}
+	b := labelRow(r, partyActions, 2, uiFonts)
+	c.button(dst, b[0], "Lead", action(game.ActLead, m.ID), working && m.HP > 0 && m.ID != p.Party[0].ID, false)
+	c.button(dst, b[1], moveLabel, action(game.ActDeposit, m.ID), working && len(p.Party) > 1, false)
+	c.button(dst, b[2], "Tonic", action(game.ActUse, m.ID), working && p.Bag[2] > 0 && m.HP > 0 && m.HP < m.MaxHP(), false)
+}
+
+// ownedMonster finds the rider's monster id and whether it is in Storage.
+func ownedMonster(p *game.Player, id int) (m game.Monster, stored, ok bool) {
+	for i, list := range [][]game.Monster{p.Party, p.Storage} {
+		if j := slices.IndexFunc(list, func(m game.Monster) bool { return m.ID == id }); j >= 0 {
+			return list[j], i == 1, true
+		}
+	}
+	return game.Monster{}, false, false
+}
+
+// profileOf lays out the profile of the rider's monster id.
+func (c *client) profileOf(p *game.Player, id int) (m game.Monster, stored, ok bool, g profileLayout) {
+	m, stored, ok = ownedMonster(p, id)
+	moves, origin := 0, ""
+	if ok {
+		moves, origin = len(m.Moves()), originText(m.Origin)
+	}
+	return m, stored, ok, profileGeometry(c.layout, moves, origin, uiFonts)
+}
+
+// monsterProfile is the selected monster's profile: its sprite, name, type and level, its
+// HP and XP, every move it knows and where it came from, scrolled in its view when that
+// doesn't fit, with Back and the actions it has in Party or Storage.
+func (c *client) monsterProfile(dst *ebiten.Image, p *game.Player, working bool) {
+	m, stored, ok, g := c.profileOf(p, c.selected)
+	c.monsterScroll = max(0, min(c.monsterScroll, g.maxScroll()))
+	menuPanel(dst, c.layout)
+	titleFont.draw(dst, g.title.Min.X, titleFont.capTop(g.title), titleFont.fit(profileTitle, g.title.Dx()), gold)
+	c.button(dst, g.back, "Back", named("back"), true, false)
+	if !g.up.Empty() {
+		c.button(dst, g.up, scrollUpLabel, choice("scroll", c.monsterScroll-g.scrollStep()), c.monsterScroll > 0, false)
+		c.button(dst, g.down, scrollDownLabel, choice("scroll", c.monsterScroll+g.scrollStep()), c.monsterScroll < g.maxScroll(), false)
+	}
+	c.menuNotice(dst, c.layout.menu.Inset(7))
+	if !ok {
+		if dst != nil {
+			bodyFont.paragraph(dst, g.view, "This monster is no longer yours.", mist, 1000)
+		}
+		return
+	}
+	c.rosterActions(dst, g.actions, p, m, stored, working)
+	if dst == nil {
+		return
+	}
+	view := dst.SubImage(g.view).(*ebiten.Image)
+	at := func(r image.Rectangle) image.Rectangle { return r.Sub(image.Pt(0, c.monsterScroll)) }
+	d := game.Dex[m.Species]
+	sprite := at(g.sprite)
+	inset(view, sprite)
+	c.beast(view, m.Species, float64(sprite.Min.X), float64(sprite.Min.Y), 1, 0, false)
+	name := at(g.name)
+	titleFont.draw(view, name.Min.X, name.Min.Y, titleFont.fit(d.Name, name.Dx()), paper)
+	level := at(g.level)
+	lv := levelText(m.Level)
+	bodyFont.draw(view, level.Max.X-bodyFont.width(lv), level.Min.Y, lv, gold)
+	kind := at(g.kind)
+	c.typeLabel(view, bodyFont, kind.Min.X, kind.Min.Y, d.Type, bodyFont.fit(typeName(d.Type), kind.Dx()-emblemBox-emblemGap), elemental(d.Type))
+
+	hpTint := leaf
+	if m.HP*3 < m.MaxHP() {
+		hpTint = ember
+	}
+	label, value := profileXP(m)
+	for _, k := range []struct {
+		g            profileGauge
+		label, value string
+		v, total     int
+		tint         color.RGBA
+	}{
+		{g.hp, "HP", hpNumbers(m.HP, m.MaxHP()), m.HP, m.MaxHP(), hpTint},
+		{g.xp, label, value, m.XP, m.NextXP(), gold},
+	} {
+		r := at(k.g.label)
+		smallFont.draw(view, r.Min.X, r.Min.Y, k.label, gold)
+		r = at(k.g.value)
+		bodyFont.draw(view, r.Max.X-bodyFont.width(k.value), r.Min.Y, k.value, paper)
+		gauge(view, at(k.g.bar), k.v, k.total, k.tint)
+	}
+
+	r := at(g.movesTitle)
+	titleFont.draw(view, r.Min.X, r.Min.Y, "Moves", gold)
+	for i, id := range m.Moves() {
+		k, mv := g.moves[i], game.Moves[id]
+		inset(view, at(k.row))
+		e := at(k.emblem)
+		c.emblem(view, mv.Type, e.Min.X, e.Min.Y)
+		r := at(k.name)
+		titleFont.draw(view, r.Min.X, r.Min.Y, titleFont.fit(mv.Name, r.Dx()), paper)
+		pp, tint := profilePP(m.PP[i], mv.PP), paper
+		if m.PP[i] == 0 {
+			tint = ember
+		}
+		r = at(k.pp)
+		bodyFont.draw(view, r.Max.X-bodyFont.width(pp), r.Min.Y, pp, tint)
+		r = at(k.detail)
+		smallFont.draw(view, r.Min.X, r.Min.Y, smallFont.fit(profileMoveDetail(mv), r.Dx()), elemental(mv.Type))
+	}
+
+	r = at(g.originTitle)
+	titleFont.draw(view, r.Min.X, r.Min.Y, "Origin", gold)
+	tint := paper
+	if m.Origin.Kind == game.OriginUnknown {
+		tint = mist
+	}
+	bodyFont.paragraph(view, at(g.origin), originText(m.Origin), tint, 1000)
 }
 
 // rosterCard draws a monster's card in Party or Storage, like the battle's selection cards

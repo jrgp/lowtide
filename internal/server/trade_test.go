@@ -156,6 +156,8 @@ func TestTradeExchangesMonsters(t *testing.T) {
 	assert.Contains(t, b.rejected(), "no longer open", "the replayed confirmation finds no trade")
 
 	got, gave := traded(10, 30, 11), traded(10, 20, 14)
+	got.Origin = game.Origin{Kind: game.OriginTraded, From: "ben"}
+	gave.Origin = game.Origin{Kind: game.OriginTraded, From: "Ana Lopez"}
 	for _, p := range []game.Player{*sa.Player, a.saved()} {
 		assert.Equal(t, []game.Monster{traded(1, 0, 5), traded(2, 12, 9)}, p.Party)
 		assert.Equal(t, []game.Monster{got}, p.Storage, "the received monster arrives where the given one was")
@@ -178,6 +180,51 @@ func TestTradeExchangesMonsters(t *testing.T) {
 	// Both can move on: a fresh trade starts from nothing.
 	id2 := open(t, a, b)
 	assert.NotEqual(t, id, id2)
+}
+
+func TestTradedOriginOutlivesRenamesMovesAndRestarts(t *testing.T) {
+	path, discord := filepath.Join(t.TempDir(), "world.db"), newFakeDiscord(t)
+	w := startWorld(t, path, discord)
+	a, b := traders(t, w)
+	caught := traded(4, 30, 11)
+	caught.Origin = game.Origin{Kind: game.OriginCaught, Map: 14}
+	b.team([]game.Monster{caught}, nil)
+	id := open(t, a, b)
+	rev := offerBoth(t, a, b, id, 3, 4)
+	send(t, a.c, game.ActTradeConfirm, rev, id)
+	a.view()
+	b.view()
+	send(t, b.c, game.ActTradeConfirm, rev, id)
+	a.closed()
+	b.closed()
+	next(t, a.c, protocol.State)
+	next(t, b.c, protocol.State)
+
+	// Ana renames herself after the trade; Ben's monster remembers who she was.
+	editNickname(t, a.c, "Annie")
+	require.Equal(t, "Annie", next(t, a.c, protocol.TrainerName).Name.Name)
+	// Moving the received monster from Storage to the Party keeps where it came from.
+	send(t, a.c, game.ActWithdraw, 10, 0)
+	moved := next(t, a.c, protocol.State).Player
+	require.Len(t, moved.Party, 3)
+	fromBen := game.Origin{Kind: game.OriginTraded, From: "ben"}
+	fromAna := game.Origin{Kind: game.OriginTraded, From: "Ana Lopez"}
+	assert.Equal(t, fromBen, moved.Party[2].Origin, "the caught origin gives way to the trade")
+	a.c.CloseNow()
+	b.c.CloseNow()
+
+	b.c = w.dial(w.login(ben))
+	assert.Equal(t, fromAna, next(t, b.c, protocol.State).Player.Party[0].Origin, "after reconnecting")
+	b.c.CloseNow()
+	w.stop()
+
+	w = startWorld(t, path, discord)
+	for u, want := range map[discordUser]game.Origin{ana: fromBen, ben: fromAna} {
+		c := w.dial(w.login(u))
+		p := next(t, c, protocol.State).Player
+		assert.Equal(t, want, p.Party[len(p.Party)-1].Origin, "after a restart: %s", u.Username)
+		c.CloseNow()
+	}
 }
 
 func TestTradeInvitationsDeclinedAndCanceled(t *testing.T) {

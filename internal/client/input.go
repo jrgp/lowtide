@@ -606,6 +606,11 @@ func (c *client) activate(cmd command) {
 		return
 	case "select":
 		c.selected = cmd.arg
+	case "monster":
+		// A fresh profile shows only the results of actions taken on it.
+		c.monsterFrom, c.panel, c.selected, c.monsterScroll, c.notice = c.panel, "monster", cmd.arg, 0, line{}
+	case "scroll":
+		c.monsterScroll = cmd.arg
 	case "page":
 		c.page, c.selected = cmd.arg, -1
 	case "directory-online":
@@ -618,7 +623,11 @@ func (c *client) activate(cmd command) {
 		} else if c.trade != nil {
 			c.send(game.ActTradeCancel, c.trade.ID)
 		} else if parent, ok := c.parentPanel(); ok {
-			c.panel, c.selected = parent, -1
+			// A monster's profile returns to its card, still selected, on the same page.
+			if c.panel != "monster" {
+				c.selected = -1
+			}
+			c.panel = parent
 			if parent == "main" || parent == "settings" {
 				c.page = 0
 			}
@@ -665,6 +674,8 @@ func (c *client) parentPanel() (string, bool) {
 		return "history", true
 	case "profile":
 		return c.profileFrom, true
+	case "monster":
+		return c.monsterFrom, true
 	}
 	return "", true
 }
@@ -684,6 +695,9 @@ func (c *client) touchBefore(id ebiten.TouchID) (int, int) {
 
 // rosterKeys pages through Party or Storage with Page Up/Down or the mouse wheel.
 func (c *client) rosterKeys() bool {
+	if c.panel == "monster" && c.p != nil && c.p.Battle == nil {
+		return c.profileKeys()
+	}
 	if c.panel != "party" && c.panel != "storage" || c.p == nil || c.p.Battle != nil {
 		c.rosterWheel = 0
 		return false
@@ -706,4 +720,40 @@ func (c *client) rosterKeys() bool {
 		c.activate(choice("page", page))
 	}
 	return true
+}
+
+// profileKeys scrolls a monster's profile with Page Up/Down, Home and End, the mouse wheel
+// or a finger dragged across it.
+func (c *client) profileKeys() bool {
+	p := c.view.shown
+	if p == nil {
+		return false
+	}
+	_, _, _, g := c.profileOf(p, c.selected)
+	scroll := c.monsterScroll
+	for _, id := range ebiten.AppendTouchIDs(nil) {
+		x, y := c.touchAt(id)
+		if _, before := c.touchBefore(id); inpututil.TouchPressDuration(id) > 1 && image.Pt(x, y).In(g.view) {
+			scroll += before - y
+		}
+	}
+	_, wheel := ebiten.Wheel()
+	c.rosterWheel += wheel * 24
+	scroll -= int(c.rosterWheel)
+	c.rosterWheel -= float64(int(c.rosterWheel))
+	keyed := true
+	switch {
+	case inpututil.IsKeyJustPressed(ebiten.KeyPageDown):
+		scroll += g.scrollStep()
+	case inpututil.IsKeyJustPressed(ebiten.KeyPageUp):
+		scroll -= g.scrollStep()
+	case inpututil.IsKeyJustPressed(ebiten.KeyHome):
+		scroll = 0
+	case inpututil.IsKeyJustPressed(ebiten.KeyEnd):
+		scroll = g.maxScroll()
+	default:
+		keyed = false
+	}
+	c.monsterScroll = max(0, min(scroll, g.maxScroll()))
+	return keyed
 }

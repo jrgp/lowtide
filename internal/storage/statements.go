@@ -67,10 +67,22 @@ type txn struct {
 	legacyPlayerSchema bool
 }
 
-func (tx txn) get(dest any, query string, args ...any) error {
-	if tx.legacyPlayerSchema && query == loadPlayer {
-		query = loadPlayerBeforeRematches
+// legacyQueries are the player queries splitPlayerState runs in place of those that read or
+// write columns added after it.
+var legacyQueries = map[string]string{
+	loadPlayer: loadPlayerBeforeRematches, updatePlayer: updatePlayerBeforeRematches,
+	monsters.load: monstersBeforeOrigin[0], monsters.insert: monstersBeforeOrigin[1], monsters.update: monstersBeforeOrigin[2],
+}
+
+func (tx txn) query(q string) string {
+	if legacy, ok := legacyQueries[q]; ok && tx.legacyPlayerSchema {
+		return legacy
 	}
+	return q
+}
+
+func (tx txn) get(dest any, query string, args ...any) error {
+	query = tx.query(query)
 	if stmt := tx.stmts.reads[query]; stmt != nil {
 		return tx.Stmtx(stmt).Get(dest, args...)
 	}
@@ -78,6 +90,7 @@ func (tx txn) get(dest any, query string, args ...any) error {
 }
 
 func (tx txn) selectRows(dest any, query string, args ...any) error {
+	query = tx.query(query)
 	if stmt := tx.stmts.reads[query]; stmt != nil {
 		return tx.Stmtx(stmt).Select(dest, args...)
 	}
@@ -85,9 +98,7 @@ func (tx txn) selectRows(dest any, query string, args ...any) error {
 }
 
 func (tx txn) exec(query string, arg any) (sql.Result, error) {
-	if tx.legacyPlayerSchema && query == updatePlayer {
-		query = updatePlayerBeforeRematches
-	}
+	query = tx.query(query)
 	if stmt := tx.stmts.writes[query]; stmt != nil {
 		return tx.NamedStmt(stmt).Exec(arg)
 	}

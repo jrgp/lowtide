@@ -415,7 +415,8 @@ func TestSaveTradeIsAtomic(t *testing.T) {
 		assert.True(t, p.CaughtSpecies(10+i), "the traded-away species stays collected")
 	}
 	assert.Equal(t, 11, traded[0].Party[1].Species)
-	assert.Equal(t, game.Monster{ID: 3, Species: 11, Level: 10, XP: 7, HP: 11, PP: [4]int{4, 3}, Learned: [4]int{2, 6}}, traded[0].Party[1])
+	assert.Equal(t, game.Monster{ID: 3, Species: 11, Level: 10, XP: 7, HP: 11, PP: [4]int{4, 3}, Learned: [4]int{2, 6},
+		Origin: game.Origin{Kind: game.OriginTraded, From: "Ben"}}, traded[0].Party[1])
 }
 
 // A Buzz caught while it still learned Grass moves keeps them, with no migration,
@@ -447,4 +448,69 @@ func TestGrandfatheredMovesSurviveSaveAndTrade(t *testing.T) {
 	assert.Equal(t, 26, got.Species)
 	assert.Equal(t, []int{30, 33, 36, 34}, got.Moves(), "Seed Flick, Switchgrass, Sap Tap and Ivy Itch are kept")
 	assert.Equal(t, legacy.PP, got.PP)
+}
+
+// Where a monster came from survives moving it between Party and Storage, reopening the
+// database and the other rider's later rename; monsters saved before it was recorded have
+// no origin.
+func TestMonsterOriginsPersist(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "v12.db")
+	oldDatabase(t, path, 12, `
+		INSERT INTO players(id, name, next_monster_id) VALUES (1, 'Ana', 3);
+		INSERT INTO player_monsters(player_id, id, species, level, xp, hp, party_slot) VALUES (1, 1, 0, 5, 0, 20, 0);
+		INSERT INTO monster_moves(player_id, monster_id, move, slot, pp) VALUES (1, 1, 0, 0, 30)`)
+	db, err := Open(path)
+	require.NoError(t, err)
+	ana, err := db.Load(1)
+	require.NoError(t, err)
+	require.Len(t, ana.Party, 1)
+	assert.Equal(t, game.Origin{}, ana.Party[0].Origin, "a monster from before origins were recorded")
+
+	caught := game.Origin{Kind: game.OriginCaught, Map: 14}
+	ana.Party = append(ana.Party, game.Monster{ID: 2, Species: 9, Level: 3, HP: 12, PP: [4]int{20}, Origin: caught})
+	ana.Party[0].Origin = game.Origin{Kind: game.OriginStarter, Map: 0}
+	require.NoError(t, db.Save(ana))
+	ben := ana.Clone()
+	ben.ID, ben.Name = login(t, db, Identity{ID: "ben", Name: "ben", DisplayName: "Ben"}), "Ben"
+	ben.Party = []game.Monster{{ID: 1, Species: 1, Level: 5, HP: 20, PP: [4]int{30}}}
+	ben.NextID = 2
+	require.NoError(t, db.Save(ben))
+
+	// Ana moves the caught monster to Storage, then trades it to Ben.
+	moved := ana.Clone()
+	moved.Party, moved.Storage = moved.Party[:1], []game.Monster{moved.Party[1]}
+	require.NoError(t, db.Save(moved))
+	got, err := db.Load(1)
+	require.NoError(t, err)
+	require.Len(t, got.Storage, 1)
+	assert.Equal(t, caught, got.Storage[0].Origin, "moving to Storage keeps the origin")
+	assert.Equal(t, game.Origin{Kind: game.OriginStarter, Map: 0}, got.Party[0].Origin)
+	traded := [2]game.Player{got.Clone(), ben.Clone()}
+	require.NoError(t, game.Trade(&traded[0], &traded[1], 2, 1))
+	require.NoError(t, db.SaveTrade(got, traded[0], ben, traded[1]))
+	require.NoError(t, db.Close())
+
+	db, err = Open(path)
+	require.NoError(t, err)
+	defer db.Close()
+	_, err = db.sql.Exec(`UPDATE players SET name = 'Annie' WHERE id = 1`)
+	require.NoError(t, err)
+	ben, err = db.Load(ben.ID)
+	require.NoError(t, err)
+	received, ok := ben.Monster(2)
+	require.True(t, ok)
+	assert.Equal(t, 9, received.Species)
+	assert.Equal(t, game.Origin{Kind: game.OriginTraded, From: "Ana"}, received.Origin, "named as Ana was at the trade")
+	ana, err = db.Load(1)
+	require.NoError(t, err)
+	_, ok = ana.Monster(2)
+	assert.False(t, ok, "Ana no longer has it")
+	got2, ok := ana.Monster(3)
+	require.True(t, ok)
+	assert.Equal(t, game.Origin{Kind: game.OriginTraded, From: "Ben"}, got2.Origin)
+
+	_, err = db.sql.Exec(`UPDATE player_monsters SET origin_name = NULL WHERE player_id = ? AND id = 2`, ben.ID)
+	assert.Error(t, err, "a traded monster must name its trader")
+	_, err = db.sql.Exec(`UPDATE player_monsters SET origin_map = 3 WHERE player_id = ? AND id = 2`, ben.ID)
+	assert.Error(t, err, "a traded monster has no map")
 }

@@ -66,7 +66,27 @@ type Monster struct {
 	Pending                    uint64      `json:",omitempty" msgpack:",omitempty"`
 	PendingHigh                uint64      `json:"PendingHigh,omitempty" msgpack:"PendingHigh,omitempty"`
 	Combat                     combatStats `json:",omitzero" msgpack:",omitempty"`
+	Origin                     Origin      `json:",omitzero" msgpack:",omitempty"`
 }
+
+// Origin is how a monster came to its rider. Monsters from before origins were recorded
+// have none.
+type Origin struct {
+	Kind OriginKind `msgpack:",omitempty"`
+	// Map is where a caught monster was caught or a starter chosen.
+	Map int `json:",omitempty" msgpack:",omitempty"`
+	// From is a traded monster's previous rider, named as they were at the trade.
+	From string `json:",omitempty" msgpack:",omitempty"`
+}
+
+type OriginKind uint8
+
+const (
+	OriginUnknown OriginKind = iota
+	OriginCaught
+	OriginTraded
+	OriginStarter
+)
 
 func (m Monster) MaxHP() int { return Dex[m.Species].HP + 4*m.Level }
 func (m Monster) attack() int {
@@ -299,7 +319,9 @@ func (p *Player) ActWithXP(op, a, turn int, now time.Time, xpMultiplier float64,
 		if op != ActStarter || a < 0 || a > 2 {
 			return reject("Choose a starter first.")
 		}
-		p.Party = append(p.Party, createMonster(p.NextID, a, 5))
+		starter := createMonster(p.NextID, a, 5)
+		starter.Origin = Origin{Kind: OriginStarter, Map: p.Pos.Map}
+		p.Party = append(p.Party, starter)
 		p.recordCapture(a)
 		p.NextID++
 		return Result{Text: "Your journey starts here. Head east for wild monsters.", Sound: "select"}, nil
@@ -582,6 +604,7 @@ func (p *Player) throwSnare(enemy Monster, item, roll int) (Result, bool) {
 	}
 	enemy.ID = p.NextID
 	enemy.Combat = combatStats{}
+	enemy.Origin = Origin{Kind: OriginCaught, Map: p.Pos.Map}
 	p.recordCapture(enemy.Species)
 	p.NextID++
 	text := "Caught " + Dex[enemy.Species].Name + "!"

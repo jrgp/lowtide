@@ -1256,6 +1256,162 @@ func battleBack(sub string) string {
 	return "moves"
 }
 
+// profileLayout is a monster's profile, opened from its card in Party or Storage: a title
+// row with Back and, when the profile is taller than the menu, scroll buttons; the view the
+// profile scrolls in; and under it the monster's actions and the menu notice. The profile's
+// own rectangles are where they are at scroll 0: who the monster is, its HP and XP, its
+// moves and where it came from, in one column, or with the moves in a second column on
+// wide menus.
+type profileLayout struct {
+	title, up, down, back     image.Rectangle
+	view, actions, notice     image.Rectangle
+	sprite, name, level, kind image.Rectangle
+	hp, xp                    profileGauge
+	movesTitle                image.Rectangle
+	moves                     []profileMove
+	originTitle, origin       image.Rectangle
+	// height is the profile's height from the top of view.
+	height int
+}
+
+// profileGauge is a labeled bar with its numbers on the right above it.
+type profileGauge struct{ label, value, bar image.Rectangle }
+
+// profileMove is a move's row: its type emblem, name and PP, then its type and power.
+type profileMove struct{ row, emblem, name, pp, detail image.Rectangle }
+
+const (
+	profileTitle                   = "Monster profile"
+	scrollUpLabel, scrollDownLabel = "↑", "↓"
+	profileSpriteW, profileSpriteH = 64, 56
+	profileBarHeight               = 7
+	profileColumnGap               = 10
+)
+
+// profileGeometry lays out the profile of a monster with the given number of moves and
+// origin text.
+func profileGeometry(l layout, moves int, origin string, f fontSet) profileLayout {
+	r := l.menu.Inset(7)
+	g := profileLayout{back: backButton(r)}
+	actions := r.Dx()
+	if l.wide {
+		// Wide menus put the notice, on two lines, left of the actions.
+		actions = max(rowWidth(partyActions, 2, f), f.title.width(addLabel)+2*buttonPad+2)
+		g.actions = box(r.Max.X-actions, r.Max.Y-24, actions, 24)
+		g.notice = image.Rect(r.Min.X, r.Max.Y-2*f.body.line(), g.actions.Min.X-6, r.Max.Y)
+	} else {
+		g.notice = box(r.Min.X, r.Max.Y-2*f.body.line(), r.Dx(), 2*f.body.line())
+		g.actions = box(r.Min.X, g.notice.Min.Y-2-24, actions, 24)
+	}
+	g.view = image.Rect(r.Min.X, r.Min.Y+27, r.Max.X, min(g.actions.Min.Y, g.notice.Min.Y)-4)
+
+	left, right := g.view, g.view
+	if l.wide {
+		left.Max.X = left.Min.X + (g.view.Dx()-profileColumnGap)/2
+		right.Min.X = left.Max.X + profileColumnGap
+	}
+	// The sprite, with the name and level, the type, HP and XP beside it.
+	y := g.view.Min.Y + 2
+	g.sprite = box(left.Min.X, y, profileSpriteW, profileSpriteH)
+	side := image.Rect(g.sprite.Max.X+6, y, left.Max.X, y)
+	level := f.body.width(levelText(game.MaxLevel))
+	// The level shares the name's baseline.
+	g.level = box(side.Max.X-level, y+f.title.ascent-f.body.ascent, level, f.body.line())
+	g.name = image.Rect(side.Min.X, y, g.level.Min.X-4, y+f.title.line())
+	g.kind = box(side.Min.X, g.name.Max.Y+3, side.Dx(), f.body.line())
+	g.hp = profileGaugeAt(side, g.kind.Max.Y+4, f)
+	g.xp = profileGaugeAt(side, g.hp.bar.Max.Y+4, f)
+	bottom := max(g.sprite.Max.Y, g.xp.bar.Max.Y)
+
+	column, y := left, bottom+8
+	if l.wide {
+		column, y = right, g.view.Min.Y+2
+	}
+	g.movesTitle = box(column.Min.X, y, column.Dx(), f.title.line())
+	y = g.movesTitle.Max.Y + 2
+	for range moves {
+		row := box(column.Min.X, y, column.Dx(), 2+f.title.line()+f.small.line())
+		k := profileMove{row: row}
+		baseline := row.Min.Y + 2 + f.title.ascent
+		k.emblem = box(row.Min.X+4, baseline+1-emblemBox, emblemBox, emblemBox)
+		pp := f.body.width(profilePP(99, 99))
+		k.pp = box(row.Max.X-4-pp, baseline-f.body.ascent, pp, f.body.line())
+		k.name = image.Rect(k.emblem.Max.X+emblemGap, row.Min.Y+2, k.pp.Min.X-4, row.Min.Y+2+f.title.line())
+		k.detail = image.Rect(k.name.Min.X, k.name.Max.Y, row.Max.X-4, k.name.Max.Y+f.small.line())
+		g.moves = append(g.moves, k)
+		y = row.Max.Y + 2
+	}
+	moveBottom := y - 2
+
+	column, y = left, moveBottom+8
+	if l.wide {
+		y = bottom + 6 // so that a two-line origin fits beside four moves
+	}
+	g.originTitle = box(column.Min.X, y, column.Dx(), f.title.line())
+	g.origin = box(column.Min.X, g.originTitle.Max.Y+2, column.Dx(), max(1, len(f.body.wrap(origin, column.Dx())))*f.body.line())
+	g.height = max(moveBottom, g.origin.Max.Y) + 2 - g.view.Min.Y
+
+	title := g.back.Min.X - 4
+	if g.height > g.view.Dy() {
+		w := max(24, f.title.width(scrollUpLabel)+2*buttonPad+2, f.title.width(scrollDownLabel)+2*buttonPad+2)
+		g.down = box(g.back.Min.X-4-w, r.Min.Y, w, 23)
+		g.up = box(g.down.Min.X-2-w, r.Min.Y, w, 23)
+		title = g.up.Min.X - 4
+	}
+	g.title = image.Rect(r.Min.X, r.Min.Y, title, r.Min.Y+23)
+	return g
+}
+
+func profileGaugeAt(column image.Rectangle, y int, f fontSet) profileGauge {
+	// The small label shares the numbers' baseline.
+	label := f.small.width("XP to " + levelText(game.MaxLevel))
+	return profileGauge{
+		label: box(column.Min.X, y+f.body.ascent-f.small.ascent, label, f.small.line()),
+		value: image.Rect(column.Min.X+label+4, y, column.Max.X, y+f.body.line()),
+		bar:   box(column.Min.X, y+f.body.line()+1, column.Dx(), profileBarHeight),
+	}
+}
+
+// maxScroll is how far the profile scrolls before its end shows.
+func (g profileLayout) maxScroll() int { return max(0, g.height-g.view.Dy()) }
+
+// scrollStep is how far a scroll button, Page Up or Page Down moves the profile.
+func (g profileLayout) scrollStep() int { return max(16, g.view.Dy()*2/3) }
+
+func profilePP(pp, total int) string { return fmt.Sprintf("PP %d/%d", pp, total) }
+
+// profileMoveDetail is a move's type and power; moves that deal no damage have none.
+func profileMoveDetail(mv game.Move) string {
+	power := "—"
+	if mv.Power > 0 {
+		power = fmt.Sprint(mv.Power)
+	}
+	return game.Elements[mv.Type] + " · Power " + power
+}
+
+// profileXP labels the XP gauge with the level it leads to and its numbers.
+func profileXP(m game.Monster) (label, value string) {
+	if m.Level >= game.MaxLevel {
+		return "XP", "Max level"
+	}
+	return "XP to " + levelText(m.Level+1), hpNumbers(m.XP, m.NextXP())
+}
+
+// originText says where a monster came from. Monsters saved before origins were recorded,
+// or from a map that no longer exists, have an unknown origin.
+func originText(o game.Origin) string {
+	known := o.Map >= 0 && o.Map < len(game.World)
+	switch {
+	case o.Kind == game.OriginCaught && known:
+		return "Caught on " + game.World[o.Map].Name
+	case o.Kind == game.OriginStarter && known:
+		return "Starter chosen in " + game.World[o.Map].Name
+	case o.Kind == game.OriginTraded && o.From != "":
+		return "Traded from " + o.From
+	}
+	return "Origin unknown"
+}
+
 // accountRects are the account menu's controls. fields is where the rider and Discord
 // names go and text is the paragraph about saving.
 type accountRects struct {

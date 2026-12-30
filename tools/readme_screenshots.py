@@ -160,17 +160,24 @@ def guide(browser, url, db, out):
     keep(g, out, "guide-intersection")
     g.page.context.close()
 
-    g = rider(browser, url, db, save("Marisol", 32, (0, 10, 11, 2)))
+    state = save("Marisol", 32, (0, 10, 11, 2))
+    state["Party"][0]["Origin"] = {"Kind": 3}  # Chosen in Del Mar, map 0.
+    g = rider(browser, url, db, state)
     g.can_talk()
     g.tap(*smoke.center(g.report()["party"]))
     g.color(9, 32, smoke.PLATE, "Party panel")
-    g.tap(*smoke.center(g.report()["roster"]["party"]["cards"][0]))  # Select the lead monster to show its XP.
+    g.tap(*smoke.center(g.report()["roster"]["party"]["cards"][0]))  # The lead's profile.
+    smoke.wait(g.page, lambda: json.loads(g.page.evaluate("lowtidePanel()"))["Panel"] == "monster", "lead's profile")
+    g.page.wait_for_timeout(300)
+    keep(g, out, "guide-monster-profile")
+    g.page.keyboard.press("Escape")  # Back to Party with the lead still selected, showing its XP.
+    smoke.wait(g.page, lambda: json.loads(g.page.evaluate("lowtidePanel()"))["Panel"] == "party", "back to Party")
     g.page.set_viewport_size({"width": 844, "height": 390})
     lead = g.report()["roster"]["party"]["cards"][0]
     g.color(lead["Min"]["X"] + 4, lead["Min"]["Y"] + 4, smoke.GOLD, "selected lead in landscape")
     keep(g, out, "guide-party")
     g.page.context.close()
-    print(f"Wrote {len(GUIDE_SHOTS) + 2} guide screenshots to {out}")
+    print(f"Wrote {len(GUIDE_SHOTS) + 3} guide screenshots to {out}")
 
 
 def frame(g, out, name):

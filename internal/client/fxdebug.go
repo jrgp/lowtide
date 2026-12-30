@@ -79,6 +79,14 @@ type panelReport struct {
 	// Party or Storage's page, page count and the IDs of the monsters on that page.
 	Page, Pages int
 	Shown       []int
+	// The selected monster, and on its profile where it came from, how far the profile is
+	// scrolled and can scroll, and its controls in UI pixels.
+	Selected          int
+	Origin            string                     `json:",omitempty"`
+	Scroll, MaxScroll int                        `json:",omitempty"`
+	Controls          map[string]image.Rectangle `json:",omitempty"`
+	// Notice is the message shown at the bottom of the menu, if any.
+	Notice string `json:",omitempty"`
 	// The map's details title and, on the Local map, its rider and trainer markers.
 	MapTitle string            `json:",omitempty"`
 	Riders   []mapRiderReport  `json:",omitempty"`
@@ -96,7 +104,7 @@ type mapRiderReport struct {
 // which monsters Party or Storage shows.
 func (c *client) bindPanelDebug() {
 	js.Global().Set("lowtidePanel", js.FuncOf(func(js.Value, []js.Value) any {
-		r := panelReport{Panel: c.panel}
+		r := panelReport{Panel: c.panel, Selected: c.selected, Notice: c.notice.text}
 		if c.panel == "atlas" && c.p != nil {
 			r.MapTitle, _, _ = c.chartText()
 			w, h := c.chartSize()
@@ -128,6 +136,19 @@ func (c *client) bindPanelDebug() {
 			r.Page = min(c.page, r.Pages-1)
 			for _, m := range list[min(len(list), r.Page*g.perPage()):min(len(list), (r.Page+1)*g.perPage())] {
 				r.Shown = append(r.Shown, m.ID)
+			}
+		}
+		if p := c.view.shown; p != nil && c.panel == "monster" {
+			m, stored, ok, g := c.profileOf(p, c.selected)
+			r.Scroll, r.MaxScroll = c.monsterScroll, g.maxScroll()
+			r.Controls = map[string]image.Rectangle{"back": g.back, "up": g.up, "down": g.down, "view": g.view, "actions": g.actions}
+			if ok {
+				r.Origin = originText(m.Origin)
+				if !stored {
+					for i, b := range labelRow(g.actions, partyActions, 2, uiFonts) {
+						r.Controls[partyActions[i]] = b
+					}
+				}
 			}
 		}
 		raw, _ := json.Marshal(r)

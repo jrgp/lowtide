@@ -290,7 +290,10 @@ class Run:
         g.can_talk()
         g.tap(*smoke.center(g.report()["party"]))
         g.color(9, 32, smoke.PLATE, "party panel")
-        g.tap(*smoke.center(g.report()["roster"]["party"]["cards"][0]))  # Select the lead
+        g.tap(*smoke.center(g.report()["roster"]["party"]["cards"][0]))  # Select the lead through its profile
+        g.page.wait_for_timeout(300)
+        g.page.keyboard.press("Escape")
+        g.color(9, 32, smoke.PLATE, "back in the party panel")
         g.page.wait_for_timeout(300)
         self.shot(g, "party-390x844")
         self.turned(g, "party-844x390")

@@ -64,6 +64,10 @@ type (
 		Condition    int           `db:"condition"`
 		Actions      int           `db:"actions"`
 		HitOrder     sql.NullInt64 `db:"battle_hit_order"`
+		// How the monster came to the rider; all NULL when that wasn't recorded.
+		OriginKind sql.NullInt64  `db:"origin_kind"`
+		OriginMap  sql.NullInt64  `db:"origin_map"`
+		OriginName sql.NullString `db:"origin_name"`
 	}
 	foeRow struct {
 		PlayerID     int64 `db:"player_id"`
@@ -136,18 +140,31 @@ type table[R comparable] struct {
 var (
 	monsters = table[monsterRow]{
 		load: `SELECT player_id, id, species, level, xp, hp, party_slot, storage_slot, attack_stage, defense_stage,
-			speed_stage, aim_stage, condition, actions, battle_hit_order
+			speed_stage, aim_stage, condition, actions, battle_hit_order, origin_kind, origin_map, origin_name
 			FROM player_monsters WHERE player_id=? ORDER BY party_slot IS NULL, party_slot, storage_slot`,
 		insert: `INSERT INTO player_monsters(player_id, id, species, level, xp, hp, party_slot, storage_slot,
-			attack_stage, defense_stage, speed_stage, aim_stage, condition, actions, battle_hit_order) VALUES (:player_id, :id, :species, :level, :xp, :hp, :party_slot, :storage_slot,
-			:attack_stage, :defense_stage, :speed_stage, :aim_stage, :condition, :actions, :battle_hit_order)`,
+			attack_stage, defense_stage, speed_stage, aim_stage, condition, actions, battle_hit_order, origin_kind, origin_map, origin_name)
+			VALUES (:player_id, :id, :species, :level, :xp, :hp, :party_slot, :storage_slot,
+			:attack_stage, :defense_stage, :speed_stage, :aim_stage, :condition, :actions, :battle_hit_order, :origin_kind, :origin_map, :origin_name)`,
 		update: `UPDATE player_monsters SET species=:species, level=:level, xp=:xp, hp=:hp, attack_stage=:attack_stage,
 			defense_stage=:defense_stage, speed_stage=:speed_stage, aim_stage=:aim_stage, condition=:condition, actions=:actions,
-			battle_hit_order=:battle_hit_order WHERE player_id=:player_id AND id=:id`,
+			battle_hit_order=:battle_hit_order, origin_kind=:origin_kind, origin_map=:origin_map, origin_name=:origin_name
+			WHERE player_id=:player_id AND id=:id`,
 		delete: `DELETE FROM player_monsters WHERE player_id=:player_id AND id=:id`,
 		key:    func(r monsterRow) any { return r.ID },
 		place:  func(r monsterRow) any { return [2]sql.NullInt64{r.PartySlot, r.StorageSlot} },
 	}
+	// monstersBeforeOrigin is monsters' queries before origins were recorded, for
+	// splitPlayerState; see legacyQueries.
+	monstersBeforeOrigin = [3]string{`SELECT player_id, id, species, level, xp, hp, party_slot, storage_slot, attack_stage, defense_stage,
+			speed_stage, aim_stage, condition, actions, battle_hit_order
+			FROM player_monsters WHERE player_id=? ORDER BY party_slot IS NULL, party_slot, storage_slot`,
+		`INSERT INTO player_monsters(player_id, id, species, level, xp, hp, party_slot, storage_slot,
+			attack_stage, defense_stage, speed_stage, aim_stage, condition, actions, battle_hit_order) VALUES (:player_id, :id, :species, :level, :xp, :hp, :party_slot, :storage_slot,
+			:attack_stage, :defense_stage, :speed_stage, :aim_stage, :condition, :actions, :battle_hit_order)`,
+		`UPDATE player_monsters SET species=:species, level=:level, xp=:xp, hp=:hp, attack_stage=:attack_stage,
+			defense_stage=:defense_stage, speed_stage=:speed_stage, aim_stage=:aim_stage, condition=:condition, actions=:actions,
+			battle_hit_order=:battle_hit_order WHERE player_id=:player_id AND id=:id`}
 	foes = table[foeRow]{
 		load: `SELECT player_id, slot, species, level, hp, pp_0, pp_1, pp_2, pp_3, attack_stage, defense_stage, speed_stage,
 			aim_stage, condition, actions FROM battle_foes WHERE player_id=? ORDER BY slot`,
@@ -324,6 +341,17 @@ func toRecord(p game.Player) (record, error) {
 			row := monsterRow{PlayerID: id, ID: m.ID, Species: m.Species, Level: m.Level, XP: m.XP, HP: m.HP,
 				AttackStage: m.Combat.Attack, DefenseStage: m.Combat.Defense, SpeedStage: m.Combat.Speed, AimStage: m.Combat.Aim,
 				Condition: int(m.Combat.Condition), Actions: m.Combat.Actions}
+			switch o := m.Origin; o.Kind {
+			case game.OriginUnknown:
+			case game.OriginCaught, game.OriginStarter:
+				row.OriginKind = sql.NullInt64{Int64: int64(o.Kind), Valid: true}
+				row.OriginMap = sql.NullInt64{Int64: int64(o.Map), Valid: true}
+			case game.OriginTraded:
+				row.OriginKind = sql.NullInt64{Int64: int64(o.Kind), Valid: true}
+				row.OriginName = sql.NullString{String: o.From, Valid: true}
+			default:
+				return r, fmt.Errorf("monster %d has unknown origin %d", m.ID, o.Kind)
+			}
 			if place == 0 {
 				row.PartySlot = slot
 				if n, ok := hitOrder[m.ID]; ok {
@@ -470,6 +498,9 @@ func (r record) toPlayer() (game.Player, error) {
 		monster := game.Monster{ID: m.ID, Species: m.Species, Level: m.Level, XP: m.XP, HP: m.HP}
 		monster.Combat.Attack, monster.Combat.Defense, monster.Combat.Speed, monster.Combat.Aim = m.AttackStage, m.DefenseStage, m.SpeedStage, m.AimStage
 		monster.Combat.Condition, monster.Combat.Actions = game.MoveEffect(m.Condition), m.Actions
+		if m.OriginKind.Valid {
+			monster.Origin = game.Origin{Kind: game.OriginKind(m.OriginKind.Int64), Map: int(m.OriginMap.Int64), From: m.OriginName.String}
+		}
 		if m.HitOrder.Valid {
 			hitters = append(hitters, m)
 		}

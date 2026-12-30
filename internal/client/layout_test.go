@@ -1271,3 +1271,116 @@ func TestNameScale(t *testing.T) {
 		assert.LessOrEqual(t, ui, 1.0, "%v", v)
 	}
 }
+
+func TestMonsterProfileFits(t *testing.T) {
+	widest := func(f *fontMetrics, texts func(yield func(string) bool)) int {
+		w := 0
+		for s := range texts {
+			w = max(w, f.width(s))
+		}
+		return w
+	}
+	origins := []string{"Origin unknown", "Starter chosen in Del Mar",
+		originText(game.Origin{Kind: game.OriginTraded, From: strings.Repeat("W", 24)})}
+	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
+		r := l.menu.Inset(7)
+		moveNames := widest(f.title, func(yield func(string) bool) {
+			for _, mv := range game.Moves {
+				yield(mv.Name)
+			}
+		})
+		details := widest(f.small, func(yield func(string) bool) {
+			for _, mv := range game.Moves {
+				yield(profileMoveDetail(mv))
+			}
+		})
+		xp := widest(f.body, func(yield func(string) bool) {
+			for species := range game.Dex {
+				m := game.Monster{Species: species, Level: game.MaxLevel - 1}
+				_, v := profileXP(m)
+				yield(hpNumbers(m.NextXP()-1, m.NextXP()))
+				yield(v)
+			}
+		})
+		for moves := range 5 {
+			for _, origin := range origins {
+				g := profileGeometry(l, moves, origin, f)
+				controls := map[string]image.Rectangle{"title": g.title, "back": g.back, "view": g.view, "actions": g.actions, "notice": g.notice}
+				target(t, "back", g.back)
+				scrolls := g.height > g.view.Dy()
+				assert.Equal(t, scrolls, !g.up.Empty(), "scroll buttons only when the profile doesn't fit")
+				assert.Equal(t, max(0, g.height-g.view.Dy()), g.maxScroll())
+				if scrolls {
+					controls["up"], controls["down"] = g.up, g.down
+					target(t, "up", g.up)
+					target(t, "down", g.down)
+					fits(t, f, g.up, scrollUpLabel)
+					fits(t, f, g.down, scrollDownLabel)
+					assert.Less(t, g.scrollStep(), g.view.Dy(), "a step keeps some of what was shown")
+				}
+				separate(t, r, controls)
+				assert.GreaterOrEqual(t, g.title.Dx(), f.title.width(profileTitle), "the title fits")
+				assert.GreaterOrEqual(t, g.view.Dy(), profileSpriteH+12, "the view shows at least the monster")
+				for i, b := range labelRow(g.actions, partyActions, 2, f) {
+					assert.GreaterOrEqual(t, b.Dx(), f.title.width(partyActions[i])+2*buttonPad, "%q is never cut", partyActions[i])
+					assert.True(t, b.In(g.actions))
+				}
+				fits(t, f, g.actions, addLabel)
+
+				content := image.Rect(g.view.Min.X, g.view.Min.Y, g.view.Max.X, g.view.Min.Y+g.height)
+				parts := map[string]image.Rectangle{"sprite": g.sprite, "name": g.name, "level": g.level, "kind": g.kind,
+					"hp label": g.hp.label, "hp value": g.hp.value, "hp bar": g.hp.bar,
+					"xp label": g.xp.label, "xp value": g.xp.value, "xp bar": g.xp.bar,
+					"moves": g.movesTitle, "origin title": g.originTitle, "origin": g.origin}
+				require.Len(t, g.moves, moves)
+				for i, k := range g.moves {
+					parts[fmt.Sprintf("move %d", i)] = k.row
+					separate(t, k.row, map[string]image.Rectangle{"emblem": k.emblem, "name": k.name, "pp": k.pp, "detail": k.detail})
+					assert.GreaterOrEqual(t, k.name.Dx(), moveNames, "every move name fits")
+					assert.GreaterOrEqual(t, k.pp.Dx(), f.body.width(profilePP(99, 99)))
+					assert.GreaterOrEqual(t, k.detail.Dx(), details, "every type and power fits")
+				}
+				separate(t, content, parts)
+				assert.GreaterOrEqual(t, g.name.Dx(), rosterNameWidth(f), "every species name fits")
+				assert.GreaterOrEqual(t, g.level.Dx(), f.body.width(levelText(game.MaxLevel)))
+				for _, e := range game.Elements {
+					assert.GreaterOrEqual(t, g.kind.Dx(), emblemBox+emblemGap+f.body.width(e+" type"))
+				}
+				assert.GreaterOrEqual(t, g.hp.value.Dx(), f.body.width(hpNumbers(maxHP(), maxHP())))
+				assert.GreaterOrEqual(t, g.xp.value.Dx(), xp)
+				assert.GreaterOrEqual(t, g.xp.label.Dx(), f.small.width("XP to "+levelText(game.MaxLevel)))
+				assert.GreaterOrEqual(t, g.origin.Dy(), len(f.body.wrap(origin, g.origin.Dx()))*f.body.line(), "the whole origin shows")
+			}
+		}
+		usual := []game.Origin{{Kind: game.OriginStarter, Map: game.Start.Map},
+			{Kind: game.OriginTraded, From: strings.Repeat("W", game.MaxNicknameRunes)}}
+		for i := range game.World {
+			usual = append(usual, game.Origin{Kind: game.OriginCaught, Map: i})
+		}
+		g := profileGeometry(l, 4, "", f)
+		if l.wide {
+			for _, o := range usual {
+				assert.Zero(t, profileGeometry(l, 4, originText(o), f).maxScroll(), "wide menus show a whole profile: %s", originText(o))
+			}
+		} else {
+			assert.Greater(t, g.movesTitle.Min.Y, g.xp.bar.Max.Y, "one column: who it is, HP and XP, then moves")
+			assert.Greater(t, g.originTitle.Min.Y, g.moves[3].row.Max.Y, "and where it came from")
+		}
+	})
+}
+
+func TestOriginText(t *testing.T) {
+	for want, o := range map[string]game.Origin{
+		"Caught on Overseas Road":   {Kind: game.OriginCaught, Map: 14},
+		"Traded from Ana":           {Kind: game.OriginTraded, From: "Ana"},
+		"Starter chosen in Del Mar": {Kind: game.OriginStarter, Map: 0},
+		"Origin unknown":            {},
+	} {
+		assert.Equal(t, want, originText(o))
+	}
+	for _, o := range []game.Origin{{Kind: game.OriginCaught, Map: len(game.World)}, {Kind: game.OriginCaught, Map: -1}, {Kind: game.OriginTraded}, {Kind: 9}} {
+		assert.Equal(t, "Origin unknown", originText(o), "%+v", o)
+	}
+	assert.Equal(t, "Water · Power —", profileMoveDetail(game.Move{Type: game.Water}))
+	assert.Equal(t, "Fire · Power 40", profileMoveDetail(game.Move{Type: game.Fire, Power: 40}))
+}

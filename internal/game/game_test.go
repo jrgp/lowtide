@@ -58,6 +58,7 @@ func TestCaptureConsumesItemAndStoresOverflow(t *testing.T) {
 	p := NewPlayer()
 	p.Bag[1] = 3
 	p.NextID = 7
+	p.Pos.Map = 14
 	for i := range PartyMax {
 		p.Party = append(p.Party, createMonster(i+1, 0, 5))
 	}
@@ -79,6 +80,7 @@ func TestCaptureConsumesItemAndStoresOverflow(t *testing.T) {
 	assert.Equal(t, 7, p.Storage[0].ID)
 	assert.Equal(t, 9, p.Storage[0].Species)
 	assert.Equal(t, 1, p.Storage[0].HP)
+	assert.Equal(t, Origin{Kind: OriginCaught, Map: 14}, p.Storage[0].Origin, "it remembers the road it was caught on")
 }
 
 func TestMapConnectivityAndCollision(t *testing.T) {
@@ -132,6 +134,7 @@ func TestInventoryAndPartyOwnership(t *testing.T) {
 	_, err := p.Act(ActStarter, 0, 0, now)
 	require.NoError(t, err)
 	require.Len(t, p.Party, 1)
+	assert.Equal(t, Origin{Kind: OriginStarter, Map: Start.Map}, p.Party[0].Origin, "the starter remembers where it was chosen")
 	_, err = p.Act(ActBuy, 0, 0, now)
 	assert.Error(t, err, "purchase outside shop")
 	p.Pos = Pos{0, 14, 10}

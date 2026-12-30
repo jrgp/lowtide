@@ -93,8 +93,12 @@ type client struct {
 	page, selected                int
 	// rosterPages is how many pages Party or Storage took when last drawn, and rosterWheel
 	// the mouse wheel's travel toward the next page, so the wheel and Page Up/Down can page.
-	rosterPages    int
-	rosterWheel    float64
+	rosterPages int
+	rosterWheel float64
+	// monsterFrom is the tab, Party or Storage, a monster's profile was opened from, and
+	// monsterScroll how far down the profile is scrolled, in UI pixels.
+	monsterFrom    string
+	monsterScroll  int
 	noticePage     int
 	unlocked, fast bool
 	snd            soundPrefs
@@ -521,7 +525,8 @@ func (c *client) message(m protocol.Message) {
 			c.notice = line{}
 			c.view.arm(c.now, interactHeld())
 		} else if r := m.Result; r != nil && !animate {
-			if r.Panel != "" {
+			// Party and Storage actions taken from a monster's profile leave it open.
+			if r.Panel != "" && (c.panel != "monster" || r.Panel != "party") {
 				c.panel = r.Panel
 			}
 			if r.Offer != nil && c.p.Battle == nil {

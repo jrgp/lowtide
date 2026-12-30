@@ -1,9 +1,10 @@
-"""Check the rider's own profile, Party and Storage in the real client.
+"""Check the rider's own profile, Party, Storage and monster profiles in the real client.
 
 The top bar's name opens the rider's own trainer profile where the bar has room for it, and
 Menu's My profile opens it everywhere. Party shows a whole party of six on one page and
 Storage as many monsters as the screen fits, paged with Prev/Next, Page Up/Down and the
-mouse wheel; Move to Storage and Add to Party move monsters between them. Run from the
+mouse wheel. A card opens its monster's profile, whose Lead, Move to Storage, Tonic and Add
+to Party act on it there; Back returns to the same tab, page and card. Run from the
 repository root after `make`.
 """
 import json
@@ -17,10 +18,17 @@ import browser_smoke as smoke
 from browser_smoke import BUTTON, Game, center, wait
 from readme_screenshots import BASE_HP, monster, save, seed
 
-SHOTS = Path.home() / ".copilot/session-state/37dd089f-1799-4d31-986b-6362b0780a54/files/party"
+SESSION = Path.home() / ".copilot/session-state/37dd089f-1799-4d31-986b-6362b0780a54/files"
+SHOTS, PROFILES = SESSION / "party", SESSION / "monster-profile"
 ACT_DIRECTORY_PROFILE = 28
 NAME = "Rider 1"
 SIZES = [(390, 844, True), (844, 390, True), (1280, 800, False), (1920, 1080, False)]
+# Monster profiles, at the sizes reviewed and on the shortest phone, where they scroll.
+PROFILE_SIZES = [(390, 844, True), (844, 390, True), (1280, 800, False), (360, 780, True), (320, 568, True),
+                 (360, 540, True)]
+LONG = "Captain Marisol Vega of the Lantern Cove Harbour"  # as long as a Discord name gets
+ACT_USE, ACT_DEPOSIT, ACT_WITHDRAW, ACT_LEAD = 9, 10, 11, 12
+CAUGHT, TRADED, STARTER = 1, 2, 3
 
 
 def shot(g, name):
@@ -144,15 +152,19 @@ def roster(browser, url, db, w, h, mobile):
         assert crop(img, g, cards[a]) != crop(img, g, cards[b]), f"{tag}: cards {a} and {b} look the same"
     shot(g, f"party-{tag}")
 
-    # Move the sixth to Storage: it leaves the party and lands at Storage's end.
+    # Move the sixth to Storage from its profile: it leaves the party and lands at Storage's end.
     g.tap(*center(cards[5]))
-    g.page.wait_for_timeout(300)
-    shot(g, f"party-selected-{tag}")
+    wait(g.page, lambda: (v := panel(g))["Panel"] == "monster" and v["Selected"] == 6, f"{tag}: the sixth's profile")
     since = len(g.incoming)
-    g.tap(*center(party["actions"][1]))
+    g.tap(*center(panel(g)["Controls"]["Move to Storage"]))
     result(g, "Moved ", " to Storage.", since)
     g.player(lambda p: len(p["Party"]) == 5 and len(p["Storage"]) == 66, since=since)
-    wait(g.page, lambda: panel(g)["Shown"] == [1, 2, 3, 4, 5], f"{tag}: five left in the Party")
+    wait(g.page, lambda: (v := panel(g))["Panel"] == "monster" and "Add to Party" not in v["Controls"],
+         f"{tag}: the profile stays open")
+    g.tap(*center(panel(g)["Controls"]["back"]))
+    wait(g.page, lambda: (v := panel(g))["Panel"] == "party" and v["Shown"] == [1, 2, 3, 4, 5], f"{tag}: five left in the Party")
+    g.page.wait_for_timeout(300)
+    shot(g, f"party-selected-{tag}")
 
     g.tap(*center(party["tabs"][1]))
     v = showing(g, "storage", 0, f"{tag}: Storage")
@@ -187,15 +199,144 @@ def roster(browser, url, db, w, h, mobile):
     g.page.wait_for_timeout(300)
     shot(g, f"storage-last-{tag}")
 
-    # Add it back to the Party from the last page.
+    # Add it back to the Party from the last page's profile; Back returns to that page.
     g.tap(*center(storage["cards"][len(v["Shown"]) - 1]))
-    g.page.wait_for_timeout(200)
+    wait(g.page, lambda: (v := panel(g))["Panel"] == "monster" and v["Selected"] == 6, f"{tag}: the stored one's profile")
     since = len(g.incoming)
-    g.tap(*center(storage["add"]))
+    g.tap(*center(panel(g)["Controls"]["actions"]))
     result(g, "Added ", " to your Party.", since)
     g.player(lambda p: len(p["Party"]) == 6 and p["Party"][5]["ID"] == 6, since=since)
+    wait(g.page, lambda: (v := panel(g))["Panel"] == "monster" and "Lead" in v["Controls"], f"{tag}: now a Party monster's profile")
+    g.page.keyboard.press("Escape")
+    showing(g, "storage", last, f"{tag}: Escape returns to Storage's last page")
+    g.tap(*center(party["tabs"][0]))
     wait(g.page, lambda: (v := panel(g))["Panel"] == "party" and v["Shown"] == [1, 2, 3, 4, 5, 6] and v["Pages"] == 1,
          f"{tag}: back in the Party")
+    assert not g.errors, g.errors
+    g.page.close()
+
+
+def provenance():
+    """A Party of a caught, a traded, a starter and a legacy monster, and Storage holding 30."""
+    s = save(NAME, 32, (0, 10, 11, 2))
+    caught = monster(1, 2, 16, [6, 7, 0, 1]) | {"Origin": {"Kind": CAUGHT, "Map": 19}}
+    traded = monster(2, 13, 14, [0, 4], hp=12) | {"Origin": {"Kind": TRADED, "From": "Marisol Vega"}}
+    starter = monster(3, 0, 13, [0, 2, 3, 1]) | {"Origin": {"Kind": STARTER, "Map": 0}}
+    caught["PP"][1] = 0
+    long = monster(5, 21, 24, [8, 9, 10, 11]) | {"Origin": {"Kind": TRADED, "From": LONG}}
+    s["Party"] = [caught, traded, starter, monster(4, 51, 18, [0, 2]), long]
+    species = sorted(BASE_HP)
+    s["Storage"] = [monster(10 + i, species[i % len(species)], 5 + i % 40, [0, 1, 2])
+                    | ({"Origin": {"Kind": CAUGHT, "Map": 14}} if i % 2 else {}) for i in range(30)]
+    s["NextID"] = 100
+    return s
+
+
+def review(g, name):
+    """Save a monster profile shot for review, beside the report."""
+    w, h = g.page.viewport_size.values()
+    g.page.wait_for_timeout(300)
+    if SESSION.exists():
+        PROFILES.mkdir(exist_ok=True)
+        g.page.screenshot(path=str(PROFILES / f"{name}-{w}x{h}.png"))
+
+
+def roster_ops(g):
+    return [i for i in g.outgoing if i and i[0] in (ACT_USE, ACT_DEPOSIT, ACT_WITHDRAW, ACT_LEAD)]
+
+
+def opened(g, ident, origin, label):
+    return wait(g.page, lambda: (v := panel(g))["Panel"] == "monster" and v["Selected"] == ident and v["Origin"] == origin and v,
+                f"{label}: profile of {ident}")
+
+
+def monster_profiles(browser, url, db, w, h, mobile):
+    g = Game(browser, mobile=mobile)
+    g.page.set_viewport_size({"width": w, "height": h})
+    seed(g, url, db, provenance())
+    g.launch(url, signed_in=True)
+    tag, report = f"{w}x{h}", g.report()
+    party, storage = report["roster"]["party"], report["roster"]["storage"]
+    wait(g.page, lambda: panel(g)["Panel"] == "", f"{tag}: overworld")
+    g.page.wait_for_timeout(300)
+    g.tap(*center(toolbar(g)["party"]))
+    showing(g, "party", 0, f"{tag}: Party")
+    g.outgoing.clear()
+
+    # A card opens its profile; the press that opened it does nothing on the profile.
+    g.tap(*center(party["cards"][1]))
+    v = opened(g, 2, "Traded from Marisol Vega", f"{tag} traded")
+    review(g, "traded-from-party")
+    # Taps where Party's cards and tabs were do nothing on the profile.
+    for r in party["cards"][:4] + party["tabs"]:
+        if not any(r["Min"]["X"] < c["Max"]["X"] and c["Min"]["X"] < r["Max"]["X"] and
+                   r["Min"]["Y"] < c["Max"]["Y"] and c["Min"]["Y"] < r["Max"]["Y"] for c in v["Controls"].values()):
+            g.tap(*center(r))
+    g.page.wait_for_timeout(300)
+    assert (u := panel(g))["Panel"] == "monster" and u["Selected"] == 2, f"{tag}: taps under the profile went through: {u}"
+    assert not roster_ops(g), f"{tag}: the profile sent {roster_ops(g)}"
+
+    # Its actions act on it and keep the profile open.
+    since = len(g.incoming)
+    g.tap(*center(v["Controls"]["Tonic"]))
+    result(g, "Used a Tonic", "", since)
+    g.player(lambda p: p["Party"][1]["HP"] > 12, since=since)
+    g.page.wait_for_timeout(300)
+    assert (u := panel(g))["Panel"] == "monster" and u.get("Notice") == "Used a Tonic.", f"{tag}: the profile shows its Tonic: {u}"
+    assert [i[:2] for i in roster_ops(g)] == [[ACT_USE, 2]], f"{tag}: one Tonic on the traded monster: {roster_ops(g)}"
+
+    # Back returns to Party with the card still selected, and doesn't go on to close Party.
+    g.tap(*center(v["Controls"]["back"]))
+    wait(g.page, lambda: (u := panel(g))["Panel"] == "party" and u["Selected"] == 2, f"{tag}: Back to Party, card 2 selected")
+    g.page.wait_for_timeout(300)
+    assert panel(g)["Panel"] == "party", f"{tag}: Back stopped at Party"
+
+    for card, ident, origin, name in [(0, 1, "Caught on Old Spanish Trail", "caught"), (2, 3, "Starter chosen in Del Mar", "starter"),
+                                      (3, 4, "Origin unknown", "legacy"), (4, 5, "Traded from " + LONG, "long")]:
+        g.tap(*center(party["cards"][card]))
+        v = opened(g, ident, origin, f"{tag} {name}")
+        assert "Notice" not in v, f"{tag}: another monster's Tonic message carried over to {name}: {v}"
+        review(g, f"{name}-from-party")
+        if v.get("MaxScroll"):
+            # The profile scrolls with its buttons, Page Down/Up and a finger.
+            g.tap(*center(v["Controls"]["down"]))
+            wait(g.page, lambda: panel(g).get("Scroll", 0) > 0, f"{tag}: scrolled down")
+            g.page.keyboard.press("End")
+            wait(g.page, lambda: (u := panel(g)).get("Scroll") == u["MaxScroll"], f"{tag}: End")
+            review(g, f"{name}-scrolled")
+            g.page.keyboard.press("PageUp")
+            wait(g.page, lambda: panel(g).get("Scroll", 0) < v["MaxScroll"], f"{tag}: Page Up")
+            g.page.keyboard.press("Home")
+            wait(g.page, lambda: panel(g).get("Scroll", 0) == 0, f"{tag}: Home")
+            view = v["Controls"]["view"]
+            x, y = center(view)
+            if mobile:
+                g.down(x, y)
+                for step in range(1, 6):
+                    g.points[1] = g.xy(x, y - 8 * step)
+                    g.touch("touchMove", g.points)
+                    g.page.wait_for_timeout(40)
+                g.up()
+                wait(g.page, lambda: panel(g).get("Scroll", 0) > 0, f"{tag}: dragged")
+        g.page.keyboard.press("Escape")
+        wait(g.page, lambda: (u := panel(g))["Panel"] == "party" and u["Selected"] == ident, f"{tag}: Escape to Party")
+    assert not roster_ops(g)[1:], f"{tag}: opening and leaving profiles sent {roster_ops(g)}"
+
+    # Storage: open a card on the second page; Back returns to that page and card.
+    g.tap(*center(party["tabs"][1]))
+    showing(g, "storage", 0, f"{tag}: Storage")
+    g.tap(*center(storage["next"]))
+    v = showing(g, "storage", 1, f"{tag}: Storage page 2")
+    ident = v["Shown"][1]
+    g.tap(*center(storage["cards"][1]))
+    v = opened(g, ident, "Caught on Overseas Road" if (ident - 10) % 2 else "Origin unknown", f"{tag} stored")
+    assert set(v["Controls"]) == {"back", "up", "down", "view", "actions"}, f"{tag}: a stored monster's profile only adds it: {v}"
+    assert "Notice" not in v, f"{tag}: a stale message on the stored monster's profile: {v}"
+    review(g, "from-storage")
+    g.tap(*center(v["Controls"]["back"]))
+    u = showing(g, "storage", 1, f"{tag}: Back to Storage page 2")
+    assert u["Selected"] == ident, f"{tag}: the card stays selected: {u}"
+    assert not roster_ops(g)[1:], f"{tag}: {roster_ops(g)}"
     assert not g.errors, g.errors
     g.page.close()
 
@@ -211,9 +352,11 @@ def main():
                 for w, h, mobile in SIZES:
                     profile(browser, url, db, w, h, mobile)
                     roster(browser, url, db, w, h, mobile)
+                for w, h, mobile in PROFILE_SIZES:
+                    monster_profiles(browser, url, db, w, h, mobile)
         finally:
             smoke.stop(child)
-    print("Passed: own profile from the top bar name and Menu, and Party and Storage, at every size.")
+    print("Passed: own profile from the top bar name and Menu, Party, Storage and monster profiles, at every size.")
 
 
 if __name__ == "__main__":
