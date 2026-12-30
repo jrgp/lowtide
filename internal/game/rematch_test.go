@@ -158,8 +158,14 @@ func TestHighLevelGymRematchBattlesStayValid(t *testing.T) {
 		assert.Equal(t, foe.MaxHP(), foe.HP)
 		assert.NotEmpty(t, foe.Moves())
 	}
-	result, err := p.Act(ActAttack, 0, p.Turn, now)
-	require.NoError(t, err)
+	// Either side may miss, so fight on until the battle ends.
+	var result Result
+	for turn := 0; p.Battle != nil; turn++ {
+		require.Less(t, turn, 100, "the battle ends")
+		var err error
+		result, err = p.Act(ActAttack, 0, p.Turn, now)
+		require.NoError(t, err)
+	}
 	assert.Equal(t, OutcomeDefeat, result.Outcome, "an overwhelming foe wins without breaking the battle")
 	assert.Nil(t, p.Battle)
 	assert.Equal(t, 100_000, p.TrainerWins[GymRematches[7].ID], "a loss doesn't count")
