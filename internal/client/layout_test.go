@@ -895,9 +895,9 @@ func TestBattleCardsFitEmblemNameAndLevel(t *testing.T) {
 				assert.LessOrEqual(t, 2*overlap.Dx(), emblem.Dx())
 				assert.LessOrEqual(t, 2*overlap.Dy(), emblem.Dy())
 			}
-			// Gym rematch foes climb past the campaign: their level is always shown in full,
+			// Gym rematch foes climb without a cap: a 5-digit level is still shown in full,
 			// and only then may a long name be shortened (the battle log names it).
-			high := fmt.Sprintf("Lv%d", game.GymRematchMaxLevel)
+			high := fmt.Sprintf("Lv%d", 99_999)
 			for _, s := range game.Dex {
 				emblem, nameX, name, levelX := cardHeader(card, s.Name, high, f)
 				assert.GreaterOrEqual(t, len([]rune(name)), min(4, len([]rune(s.Name))), "%s stays recognizable", s.Name)

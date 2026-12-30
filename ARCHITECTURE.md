@@ -989,9 +989,9 @@ battles and duels use the same `strike`, turn-order and technique code.
   victories don't, so a row appears only after the first rematch victory). Unlike ordinary
   trainers, every slot takes a species of the gym's element (`game.GymElement`, named by
   the badge), the team is drawn and shuffled even with no wins, and levels are not held at
-  `game.MaxLevel`: they climb until the last monster reaches `game.GymRematchMaxLevel`
-  (9,999), far beyond reach but where stats, damage and the 4-digit level label stay
-  safe. Guests keep their wins when linked (same player row) and lose them with
+  `game.MaxLevel` or any other cap. Stats and damage are plain `int` arithmetic, so the
+  levels a rider can reach one battle at a time stay far inside integer range; on the
+  foe's battle card a long name is shortened before its level is. Guests keep their wins when linked (same player row) and lose them with
   the rest of their rows when they expire.
 - Private wild and trainer battles are part of the saved player and survive reconnects and
   restarts.
@@ -1774,7 +1774,7 @@ the same gesture and Ring/Silent rules. `sound.js` stays.
   prop bases and building footprints are solid while canopy and roof-only tiles are walkable;
   towns gained reachable ground; and no visible walkable ground is cut off. `internal/web` checks that the ground layer covers every tile
   of every map with opaque art, and that prop footprints match `props.png`.
-- Progressive gym rematches: same-element shuffled teams derived from per-rider wins, uncapped (to a safe limit) levels, victory-only counting that survives restarts, campaign unlocking, ordinary rewards and persistent gym records.
+- Progressive gym rematches: same-element shuffled teams derived from per-rider wins, uncapped levels, victory-only counting that survives restarts, campaign unlocking, ordinary rewards and persistent gym records.
 - Roster, move references and obtainability.
 - Sound: every move resolves to a built cue, strike beats name their move in wild battles
   and duels, and a strike's cues layer effectiveness, critical hits and effects on its move.

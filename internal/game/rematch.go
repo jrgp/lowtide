@@ -5,10 +5,6 @@ import (
 	"slices"
 )
 
-// GymRematchMaxLevel bounds gym rematch levels far above the campaign so their stats,
-// damage and level labels stay well within safe integer and layout limits.
-const GymRematchMaxLevel = 9_999
-
 // rematchGeneration is mixed into every rematch seed. Saved progress is only win counts,
 // so changing it rerolls every rider's rematch teams.
 const rematchGeneration uint64 = 0
@@ -16,7 +12,7 @@ const rematchGeneration uint64 = 0
 // Rematch is the team trainer t sends against the rider with the given player ID after the
 // rider has won wins rematch-counted victories over t. Every victory k raises the team by
 // 3–5 levels, drawn from a generator seeded with (player, t.ID, k); ordinary trainers stop
-// at MaxLevel and gym rematch teams at GymRematchMaxLevel. The team for wins is drawn from
+// at MaxLevel and gym rematch teams have no level cap. The team for wins is drawn from
 // the generator for k = wins without repeating species, then shuffled: each slot of an
 // ordinary trainer takes a species of the same element as t's original monster in that
 // slot, and every slot of a gym rematch takes the gym's element. With no wins an ordinary
@@ -26,12 +22,8 @@ func (t Trainer) Rematch(player int64, wins int) Trainer {
 	if t.ID == 0 || wins < 0 || wins == 0 && t.Badge == 0 {
 		return t
 	}
-	limit := MaxLevel
-	if t.Badge > 0 {
-		limit = GymRematchMaxLevel - len(t.Team) + 1
-	}
 	bonus := 0
-	for k := 1; k <= wins && t.Level+bonus < limit; k++ {
+	for k := 1; k <= wins && (t.Badge > 0 || t.Level+bonus < MaxLevel); k++ {
 		bonus += 3 + rematchRand(player, t.ID, k).IntN(3)
 	}
 	r := rematchRand(player, t.ID, wins)
@@ -51,7 +43,10 @@ func (t Trainer) Rematch(player int64, wins int) Trainer {
 		team[i] = pool[r.IntN(len(pool))]
 	}
 	r.Shuffle(len(team), func(i, j int) { team[i], team[j] = team[j], team[i] })
-	t.Team, t.Level = team, min(limit, t.Level+bonus)
+	t.Team, t.Level = team, t.Level+bonus
+	if t.Badge == 0 {
+		t.Level = min(MaxLevel, t.Level)
+	}
 	return t
 }
 

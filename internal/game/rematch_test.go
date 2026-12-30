@@ -126,7 +126,8 @@ func TestGymRematchesAreTypedDeterministicAndUncapped(t *testing.T) {
 		assert.NotEqual(t, base.Rematch(7, 3), base.Rematch(8, 3), "%s: two riders get their own rematches", name)
 
 		far := base.Rematch(7, 1_000_000)
-		assert.Equal(t, GymRematchMaxLevel, far.level(len(far.Team)-1), "%s stops at the safe limit", name)
+		assert.GreaterOrEqual(t, far.Level, base.Level+3_000_000, "%s has no level cap", name)
+		assert.LessOrEqual(t, far.Level, base.Level+5_000_000, name)
 	}
 }
 
@@ -149,7 +150,9 @@ func TestHighLevelGymRematchBattlesStayValid(t *testing.T) {
 	p.TrainerWins = map[int]int{GymRematches[7].ID: 100_000}
 	accept(t, &p, now)
 	require.Len(t, p.Battle.Foes, 6)
-	assert.Equal(t, GymRematchMaxLevel, p.Battle.Foes[5].Level)
+	far := GymRematches[7].Rematch(p.ID, 100_000)
+	assert.Greater(t, far.Level, 300_000)
+	assert.Equal(t, far.Level+5, p.Battle.Foes[5].Level)
 	for _, foe := range p.Battle.Foes {
 		assert.Positive(t, foe.HP)
 		assert.Equal(t, foe.MaxHP(), foe.HP)
