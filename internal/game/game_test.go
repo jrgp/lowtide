@@ -32,10 +32,12 @@ func TestExperienceAndPP(t *testing.T) {
 	assert.Equal(t, m.MaxHP()-5, m.HP)
 	assert.Equal(t, 1, m.PP[0], "existing move retains its uses")
 	assert.Equal(t, Moves[1].PP, m.PP[2], "new move starts with full uses")
-	m.Earn(10_000_000)
-	assert.Equal(t, MaxLevel, m.Level)
+	assert.True(t, m.Earn(10_000_000))
+	assert.Greater(t, m.Level, MaxLevel, "riders' monsters keep leveling past the campaign")
+	level := m.Level
+	assert.True(t, m.Earn(m.NextXP()-m.XP))
+	assert.Equal(t, level+1, m.Level)
 	assert.Zero(t, m.XP)
-	assert.False(t, m.Earn(500))
 }
 
 func TestCaptureChance(t *testing.T) {

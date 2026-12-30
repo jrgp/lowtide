@@ -83,8 +83,8 @@ func (c *client) tradeCard(dst *ebiten.Image, k tradeCard, label string, tint co
 	titleFont.draw(dst, k.name.Min.X, k.name.Min.Y, titleFont.fit(s.Name, k.name.Dx()), paper)
 	lv := levelText(m.Level)
 	smallFont.draw(dst, k.level.Max.X-smallFont.width(lv), k.level.Min.Y, lv, gold)
-	hpBarLabeled(dst, k.bar, m.HP, m.MaxHP(), gold)
 	hp := hpNumbers(m.HP, m.MaxHP())
+	hpBarLabeled(dst, barBeside(k.bar, k.hp.Max.X, hp, &smallFont.fontMetrics), m.HP, m.MaxHP(), gold)
 	if m.HP == 0 {
 		hp = faintedLabel
 	}

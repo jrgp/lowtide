@@ -123,7 +123,7 @@ A battle tonic can heal any injured, conscious monster in your Party, including 
 the bench: **Bag → Tonic** lists your Party, and **Back** closes the list without using
 anything. Using a tonic takes your turn.
 Every monster that damaged a foe shares the experience when it's knocked out. Monsters
-level up to 50. Monsters learn Normal moves and moves of their own element. When one
+keep leveling with no cap. Monsters learn Normal moves and moves of their own element. When one
 learns a fifth move, you choose which move to replace, or skip the new one.
 
 Your **Party** holds six monsters; the rest go to **Storage** (up to 120). Open **Monsters**
@@ -148,7 +148,7 @@ results; records are saved separately for each gym.
 
 Trainers, guides and townsfolk outdoors walk short loops near their spot, pausing now and
 then, and stop to face you when you talk to them. Ordinary trainers can be rematched indefinitely. Each victory makes that trainer's
-next team 3–5 levels stronger (up to the level cap) and reshuffles it with other
+next team 3–5 levels stronger (up to level 50) and reshuffles it with other
 monsters of the same element. Progress is per rider, and losing or leaving a battle
 never rerolls the opponent.
 

@@ -139,7 +139,9 @@ func TestDuelXPSettlesOnceAndPersists(t *testing.T) {
 	assert.Equal(t, []game.DuelReward{{Species: 2, XP: duelXP(2), Level: 49, Reached: 50}}, lost.Rewards, "the loser's knockout still counts")
 
 	anaParty := final[0].Player.Party
-	assert.Equal(t, []game.Monster{weak, strong}, anaParty, "Ana's party is restored; her level-50 monster can't grow")
+	grown := strong
+	grown.XP = duelXP(49)
+	assert.Equal(t, []game.Monster{weak, grown}, anaParty, "Ana's party is restored, and her level-50 monster keeps growing")
 	benLead := final[1].Player.Party[0]
 	assert.Equal(t, 50, benLead.Level)
 	assert.Equal(t, benLead.MaxHP(), benLead.HP, "a full-health monster gains its level-up HP")

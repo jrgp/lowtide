@@ -625,9 +625,16 @@ func TestRosterFitsTheMenu(t *testing.T) {
 				assert.False(t, k.bar.Overlaps(k.hp), "the HP numbers sit beside the bar")
 				assert.False(t, k.name.Overlaps(k.bar), "the bar sits under the name")
 				assert.GreaterOrEqual(t, k.name.Dx(), rosterNameWidth(f), "every species name fits")
-				assert.GreaterOrEqual(t, k.level.Dx(), f.small.width(levelText(game.MaxLevel)))
+				assert.GreaterOrEqual(t, k.level.Dx(), f.small.width(levelText(rosterCardLevel)))
+				assert.Equal(t, k.name.Dx(), k.nameRoom(levelText(rosterCardLevel), f), "two-digit levels leave every name whole")
+				assert.GreaterOrEqual(t, k.nameRoom(levelText(widestLevel), f), f.title.width("Pung…"), "three-digit levels keep names recognizable")
 				assert.GreaterOrEqual(t, k.bar.Dx(), hpLabelWidth+rosterBarMin, "the HP bar has room to show")
 				assert.GreaterOrEqual(t, k.hp.Dx(), f.small.width(hpNumbers(maxHP(), maxHP())))
+				// Higher levels' HP shortens the bar instead of covering it.
+				high := hpNumbers(widestHP(), widestHP())
+				bar := barBeside(k.bar, k.hp.Max.X, high, f.small)
+				assert.LessOrEqual(t, bar.Max.X+4, k.hp.Max.X-f.small.width(high), "the bar clears %s", high)
+				assert.GreaterOrEqual(t, bar.Dx(), hpLabelWidth+8, "a short bar still shows")
 			}
 			paged := !g.prev.Empty()
 			assert.Equal(t, n > g.perPage(), paged, "%d monsters: page controls only when one page can't hold them", n)
@@ -875,7 +882,7 @@ func TestBattleCardsFitEmblemNameAndLevel(t *testing.T) {
 	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
 		cards := battleCards(l.scene.Size())
 		for side, card := range cards {
-			level := fmt.Sprintf("Lv%d", game.MaxLevel)
+			level := levelText(99) // Longer levels may shorten a long name; see below.
 			for _, s := range game.Dex {
 				emblem, nameX, name, levelX := cardHeader(card, s.Name, level, f)
 				require.Equal(t, s.Name, name, "%s fits beside its emblem", s.Name)
@@ -986,11 +993,12 @@ func switchCardsFit(t *testing.T, l layout, f fontSet, css float64) {
 		for _, heading := range []string{"Choose a monster", "99s · Choose a replacement"} {
 			assert.LessOrEqual(t, f.title.width(heading), g.heading.Dx(), heading)
 		}
-		level := levelText(game.MaxLevel)
+		level := levelText(widestLevel)
 		for i, k := range g.cards {
 			for _, d := range game.Dex {
 				require.LessOrEqual(t, f.title.width(d.Name), k.name.Dx(), "%s fits beside its emblem", d.Name)
-				for _, hp := range []string{hpNumbers(maxHP(), maxHP()), faintedLabel} {
+				for _, hp := range []string{hpNumbers(maxHP(), maxHP()), faintedLabel,
+					switchHP(widestHP(), widestHP(), level, k.detail.Dx(), f.small)} {
 					require.LessOrEqual(t, f.small.width(level)+6+f.small.width(hp), k.detail.Dx(), "%s and %s", level, hp)
 				}
 			}
@@ -1353,13 +1361,13 @@ func TestMonsterProfileFits(t *testing.T) {
 				}
 				separate(t, content, parts)
 				assert.GreaterOrEqual(t, g.name.Dx(), rosterNameWidth(f), "every species name fits")
-				assert.GreaterOrEqual(t, g.level.Dx(), f.body.width(levelText(game.MaxLevel)))
+				assert.GreaterOrEqual(t, g.level.Dx(), f.body.width(levelText(widestLevel)))
 				for _, e := range game.Elements {
 					assert.GreaterOrEqual(t, g.kind.Dx(), emblemBox+emblemGap+f.body.width(e+" type"))
 				}
 				assert.GreaterOrEqual(t, g.hp.value.Dx(), f.body.width(hpNumbers(maxHP(), maxHP())))
 				assert.GreaterOrEqual(t, g.xp.value.Dx(), xp)
-				assert.GreaterOrEqual(t, g.xp.label.Dx(), f.small.width("XP to "+levelText(game.MaxLevel)))
+				assert.GreaterOrEqual(t, g.xp.label.Dx(), f.small.width("XP to "+levelText(widestLevel)))
 				assert.GreaterOrEqual(t, g.origin.Dy(), len(f.body.wrap(origin, g.origin.Dx()))*f.body.line(), "the whole origin shows")
 			}
 		}
@@ -1394,4 +1402,13 @@ func TestOriginText(t *testing.T) {
 	}
 	assert.Equal(t, "Water · Power —", profileMoveDetail(game.Move{Type: game.Water}))
 	assert.Equal(t, "Fire · Power 40", profileMoveDetail(game.Move{Type: game.Fire, Power: 40}))
+}
+
+// widestHP is the most HP any monster has at widestLevel.
+func widestHP() int {
+	hp := 0
+	for _, d := range game.Dex {
+		hp = max(hp, d.HP+4*widestLevel)
+	}
+	return hp
 }

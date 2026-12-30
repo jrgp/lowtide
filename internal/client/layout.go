@@ -646,6 +646,22 @@ const hpBarHeight, hpLabelWidth = 6, 15
 func levelText(level int) string     { return fmt.Sprintf("Lv%d", level) }
 func hpNumbers(hp, total int) string { return fmt.Sprintf("%d/%d", hp, total) }
 
+// barBeside shortens a card's HP bar so it ends before numbers drawn right-aligned at
+// right, which at high levels may be wider than the card left room for.
+func barBeside(bar image.Rectangle, right int, numbers string, f *fontMetrics) image.Rectangle {
+	bar.Max.X = max(bar.Min.X+hpLabelWidth, min(bar.Max.X, right-f.width(numbers)-4))
+	return bar
+}
+
+// switchHP is a selection card's HP text: current/max, or only the current HP when that
+// and the level don't both fit the room, as can happen at very high levels.
+func switchHP(hp, total int, level string, room int, f *fontMetrics) string {
+	if text := hpNumbers(hp, total); f.width(level)+6+f.width(text) <= room {
+		return text
+	}
+	return fmt.Sprint(hp)
+}
+
 const faintedLabel = "Fainted"
 
 // switchable is whether party slot i can be sent in: it is conscious and not already out.
@@ -654,6 +670,10 @@ func switchable(p *game.Player, i int) bool {
 }
 
 // maxHP is the most HP any monster can have.
+// widestLevel is the level that level, HP and XP text is sized for. Riders' monsters and
+// gym rematch foes level without a cap; three digits leave room for a long climb.
+const widestLevel = 999
+
 func maxHP() int {
 	hp := 0
 	for _, d := range game.Dex {
@@ -1097,10 +1117,14 @@ func rosterNameWidth(f fontSet) int {
 	return w
 }
 
-// rosterCardWidth is the narrowest card that shows every species name with the highest
+// rosterCardLevel is the level roster cards leave room for beside every species name, so
+// desktops keep three columns. A longer level shortens a long name as it is drawn.
+const rosterCardLevel = 99
+
+// rosterCardWidth is the narrowest card that shows every species name with a two-digit
 // level beside it, and a usable HP bar beside the most HP.
 func rosterCardWidth(f fontSet) int {
-	line := max(emblemBox+2+rosterNameWidth(f)+4+f.small.width(levelText(game.MaxLevel)),
+	line := max(emblemBox+2+rosterNameWidth(f)+4+f.small.width(levelText(rosterCardLevel)),
 		hpLabelWidth+rosterBarMin+4+f.small.width(hpNumbers(maxHP(), maxHP())))
 	return 3 + rosterSpriteW + 3 + line + buttonPad + 1
 }
@@ -1195,7 +1219,7 @@ func rosterCardLines(card image.Rectangle, f fontSet) rosterCard {
 	baseline := card.Min.Y + (card.Dy()-content)/2 + f.title.cap
 	left, right := k.sprite.Max.X+3, card.Max.X-buttonPad-1
 	k.emblem = box(left, baseline+1-emblemBox, emblemBox, emblemBox)
-	level := f.small.width(levelText(game.MaxLevel))
+	level := f.small.width(levelText(rosterCardLevel))
 	k.level = image.Rect(right-level, baseline-f.small.ascent, right, baseline-f.small.ascent+f.small.line())
 	k.name = image.Rect(k.emblem.Max.X+2, baseline-f.title.ascent, k.level.Min.X-4, baseline-f.title.ascent+f.title.line())
 	hp := f.small.width(hpNumbers(maxHP(), maxHP()))
@@ -1204,6 +1228,12 @@ func rosterCardLines(card image.Rectangle, f fontSet) rosterCard {
 	numbers := k.bar.Min.Y + (hpBarHeight-f.small.cap)/2 - (f.small.ascent - f.small.cap)
 	k.hp = image.Rect(right-hp, numbers, right, numbers+f.small.line())
 	return k
+}
+
+// nameRoom is how wide a roster card's name may be drawn beside the level text lv, which
+// may be wider than the room the card leaves for it.
+func (k rosterCard) nameRoom(lv string, f fontSet) int {
+	return min(k.name.Dx(), k.level.Max.X-f.small.width(lv)-4-k.name.Min.X)
 }
 
 // tonicLayout is the battle Bag's tonic picker: Party's monster cards, in party order,
@@ -1314,7 +1344,7 @@ func profileGeometry(l layout, moves int, origin string, f fontSet) profileLayou
 	y := g.view.Min.Y + 2
 	g.sprite = box(left.Min.X, y, profileSpriteW, profileSpriteH)
 	side := image.Rect(g.sprite.Max.X+6, y, left.Max.X, y)
-	level := f.body.width(levelText(game.MaxLevel))
+	level := f.body.width(levelText(widestLevel))
 	// The level shares the name's baseline.
 	g.level = box(side.Max.X-level, y+f.title.ascent-f.body.ascent, level, f.body.line())
 	g.name = image.Rect(side.Min.X, y, g.level.Min.X-4, y+f.title.line())
@@ -1364,10 +1394,10 @@ func profileGeometry(l layout, moves int, origin string, f fontSet) profileLayou
 
 func profileGaugeAt(column image.Rectangle, y int, f fontSet) profileGauge {
 	// The small label shares the numbers' baseline.
-	label := f.small.width("XP to " + levelText(game.MaxLevel))
+	label := f.small.width("XP to " + levelText(widestLevel))
 	return profileGauge{
 		label: box(column.Min.X, y+f.body.ascent-f.small.ascent, label, f.small.line()),
-		value: image.Rect(column.Min.X+label+4, y, column.Max.X, y+f.body.line()),
+		value: image.Rect(column.Min.X+label+2, y, column.Max.X, y+f.body.line()),
 		bar:   box(column.Min.X, y+f.body.line()+1, column.Dx(), profileBarHeight),
 	}
 }
@@ -1391,9 +1421,6 @@ func profileMoveDetail(mv game.Move) string {
 
 // profileXP labels the XP gauge with the level it leads to and its numbers.
 func profileXP(m game.Monster) (label, value string) {
-	if m.Level >= game.MaxLevel {
-		return "XP", "Max level"
-	}
 	return "XP to " + levelText(m.Level+1), hpNumbers(m.XP, m.NextXP())
 }
 
@@ -1837,7 +1864,7 @@ func tradeCardLines(card image.Rectangle, f fontSet) tradeCard {
 	left := k.sprite.Max.X + 5
 	baseline := k.sprite.Min.Y + (k.sprite.Dy()-(f.title.cap+5+hpBarHeight))/2 + f.title.cap
 	k.emblem = box(left, baseline+1-emblemBox, emblemBox, emblemBox)
-	level := f.small.width(levelText(game.MaxLevel))
+	level := f.small.width(levelText(widestLevel))
 	k.level = image.Rect(in.Max.X-level, baseline-f.small.ascent, in.Max.X, baseline-f.small.ascent+f.small.line())
 	k.name = image.Rect(k.emblem.Max.X+2, baseline-f.title.ascent, k.level.Min.X-4, baseline-f.title.ascent+f.title.line())
 	hp := f.small.width(hpNumbers(maxHP(), maxHP()))

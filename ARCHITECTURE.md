@@ -925,7 +925,7 @@ battles and duels use the same `strike`, turn-order and technique code.
   draining, recoil and priority. Poison and recoil never knock out their own monster.
 - A knockout gives `14 + 8 × foe level` XP. It's shared evenly (rounded up) between the
   active monster and every other conscious party monster that damaged that foe. The next
-  level needs `species curve × (2 × level + 4)` XP, and levels cap at 50. A move learned
+  level needs `species curve × (2 × level + 4)` XP, with no level cap. A move learned
   with four moves already known becomes a pending lesson (**Menu → Learn moves**). Each
   monster stores its learned moves and PP.
 - Capture chance is
@@ -1401,7 +1401,8 @@ battle menu's tab (`Menu`) and the overworld dialogue line (`Notice`), for `tool
   measured in their fonts (at least the original 156 px). The playfield gets the rest.
   - Battle status cards (`battleCards`, `cardHeader`) put the type emblem before the name,
     on its baseline, and fit the name before the level; a test checks every species name
-    at level 50 in every viewport. The emblem's hit area (`battleEmblem`, 4 px larger than
+    whole at two-digit levels, and still recognizable beside a five-digit level, in every
+    viewport (monsters have no level cap). The emblem's hit area (`battleEmblem`, 4 px larger than
     the emblem) is an invisible button registered after the battle controls. Mouse hover
     or keyboard focus shows "<Type> type" with the header icons' tooltip; a tap or click
     shows it for 1.6 s. The `emblem` command only sets that client-side tooltip, so it
@@ -1410,11 +1411,18 @@ battle menu's tab (`Menu`) and the overworld dialogue line (`Notice`), for `tool
   - The opponent's card puts a pixel-art check (`caughtCheck`, `caughtBadge`) on its
     emblem's top right corner when the rider has caught that species before, inside the
     frame and clear of the name and HP row, so the card keeps its size; a test checks it
-    beside every species name at level 50 in every viewport. It reads the collection bits
+    beside every species name at two-digit levels in every viewport. It reads the collection bits
     (`Caught`/`CaughtHigh`) of the player state the client already shows, so it adds no
     state or request: trainer battles and duels use the viewer's own collection. A
     successful catch shows it once the snare settles (`presentation.caught`), before the
     state that records the catch replaces the battle.
+  - Riders' monsters and gym rematch foes level without a cap. Level and XP text is sized
+    for level 999 (`widestLevel`) and HP numbers for level 50. Beyond that, text gives way
+    as it is drawn rather than overlapping: roster cards leave room for two-digit levels
+    (`rosterCardLevel`, so desktops keep three columns) and a longer level shortens a long
+    name (`rosterCard.nameRoom`); wider HP numbers shorten the roster and trade cards' HP
+    bar (`barBeside`); and a selection card that can't fit the level beside current/max
+    HP shows only the current HP (`switchHP`).
   - Battle tabs are equal quarter-width slots when their labels fit them (portrait), and
     otherwise each label's width plus an even share of the rest, so Move and Swap are
     never cut. Button rows in menus use the same `labelRow` rule.
@@ -1426,7 +1434,7 @@ battle menu's tab (`Menu`) and the overworld dialogue line (`Notice`), for `tool
     empty bar and "Fainted" and, like the active monster, are disabled. Cards read the
     player state the server sends, whose party is the live battle party; a duel's state
     carries the duel's copy of each party. A test checks the cards at least 44 CSS px tall
-    with every species name and level 50 in every viewport. The landscape D-pad sits at the top
+    with every species name, level 999 and its HP in every viewport. The landscape D-pad sits at the top
     of the column with Talk and Hide beside it and Monsters, Bag and Menu in a row below.
   - The overworld has a compact mode (`screenLayout(..., compact)`) with the D-pad hidden:
     a short toolbar (Talk, Monsters, Bag, Menu, D-pad) and a smaller location panel whose

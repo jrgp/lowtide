@@ -11,8 +11,10 @@ import (
 )
 
 const (
-	PartyMax     = 6
-	StorageMax   = 120
+	PartyMax   = 6
+	StorageMax = 120
+	// MaxLevel is the highest level ordinary trainers' rematch teams reach. Riders'
+	// monsters and gym rematch teams keep leveling past it.
 	MaxLevel     = 50
 	StepInterval = 150 * time.Millisecond
 )
@@ -131,7 +133,7 @@ func createMonster(id, species, level int) Monster {
 func (m *Monster) Earn(xp int) bool {
 	m.materializeMoves()
 	old := m.Level
-	for m.Level < MaxLevel && xp > 0 {
+	for xp > 0 {
 		gain := min(xp, m.NextXP()-m.XP)
 		xp -= gain
 		m.XP += gain

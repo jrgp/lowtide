@@ -961,8 +961,9 @@ func (c *client) switchCard(dst *ebiten.Image, k switchCard, m game.Monster, cmd
 	c.emblem(dst, s.Type, k.emblem.Min.X, k.emblem.Min.Y)
 	titleFont.draw(dst, k.name.Min.X, k.name.Min.Y, titleFont.fit(s.Name, k.name.Dx()), fg)
 	hpBar(dst, k.bar, m.HP, m.MaxHP())
-	smallFont.draw(dst, k.detail.Min.X, k.detail.Min.Y, levelText(m.Level), level)
-	hp := hpNumbers(m.HP, m.MaxHP())
+	lv := levelText(m.Level)
+	smallFont.draw(dst, k.detail.Min.X, k.detail.Min.Y, lv, level)
+	hp := switchHP(m.HP, m.MaxHP(), lv, k.detail.Dx(), &smallFont.fontMetrics)
 	if m.HP == 0 {
 		hp, numbers = faintedLabel, ember
 	}
@@ -1314,11 +1315,11 @@ func (c *client) rosterCard(dst *ebiten.Image, k rosterCard, m game.Monster, cmd
 	s := game.Dex[m.Species]
 	c.beastAlpha(dst, m.Species, float64(k.sprite.Min.X), float64(k.sprite.Min.Y), rosterSpriteScale, 0, false, alpha)
 	c.emblem(dst, s.Type, k.emblem.Min.X, k.emblem.Min.Y)
-	titleFont.draw(dst, k.name.Min.X, k.name.Min.Y, titleFont.fit(s.Name, k.name.Dx()), fg)
 	lv := levelText(m.Level)
+	titleFont.draw(dst, k.name.Min.X, k.name.Min.Y, titleFont.fit(s.Name, k.nameRoom(lv, uiFonts)), fg)
 	smallFont.draw(dst, k.level.Max.X-smallFont.width(lv), k.level.Min.Y, lv, level)
-	hpBarLabeled(dst, k.bar, m.HP, m.MaxHP(), label)
 	hp := hpNumbers(m.HP, m.MaxHP())
+	hpBarLabeled(dst, barBeside(k.bar, k.hp.Max.X, hp, &smallFont.fontMetrics), m.HP, m.MaxHP(), label)
 	if m.HP == 0 {
 		hp = faintedLabel
 		if !selected && !pressed {

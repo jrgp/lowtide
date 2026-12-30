@@ -168,7 +168,7 @@ difference in the final chance.
   from the battle **Bag**. If the whole team faints, you
   wake up healed in the clinic where you last healed, or in Del Mar's.
 - Knocking out foes earns XP. The active monster and conscious teammates that
-  helped damage the foe can share it. Monsters level up to 50. When all four
+  helped damage the foe can share it. Monsters keep leveling with no cap. When all four
   move slots are full, use **Menu → Learn moves** to replace a move or skip the lesson.
 
 [![A monster's profile with its type, level, HP and XP bars, its four moves with type, power and PP, where it came from, and its Lead, Move to Storage and Tonic buttons](screenshots/guide-monster-profile.png)](screenshots/guide-monster-profile.png)
