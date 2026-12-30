@@ -568,6 +568,21 @@ func NewRematchMonster(species, level int) Monster {
 	return m
 }
 
+// rematchID is the Trainer.ID whose rematch wins a victory in trainer battle b counts
+// toward: the ordinary trainer, or the gym's rematch team when b is a gym rematch. A
+// first-time gym victory counts toward none.
+func (p *Player) rematchID(b *Battle) int {
+	if b.Badge > 0 {
+		for _, r := range GymRematches {
+			if b.Rematch && r.Badge == b.Badge {
+				return r.ID
+			}
+		}
+		return 0
+	}
+	return Trainers[p.Pos.Map][b.Trainer].ID
+}
+
 func (p *Player) recordGymBattle(b *Battle, win bool) string {
 	if b == nil || b.Badge < 1 || b.Badge > len(p.GymRecords) {
 		return ""
@@ -888,11 +903,11 @@ func (p *Player) battleAction(op, a int, now time.Time, xpMultiplier float64) (R
 			prize := b.Prize
 			if b.Wild {
 				prize = 8 + enemy.Level*3
-			} else if t := Trainers[p.Pos.Map][b.Trainer]; b.Badge == 0 && t.ID != 0 {
+			} else if id := p.rematchID(b); id != 0 {
 				if p.TrainerWins == nil {
 					p.TrainerWins = map[int]int{}
 				}
-				p.TrainerWins[t.ID]++
+				p.TrainerWins[id]++
 			}
 			p.Money += prize
 			// One summary of the rewards, read once at the end, rather than a message each.

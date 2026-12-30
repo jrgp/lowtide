@@ -1,7 +1,8 @@
 """Check that NPC trainer and gym battles wait for an explicit, deliberate confirmation.
 
 Runs the real server on a temporary database and drives the compiled WASM client in Chromium.
-Talks to a route trainer, a route trainer already beaten twice (a stronger rematch), a gym leader, an eligible gym rematch and an unavailable rematch at
+Talks to a route trainer, a route trainer already beaten twice (a stronger rematch), a gym leader, an eligible gym rematch, a gym
+rematch already won 40 times (levels far past 50, shown in the prompt and battle) and an unavailable rematch at
 portrait (390x844) and landscape (844x390) phone sizes with touch and the keyboard, and at a
 1280x800 desktop with the keyboard and mouse. Talking only shows the prompt; the interact press,
 a held key, a quick second tap or Enter all fail to confirm; Not Now and Escape decline without
@@ -32,6 +33,8 @@ SCENES = {
     "trainer-rematch": ((1, 17, 10, 3), {"TrainerWins": {"1": 2}}, (), "Rematch"),
     "gym-leader": ((22, 8, 5, 3), {"Badges": [True, True, True, False, False, False, False]}, (), "Challenge"),
     "rematch": ((22, 8, 5, 3), {}, [RECORD], "Rematch"),
+    # Forty Electric Gym rematch wins (gym rematch ID 21) put the leader far past level 50.
+    "gym-rematch-climb": ((22, 8, 5, 3), {"TrainerWins": {"21": 40}}, [RECORD], "Rematch"),
     "unavailable": ((22, 8, 5, 3), {"Badges": [True, True, True, True, False, False, False]}, [RECORD], "OK"),
 }
 LAYOUTS = smoke.layout_report([PORTRAIT, LANDSCAPE, DESKTOP])
@@ -114,6 +117,9 @@ class Run:
         assert bool(offer.get("Rematch")) == (label == "Rematch"), offer
         if scene == "trainer-rematch":
             assert offer["MinLevel"] >= 4 + 2 * 3, f"two wins raise Dale's level 4 team by 6-10: {offer}"
+        if scene == "gym-rematch-climb":
+            assert 51 + 40 * 3 <= offer["MinLevel"] <= 51 + 40 * 5 and offer["Monsters"] == 6, \
+                f"forty wins raise the level 51 rematch by 120-200: {offer}"
         before = len(g.outgoing)
         g.tap(*target)  # Straight after the Talk tap, like a double tap.
         g.page.wait_for_timeout(100)
@@ -130,7 +136,12 @@ class Run:
         self.shown(g, label, "the prompt opens again")
         g.page.wait_for_timeout(500)
         g.tap(*center(g.prompt(label)))
-        self.accepted(g, since, size, scene)
+        battle = self.accepted(g, since, size, scene)
+        if scene == "gym-rematch-climb":
+            levels = [f["Level"] for f in battle["Foes"]]
+            assert levels == list(range(offer["MinLevel"], offer["MaxLevel"] + 1)), (levels, offer)
+            g.can_attack()  # Read the intro, to the battle menu with the foe's card and level.
+            g.page.screenshot(path=str(self.out / f"npc-confirm-battle-{scene}-{key(size)}.png"))
         assert not g.errors, g.errors
         g.page.context.close()
 
@@ -248,7 +259,7 @@ def main():
                 run.keyboard(scene, DESKTOP)
         finally:
             smoke.stop(child)
-    print("Passed: Dale visibly walks his patrol at 390x844 and 1280x800; trainer, trainer rematch, gym leader, rematch and unavailable prompts at 390x844 (touch), 844x390 and "
+    print("Passed: Dale visibly walks his patrol at 390x844 and 1280x800; trainer, trainer rematch, gym leader, rematch, climbing gym rematch and unavailable prompts at 390x844 (touch), 844x390 and "
           "1280x800 (keyboard and mouse) wait for a deliberate confirmation and decline without a battle.")
 
 

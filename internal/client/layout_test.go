@@ -873,9 +873,9 @@ func TestTravelControlsFitInBothLayouts(t *testing.T) {
 
 func TestBattleCardsFitEmblemNameAndLevel(t *testing.T) {
 	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
-		level := fmt.Sprintf("Lv%d", game.MaxLevel)
 		cards := battleCards(l.scene.Size())
 		for side, card := range cards {
+			level := fmt.Sprintf("Lv%d", game.MaxLevel)
 			for _, s := range game.Dex {
 				emblem, nameX, name, levelX := cardHeader(card, s.Name, level, f)
 				require.Equal(t, s.Name, name, "%s fits beside its emblem", s.Name)
@@ -894,6 +894,17 @@ func TestBattleCardsFitEmblemNameAndLevel(t *testing.T) {
 				assert.False(t, overlap.Empty())
 				assert.LessOrEqual(t, 2*overlap.Dx(), emblem.Dx())
 				assert.LessOrEqual(t, 2*overlap.Dy(), emblem.Dy())
+			}
+			// Gym rematch foes climb past the campaign: their level is always shown in full,
+			// and only then may a long name be shortened (the battle log names it).
+			high := fmt.Sprintf("Lv%d", game.GymRematchMaxLevel)
+			for _, s := range game.Dex {
+				emblem, nameX, name, levelX := cardHeader(card, s.Name, high, f)
+				assert.GreaterOrEqual(t, len([]rune(name)), min(4, len([]rune(s.Name))), "%s stays recognizable", s.Name)
+				baseline := card.Min.Y + 16
+				separate(t, card.Inset(1), map[string]image.Rectangle{"emblem": emblem,
+					"name":  image.Rect(nameX, baseline-f.title.cap, nameX+f.title.width(name), baseline),
+					"level": image.Rect(levelX, baseline-f.small.cap, levelX+f.small.width(high), baseline)})
 			}
 			hit := battleEmblem(l.scene, side, f)
 			assert.True(t, hit.In(l.scene), "side %d emblem %v in scene %v", side, hit, l.scene)

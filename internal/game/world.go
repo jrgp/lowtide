@@ -79,8 +79,9 @@ type Map struct {
 }
 
 type Trainer struct {
-	// ID identifies an ordinary trainer in saved progress (player_trainer_wins), so it never
-	// changes once released. Gym leaders and GymRematches have none.
+	// ID identifies an ordinary trainer or a gym rematch team in saved progress
+	// (player_trainer_wins), so it never changes once released. Gym leaders' first-time
+	// teams have none.
 	ID                  int
 	Team                []int
 	Level, Badge, Prize int
@@ -91,16 +92,19 @@ type Trainer struct {
 
 var BadgeNames = [...]string{"Water", "Grass", "Fire", "Electric", "Flying", "Poison", "Ice"}
 
-// GymRematches are fixed endgame teams; the level is the first monster's level and
-// subsequent opponents are one level higher, matching the ordinary trainer format.
+// GymRematches are the starting points of each rider's gym rematches: the ID keys their
+// rematch wins, the team size and level are those of the first rematch, and the team
+// itself is redrawn from the gym's element by Trainer.Rematch. The level is the first
+// monster's level and subsequent opponents are one level higher, matching the ordinary
+// trainer format.
 var GymRematches = map[int]Trainer{
-	7:  {Team: []int{64, 68, 14, 24, 76, 66}, Level: 45, Badge: 1, Prize: 2_500, Greeting: "Back for another voyage? My full crew is on deck this time."},
-	8:  {Team: []int{65, 69, 77, 29, 32, 73}, Level: 47, Badge: 2, Prize: 2_750, Greeting: "The whole garden is in bloom now. Let's see if your team can weather all of it."},
-	9:  {Team: []int{63, 67, 75, 18, 41, 33}, Level: 49, Badge: 3, Prize: 3_000, Greeting: "The forge burns hottest for champions. Ready to face my strongest flames?"},
-	22: {Team: []int{50, 54, 58, 70, 79, 62}, Level: 51, Badge: 4, Prize: 3_250, Greeting: "A champion on my boardwalk! The storm's at full strength tonight. Ride it with me."},
-	23: {Team: []int{51, 59, 66, 55, 71, 43}, Level: 53, Badge: 5, Prize: 3_500, Greeting: "Back at the aerie, champion? My whole flock is flying today."},
-	24: {Team: []int{53, 57, 61, 73, 33, 77}, Level: 55, Badge: 6, Prize: 3_750, Greeting: "Champions make the finest test subjects. My complete collection is waiting."},
-	25: {Team: []int{52, 56, 60, 72, 18, 74}, Level: 57, Badge: 7, Prize: 4_000, Greeting: "The summit is never the same climb twice. Shall we see how far you've come?"},
+	7:  {ID: 18, Team: []int{64, 68, 14, 24, 76, 66}, Level: 45, Badge: 1, Prize: 2_500, Greeting: "Back for another voyage? My full crew is on deck this time."},
+	8:  {ID: 19, Team: []int{65, 69, 77, 29, 32, 73}, Level: 47, Badge: 2, Prize: 2_750, Greeting: "The whole garden is in bloom now. Let's see if your team can weather all of it."},
+	9:  {ID: 20, Team: []int{63, 67, 75, 18, 41, 33}, Level: 49, Badge: 3, Prize: 3_000, Greeting: "The forge burns hottest for champions. Ready to face my strongest flames?"},
+	22: {ID: 21, Team: []int{50, 54, 58, 70, 79, 62}, Level: 51, Badge: 4, Prize: 3_250, Greeting: "A champion on my boardwalk! The storm's at full strength tonight. Ride it with me."},
+	23: {ID: 22, Team: []int{51, 59, 66, 55, 71, 43}, Level: 53, Badge: 5, Prize: 3_500, Greeting: "Back at the aerie, champion? My whole flock is flying today."},
+	24: {ID: 23, Team: []int{53, 57, 61, 73, 33, 77}, Level: 55, Badge: 6, Prize: 3_750, Greeting: "Champions make the finest test subjects. My complete collection is waiting."},
+	25: {ID: 24, Team: []int{52, 56, 60, 72, 18, 74}, Level: 57, Badge: 7, Prize: 4_000, Greeting: "The summit is never the same climb twice. Shall we see how far you've come?"},
 }
 
 var (

@@ -456,7 +456,7 @@ stays in the game definitions; tables store their IDs.
 | `player_badges` | `(player_id, badge)` | Earned badges | |
 | `player_collection` | `(player_id, species)` | Seen, and whether caught | |
 | `player_discoveries` | `(player_id, map)` | Districts visited, for the Pocket Atlas | |
-| `player_trainer_wins` | `(player_id, trainer_id)` | Victories over an ordinary trainer (`game.Trainer.ID`) | No row until the first victory; rematch teams are derived from the count, never stored |
+| `player_trainer_wins` | `(player_id, trainer_id)` | Victories over an ordinary trainer or gym rematch team (`game.Trainer.ID`) | No row until the first victory; rematch teams are derived from the count, never stored |
 | `player_gym_records` | `(player_id, gym_id)` | Wins, losses, current and longest winning streaks, and the newest ten outcomes as JSON; win percentage is derived from wins and losses | One-to-many: a rider can have an independent persistent record for each gym. |
 | `sessions` | `token_hash` | `player_id`, `expires` | Hashed session tokens of Discord riders and guests; indexed by player and expiry |
 | `duels` | `id`; `match_key` unique | `started`, `finished` (Unix ms), `turns`, `reason` | One immutable row per completed duel |
@@ -952,7 +952,7 @@ battles and duels use the same `strike`, turn-order and technique code.
   (`game.RelocateRespawn`). Each town's nurse, clerk and guide has their own name, look and line. Ordinary trainers can
   be fought again immediately and indefinitely (see progressive rematches below). Each gym leader awards a one-time badge; defeated
   leaders explain that rematches unlock after the campaign. With all seven badges, the gym
-  leader offers its fixed stronger six-monster rematch team, repeatable without cooldown. Rematches use ordinary battle experience and currency
+  leader offers its progressive six-monster rematch team (see progressive rematches below), repeatable without cooldown. Rematches use ordinary battle experience and currency
   and cannot award another badge. At battle completion, wins and losses, derived win
   percentage, current and longest winning streaks, and up to ten recent outcomes are saved
   per player and gym. The version-6 migration starts these records empty rather than
@@ -961,9 +961,10 @@ battles and duels use the same `strike`, turn-order and technique code.
   (`player_gym_records.gym_id`) are keyed by badge number, and rematch eligibility follows
   from the badges and the leader's `Trainer.Badge`, so none of them depends on where an NPC
   sits in a map's list. A battle in progress saves its own badge and prize. Victories over
-  ordinary trainers (`Player.TrainerWins`, `player_trainer_wins`) are keyed by the explicit,
-  never-reused `Trainer.ID` (1–17; gym leaders have 0), so moving or reordering NPCs can't
-  move progress to another trainer.
+  ordinary trainers and gym rematches (`Player.TrainerWins`, `player_trainer_wins`) are
+  keyed by the explicit, never-reused `Trainer.ID` (1–17 for ordinary trainers, 18–24 for
+  the `game.GymRematches` entries; gym leaders' first-time teams have 0), so moving or
+  reordering NPCs can't move progress to another trainer.
 - **Progressive trainer rematches** (`internal/game/rematch.go`): an ordinary trainer's first
   battle is its authored team and levels. Each victory saved for that rider and trainer adds
   one to `player_trainer_wins.wins` (the row is inserted on the first victory, in the same
@@ -978,8 +979,19 @@ battles and duels use the same `strike`, turn-order and technique code.
   monsters use the same moves as other rematch foes (`NewRematchMonster`). Nothing about
   the team is stored: the count changes only on victory, so losing, abandoning,
   reconnecting or restarting the server reproduces the same opponent, and a battle in
-  progress saves its foes like any other. Gym leaders and their fixed rematch teams are
-  unchanged. Guests keep their wins when linked (same player row) and lose them with
+  progress saves its foes like any other. Every seed is XORed with the
+  `rematchGeneration` constant (0), which would reroll every rider's rematches if
+  changed.
+  Gym rematches use the same code and storage. A gym leader's first-time team and badge
+  are unchanged, and rematches still unlock with all seven badges. The `GymRematches` entry
+  for that gym supplies the ID, prize, team size (six) and starting level, and
+  `Battle.Rematch` victories over that badge's leader count toward its ID (first-time
+  victories don't, so a row appears only after the first rematch victory). Unlike ordinary
+  trainers, every slot takes a species of the gym's element (`game.GymElement`, named by
+  the badge), the team is drawn and shuffled even with no wins, and levels are not held at
+  `game.MaxLevel`: they climb until the last monster reaches `game.GymRematchMaxLevel`
+  (9,999), far beyond reach but where stats, damage and the 4-digit level label stay
+  safe. Guests keep their wins when linked (same player row) and lose them with
   the rest of their rows when they expire.
 - Private wild and trainer battles are part of the saved player and survive reconnects and
   restarts.
@@ -1762,7 +1774,7 @@ the same gesture and Ring/Silent rules. `sound.js` stays.
   prop bases and building footprints are solid while canopy and roof-only tiles are walkable;
   towns gained reachable ground; and no visible walkable ground is cut off. `internal/web` checks that the ground layer covers every tile
   of every map with opaque art, and that prop footprints match `props.png`.
-- Fixed gym rematch teams, campaign unlocking, ordinary rewards and persistent gym records.
+- Progressive gym rematches: same-element shuffled teams derived from per-rider wins, uncapped (to a safe limit) levels, victory-only counting that survives restarts, campaign unlocking, ordinary rewards and persistent gym records.
 - Roster, move references and obtainability.
 - Sound: every move resolves to a built cue, strike beats name their move in wild battles
   and duels, and a strike's cues layer effectiveness, critical hits and effects on its move.

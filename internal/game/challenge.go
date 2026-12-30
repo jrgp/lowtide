@@ -45,7 +45,7 @@ func (p *Player) offer(n int) (BattleOffer, Trainer) {
 			o.Reason = "This gym has no rematch team."
 			return o, Trainer{}
 		}
-		o.Rematch, t = true, rematch
+		o.Rematch, t = true, rematch.Rematch(p.ID, p.TrainerWins[rematch.ID])
 	case t.Badge == 0 && p.TrainerWins[t.ID] > 0:
 		o.Rematch, t = true, t.Rematch(p.ID, p.TrainerWins[t.ID])
 	}

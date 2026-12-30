@@ -242,9 +242,11 @@ next opponent.
 
 [![A gym leader's challenge with their greeting, team size and levels, and the Not Now and highlighted Challenge buttons](screenshots/guide-challenge.png)](screenshots/guide-challenge.png)
 
-Once you have **all seven badges**, talk to any leader and choose **Rematch** for
-repeatable rematches against a stronger, fixed six-monster team. Rematches pay XP
-and currency but not another badge. Before then, the leader shows your separate
+Once you have **all seven badges**, talk to any leader and choose **Rematch** to
+face six monsters of that gym's element, well above campaign levels. Like
+ordinary trainers, each win makes the leader's next team different and 3–5 levels
+stronger, and gym rematches keep climbing past level 50. Rematches pay XP and
+currency but not another badge. Before then, the leader shows your separate
 record for that gym.
 
 [![Inside the Flying Gym at Sierra Vista](screenshots/guide-flying-gym.png)](screenshots/guide-flying-gym.png)

@@ -339,7 +339,7 @@ func TestThreeBadgePlayerCanChallengeNewGyms(t *testing.T) {
 	assert.False(t, p.Badges[3], "new badge is awarded only after winning")
 }
 
-func TestGymRematchesRequireCampaignAndUseFixedTeams(t *testing.T) {
+func TestGymRematchesRequireCampaignAndUseTheGymsElement(t *testing.T) {
 	tests := []struct {
 		mapID, level, badge int
 		element             Element
@@ -355,20 +355,17 @@ func TestGymRematchesRequireCampaignAndUseFixedTeams(t *testing.T) {
 	now := time.Now()
 	for _, test := range tests {
 		t.Run(World[test.mapID].Name, func(t *testing.T) {
-			rematch := GymRematches[test.mapID]
+			p := NewPlayer()
+			p.ID = 42
+			rematch := GymRematches[test.mapID].Rematch(p.ID, 0)
 			require.Len(t, rematch.Team, 6)
 			assert.Equal(t, test.badge, rematch.Badge)
-			matchingTypes := 0
+			assert.Equal(t, test.element, GymElement(test.badge))
 			for i, species := range rematch.Team {
-				level := rematch.Level + i
-				if Dex[species].Type == test.element {
-					matchingTypes++
-				}
-				assert.NotEmpty(t, RematchMoves(species, level), "team slot %d", i)
+				assert.Equal(t, test.element, Dex[species].Type, "team slot %d", i)
+				assert.NotEmpty(t, RematchMoves(species, rematch.Level+i), "team slot %d", i)
 			}
-			assert.GreaterOrEqual(t, matchingTypes, 4, "rematch should be type-oriented")
 
-			p := NewPlayer()
 			p.Party = []Monster{createMonster(1, 9, MaxLevel)}
 			p.Pos = Pos{Map: test.mapID, X: 8, Y: 5}
 			for i := range p.Badges {
@@ -449,6 +446,11 @@ func TestGymRematchesCanBeRepeatedWithoutCooldown(t *testing.T) {
 	for attempt := 0; attempt < 2; attempt++ {
 		result := accept(t, &p, now)
 		assert.True(t, p.Battle.Rematch, "attempt %d", attempt+1)
+		expected := GymRematches[7].Rematch(p.ID, attempt)
+		for i, foe := range p.Battle.Foes {
+			assert.Equal(t, expected.Team[i], foe.Species, "attempt %d", attempt+1)
+			assert.Equal(t, expected.Level+i, foe.Level, "attempt %d", attempt+1)
+		}
 		if attempt == 1 {
 			assert.Contains(t, result.Text, "Gym record: 1W–0L")
 		}
@@ -469,6 +471,7 @@ func TestGymRematchesCanBeRepeatedWithoutCooldown(t *testing.T) {
 		assert.NotContains(t, victory.Text, "earned the Water badge")
 	}
 	assert.Equal(t, 2, p.GymRecords[0].Wins)
+	assert.Equal(t, map[int]int{GymRematches[7].ID: 2}, p.TrainerWins, "each rematch victory counts once")
 	assert.Equal(t, []string{"W", "W"}, p.GymRecords[0].Recent)
 	assert.True(t, p.Badges[0], "rematches keep the earned badge")
 	assert.Equal(t, 140+2*GymRematches[7].Prize, p.Money, "both rematches award their normal prize")

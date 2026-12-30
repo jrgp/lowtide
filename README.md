@@ -137,8 +137,12 @@ In battle, a green check on the opponent's type emblem means you've caught that 
 before, even if you no longer have one.
 
 After earning all seven badges, you can challenge any gym leader again as often as you like.
-Each rematch uses that leader's fixed, stronger six-monster team, awards normal
-battle experience and currency, and never awards another badge. Before then, talking to a
+Rematch teams are six monsters of the gym's element, starting well above the
+campaign's levels. Each rematch victory makes that leader's next team 3–5 levels
+stronger, with no campaign level cap, and reshuffles it. Like ordinary trainer
+rematches, this progress is yours alone, and losing or leaving a battle never
+rerolls it. Rematches award normal battle experience and currency, and never
+another badge. Before then, talking to a
 leader shows that gym's wins, losses, win rate, current and longest streaks, and recent
 results; records are saved separately for each gym.
 
