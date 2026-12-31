@@ -169,14 +169,30 @@ func itemListGeometry(l layout, mode string, snares bool, f fontSet) itemListLay
 	return g
 }
 
-// uiSize is the UI's size in UI pixels for a canvas of w×h CSS pixels: 240 pixels across
-// the short side, keeping the aspect ratio within limits.
+// uiSize is the UI's size in UI pixels for a canvas of w×h CSS pixels. It takes the
+// canvas's aspect ratio, so the UI fills the canvas at any shape instead of leaving bars
+// beside it: 240 pixels across the short side, or, on squarer canvases, uiMinLong along
+// the long side and more than 240 across the short one, so the controls keep the room they
+// need. Longer canvases give the extra length to the world view, which shows more of the
+// map. Only whole-pixel rounding is left over, under a UI pixel, which Draw fills
+// with the UI's background.
 func uiSize(w, h int) (int, int) {
+	w, h = max(1, w), max(1, h)
 	if w > h {
-		return min(535, max(425, w*240/max(1, h))), 240
+		if w*240 < uiMinLong.X*h {
+			return uiMinLong.X, uiMinLong.X * h / w
+		}
+		return w * 240 / h, 240
 	}
-	return 240, min(600, max(340, h*240/max(1, w)))
+	if h*240 < uiMinLong.Y*w {
+		return uiMinLong.Y * w / h, uiMinLong.Y
+	}
+	return 240, h * 240 / w
 }
+
+// uiMinLong is the shortest long side of a landscape (X) or portrait (Y) UI.
+// tools/browser_smoke.py's Game.layout mirrors uiSize.
+var uiMinLong = image.Pt(425, 340)
 
 // screenLayout places the scene, dialogue and controls. Portrait stacks them; landscape
 // keeps the playfield at handheld size and puts the dialogue and controls in a column to
@@ -203,8 +219,10 @@ func screenLayout(w, h int, f fontSet, compact bool) layout {
 		column = compactWidth(f)
 	}
 	side := w - column - 4
-	l := layout{bounds: box(0, 0, w, h), scene: box(4, 26, side-8, h-30), dialogue: box(side, 26, column, 74),
-		controls: box(side, 104, column, h-108), menu: box(4, 26, w-8, h-30), wide: true, compact: compact}
+	// The controls keep their size at the bottom on taller canvases (see uiSize); the
+	// dialogue above them takes the extra height.
+	l := layout{bounds: box(0, 0, w, h), scene: box(4, 26, side-8, h-30), dialogue: image.Rect(side, 26, side+column, h-wideControls-8),
+		controls: box(side, h-4-wideControls, column, wideControls), menu: box(4, 26, w-8, h-30), wide: true, compact: compact}
 	if compact {
 		l.controls = box(side, h-4-compactToolbar, column, compactToolbar)
 		l.dialogue.Max.Y = l.controls.Min.Y - 4
@@ -213,8 +231,9 @@ func screenLayout(w, h int, f fontSet, compact bool) layout {
 	return l
 }
 
-// padPanel is the height of portrait's D-pad panel.
-const padPanel = 100
+// padPanel is the height of portrait's D-pad panel, and wideControls of landscape's
+// control panel.
+const padPanel, wideControls = 100, 132
 
 // oldTile is the size in UI pixels the overworld's tiles had when the camera drew them at
 // the interface's scale; worldScale picks a finer scale that shows more of the map.

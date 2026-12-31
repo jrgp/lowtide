@@ -17,7 +17,7 @@ from browser_smoke import button_color, center
 
 # Phones, tablets and desktops, turned back and forth between portrait and landscape.
 VIEWPORTS = [(390, 844), (844, 390), (768, 1024), (1024, 768), (1280, 800), (1280, 720), (1920, 1080), (2560, 1080),
-             (390, 844), (844, 390)]
+             (800, 800), (1180, 820), (600, 900), (3840, 1080), (360, 1000), (390, 844), (844, 390)]
 # A desktop browser window resized and turned, including to phone shapes.
 DESKTOP = [(1280, 800), (1920, 1080), (2560, 1080), (844, 390), (390, 844), (1366, 768)]
 ACT_MOVE, ACT_TALK, ACT_SWITCH, ACT_BUY = 1, 3, 5, 8
@@ -64,6 +64,19 @@ def resize(g, w, h):
     g.page.wait_for_timeout(400)
     box = g.page.locator("canvas").bounding_box()
     assert (round(box["width"]), round(box["height"])) == (w, h), f"canvas did not follow the {w}x{h} viewport: {box}"
+    scroll = g.page.evaluate("[document.documentElement.scrollWidth, document.documentElement.scrollHeight]")
+    assert scroll == [w, h], f"the page scrolls at {w}x{h}: {scroll}"
+
+
+def fills(g, w, h):
+    """The UI, scaled the same both ways, covers the canvas to within a UI pixel at every shape,
+    so no bars are left beside it, and nothing at the canvas's edges is black."""
+    lw, lh, s, _, _ = g.layout()
+    assert w - lw * s <= s + 1 and h - lh * s <= s + 1, f"bars beside the {lw}x{lh} UI at {w}x{h} (scale {s})"
+    img = g.shot()
+    k = img.width / w
+    edge = [img.getpixel((round(x * k), round(y * k)))[:3] for x, y in [(0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1), (0, h // 2), (w - 1, h // 2)]]
+    assert all(sum(p) > 30 for p in edge), f"black at the canvas's edge at {w}x{h}: {edge}"
 
 
 def sent(g, op, since, name, arg=None):
@@ -87,6 +100,7 @@ def overworld(browser, url, db, layouts):
     for n, (w, h) in enumerate(VIEWPORTS):
         resize(g, w, h)
         l = layouts[f"{w}x{h}"]
+        fills(g, w, h)
         g.page.screenshot(path=f"build/layout-overworld-{w}x{h}.png")
         arrow = l["arrows"][1 + n % 2]  # left, then right, so the rider stays put
         before = len(g.outgoing)
@@ -374,7 +388,7 @@ def main():
             talk(browser, url, db, layouts)
         finally:
             smoke.stop(child)
-    print(f"Passed: live relayout, daily streak details and tappable D-pad, tabs, party and shop at {len(set(VIEWPORTS))} viewports, "
+    print(f"Passed: live relayout filling the canvas at every shape, daily streak details and tappable D-pad, tabs, party and shop at {len(set(VIEWPORTS))} viewports, "
           "turning between portrait and landscape without reloading; the desktop's compact toolbar, keyboard and touch "
           "input with the D-pad hidden or shown, the saved choice across reloads, and Talk dimmed with nothing in reach.")
 

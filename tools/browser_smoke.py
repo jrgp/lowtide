@@ -249,11 +249,12 @@ class Game:
         return self.message(lambda m: m.get("Player") and pred(m["Player"]), "rider state", since=since)["Player"]
 
     def layout(self):
+        """The UI's size and scale on the page, as internal/client's uiSize and fitCanvas."""
         w, h = self.page.viewport_size.values()
         if w > h:
-            lw, lh = min(535, max(425, w * 240 // h)), 240
+            lw, lh = (425, 425 * h // w) if w * 240 < 425 * h else (w * 240 // h, 240)
         else:
-            lw, lh = 240, min(600, max(340, h * 240 // w))
+            lw, lh = (340 * w // h, 340) if h * 240 < 340 * w else (240, h * 240 // w)
         return lw, lh, min(w / lw, h / lh), w, h
 
     def xy(self, x, y):
@@ -513,8 +514,8 @@ def multiplayer(browser, url):
     a.tap(*center(a.report()["riderMenu"]["Offer to Duel"]))
     b.message(lambda m: m.get("Challenge", {}).get("Rider", {}).get("ID") == one["ID"], "duel invite")
     b.page.bring_to_front()
-    b.color(b.layout()[0]-153, 126, GOLD, "accept duel button drawn")
-    b.tap(b.layout()[0]-89, 134)
+    button_color(b, b.report()["invite"][0], GOLD, "accept duel button drawn")
+    b.tap(*center(b.report()["invite"][0]))
     a.player(lambda p: p.get("Battle", {}).get("Duel") if p.get("Battle") else False)
     a.page.bring_to_front()
     a.can_attack()
@@ -523,8 +524,8 @@ def multiplayer(browser, url):
     a.tap(*center(a.report()["moves"][0]))
     a.player(lambda p: p.get("Battle", {}).get("Waiting") if p.get("Battle") else False)
     b.page.bring_to_front()
-    b.color(b.layout()[0]-155, 115, GOLD, "desktop move enabled")
-    b.tap(b.layout()[0]-116, 128)
+    button_color(b, b.report()["moves"][0], GOLD, "desktop move enabled")
+    b.tap(*center(b.report()["moves"][0]))
     a.message(lambda m: m.get("Result", {}).get("Beats"), "both duel moves resolved")
     a.page.bring_to_front()
     a.read_on("duel turn")

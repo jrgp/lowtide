@@ -38,7 +38,7 @@ def nicknames(browser, url):
     desktop = smoke.Game(browser, mobile=False)
     desktop.launch(url)
     d = desktop.player(lambda p: p["Name"] == desktop.user["global_name"])
-    desktop.tap(64, 212)
+    desktop.tap(64, desktop.h - 28)
     desktop_edit = desktop.page.get_by_role("button", name="Edit nickname")
     expect(desktop_edit).to_be_visible()
     desktop.shot("nickname-landscape")
@@ -75,7 +75,7 @@ def nicknames(browser, url):
     mark = len(desktop.incoming)
     desktop.page.reload()
     assert desktop.player(lambda p: p["Name"] == "Captain Reef", since=mark)["ID"] == d["ID"]
-    desktop.tap(64, 212)
+    desktop.tap(64, desktop.h - 28)
     desktop.page.get_by_role("button", name="Reset to Discord display name").click()
     desktop.message(lambda m: (m.get("Name") or {}).get("Name") == d["Name"], "reset to verified Discord name")
     assert not (mobile.errors or desktop.errors), (mobile.errors, desktop.errors)

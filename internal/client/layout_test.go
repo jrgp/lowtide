@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 	"math"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -20,6 +21,10 @@ import (
 var viewports = []image.Point{
 	{390, 844}, {844, 390}, {768, 1024}, {1024, 768}, {1280, 720}, {1920, 1080}, {2560, 1080},
 	{320, 568}, {568, 320}, {360, 740}, {740, 360}, {1366, 768}, {1080, 1920}, {1280, 800},
+	// Squarer and wider shapes: tablets, square and narrow desktop windows, ultrawide.
+	{800, 800}, {1000, 900}, {900, 1000}, {820, 1180}, {1180, 820}, {600, 900}, {3440, 1440},
+	// The longest shapes: 32:9 monitors and very tall, narrow windows.
+	{3840, 1080}, {5120, 1440}, {360, 1000}, {300, 900},
 }
 
 func testFonts() fontSet {
@@ -404,7 +409,13 @@ func TestCompactLayoutShowsMoreOfTheMap(t *testing.T) {
 		w, h := uiSize(v.X, v.Y)
 		pad, bar := screenLayout(w, h, f, false), screenLayout(w, h, f, true)
 		name := fmt.Sprintf("%dx%d", v.X, v.Y)
-		assert.Greater(t, bar.scene.Dx()*bar.scene.Dy(), pad.scene.Dx()*pad.scene.Dy()*6/5, "%s: hiding the D-pad shows at least a fifth more map", name)
+		if pad.wide {
+			assert.Equal(t, controlWidth(f)-compactWidth(f), bar.scene.Dx()-pad.scene.Dx(), "%s: the room the toolbar frees goes to the map", name)
+		}
+		// The freed column (or panel) is a smaller share of wider (or taller) screens' maps.
+		if pad.wide && 9*pad.bounds.Dx() <= 16*pad.bounds.Dy() || !pad.wide && pad.bounds.Dy() <= 600 {
+			assert.Greater(t, bar.scene.Dx()*bar.scene.Dy(), pad.scene.Dx()*pad.scene.Dy()*6/5, "%s: hiding the D-pad shows at least a fifth more map", name)
+		}
 		assert.GreaterOrEqual(t, bar.scene.Dx(), pad.scene.Dx(), name)
 		assert.GreaterOrEqual(t, bar.scene.Dy(), pad.scene.Dy(), name)
 		assert.Equal(t, pad.scene.Min, bar.scene.Min, name)
@@ -710,7 +721,7 @@ func TestRosterEntriesPerViewport(t *testing.T) {
 		w, h          int
 		columns, rows int
 	}{
-		{390, 844, 1, 11}, {844, 390, 3, 4}, {1280, 800, 3, 4}, {1920, 1080, 3, 4}, {768, 1024, 1, 5}, {2560, 1080, 3, 4},
+		{390, 844, 1, 11}, {844, 390, 3, 4}, {1280, 800, 3, 4}, {1920, 1080, 3, 4}, {768, 1024, 1, 5}, {2560, 1080, 4, 4},
 	} {
 		w, h := uiSize(c.w, c.h)
 		g := rosterGeometry(screenLayout(w, h, f, false), 65, f)
@@ -1123,6 +1134,42 @@ func TestCanvasFitDrawsAtDeviceResolution(t *testing.T) {
 				assert.Equal(t, p, image.Pt(x, y), name)
 			}
 		}
+	}
+}
+
+// The UI takes the canvas's shape, scaled the same both ways, so it fills every canvas,
+// however long or square, instead of leaving bars beside it.
+func TestCanvasFitFillsTheCanvas(t *testing.T) {
+	for _, v := range append(slices.Clone(viewports), image.Pt(7680, 1080), image.Pt(200, 1400)) {
+		for _, dpr := range dprs {
+			f := fitCanvas(float64(v.X), float64(v.Y), dpr)
+			name := fmt.Sprintf("%dx%d@%v", v.X, v.Y, dpr)
+			ui := f.toDevice(image.Rectangle{Max: f.ui})
+			// Within a UI pixel of every edge; less is lost to whole-pixel rounding.
+			assert.LessOrEqual(t, f.device.X-ui.Dx(), int(f.scale)+1, "%s fills across", name)
+			assert.LessOrEqual(t, f.device.Y-ui.Dy(), int(f.scale)+1, "%s fills down", name)
+			assert.GreaterOrEqual(t, min(f.ui.X, f.ui.Y), 240, name)
+		}
+	}
+}
+
+// Taller landscape UIs keep the controls their usual size at the bottom and give the
+// dialogue the extra height, so buttons don't stretch.
+func TestTallLandscapeKeepsControlsSize(t *testing.T) {
+	f := testFonts()
+	usual := screenLayout(426, 240, f, false)
+	for _, v := range viewports {
+		w, h := uiSize(v.X, v.Y)
+		l := screenLayout(w, h, f, false)
+		if !l.wide {
+			continue
+		}
+		name := fmt.Sprintf("%dx%d", v.X, v.Y)
+		assert.Equal(t, usual.controls.Size(), l.controls.Size(), name)
+		assert.Equal(t, h-4, l.controls.Max.Y, "%s: the controls sit at the bottom", name)
+		assert.Equal(t, usual.dialogue.Min.Y, l.dialogue.Min.Y, name)
+		assert.Equal(t, usual.dialogue.Dy()+h-240, l.dialogue.Dy(), "%s: the dialogue takes the extra height", name)
+		assert.Equal(t, l.dialogue.Max.Y+4, l.controls.Min.Y, name)
 	}
 }
 

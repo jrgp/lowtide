@@ -1360,10 +1360,21 @@ battle menu's tab (`Menu`) and the overworld dialogue line (`Notice`), for `tool
   focused link button opens it from the same DOM `keydown` event. On the sign-in, credits
   and guide pages, links to other sites open in a new tab; links between Lowtide's own
   pages stay in the same tab.
-- The interface is laid out at 240 logical pixels wide in portrait (or 240 tall in
-  landscape). The game draws at the canvas's device resolution (`LayoutF`, `fitCanvas`),
-  so the browser never resamples it: the interface is scaled once to device pixels with
-  pixelated filtering, letterboxed and centered.
+- The interface takes the canvas's aspect ratio (`uiSize`), so it fills the window at
+  any shape instead of leaving bars: 240 logical pixels across the short side, and on
+  squarer canvases (tablets, square or narrow desktop windows) at least 425 along a
+  landscape long side or 340 along a portrait one, with the short side growing to match.
+  Longer canvases, up to 32:9 monitors and tall, narrow phones, have no upper limit: the
+  extra length goes to the world view, which shows more of the map (a map smaller than the
+  view is centered on dark ink, as before) and to the battle scene, while landscape's
+  control column keeps its width and its control panel keeps its size at the bottom, with
+  the dialogue above it taking any extra height. Only whole-pixel rounding, under one UI
+  pixel, is left around the interface, filled with its own background. The game draws at
+  the canvas's device resolution (`LayoutF`, `fitCanvas`), so the browser never resamples
+  it: the interface is scaled once, the same both ways, to device pixels with pixelated
+  filtering. The page is `100dvh` tall, following mobile browsers' toolbars, and without
+  `viewport-fit=cover` browsers keep it clear of notches and other unsafe areas, showing
+  the page's dark teal background there.
 - The overworld is a separate layer with its own scale. It is drawn in artwork pixels (32
   per tile) into an offscreen image the size of the view, then scaled once onto the canvas
   by `worldScale`: a whole number of device pixels per artwork pixel, or exactly a half on
