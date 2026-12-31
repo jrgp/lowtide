@@ -1,9 +1,9 @@
-<h1 align="center"><a href="https://lowtide.jrgp.org/"><img src="docs/screenshots/logo.png" width="284" alt="Lowtide"></a></h1>
-<p align="center"><a href="https://lowtide.jrgp.org/"><b>▶ Play Here</b></a></p>
+<h1 align="center"><a href="https://lowtide.gg/"><img src="docs/screenshots/logo.png" width="284" alt="Lowtide"></a></h1>
+<p align="center"><a href="https://lowtide.gg/"><b>▶ Play Here</b></a></p>
 
 Lowtide is a free, open-source monster RPG you play in a web browser, on your phone or
 desktop. Play alone or with friends. It's live and playable at
-**[lowtide.jrgp.org](https://lowtide.jrgp.org/)**: press Play Now and you're in, with no
+**[lowtide.gg](https://lowtide.gg/)**: press Play Now and you're in, with no
 account, nothing to install, no ads and no microtransactions.
 
 The adventure is complete on its own: explore the coast, catch wild monsters and train a
@@ -250,7 +250,7 @@ Opening the game on a new device takes over from the old one.
 ## How to play
 
 Start with the **[illustrated beginner guide](docs/how-to-play.md)**, or open
-**Menu → Guide → How to play** in-game (it opens in a new tab) for the [guide and monster catalog](https://lowtide.jrgp.org/docs).
+**Menu → Guide → How to play** in-game (it opens in a new tab) for the [guide and monster catalog](https://lowtide.gg/docs).
 
 | | Phone | Keyboard |
 |---|---|---|
@@ -273,7 +273,7 @@ so they fill the screen. A card names each place as you arrive; on a phone held 
 also runs under the dialogue box, which shows only when there's something to read. Links in the game open in a new tab, so
 the game stays connected. Pinch or use `+`/`-` to zoom the map.
 
-The public server is [lowtide.jrgp.org](https://lowtide.jrgp.org/): open it on a phone or
+The public server is [lowtide.gg](https://lowtide.gg/): open it on a phone or
 desktop browser and press Play Now. You can also run your own server, which is a
 separate world with its own riders. See [Self-hosting](#self-hosting).
 
@@ -326,7 +326,7 @@ proxies are covered in [ARCHITECTURE.md](ARCHITECTURE.md#containers).
 
 ## More
 
-- [How to play](https://lowtide.jrgp.org/docs): the illustrated beginner guide and monster catalog as one
+- [How to play](https://lowtide.gg/docs): the illustrated beginner guide and monster catalog as one
   page, also under **Menu → Guide → How to play** in the game.
 - [MONSTERS.md](MONSTERS.md): every species with its sprite, stats, habitats and learnset.
 - [ARCHITECTURE.md](ARCHITECTURE.md): how Lowtide works, plus building, development and hosting details.

@@ -2,7 +2,7 @@
 
 This document is for people who want to understand, change, build or host Lowtide. The game
 itself is described in [README.md](README.md), and a public server is running at
-[lowtide.jrgp.org](https://lowtide.jrgp.org/).
+[lowtide.gg](https://lowtide.gg/).
 
 - [Overview](#overview)
 - [Repository layout](#repository-layout)
