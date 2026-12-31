@@ -1888,6 +1888,17 @@ func directoryGeometry(r image.Rectangle, y, bottom int, wide bool) directoryLay
 	return g
 }
 
+// directoryText is where a directory row's text starts, right of the rider's preview, and
+// how wide it can be.
+func directoryText(row image.Rectangle) (x, room int) {
+	x = row.Min.X + 44
+	return x, row.Max.X - x - 5
+}
+
+// nameplateWidth is the width of a nameplate around text of the given width, drawn with
+// each font pixel n pixels across.
+func nameplateWidth(text, n int) int { return n * (text + 4) }
+
 // Rider menu heights: the rider's name and badges, and the profile's collection and record.
 const (
 	riderHeader   = 40

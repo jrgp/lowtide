@@ -66,7 +66,7 @@ func (db *DB) SaveDuel(d Duel, a, b game.Player) (int64, error) {
 // Players' current names and looks come from the players table, so renames and new looks
 // apply to their whole history.
 const (
-	riderName       = `COALESCE(NULLIF(p.name, ''), 'Rider ' || p.id)`
+	riderName       = `rider_name(p.id, p.discord_id IS NULL, p.name)`
 	riderAppearance = `p.appearance`
 )
 

@@ -103,6 +103,7 @@ Go modules are pinned in `go.mod`:
 | `github.com/joho/godotenv` | Optional `.env` file |
 | `github.com/VictoriaMetrics/metrics` | Prometheus-format `/metrics` gauges (server only) |
 | `golang.org/x/image` | Font loading for the client |
+| `github.com/cespare/xxhash/v2` | Picking a guest's generated name from its ID (MIT) |
 | `github.com/stretchr/testify` | Test assertions |
 
 Asset generation uses Python 3 and Pillow (`tools/assetgen/requirements.txt`), and SoX and LAME
@@ -333,8 +334,8 @@ sequenceDiagram
 ```
 
 - **Creating guests.** `POST /auth/guest` requires `Origin: PUBLIC_URL` and resumes any
-  valid session the browser already has. Otherwise it creates a player named `Rider <id>`
-  with a new 32-byte random session token (its SHA-256 stored, as for Discord) and sets the
+  valid session the browser already has. Otherwise it creates a player with no stored name
+  (see **Guest names** below) and a new 32-byte random session token (its SHA-256 stored, as for Discord) and sets the
   `HttpOnly`, `SameSite=Lax` (and `Secure` over HTTPS) `lowtide_session` cookie for 400
   days, the most browsers allow. A guest's session is renewed when it is past half its life
   and the guest opens the game, so only inactivity ends a guest. Creation is rate-limited
@@ -342,6 +343,25 @@ sequenceDiagram
   burst of 30), using the trusted-proxy address resolution; refused requests get 429 and a
   landing page explaining it. Guests start with the same look and starter onboarding;
   **Appearance → Use Discord** is disabled until they link, and the server rejects it.
+- **Guest names.** `game.DisplayName(id, guest, custom)` is the one name shown for a rider
+  everywhere: in-memory `game.Player.Name` comes from it on load (nameplates, presence,
+  invitations, duel titles and results, trades, logs' `nickname`), and SQL calls the same
+  function as `rider_name(id, discord_id IS NULL, name)` (registered with SQLite in
+  `internal/storage`) for the directory, profiles, rivals, history, duel details and
+  `lowtide players`. A chosen name (`players.name` not empty) always wins. A player without
+  Discord and without a chosen name gets `game.GuestName(id)`: entry
+  `xxhash.Sum64String(strconv.FormatInt(id, 10)) % len(pool)` of a curated pool of 2,500
+  two-word coastal names (`internal/game/guestnames.go`, 50 adjectives × 50 nouns, each name
+  at most 14 characters and a valid nickname). The name is never stored: `CreateGuest` saves
+  an empty name, saves leave the stored name alone when the player's name is their generated
+  one, and choosing your own generated name as a nickname clears the chosen name. So a guest
+  keeps the same name for the life of the account. Names may repeat; players are only ever
+  looked up by ID. The pool is frozen: `TestGuestNamesV1AreFrozen` pins its length and
+  SHA-256, so changing it means adding `guestNamesV2` and switching `guestNamesVersion`,
+  which renames every guest without a chosen name. An empty pool falls back to `Rider <id>`.
+  On linking, a guest that never chose a name takes its Discord name, as a new Discord
+  rider does; a chosen name is kept. Trades snapshot the sender's shown name into
+  `origin_name`, which may therefore hold a generated name.
 - **Linking.** **Settings → Account** shows a guest "Guest in this browser", why to link
   (other devices, cleared cookies, 30-day expiry) and a primary **Link Discord** button
   that navigates the tab to `/auth/discord/login`. For a browser with a guest session
@@ -559,6 +579,7 @@ foreign_key_check` must pass before it commits. Released migrations are never ed
 | 11 | Rebuilds the `players_directory` partial index to also cover guests (`discord_id IS NOT NULL OR last_seen IS NOT NULL`); no table changes |
 | 12 | Replaces the 45-second `player_trainer_rematches` cooldowns with `player_trainer_wins(player_id, trainer_id, wins)`: every saved cooldown proves one victory, so it becomes one win for the trainer that stood at that map and index; rows for other slots are dropped |
 | 13 | Adds nullable `player_monsters.origin_kind`, `origin_map` and `origin_name`; existing monsters keep nulls, an unknown origin, since nothing recorded where they came from |
+| 14 | Clears `players.name` for players without Discord whose name is exactly `Rider <id>`, the default guests used to be saved with, so they get their generated guest name; any other name, and every Discord account's, is kept |
 
 Version 5 keeps every player ID, so sessions and duel records stay valid. It fills in what
 old saves lacked: the current district as visited and party and storage species as caught.

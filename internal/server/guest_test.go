@@ -3,10 +3,13 @@ package server
 import (
 	"context"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -146,7 +149,7 @@ func TestPlayNowCreatesAndResumesAGuest(t *testing.T) {
 	for m := next(t, r.c, protocol.World); m.Pos.X != game.Start.X+1; m = next(t, r.c, protocol.World) {
 	}
 	assert.Contains(t, w.logs.logged(t, "guest created"), event(t, "guest created", "player_id", r.id, "account", "guest", "ip", "127.0.0.1"))
-	assert.Contains(t, w.logs.logged(t, "player connected"), event(t, "player connected", "player_id", r.id, "nickname", "Rider 1", "account", "guest", "ip", "127.0.0.1"))
+	assert.Contains(t, w.logs.logged(t, "player connected"), event(t, "player connected", "player_id", r.id, "nickname", game.GuestName(r.id), "account", "guest", "ip", "127.0.0.1"))
 	w.waitGauges(1, 0)
 	assert.Equal(t, 1.0, gauge(t, w.scrape(), "lowtide_guest_accounts"))
 	assert.Equal(t, 1.0, gauge(t, w.scrape(), "lowtide_connected_guests"))
@@ -158,6 +161,7 @@ func TestPlayNowCreatesAndResumesAGuest(t *testing.T) {
 	resumed := w.dial(session)
 	p := next(t, resumed, protocol.State).Player
 	assert.Equal(t, [2]int{game.Start.X + 1, 1}, [2]int{p.Pos.X, len(p.Party)}, "a reload resumes the guest")
+	assert.Equal(t, game.GuestName(r.id), p.Name, "the welcome state carries the generated name")
 	resumed.CloseNow()
 	w.stop()
 
@@ -203,7 +207,7 @@ func TestGuestsPlayTogether(t *testing.T) {
 	send(t, a.c, game.ActMove, 2, 0)
 	for seen := false; !seen; {
 		for _, avatar := range next(t, b.c, protocol.World).Nearby {
-			seen = seen || avatar.ID == a.id && avatar.Name == "Rider 1"
+			seen = seen || avatar.ID == a.id && avatar.Name == game.GuestName(a.id)
 		}
 	}
 
@@ -250,7 +254,9 @@ func TestLinkingDiscordKeepsTheGuestsRider(t *testing.T) {
 	closes(t, r.c)
 	assert.Nil(t, w.account(guest), "the guest session ends")
 	assert.Equal(t, map[string]any{"discord": "Ana Lopez (@ana)", "guest": false}, w.account(linked))
-	assert.Equal(t, before, r.saved(), "the rider keeps its progress")
+	assert.Equal(t, game.GuestName(r.id), before.Name)
+	before.Name = "Ana Lopez"
+	assert.Equal(t, before, r.saved(), "the rider keeps its progress and, never having chosen a name, takes its Discord name")
 	assert.Contains(t, w.logs.logged(t, "guest linked Discord"), event(t, "guest linked Discord", "player_id", r.id, "account", "discord", "ip", "127.0.0.1"))
 
 	c := w.dial(linked)
@@ -287,7 +293,7 @@ func TestLinkingAnotherPlayersAccountAsksFirst(t *testing.T) {
 		require.Equal(t, http.StatusOK, resp.StatusCode)
 		assert.Nil(t, cookie(resp, cookieName), "nothing changes yet")
 		page := body(t, resp)
-		for _, s := range []string{"Rider 2", "Ana Lopez", "Keep playing as guest", "Continue with my Discord rider", "never merges", "deleted after 30 days"} {
+		for _, s := range []string{game.GuestName(r.id), "Ana Lopez", "Keep playing as guest", "Continue with my Discord rider", "never merges", "deleted after 30 days"} {
 			assert.Contains(t, page, s)
 		}
 		assert.Contains(t, resp.Header.Get("Content-Security-Policy"), "form-action 'self'")
@@ -407,7 +413,7 @@ func TestInactiveGuestsExpire(t *testing.T) {
 	history, _, err := w.db.History(dee.id, 0, nil, 0, 10)
 	require.NoError(t, err)
 	require.Len(t, history, 1)
-	assert.Equal(t, "Rider 2", history[0].OpponentName, "duel history keeps the expired guest's name")
+	assert.Equal(t, game.GuestName(gone.id), history[0].OpponentName, "duel history keeps the expired guest's name")
 	_, err = w.db.DuelDetail(dee.id, history[0].ID)
 	require.NoError(t, err)
 	for _, kept := range []*challenger{playing, fresh, dueling, ben, dee} {
@@ -466,4 +472,91 @@ func TestConnectingGuestsAreNeverExpired(t *testing.T) {
 		require.Equal(t, http.StatusUnauthorized, status)
 		assert.Nil(t, w.account(session))
 	}
+}
+
+// Generated names repeat, so everything that targets a rider uses its ID.
+func TestGuestsSharingAGeneratedNameStayDistinct(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "world.db")
+	w := startWorld(t, path, newFakeDiscord(t))
+	w.s.guestRate, w.s.guestLimit = rate.Inf, rate.NewLimiter(rate.Inf, 0)
+	filler := func(until int64) {
+		for {
+			id, err := w.db.CreateGuest([]byte(fmt.Sprint("filler", until, time.Now().UnixNano())), time.Now().Add(time.Hour))
+			require.NoError(t, err)
+			if id == until {
+				return
+			}
+		}
+	}
+	filler(72)
+	a := rider(t, w, w.guest())
+	filler(81)
+	b := rider(t, w, w.guest())
+	require.Equal(t, [2]int64{73, 82}, [2]int64{a.id, b.id})
+	name := game.GuestName(a.id)
+	require.Equal(t, name, game.GuestName(b.id), "guests 73 and 82 share a generated name")
+	assert.Equal(t, name, a.live().Name)
+
+	send(t, a.c, game.ActMove, 2, 0)
+	for seen := false; !seen; {
+		for _, avatar := range next(t, b.c, protocol.World).Nearby {
+			seen = seen || avatar.ID == a.id && avatar.Name == name
+		}
+	}
+
+	a.ready()
+	b.ready()
+	send(t, a.c, game.ActChallenge, int(b.id), 0)
+	invite := next(t, b.c, protocol.Invite).Challenge
+	require.NotNil(t, invite)
+	assert.Equal(t, [2]any{a.id, name}, [2]any{invite.Rider.ID, invite.Rider.Name})
+	send(t, b.c, game.ActAccept, int(a.id), invite.ID)
+	p := next(t, a.c, protocol.State).Player
+	next(t, b.c, protocol.State)
+	require.NotNil(t, p.Battle)
+	sendDuel(t, a.c, game.ActFlee, 0, p.Turn, p.Battle.MatchID)
+	next(t, a.c, protocol.State)
+	next(t, b.c, protocol.State)
+
+	records := ask(t, w, b.c, b.id, game.ActRecords, 0, page(0, 6, 0), protocol.BattleRecord).Records
+	require.NotNil(t, records)
+	require.Len(t, records.Rivals, 1)
+	assert.Equal(t, [2]any{a.id, name}, [2]any{records.Rivals[0].ID, records.Rivals[0].Name})
+	history := ask(t, w, b.c, b.id, game.ActHistory, int(a.id), page(0, 6, 0), protocol.DuelHistory).History
+	require.Len(t, history.Duels, 1)
+	assert.Equal(t, [2]any{a.id, name}, [2]any{history.Duels[0].Opponent, history.Duels[0].OpponentName})
+	detail := ask(t, w, b.c, b.id, game.ActDuelDetail, int(history.Duels[0].ID), 0, protocol.DuelDetail).Detail
+	require.NotNil(t, detail)
+	assert.Equal(t, [2]any{a.id, name}, [2]any{detail.Sides[1].Player, detail.Sides[1].Name})
+
+	send(t, b.c, game.ActDirectory, 0, page(0, 10, 0))
+	riders := map[int64]string{}
+	for _, r := range next(t, b.c, protocol.PlayerDirectory).Directory.Riders {
+		riders[r.ID] = r.Name
+	}
+	assert.Equal(t, name, riders[a.id])
+	assert.Equal(t, name, riders[b.id])
+	for _, r := range []*challenger{a, b} {
+		b.ready()
+		send(t, b.c, game.ActDirectoryProfile, int(r.id), 0)
+		profile := next(t, b.c, protocol.TrainerProfile).Profile
+		require.NotNil(t, profile)
+		assert.Equal(t, [2]any{r.id, name}, [2]any{profile.ID, profile.Name})
+	}
+
+	a.team([]game.Monster{traded(1, 0, 5)}, nil)
+	b.team([]game.Monster{traded(4, 30, 11)}, nil)
+	trade := open(t, a, b)
+	a.offer(1, trade)
+	for _, v := range []*protocol.TradeView{a.view(), b.view()} {
+		assert.Equal(t, name, v.Partner.Name)
+	}
+
+	w.stop()
+	db, err := sql.Open("sqlite", path)
+	require.NoError(t, err)
+	defer db.Close()
+	stored := 0
+	require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM players WHERE name != ''`).Scan(&stored))
+	assert.Zero(t, stored, "generated names are never saved")
 }

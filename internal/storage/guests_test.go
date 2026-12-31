@@ -52,7 +52,8 @@ func TestGuestsAreOrdinaryPlayersUntilLinked(t *testing.T) {
 	require.NoError(t, db.sql.Get(new(int), "UPDATE players SET discord_id=NULL, last_seen=NULL WHERE id=? RETURNING id", legacy))
 	require.NoError(t, db.count())
 	p, hash := newGuest(t, db)
-	assert.Equal(t, fmt.Sprintf("Rider %d", p.ID), p.Name)
+	assert.Equal(t, game.GuestName(p.ID), p.Name, "a guest is shown with its generated name")
+	assert.Equal(t, 1, count(t, db, `SELECT COUNT(*) FROM players WHERE id=? AND name=''`, p.ID), "which is never stored")
 	assert.Equal(t, int64(1), db.Guests())
 	assert.Equal(t, int64(0), db.Accounts())
 
@@ -63,8 +64,16 @@ func TestGuestsAreOrdinaryPlayersUntilLinked(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, riders, 1, "guests are in the directory; riders from before Discord aren't")
 	assert.Equal(t, p.ID, riders[0].ID)
+	assert.Equal(t, p.Name, riders[0].Name)
 	_, err = db.SetNickname(p.ID, "", true)
 	assert.ErrorIs(t, err, ErrNotLinked)
+	name, err := db.SetNickname(p.ID, "Coral Hare", false)
+	require.NoError(t, err)
+	assert.Equal(t, "Coral Hare", name, "a guest can choose a name")
+	name, err = db.SetNickname(p.ID, game.GuestName(p.ID), false)
+	require.NoError(t, err)
+	assert.Equal(t, p.Name, name)
+	assert.Equal(t, 1, count(t, db, `SELECT COUNT(*) FROM players WHERE id=? AND name=''`, p.ID), "choosing the generated name goes back to it")
 
 	stale, err := db.StaleGuests(time.Now().Add(time.Hour), 0, 10)
 	require.NoError(t, err)
@@ -76,14 +85,15 @@ func TestGuestsAreOrdinaryPlayersUntilLinked(t *testing.T) {
 	assert.Zero(t, owner)
 	linked, err := db.Load(p.ID)
 	require.NoError(t, err)
-	assert.Equal(t, p, linked)
+	p.Name = "Ana"
+	assert.Equal(t, p, linked, "a guest that never chose a name takes its Discord name")
 	_, err = db.Session(hash, time.Now())
 	assert.ErrorIs(t, err, sql.ErrNoRows, "the guest session is replaced")
 	s, err = db.Session([]byte("linked"), time.Now())
 	require.NoError(t, err)
 	assert.False(t, s.Guest)
 	assert.Equal(t, "Ana (@ana)", s.DiscordName)
-	name, err := db.SetNickname(p.ID, "", true)
+	name, err = db.SetNickname(p.ID, "", true)
 	require.NoError(t, err)
 	assert.Equal(t, "Ana", name, "a linked guest can use its Discord name")
 	assert.Equal(t, p.ID, login(t, db, Identity{ID: "1", Name: "Ana (@ana)"}), "signing in with Discord finds the linked player")
@@ -211,6 +221,32 @@ func TestExpiredGuestsLeaveOtherPlayersIntact(t *testing.T) {
 
 // Linking and expiry are serialized by SQLite and each checks the guest again inside its
 // transaction, so a guest is either linked with all its progress or expired, never both.
+func TestLinkingKeepsAChosenGuestName(t *testing.T) {
+	db := openDB(t)
+	p, hash := newGuest(t, db)
+	_, err := db.SetNickname(p.ID, "Coral Hare", false)
+	require.NoError(t, err)
+	_, err = db.LinkGuest(p.ID, hash, Identity{ID: "1", Name: "Ana (@ana)", Username: "ana", DisplayName: "Ana"}, []byte("linked"), time.Now().Add(time.Hour))
+	require.NoError(t, err)
+	// The guest's connection saves after linking, still showing its generated name.
+	saved := p
+	p.Money++
+	require.NoError(t, db.Update(saved, p))
+	linked, err := db.Load(p.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "Coral Hare", linked.Name)
+
+	other, hash := newGuest(t, db)
+	_, err = db.LinkGuest(other.ID, hash, Identity{ID: "2", Name: "Ben (@ben)", Username: "ben", DisplayName: "Ben"}, []byte("linked-2"), time.Now().Add(time.Hour))
+	require.NoError(t, err)
+	saved = other
+	other.Money++
+	require.NoError(t, db.Update(saved, other))
+	linked, err = db.Load(other.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "Ben", linked.Name, "a save racing the link never stores the generated name")
+}
+
 func TestLinkingAndExpiryNeverBothWin(t *testing.T) {
 	db := openDB(t)
 	future := time.Now().Add(time.Hour)
@@ -241,7 +277,10 @@ func TestLinkingAndExpiryNeverBothWin(t *testing.T) {
 		require.NoError(t, linkErr)
 		linked, err := db.Load(p.ID)
 		require.NoError(t, err)
+		// Without a Discord name that fits, it is named like any such Discord rider.
+		p.Name = fmt.Sprintf("Rider %d", p.ID)
 		assert.Equal(t, p, linked, "a linked guest keeps everything")
+		assert.Equal(t, 1, count(t, db, `SELECT COUNT(*) FROM players WHERE id=? AND name=''`, p.ID))
 	}
 	var linked int64
 	require.NoError(t, db.sql.Get(&linked, `SELECT COUNT(*) FROM players WHERE discord_id IS NOT NULL`))

@@ -451,9 +451,6 @@ func (r record) toPlayer() (game.Player, error) {
 		Turn:   row.Turn, RespawnDir: row.RespawnDir, UnseenDuel: row.UnseenDuel.Int64,
 		EarlierDuels: game.DuelStats{Wins: row.EarlierWins, Losses: row.EarlierLosses, Completed: row.EarlierCompleted},
 		Pos:          game.Relocate(game.Pos{Map: r.position.Map, X: r.position.X, Y: r.position.Y}), Dir: r.position.Dir}
-	if p.Name == "" {
-		p.Name = fmt.Sprintf("Rider %d", row.ID)
-	}
 	if row.RespawnMap.Valid {
 		spot, moved := game.RelocateRespawn(game.Pos{Map: int(row.RespawnMap.Int64), X: int(row.RespawnX.Int64), Y: int(row.RespawnY.Int64)})
 		p.Respawn = &spot
@@ -651,13 +648,17 @@ func load(tx txn, id int64) (record, error) {
 }
 
 const (
-	loadPlayer = `SELECT id, name, appearance, money, next_monster_id, turn, respawn_map, respawn_x, respawn_y, respawn_dir,
+	loadPlayer = `SELECT id, rider_name(id, discord_id IS NULL, name) AS name, appearance, money, next_monster_id, turn, respawn_map, respawn_x, respawn_y, respawn_dir,
 		earlier_duel_wins, earlier_duel_losses, earlier_duel_completed, battle_title, battle_wild, battle_trainer, battle_badge, battle_rematch,
 		battle_prize, battle_active, battle_enemy, battle_log, unseen_duel_id FROM players WHERE id=?`
 	loadPlayerBeforeRematches = `SELECT id, name, appearance, money, next_monster_id, turn, respawn_map, respawn_x, respawn_y, respawn_dir,
 		earlier_duel_wins, earlier_duel_losses, earlier_duel_completed, battle_title, battle_wild, battle_trainer, battle_badge,
 		battle_prize, battle_active, battle_enemy, battle_log, unseen_duel_id FROM players WHERE id=?`
-	updatePlayer = `UPDATE players SET name=:name, appearance=:appearance, money=:money,
+	// Loading resolves the shown name (game.DisplayName), but a guest's generated name is
+	// never stored: saving it leaves the chosen name, if any, as it was, even if the guest
+	// has just linked Discord.
+	updatePlayer = `UPDATE players SET name=CASE WHEN :name = rider_name(id, 1, '') THEN name ELSE :name END,
+		appearance=:appearance, money=:money,
 		next_monster_id=:next_monster_id, turn=:turn, respawn_map=:respawn_map, respawn_x=:respawn_x, respawn_y=:respawn_y,
 		respawn_dir=:respawn_dir, earlier_duel_wins=:earlier_duel_wins, earlier_duel_losses=:earlier_duel_losses,
 		earlier_duel_completed=:earlier_duel_completed, battle_title=:battle_title, battle_wild=:battle_wild,

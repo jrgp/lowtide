@@ -194,7 +194,7 @@ func TestMigrateAnonymousRidersAndLink(t *testing.T) {
 	players, err := db.Players()
 	require.NoError(t, err)
 	require.Len(t, players, 2)
-	assert.Equal(t, Summary{ID: 4, Name: "Rider 4", Party: 1, Money: 174}, players[0])
+	assert.Equal(t, Summary{ID: 4, Name: game.GuestName(4), Party: 1, Money: 174}, players[0], "unlinked riders are named like guests")
 	assert.Empty(t, players[1].DiscordID)
 
 	require.NoError(t, db.Link(4, "900"))
@@ -215,7 +215,7 @@ func TestMigrateAnonymousRidersAndLink(t *testing.T) {
 	p, err := db.Load(4)
 	require.NoError(t, err)
 	assert.Equal(t, 174, p.Money)
-	assert.Equal(t, "Rider 4", p.Name, "linking keeps the existing rider name")
+	assert.Equal(t, "Rider 4", p.Name, "a linked rider without a name is named after its ID")
 	var version int
 	require.NoError(t, db.sql.QueryRow("PRAGMA user_version").Scan(&version))
 	assert.Equal(t, len(migrations), version)
@@ -250,6 +250,31 @@ func TestNicknameMigrationDoesNotGuessDiscordNames(t *testing.T) {
 	name, err := db.SetNickname(p.ID, "", true)
 	require.NoError(t, err)
 	assert.Equal(t, "Current", name)
+}
+
+// Guests were stored as "Rider <id>"; that default becomes their generated name, and
+// chosen names, and Discord accounts, are unchanged.
+func TestGuestNameMigrationClearsOnlyDefaultGuestNames(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "v13.db")
+	oldDatabase(t, path, 13, `
+		INSERT INTO players(id, discord_id, name, last_seen) VALUES
+			(7, NULL, 'Rider 7', 1), (8, NULL, 'Rider 99', 1), (9, NULL, 'Bob', 1), (10, '900', 'Rider 10', 1), (11, NULL, 'Rider 11', NULL);
+		INSERT INTO player_positions(player_id, map, x, y, dir) VALUES (7, 0, 6, 12, 0), (8, 0, 6, 12, 0), (9, 0, 6, 12, 0), (10, 0, 6, 12, 0);`)
+	db, err := Open(path)
+	require.NoError(t, err)
+	defer db.Close()
+	for id, want := range map[int64]string{7: game.GuestName(7), 8: "Rider 99", 9: "Bob", 10: "Rider 10"} {
+		p, err := db.Load(id)
+		require.NoError(t, err)
+		assert.Equal(t, want, p.Name, "player %d", id)
+		require.NoError(t, db.Save(p))
+	}
+	var stored []string
+	require.NoError(t, db.sql.Select(&stored, `SELECT name FROM players ORDER BY id`))
+	assert.Equal(t, []string{"", "Rider 99", "Bob", "Rider 10", ""}, stored, "saving never stores a default name")
+	summary, err := db.Summary(11)
+	require.NoError(t, err)
+	assert.Equal(t, game.GuestName(11), summary.Name, "an expired guest kept for duel history too")
 }
 
 func TestOpenExplainsAnUnwritableDirectory(t *testing.T) {

@@ -96,8 +96,7 @@ func (c *client) allPlayersMenu(dst *ebiten.Image, g directoryLayout, working bo
 		row := g.rows[i]
 		c.button(dst, row, "", action(game.ActDirectoryProfile, int(rider.ID)), working, false)
 		c.riderPreview(dst, row.Min.X+1, row.Min.Y+3, rider)
-		x := row.Min.X + 44
-		room := row.Max.X - x - 5
+		x, room := directoryText(row)
 		status, tint := "Offline", mist
 		if rider.Online {
 			status, tint = "Online", leaf

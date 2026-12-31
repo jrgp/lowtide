@@ -346,13 +346,15 @@ Travel is free. Finish battles, pending duel invites, and open dialogue first.
 ## Your account
 
 **Play Now** makes a guest rider, kept on the server and found again by a cookie in this
-browser. Guests can do everything: every map, gym and monster, duels, trades, streaks and
+browser. A guest gets a generated two-word name such as *Pearl Fox* that stays the same
+until you choose a nickname; other riders may share it. Guests can do everything: every map, gym and monster, duels, trades, streaks and
 fast travel. Reloading, closing the tab or a server restart don't lose anything, but
 clearing the browser's cookies does, and a guest rider nobody plays for **30 days** is
 deleted. Duels and trades you already had with other riders stay in their records.
 
 Open **Settings → Account** and choose **Link Discord** at any time. Discord asks you to
 approve, then the game reopens with the same rider, monsters, badges, position and records.
+If you never chose a nickname, the rider takes your Discord name.
 A linked rider never expires; use **Sign in with Discord** on the front page to play it on
 another device. After your first badge the game reminds a guest once; **Not Now** dismisses
 it.

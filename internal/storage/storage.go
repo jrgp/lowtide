@@ -2,6 +2,7 @@ package storage
 
 import (
 	"database/sql"
+	"database/sql/driver"
 	"errors"
 	"fmt"
 	"os"
@@ -11,7 +12,7 @@ import (
 	"time"
 
 	"github.com/jmoiron/sqlx"
-	_ "modernc.org/sqlite"
+	"modernc.org/sqlite"
 
 	"lowtide/internal/game"
 )
@@ -26,6 +27,29 @@ type DB struct {
 	wal              *checkpointer
 	closing          sync.Once
 	closed           error
+}
+
+// rider_name(id, guest, name) is game.DisplayName in SQL, so every query that shows a
+// rider names them the same way: riderName passes whether the row has no Discord account.
+func init() {
+	sqlite.MustRegisterDeterministicScalarFunction("rider_name", 3, func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
+		id, ok := args[0].(int64)
+		guest, ok2 := args[1].(int64)
+		if !ok || !ok2 {
+			return nil, fmt.Errorf("rider_name(%v, %v, …): want integer ID and guest flag", args[0], args[1])
+		}
+		var name string
+		switch v := args[2].(type) {
+		case string:
+			name = v
+		case []byte:
+			name = string(v)
+		case nil:
+		default:
+			return nil, fmt.Errorf("rider_name: name is %T", v)
+		}
+		return game.DisplayName(id, guest != 0, name), nil
+	})
 }
 
 func Open(path string) (*DB, error) {
@@ -209,6 +233,10 @@ var migrations = []migration{
 		CHECK (origin_map >= 0 AND (origin_map IS NOT NULL) = (COALESCE(origin_kind, 0) IN (1, 3)));
 	ALTER TABLE player_monsters ADD COLUMN origin_name TEXT
 		CHECK (origin_name <> '' AND (origin_name IS NOT NULL) = (COALESCE(origin_kind, 0) = 2));`),
+	// Players without Discord are named by game.GuestName unless they chose a name, and the
+	// stored name is only ever a chosen one. Guests were stored as "Rider <id>", which
+	// nobody chose (a guest who typed exactly that gets their generated name instead).
+	script(`UPDATE players SET name='' WHERE discord_id IS NULL AND name = 'Rider ' || id;`),
 }
 
 func setup(db *sqlx.DB) error {
@@ -304,8 +332,8 @@ var (
 	ErrNotLinked          = errors.New("player is not linked to a Discord account")
 )
 
-// SetNickname changes only the presentation name. Reset reads the most recent
-// verified Discord identity in the same transaction as the update.
+// SetNickname changes only the presentation name and returns the name now shown. Reset
+// reads the most recent verified Discord identity in the same transaction as the update.
 func (db *DB) SetNickname(id int64, name string, reset bool) (string, error) {
 	err := db.transact(func(tx txn) error {
 		if reset {
@@ -327,7 +355,9 @@ func (db *DB) SetNickname(id int64, name string, reset bool) (string, error) {
 				name = fmt.Sprintf("Rider %d", id)
 			}
 		}
-		return tx.Get(&name, `UPDATE players SET name=? WHERE id=? RETURNING name`, name, id)
+		// A guest's generated name is never stored: choosing it clears the chosen name.
+		return tx.Get(&name, `UPDATE players SET name=CASE WHEN discord_id IS NULL AND ?1 = rider_name(id, 1, '') THEN '' ELSE ?1 END
+			WHERE id=?2 RETURNING rider_name(id, discord_id IS NULL, name)`, name, id)
 	})
 	return name, err
 }

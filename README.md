@@ -237,13 +237,14 @@ rider's profile shows their lifetime record and, if you've met, your record agai
 There is no save button. Catches, purchases, badges and other progress are saved as they
 happen, and your position is saved every few seconds. **Play Now** starts you as a guest
 with no account: your rider is saved on the server and this browser keeps it with a
-cookie, so reloads and server restarts don't lose anything. Guests can do everything,
+cookie, so reloads and server restarts don't lose anything. Guests get a generated name
+such as *Pearl Fox* until they choose a nickname. Guests can do everything,
 including duels and trades. A guest rider nobody plays for 30 days is deleted, and it's
 lost if the browser's cookies are cleared.
 
 To keep it safe, open **Settings → Account** and choose **Link Discord**. Your rider,
 monsters, badges and records stay exactly as they are; the rider now belongs to your
-Discord account, never expires, and you can **Sign in with Discord** in another browser
+Discord account (and takes your Discord name if you never chose a nickname), never expires, and you can **Sign in with Discord** in another browser
 or on another device to pick up where you left off. If that Discord account already has a
 rider, Lowtide shows both and asks which one to continue with; it never merges them.
 A rider can only be played in one place at a time.

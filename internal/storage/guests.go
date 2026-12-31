@@ -3,7 +3,6 @@ package storage
 import (
 	"database/sql"
 	"errors"
-	"fmt"
 	"time"
 
 	"lowtide/internal/game"
@@ -21,7 +20,8 @@ const expired = `discord_id IS NULL AND last_seen IS NULL AND NOT EXISTS (SELECT
 // example because the guest expired.
 var ErrSessionEnded = errors.New("session ended")
 
-// CreateGuest creates a guest player, named after its ID, and starts a session for it.
+// CreateGuest creates a guest player and starts a session for it. The guest has no name
+// stored, so it is shown with its generated name, game.GuestName.
 func (db *DB) CreateGuest(tokenHash []byte, expires time.Time) (int64, error) {
 	var id int64
 	err := db.transact(func(tx txn) error {
@@ -29,7 +29,7 @@ func (db *DB) CreateGuest(tokenHash []byte, expires time.Time) (int64, error) {
 			return err
 		}
 		fresh := game.NewPlayer()
-		fresh.ID, fresh.Name = id, fmt.Sprintf("Rider %d", id)
+		fresh.ID = id
 		if err := save(tx, fresh); err != nil {
 			return err
 		}
@@ -72,9 +72,12 @@ func (db *DB) LinkGuest(id int64, session []byte, who Identity, tokenHash []byte
 		if !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
+		// A guest that never chose a name takes its Discord name, as a new Discord rider does.
 		result, err := tx.Exec(`UPDATE players SET discord_id=?, discord_name=?, discord_username=NULLIF(?, ''),
-			discord_display_name=NULLIF(?, ''), last_seen=MAX(COALESCE(last_seen, ?), ?) WHERE id=? AND discord_id IS NULL`,
-			who.ID, who.Name, who.Username, who.DisplayName, now.UnixMilli(), now.UnixMilli(), id)
+			discord_display_name=NULLIF(?, ''), name=CASE WHEN name='' THEN ? ELSE name END,
+			last_seen=MAX(COALESCE(last_seen, ?), ?) WHERE id=? AND discord_id IS NULL`,
+			who.ID, who.Name, who.Username, who.DisplayName, game.DiscordTrainerName(who.DisplayName, who.Username),
+			now.UnixMilli(), now.UnixMilli(), id)
 		if err != nil {
 			return err
 		}

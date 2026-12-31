@@ -7,6 +7,7 @@ GUEST_SHOTS).
 """
 import hashlib
 import os
+import re
 import sqlite3
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -114,17 +115,57 @@ def restored(g, url, want, name):
     return p
 
 
+def both_sizes(g, name):
+    """Screenshot g at phone size, then at desktop size, and turn back."""
+    g.page.wait_for_timeout(300)
+    for size, (w, h) in SIZES.items():
+        g.page.set_viewport_size({"width": w, "height": h})
+        g.page.wait_for_timeout(400)
+        g.page.screenshot(path=SHOTS / f"{name}-{size}.png")
+    g.page.set_viewport_size({"width": 390, "height": 844})
+    g.page.wait_for_timeout(400)
+
+
+def generated_names(g, riders, db):
+    """Guests are shown with generated two-word names that are never stored, in nameplates,
+    the directory and profiles; g is a phone."""
+    assert all(re.fullmatch(r"[A-Z][a-z]+ [A-Z][a-z]+", p["Name"]) and len(p["Name"]) <= 14 for p in riders), riders
+    with sqlite3.connect(db) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM players WHERE name != ''").fetchone()[0] == 0, "generated names are stored"
+    g.can_interact()
+    both_sizes(g, "nameplates")
+    since = len(g.incoming)
+    g.tap(*g.report()["onlineTop"].values())
+    g.message(lambda m: len(m.get("Riders", [])) == 3, "online list", since=since)
+    since = len(g.incoming)
+    g.tap(116, 75)  # All Players
+    rows = g.message(lambda m: m.get("Directory"), "directory", since=since)["Directory"]["Riders"]
+    assert {r["ID"]: r["Name"] for r in rows} == {p["ID"]: p["Name"] for p in riders}, rows
+    both_sizes(g, "directory")
+    other = riders[0]
+    i = next(i for i, r in enumerate(rows) if r["ID"] == other["ID"])
+    since = len(g.incoming)
+    g.tap(120, 110 + 39 * i)
+    profile = g.message(lambda m: m["Kind"] == 9, "guest's profile", since=since)["Profile"]
+    assert (profile["ID"], profile["Name"]) == (other["ID"], other["Name"]), profile
+    both_sizes(g, "profile")
+    g.tap(193, 46)  # Back to the directory
+    g.page.wait_for_timeout(300)
+    g.tap(*center(g.report()["back"]))
+
+
 def guests(browser, url, db):
     """Two phones and a desktop play as guests; the desktop reloads into its rider."""
     a, b, c = Game(browser), Game(browser), Game(browser, mobile=False)
     riders = [play(g, url) for g in (a, b, c)]
-    assert len({p["ID"] for p in riders}) == 3 and all(p["Name"].startswith("Rider ") for p in riders), riders
+    assert len({p["ID"] for p in riders}) == 3, riders
     for g in (a, b, c):
         s = session(g, url)
         assert s["guest"] and not s["discord"], s
     a.starter(0)
     b.starter(1)
     c.starter(2)
+    generated_names(b, riders, db)
     first = a.player(lambda p: p["Party"])
     a.move_until("right", lambda p: p["X"] > first["Pos"]["X"], "guest walks")
     a.page.wait_for_timeout(500)
@@ -145,6 +186,8 @@ def multiplayer(a, b, a_id, b_id, url):
     """The two guests see each other, duel and trade like any riders."""
     won, lost = duel(a, b, b_id)
     assert won["Result"] == 1 and lost["Result"] == -1, (won, lost)
+    assert (won["Opponent"], lost["Opponent"]) == (latest(b)["Name"], latest(a)["Name"]), (won, lost)
+    both_sizes(a, "duel-result")
     for g in (a, b):
         g.tap(193, g.h - 28)  # Done
         ready(g)
@@ -159,6 +202,7 @@ def multiplayer(a, b, a_id, b_id, url):
     b.tap(*center(b.report()["trade"]["offer"]))
     theirs = trade_smoke.pick(b, 1, 0, since[1])["Mine"]
     trade_smoke.view(a, lambda t: t.get("Theirs") and t.get("Mine"), "both offers", since[0])
+    both_sizes(a, "trade")
     trade_smoke.confirm(a, since[0])
     trade_smoke.view(b, lambda t: t.get("Confirmed") and t["Confirmed"][1], "A's confirmation", since[1])
     trade_smoke.confirm(b, since[1])
@@ -184,6 +228,7 @@ def main():
             browser = pw.chromium.launch()
             a, b, c, moved = guests(browser, url, db)
             a_id, b_id = player_id(a, db), player_id(b, db)
+            b_name = latest(b)["Name"]
         finally:
             stop(child)
 
@@ -210,12 +255,15 @@ def main():
                 duels = conn.execute("SELECT COUNT(*) FROM duel_sides WHERE player_id IN (?, ?)", (a_id, b_id)).fetchone()[0]
             assert duels == 2, duels
 
-            # A links Discord from Account; the rider, its duel and its trade stay put.
+            # A links Discord from Account; the rider, its duel and its trade stay put. Never
+            # having chosen a name, it takes its Discord name, as a new Discord rider does.
             before = latest(a)
             ana_user = smoke.discord_user(201)
             link(a, ana_user, "account-link")
             p = back_to_game(a)
-            assert (p["ID"], p["Name"], p["Pos"], p["Party"]) == (before["ID"], before["Name"], before["Pos"], before["Party"]), (p, before)
+            assert (p["ID"], p["Pos"], p["Party"]) == (before["ID"], before["Pos"], before["Party"]), (p, before)
+            assert p["Name"] == ana_user["global_name"], p
+            ana["Name"] = p["Name"]
             s = session(a, url)
             assert not s["guest"] and s["discord"].startswith(ana_user["global_name"]), s
             assert discord_id(db, a_id) == ana_user["id"] and player_id(a, db) == a_id
@@ -235,7 +283,7 @@ def main():
             link(b, d.user)
             b.page.get_by_role("button", name="Keep playing as guest").wait_for(timeout=10_000)
             text = b.page.locator("main").inner_text()
-            assert "Rider" in text and d.user["global_name"] in text and "never merges" in text, text
+            assert b_name in text and d.user["global_name"] in text and "never merges" in text, text
             for size, (w, h) in SIZES.items():
                 b.page.set_viewport_size({"width": w, "height": h})
                 b.page.screenshot(path=SHOTS / f"conflict-{size}.png")

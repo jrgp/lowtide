@@ -76,7 +76,7 @@ func separator(dst *ebiten.Image, x, top, bottom int) {
 func nameplate(dst *ebiten.Image, t *typeface, x, y, n int, name string, battling bool) {
 	w := n * t.width(name)
 	top := y - n*t.line()
-	plate := box(x-w/2-2*n, top+n*(t.ascent-t.cap-1), w+4*n, n*(t.cap+t.descent+2))
+	plate := box(x-w/2-2*n, top+n*(t.ascent-t.cap-1), nameplateWidth(t.width(name), n), n*(t.cap+t.descent+2))
 	rounded(dst, plate, shade)
 	t.drawScaled(dst, x-w/2, top, n, name, paper)
 	if battling {

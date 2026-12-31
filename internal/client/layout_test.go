@@ -1,6 +1,7 @@
 package client
 
 import (
+	"cmp"
 	"fmt"
 	"image"
 	"math"
@@ -1393,6 +1394,38 @@ func TestTradeTurns(t *testing.T) {
 }
 
 // Nameplates are drawn finer than the interface's text, but never so fine they're illegible.
+// widestGuestName is the generated guest name widest in font f.
+func widestGuestName(f *fontMetrics) string {
+	return slices.MaxFunc(game.GuestNames(), func(a, b string) int { return cmp.Compare(f.width(a), f.width(b)) })
+}
+
+// Every generated guest name shows whole in a directory row, beside Offline.
+func TestDirectoryShowsWholeGuestNames(t *testing.T) {
+	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
+		r := l.menu.Inset(7)
+		g := directoryGeometry(r, r.Min.Y+29, r.Max.Y, l.wide)
+		name := widestGuestName(f.title)
+		for _, row := range g.rows {
+			_, room := directoryText(row)
+			assert.LessOrEqual(t, f.title.width(name), room-f.small.width("Offline")-5, "%q in %v", name, row)
+		}
+	})
+}
+
+// A generated guest's nameplate stays a small part of the overworld at every screen size.
+func TestGuestNameplatesFit(t *testing.T) {
+	f := testFonts()
+	name := widestGuestName(f.small)
+	for _, v := range viewports {
+		for _, dpr := range []float64{1, 2, 3} {
+			fit := fitCanvas(float64(v.X), float64(v.Y), dpr)
+			view := screenLayout(fit.ui.X, fit.ui.Y, f, false).view
+			plate := nameplateWidth(f.small.width(name), fit.nameScale())
+			assert.LessOrEqual(t, plate, fit.artSize(view).X/2, "%q at %v@%vx", name, v, dpr)
+		}
+	}
+}
+
 func TestNameScale(t *testing.T) {
 	for _, v := range []struct{ w, h, dpr float64 }{
 		{360, 780, 3}, {390, 844, 3}, {430, 932, 3}, {844, 390, 3}, {820, 1180, 2}, {1280, 800, 1}, {1920, 1080, 1}, {360, 640, 1},
