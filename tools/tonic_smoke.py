@@ -165,8 +165,8 @@ class Run:
         g.launch(self.url, signed_in=True)
         player = g.player(lambda p: True)
         assert player["Bag"] == [6, 2, 3, 0], f"a save without Buff Tonics loads with none: {player['Bag']}"
-        g.can_talk()
-        g.talk()
+        g.can_interact()
+        g.interact()
         g.message(lambda m: (m.get("Result") or {}).get("Panel") == "shop", "shop opened")
         buy = g.report()["shopBuy"][BUFF]
         for money, owned in ((600, 1), (100, 2)):

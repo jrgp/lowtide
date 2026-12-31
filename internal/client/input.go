@@ -151,7 +151,11 @@ func storage(method string, args ...any) (value string) {
 	return ""
 }
 
-func (c *client) walkable() bool {
+func (c *client) walkable() bool { return c.overworldIdle() && !c.emoting }
+
+// overworldIdle is whether the rider is in the overworld with nothing else open, where they
+// can walk or emote.
+func (c *client) overworldIdle() bool {
 	return c.p != nil && len(c.p.Party) > 0 && c.p.Battle == nil && c.panel == "" && !c.streakOpen && c.invite == nil && c.trade == nil && len(c.view.steps) == 0 && !c.said().prompt()
 }
 
@@ -254,6 +258,9 @@ func (c *client) updateInput() {
 	if js.Global().Get("document").Get("hidden").Bool() {
 		i.reset()
 		return
+	}
+	if c.emoting && !c.overworldIdle() {
+		c.emoting = false
 	}
 	held := interactHeld()
 	c.notice.release(held)
@@ -386,6 +393,13 @@ func (c *client) keyboard() bool {
 		return true
 	}
 	switch {
+	case inpututil.IsKeyJustPressed(ebiten.KeyT) && c.overworldIdle():
+		c.activate(named("emote"))
+		if c.emoting {
+			// The menu's first preset, after the backdrop that closes it.
+			i.focus = 1
+		}
+		return true
 	case inpututil.IsKeyJustPressed(ebiten.KeyP) && c.walkable():
 		c.activate(command{name: "party"})
 		return true
@@ -444,7 +458,7 @@ func (i *controls) cycle(delta int) {
 			i.focus = 0
 		}
 		i.focus = (i.focus + delta + n) % n
-		if i.buttons[i.focus].op != game.ActMove && i.buttons[i.focus].name != "atlas-map" {
+		if b := i.buttons[i.focus]; b.op != game.ActMove && b.name != "atlas-map" && b.name != "emote-close" {
 			return
 		}
 	}
@@ -458,6 +472,21 @@ func (c *client) activate(cmd command) {
 		return
 	}
 	if c.streakOpen && cmd.name != "mute" {
+		return
+	}
+	if c.emoting {
+		// Any choice closes the emote menu; only a preset sends.
+		c.emoting = false
+		c.input.reset()
+		if cmd.op != game.ActEmote {
+			return
+		}
+	} else if cmd.name == "emote" {
+		if c.overworldIdle() {
+			c.emoting = true
+			c.input.reset()
+			c.cue("select")
+		}
 		return
 	}
 	if c.npcDialogueActive() && (cmd.name == "main" || cmd.op == game.ActOnline || cmd.op == game.ActInteract) {

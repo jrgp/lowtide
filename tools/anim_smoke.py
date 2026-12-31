@@ -41,7 +41,7 @@ def open_at(browser, url, db, m, x, y, facing, clock=False):
     g.page.goto(url + "/?fx")
     g.page.locator("canvas").wait_for(timeout=20_000)
     g.message(lambda m: m.get("Player") is not None, "initial rider", timeout=20)
-    g.can_talk()
+    g.can_interact()
     g.page.wait_for_timeout(300)
     seen(g)
     if clock:
@@ -163,7 +163,7 @@ def npc(browser, url, db):
     g = open_at(browser, url, db, 2, 29, 10, 1)
     # Rafe strolls the dock; standing in his way, the rider catches him when he comes home.
     smoke.wait(g.page, lambda: g.npc(1) == (28, 10), "Rafe home", timeout=30)
-    g.talk()
+    g.interact()
     g.message(lambda m: (m.get("Result") or {}).get("Speaker") == "Dockhand Rafe", "Rafe answers")
     g.page.wait_for_timeout(250)
     shot(g, "npc-facing")

@@ -22,6 +22,7 @@ const (
 const (
 	ActMove = iota + 1
 	ActStarter
+	// ActTalk is the Interact button: talk to an NPC, read a sign or open a nearby rider's options.
 	ActTalk
 	ActAttack
 	ActSwitch
@@ -59,7 +60,13 @@ const (
 	ActTradeOffer
 	ActTradeConfirm
 	ActTradeCancel
+	// ActEmote shows one of Emotes (arg: its index) over the rider to everyone on their map.
+	ActEmote
 )
+
+// Emotes are the preset phrases a rider can show over their head; intents and messages carry
+// only the index, so new ones are appended.
+var Emotes = [...]string{"Hi!", "Follow me!", "Let’s duel!", "Nice!", "Good game!"}
 
 type Monster struct {
 	ID, Species, Level, XP, HP int
@@ -377,7 +384,7 @@ func (p *Player) ActWithXP(op, a, turn int, now time.Time, xpMultiplier float64,
 			if m.Tile(p.Pos.X+DX[p.Dir], p.Pos.Y+DY[p.Dir]) == SignTile {
 				return Result{Speaker: SignSpeaker, Text: m.Name + " — " + m.Subtitle + ". " + Directions(p.Pos.Map), Sound: "select"}, nil
 			}
-			return reject("Move next to someone to talk.")
+			return reject("Move next to someone to interact.")
 		}
 		switch npc.Role {
 		case "heal":
@@ -512,7 +519,7 @@ func (p *Player) HasLocalInteraction(crowd *Crowd) bool {
 	return p.Interacts(crowd.Map(p.Pos.Map))
 }
 
-// Interacts is whether Talk reaches an NPC or a sign on m, the rider's map with its NPCs
+// Interacts is whether Interact reaches an NPC or a sign on m, the rider's map with its NPCs
 // where they stand, by ActTalk's rules.
 func (p *Player) Interacts(m Map) bool {
 	_, npc := p.neighbor(m, "")

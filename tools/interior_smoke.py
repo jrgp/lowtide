@@ -72,7 +72,7 @@ def open_game(browser, url, db, save, mobile=True, scale=1):
     g.page.locator("canvas").wait_for(timeout=20_000)
     g.message(lambda m: m.get("Player") is not None, "initial rider", timeout=20)
     if mobile:
-        g.can_talk()
+        g.can_interact()
     g.page.wait_for_timeout(300)
     return g
 
@@ -104,7 +104,7 @@ def rider(hp=48, pos=(0, 7, 10), money=140):
 
 def close_panel(g):
     g.tap(*smoke.center(g.report()["back"]))
-    g.can_talk()
+    g.can_interact()
 
 
 def leave(g, town, door):
@@ -122,7 +122,7 @@ def shop(browser, url, db):
     arrival = through_door(g, "up", room)
     walk(g, room, (4, 3))
     since = len(g.incoming)
-    g.talk()
+    g.interact()
     g.message(lambda m: (m.get("Result") or {}).get("Panel") == "shop", "the clerk opens the shop", since=since)
     if OUT:
         g.page.screenshot(path=str(OUT / "interior-shop.png"))
@@ -148,7 +148,7 @@ def clinic(browser, url, db):
     b.message(lambda m: any(n["ID"] == ana for n in m.get("Nearby", [])), "the rider who walked in is in view")
     walk(a, room, (5, 3))
     since = len(a.incoming)
-    a.talk()
+    a.interact()
     healed = a.message(lambda m: "fully restored" in ((m.get("Result") or {}).get("Text") or ""), "the nurse heals", since=since)
     assert healed["Result"]["Speaker"] == "Nurse Jo", healed["Result"]
     assert healed["Player"]["Party"][0]["HP"] > 9, healed["Player"]["Party"]
@@ -156,7 +156,7 @@ def clinic(browser, url, db):
     a.page.wait_for_timeout(1500)
     if OUT:
         a.page.screenshot(path=str(OUT / "del-mar-clinic-two-players.png"))
-    a.can_talk()
+    a.can_interact()
     assert "fully restored" in a.dialogue()["Notice"], a.dialogue()
     walk(a, room, (5, 4))
     smoke.wait(a.page, lambda: a.dialogue()["Notice"] == "", "the nurse's line closes when the rider walks away")

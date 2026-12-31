@@ -646,6 +646,13 @@ keeps reconnecting until the page is reloaded.
 path as `ActChallenge`; `ActAccept`, `ActDecline` and `ActCancelInvite` answer it. Inside a
 trade, `ActTradeOffer` (35, arg: monster ID), `ActTradeConfirm` (36, arg: the trade's
 `Rev`) and `ActTradeCancel` (37) carry the trade ID as their turn.
+`ActEmote` (38, arg: an index into `game.Emotes`: Hi!, Follow me!, Let’s duel!, Nice!, Good game!)
+shows a preset phrase over the rider. Only the index crosses the wire; new presets are appended.
+The server rejects an index out of range ("Unknown emote."), a rider without a monster, and a
+rider in a battle or duel (battles are private), with an `Error` and no broadcast. Otherwise it
+sends an `Emote` message to every connected rider on the sender's map, the sender included. It
+is allowed during a trade or a pending invite. There is no cooldown or history; the
+connection's intent rate limit and bounded queues are the only limits.
 `ActTravelMap` (29) uses an outdoor map ID; `ActTravelPlayer` (30) uses an online
 rider ID. They use the normal intent queue and return a `State` result with `Travel`
 on success, including same-map flights.
@@ -661,6 +668,7 @@ connection.
 | `Error` | Rejected action | Message text, and the speaker when an NPC refuses |
 | `Invite` | Duel challenge or trade offer sent, received, canceled or expired | Challenger summary, invitation ID, time left, and `Trade` for a trade offer |
 | `Trade` | A trade opens, an offer or confirmation changes, or it ends | A `TradeView` (trade ID, `Rev`, partner, whether this rider offered first, both offered monsters, both confirmations); nil with `Error` when it ends |
+| `Emote` | A rider on the recipient's map emoted | An `EmoteBubble` array `[rider ID, emote index, map]` |
 | `Replaced` | The rider connected elsewhere | Nothing. The client pauses. |
 | `ProbeReply` | Diagnostics round trip | Probe ID |
 | `OnlineList` | Tapping the top bar's online count | Name, look, badge count and map for each connected rider |
@@ -746,10 +754,10 @@ sequenceDiagram
 - An NPC waits (retrying each second, no pathfinding) while a rider stands on its next
   tile or faces it from an adjacent tile, while a rider battles it, and for 8 s after a
   rider talks to it, turned toward that rider (`Server.hold`, `Server.npcWait`). Riders
-  can't walk through an NPC where it stands now, Talk, offers and battles use its
+  can't walk through an NPC where it stands now, Interact, offers and battles use its
   current position, and fast travel never lands on it.
 - The client keeps the same live positions (`walkers` in `remote.go`): it uses them for
-  movement prediction and Talk, and walks each NPC between tiles at its pace with the
+  movement prediction and Interact, and walks each NPC between tiles at its pace with the
   same walk cycle as other riders. The Local map marks them where they stand.
 - Server tests freeze the crowd (`startWorld`) so NPCs stay home unless a test sets
   them walking; `TestPatrollingTrainersAreSharedAndYieldToRiders` and
@@ -770,17 +778,25 @@ Riders see everyone on the same map, including interiors, regardless of distance
 - On a nickname change, one small name-and-ID delta reaches every connected rider.
   It updates avatars and open social/duel views even on other maps, without resending
   their pages or interrupting an animation. Stored duel teams and participants are not rewritten.
+- Emotes (`ActEmote`, above) show over the sender's head for 5 seconds from receipt
+  (`bubbles` in `internal/client/emote.go`, one per rider; a newer emote replaces the bubble
+  and restarts the time). A bubble goes when it expires, when its rider is listed in `Left`,
+  when the viewer changes map, and on reconnect. The bubble is drawn in the UI's small face
+  above the rider's nameplate (above the head for your own rider) and kept inside the view
+  (`bubbleGeometry`); it is hidden while its rider battles. **Emote** (or `T`) opens a modal
+  menu of the presets above the button (`emoteMenuGeometry`); tapping outside it, `Esc` or `T`
+  closes it without sending, and arrows, `Tab` and `Enter` pick a preset.
 - Riders don't block each other's movement. Collision only considers terrain, scenery and
   NPCs, so nobody can stand in a doorway and stop others.
 
 **Presence and interaction** (`internal/server/presence.go`): the top bar's online count requests the
 roster (at most once per second). Tapping a rider, selecting one under **Menu**, or pressing
-**Talk** next to one sends `ActInteract`. **Talk** only goes to a rider when no NPC or sign
-is in front of you. The client enables **Talk** (and `E`) only when it would reach something
+**Interact** next to one sends `ActInteract`. **Interact** (`ActTalk` on the wire) only goes to a rider when no NPC or sign
+is in front of you. The client enables **Interact** (and `E`) only when it would reach something
 by these rules (`canTalk` in `internal/client/talk.go`): an NPC or sign by
 `game.Player.Interacts`, the server's own check, on the map with NPCs where they walk, or a
 rider within a tile. It doesn't know whether a rider has a monster, so it errs toward
-enabling. Disabled, Talk sends nothing; `E` still reads on a pending notice. The server checks that the target is online, on the same map and
+enabling. Disabled, Interact sends nothing; `E` still reads on a pending notice. The server checks that the target is online, on the same map and
 within five tiles before replying, and rate-limits these requests (250 ms).
 
 The roster is the **Online** tab of the directory. **All Players** loads one page at a
@@ -954,7 +970,7 @@ battles and duels use the same `strike`, turn-order and technique code.
   uses neither the tonic nor the turn. The log names the item ("Used a Buff Tonic on Pogo.").
   Duels have no items.
 - Nurses restore HP and PP for free and become the respawn point. They stand behind the
-  counter inside each town's clinic, and clerks behind the shop counter; Talk reaches them
+  counter inside each town's clinic, and clerks behind the shop counter; Interact reaches them
   across it (`Map.Reaches`). A wipe returns the player, healed, to the clinic floor across
   the counter from the last nurse who healed them (`Map.ServiceFront`), facing the counter, or to
   Del Mar's clinic (`game.Clinic`); the message names the clinic and its nurse ("You woke up
@@ -1460,9 +1476,12 @@ battle menu's tab (`Menu`) and the overworld dialogue line (`Notice`), for `tool
     player state the server sends, whose party is the live battle party; a duel's state
     carries the duel's copy of each party. A test checks the cards at least 44 CSS px tall
     with every species name, level 999 and its HP in every viewport. The landscape D-pad sits at the top
-    of the column with Talk and Hide beside it and Monsters, Bag and Menu in a row below.
+    of the column with Interact and Hide beside it and Monsters, Bag, Menu and Emote in a row below.
   - The overworld has a compact mode (`screenLayout(..., compact)`) with the D-pad hidden:
-    a short toolbar (Talk, Monsters, Bag, Menu, D-pad) and a smaller location panel whose
+    a short toolbar where every button keeps its whole label (Interact, Monsters, Bag, Menu,
+    Emote, D-pad: in portrait one row of labels where they fit, otherwise two rows of icons
+    beside labels, Interact, Emote and D-pad above Monsters, Bag and Menu; in landscape
+    Interact alone, then Monsters and Bag, Menu and Emote, and D-pad) and a smaller location panel whose
     title wraps instead of shortening. The scene keeps its origin and scale and grows
     into the freed space, so more tiles show; the camera centers or clamps as before.
     Battles and duel invites always use the full layout. The D-pad starts hidden when the
@@ -1564,15 +1583,15 @@ battle menu's tab (`Menu`) and the overworld dialogue line (`Notice`), for `tool
   pixel with no lip; focused, it gets a gold outline; disabled, it is flat and subdued.
   Buttons whose label is in `labelIcons` (Back, Close, Confirm, Duel, Trade, Tonic, Fast
   Travel…) show the icon beside the label, or above it in the small face when the button
-  is squarish (`iconLabelGeometry`). Icons in `iconScale`, such as Talk's speech bubble,
+  is squarish (`iconLabelGeometry`). Icons in `iconScale`, such as Emote's speech bubble,
   are drawn at twice the pixel size. The current tab of a tab row is sunk with a gold underline.
   Icon images are built once and cached, so drawing allocates nothing per frame.
 - The overworld's portrait control panel follows the same style: one connected cross
   D-pad on the left, whose four arms are still separate buttons with held movement and
   whose touch targets reach past the cross into the free space around it (`padLayout.targets`;
   a test keeps arms and targets at least 44 CSS px on phones 360 px and wider), a
-  wide gold Talk button with a speech bubble, dimmed when nothing is in reach, Monsters, Bag and Menu below it with their
-  icons above the labels, and a small Hide control on the lower edge. The world view runs
+  wide gold Interact button with a pointing hand, dimmed when nothing is in reach, Monsters, Bag and Menu below it with their
+  icons above the labels, and Emote (a speech bubble with a heart) beside a small Hide control on the lower edge. The world view runs
   full width from the top bar to the panel. The top bar shows the wordmark, the streak
   flame, the online dot and count, and the map, gear and speaker icons, with thin
   separators between the sections.
@@ -1589,7 +1608,7 @@ battle menu's tab (`Menu`) and the overworld dialogue line (`Notice`), for `tool
   needed, with 30-pixel buttons) and blocks movement, menus, the atlas and fast travel until
   answered. Focus starts on **Challenge**. Answers are ignored for 450 ms after the prompt
   appears and until every key, button and touch that could answer has been released, so the
-  Talk press, key repeat or a double tap can't confirm. Arrows or `Tab` move the focus,
+  Interact press, key repeat or a double tap can't confirm. Arrows or `Tab` move the focus,
   `Enter`, `Space` or `E` answer, and `Escape` declines; declining sends nothing.
   Each line remembers the map and tile it was said on (`internal/client/dialogue.go`), so a
   speaker never follows the rider to another map, and an ordinary line (talk, signs, notices)
@@ -1824,6 +1843,11 @@ the same gesture and Ring/Silent rules. `sound.js` stays.
 - Malformed and oversized packets, and origin rejection.
 - Reconnects and device replacement.
 - Presence, duel invitations, hidden choices, timeouts and reconnect grace.
+- Emotes (`TestEmotesReachOnlyTheSendersMap`, `TestInvalidEmotesAreRejected`): three riders,
+  the sender and a rider on its map get the emote and a rider elsewhere doesn't; malformed,
+  unknown and in-battle emotes are refused with no broadcast. `TestEmoteBubbles` checks the
+  client's 5-second bubbles, replacement and clearing, and the layout tests place Emote, its
+  menu and bubbles at every viewport.
 - Duel XP: the multiplier (including zero), sharing between monsters, XP for both sides,
   level-ups and move lessons, restored parties, forfeits, disconnects, reconnects,
   exactly-once settlement and persistence across restarts.
@@ -1894,6 +1918,7 @@ python tools/emblem_smoke.py       # type emblems in every battle mode and size,
 python tools/tonic_smoke.py        # battle Bag tonic picker: eligible cards only, Back/Escape spend nothing, a benched monster healed and saved, 390x844, 844x390 and 1280x800; Buff Tonics bought, listed in the Bag and used in battle and from a profile for full HP, and a Tonic's 30 HP
 python tools/switch_smoke.py       # battle monster selection: forced and voluntary, wild/trainer/gym/rematch/PvP, 390x844, 844x390 and 1280x800
 python tools/challenge_smoke.py    # trainer, gym, rematch and unavailable battle prompts: touch, keyboard and mouse at 390x844, 844x390 and 1280x800
+python tools/emote_smoke.py        # emotes between real riders at 390x844 (touch) and 1280x800 (mouse and keyboard): the menu, bubbles over the nameplate for both riders on the map, replacement, expiry after 5 s, nothing for a rider on another map, Esc and tapping outside send nothing; EMOTE_SHOTS=dir for its screenshots (default build/emote)
 python tools/party_smoke.py        # own profile from the top bar name and Menu; Party and Storage pages, Move to Storage and Add to Party at four sizes; monster profiles from Party and Storage (origins, scrolling, Back to the same tab, page and card, no tap-through) at six sizes
 python tools/interior_smoke.py [dir] # into Del Mar's shop to buy and its clinic to heal beside a second rider, its line closing as the rider walks away, and out; into St. Augustine's fort from the bottom, north through it into the Poison Gym and back
 python tools/battle_dialogue_smoke.py # routine battle messages read on alone, outcomes wait for one Continue by touch, mouse and keyboard; held and action-picking input; run returns with no input; win/capture/loss; Auto; a slow duel reader; rapid, held and stalled presses as the battle menu returns pick no action

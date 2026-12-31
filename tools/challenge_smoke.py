@@ -58,19 +58,19 @@ class Run:
         if where[0] == 1:
             # Dale patrols; once home he stays put while the rider below faces him.
             smoke.wait(g.page, lambda: g.npc(0) == (17, 9), "Dale back home", timeout=30)
-        talk = LAYOUTS[key(size)]["talk" if mobile else "compact"]
-        button_color(g, talk if mobile else talk["talk"], GOLD, f"{scene} overworld at {key(size)}")
+        interact = LAYOUTS[key(size)]["interact" if mobile else "compact"]
+        button_color(g, interact if mobile else interact["interact"], GOLD, f"{scene} overworld at {key(size)}")
         return g
 
-    def talk(self, g, size, *, hold=False):
-        """Ask the trainer ahead, by tapping Talk on phones or pressing E on the desktop."""
+    def interact(self, g, size, *, hold=False):
+        """Ask the trainer ahead, by tapping Interact on phones or pressing E on the desktop."""
         since = len(g.incoming)
         if size == DESKTOP or hold:
             g.page.keyboard.down("e")
             if not hold:
                 g.page.keyboard.up("e")
         else:
-            g.tap(*center(LAYOUTS[key(size)]["talk"]))
+            g.tap(*center(LAYOUTS[key(size)]["interact"]))
         offer = g.offer(since)
         assert set(offer) <= {"Map", "NPC", "Name", "Role", "Greeting", "Monsters", "MinLevel", "MaxLevel", "Rematch", "Reason"}, \
             f"the offer reveals only the team's size and levels: {offer}"
@@ -95,11 +95,11 @@ class Run:
         return battle["Player"]["Battle"]
 
     def touch(self, scene, size):
-        """Phones: the Talk tap shows the prompt; a quick second tap and Not Now do nothing."""
+        """Phones: the Interact tap shows the prompt; a quick second tap and Not Now do nothing."""
         g = self.open(scene, size)
         label = SCENES[scene][3]
         target = center(g.prompt(label))
-        offer, since = self.talk(g, size)
+        offer, since = self.interact(g, size)
         if label == "OK":
             assert offer["Reason"] and "Monsters" not in offer, offer
             self.shown(g, "OK", f"unavailable {scene} offers only OK at {key(size)}")
@@ -108,7 +108,7 @@ class Run:
             g.page.wait_for_timeout(300)
             before = len(g.outgoing)
             g.tap(*center(g.prompt("OK")))
-            button_color(g, LAYOUTS[key(size)]["talk"], GOLD, "OK returns to exploring")
+            button_color(g, LAYOUTS[key(size)]["interact"], GOLD, "OK returns to exploring")
             self.unsent(g, before, "OK sent a battle")
             self.no_battle(g, since, "an unavailable battle started")
             g.page.context.close()
@@ -121,18 +121,18 @@ class Run:
             assert 51 + 40 * 3 <= offer["MinLevel"] <= 51 + 40 * 5 and offer["Monsters"] == 6, \
                 f"forty wins raise the level 51 rematch by 120-200: {offer}"
         before = len(g.outgoing)
-        g.tap(*target)  # Straight after the Talk tap, like a double tap.
+        g.tap(*target)  # Straight after the Interact tap, like a double tap.
         g.page.wait_for_timeout(100)
         self.unsent(g, before, "a quick second tap confirmed")
         self.shown(g, label, f"{scene} prompt survives a quick second tap and focuses {label} at {key(size)}")
         g.page.wait_for_timeout(500)
         g.page.screenshot(path=str(self.out / f"npc-confirm-{scene}-{key(size)}.png"))
         g.tap(*center(g.prompt("Not Now")))
-        button_color(g, LAYOUTS[key(size)]["talk"], GOLD, "Not Now returns to exploring")
+        button_color(g, LAYOUTS[key(size)]["interact"], GOLD, "Not Now returns to exploring")
         self.unsent(g, before, "Not Now sent a battle")
         self.no_battle(g, since, "declining started a battle")
 
-        offer, since = self.talk(g, size)
+        offer, since = self.interact(g, size)
         self.shown(g, label, "the prompt opens again")
         g.page.wait_for_timeout(500)
         g.tap(*center(g.prompt(label)))
@@ -150,7 +150,7 @@ class Run:
         g = self.open(scene, size)
         kb = g.page.keyboard
         label = SCENES[scene][3]
-        offer, since = self.talk(g, size, hold=True)
+        offer, since = self.interact(g, size, hold=True)
         if label == "OK":
             self.shown(g, "OK", f"unavailable {scene} at {key(size)}")
             g.page.wait_for_timeout(600)
@@ -184,7 +184,7 @@ class Run:
         self.unsent(g, before, "Escape sent a battle")
         self.no_battle(g, since, "Escape started a battle")
 
-        offer, since = self.talk(g, size)
+        offer, since = self.interact(g, size)
         before = len(g.outgoing)
         g.page.wait_for_timeout(60)  # One frame for the client to show the prompt.
         kb.press("Enter")  # Too soon after the prompt appeared.
@@ -238,8 +238,8 @@ class Run:
         g.page.context.close()
 
     def closed(self, g, size):
-        talk = LAYOUTS[key(size)]["talk" if size != DESKTOP else "compact"]
-        button_color(g, talk if size != DESKTOP else talk["talk"], GOLD, "the prompt closed")
+        interact = LAYOUTS[key(size)]["interact" if size != DESKTOP else "compact"]
+        button_color(g, interact if size != DESKTOP else interact["interact"], GOLD, "the prompt closed")
 
 
 def main():

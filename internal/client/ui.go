@@ -162,6 +162,11 @@ func (c *client) interfaceAt(dst *ebiten.Image) {
 	p := c.view.shown
 	working := c.working(p)
 	s, movingScene := c.view.current()
+	if dst == nil && c.emoting && c.overworldIdle() {
+		// The menu is modal: only its presets and the backdrop that closes it take input.
+		c.emoteMenu(nil, working)
+		return
+	}
 	c.header(dst, p, working, movingScene)
 	if c.streak != nil {
 		c.streakHUD(dst)
@@ -209,6 +214,7 @@ func (c *client) interfaceAt(dst *ebiten.Image) {
 		c.transitionUI(dst, s)
 		return
 	}
+	c.drawBubbles(dst, p)
 	panel(dst, l.controls)
 	c.placeCard(dst, p)
 	if c.invite != nil {
@@ -262,6 +268,70 @@ func (c *client) interfaceAt(dst *ebiten.Image) {
 		}
 	}
 	c.overworldControls(dst, working)
+	if dst != nil && c.emoting && c.overworldIdle() {
+		c.emoteMenu(dst, working)
+	}
+}
+
+// emoteMenu is the menu of game.Emotes over everything else, with a backdrop that closes it.
+func (c *client) emoteMenu(dst *ebiten.Image, working bool) {
+	l := c.layout
+	g := emoteMenuGeometry(l, overworldControls(l, uiFonts).emote, uiFonts)
+	if dst == nil {
+		c.input.buttons = append(c.input.buttons, button{l.bounds, named("emote-close")})
+	} else {
+		rect(dst, l.bounds, color.NRGBA{9, 27, 34, 110})
+		panel(dst, g.panel)
+	}
+	for i, r := range g.rows {
+		c.button(dst, r, game.Emotes[i], action(game.ActEmote, i), working, false)
+	}
+}
+
+// drawBubbles draws the emote each rider in view shows, above their nameplate, oldest first.
+func (c *client) drawBubbles(dst *ebiten.Image, p *game.Player) {
+	if dst == nil {
+		return
+	}
+	c.shownBubbles = c.shownBubbles[:0]
+	v := c.layout.view
+	clip := dst.SubImage(v).(*ebiten.Image)
+	// The nameplate's top, a scaled small-font line above its tag.
+	above := c.worldFit.artToUI(c.worldFit.nameScale() * smallFont.line())
+	type shown struct {
+		t     tag
+		emote int
+	}
+	var all []shown
+	for _, t := range append(c.tags, c.self) {
+		if e, ok := c.bubbles.emote(t.id, p.Pos.Map, c.now); ok && t.id != 0 && !t.battling {
+			all = append(all, shown{t, e})
+		}
+	}
+	// The newest emote goes on top where riders stand close together.
+	slices.SortStableFunc(all, func(a, b shown) int { return c.bubbles[a.t.id].until.Compare(c.bubbles[b.t.id].until) })
+	for _, s := range all {
+		t, text := s.t, game.Emotes[s.emote]
+		b, tip, at := bubbleGeometry(v, v.Min.Add(image.Pt(t.x, t.y-above)), smallFont.width(text), uiFonts)
+		rounded(clip, b, ink)
+		rounded(clip, b.Inset(1), paper)
+		for i := range 3 {
+			half := 2 - i
+			rect(clip, box(tip.X-half-1, b.Max.Y-1+i, 2*half+3, 1), ink)
+			rect(clip, box(tip.X-half, b.Max.Y-1+i, 2*half+1, 1), paper)
+		}
+		smallFont.draw(clip, at.X, at.Y, text, ink)
+		c.shownBubbles = append(c.shownBubbles, shownBubble{t.id, text, b.Intersect(v), image.Pt(t.x, t.y-above).Add(v.Min)})
+	}
+}
+
+// shownBubble is an emote bubble as drawn, in UI pixels, for browser tests: Above is the
+// top of the rider's nameplate.
+type shownBubble struct {
+	Rider int64
+	Text  string
+	Box   image.Rectangle
+	Above image.Point
 }
 
 // openView is the part of the overworld's view that the dialogue box leaves uncovered.
@@ -731,11 +801,25 @@ func (c *client) overworldControls(dst *ebiten.Image, working bool) {
 	if !l.hub.Empty() {
 		c.dpad(dst, l, working)
 	}
-	// Talk is subdued while nothing is in reach, so it never sends a Talk with no answer.
-	c.iconLabel(dst, l.talk, "talk", "Talk", action(game.ActTalk, 0), working && c.talkable(), true)
-	c.iconLabel(dst, l.party, "party", monstersLabel, named("party"), true, false)
-	c.iconLabel(dst, l.bag, "bag", "Bag", named("bag"), true, false)
-	c.iconLabel(dst, l.menu, "menu", menuLabel, named("main"), true, false)
+	// Interact is subdued while nothing is in reach, so it never sends an Interact with no
+	// answer.
+	icon := func(name string) string {
+		if l.plain {
+			return ""
+		}
+		return name
+	}
+	c.iconLabel(dst, l.interact, icon("interact"), interactLabel, action(game.ActTalk, 0), working && c.talkable(), true)
+	for _, b := range []struct {
+		r           image.Rectangle
+		icon, label string
+		cmd         command
+	}{
+		{l.emote, "emote", emoteLabel, named("emote")}, {l.party, "party", monstersLabel, named("party")},
+		{l.bag, "bag", "Bag", named("bag")}, {l.menu, "menu", menuLabel, named("main")},
+	} {
+		c.iconLabel(dst, b.r, icon(b.icon), b.label, b.cmd, true, false)
+	}
 }
 
 // hideControl is the small text control on the D-pad panel's lower edge that hides the pad.

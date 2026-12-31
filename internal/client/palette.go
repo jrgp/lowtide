@@ -55,14 +55,30 @@ func buttonTone(enabled, primary, pressed bool) tone {
 // Pixel-art icons, by name: '#' is drawn in the color asked for, and the other letters in
 // fixed colors: g gold, o dark gold, p cream, x ember, i ink and m mist.
 var icons = map[string][]string{
-	// talk is drawn at twice the pixel size, as chunky as the Talk button's label.
-	"talk": {
+	// interact is a hand pointing at what's in front of the rider.
+	"interact": {
+		"...##.......",
+		"..#pp#......",
+		"..#pp#......",
+		"..#pp####...",
+		"..#pp#pp###.",
+		"###pp#pp#pp#",
+		"#p#pppppppp#",
+		"#pppppppppp#",
+		"#pppppppppp#",
+		".#pppppppp#.",
+		"..#pppppp#..",
+		"..########..",
+	},
+	// emote is drawn at twice the pixel size, as chunky as the Emote button's label: a speech
+	// bubble with a heart.
+	"emote": {
 		".#######.",
-		"#ppppppp#",
-		"#pipipip#",
-		"#ppppppp#",
-		".#p#####.",
-		".##......",
+		"#ppxpxpp#",
+		"#ppxxxpp#",
+		"#pppxppp#",
+		".#####p#.",
+		"......##.",
 	},
 	"party": {
 		"..gg.......gg..",
@@ -314,7 +330,7 @@ func iconRows(name string) []string {
 }
 
 // iconScale is how many UI pixels across each of an icon's pixels covers: 1 unless listed.
-var iconScale = map[string]int{"talk": 2}
+var iconScale = map[string]int{"emote": 2}
 
 // iconSize is the size in UI pixels of the named icon.
 func iconSize(name string) image.Point {

@@ -479,6 +479,10 @@ func (s *Server) process(c *peer, i protocol.Intent, now time.Time) (travelled b
 	if i.Op == game.ActTravelMap || i.Op == game.ActTravelPlayer {
 		return s.travel(c, i)
 	}
+	if i.Op == game.ActEmote {
+		s.emote(c, i.Arg)
+		return
+	}
 	if i.Op >= game.ActChallenge && i.Op <= game.ActDecline || i.Op == game.ActCancelInvite || i.Op == game.ActTrade {
 		s.challenge(c, i, now)
 		return

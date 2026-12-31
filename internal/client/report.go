@@ -82,8 +82,10 @@ func LayoutReport(cssW, cssH int) map[string]any {
 	accept, decline := inviteButtons(l)
 	return map[string]any{
 		"size": image.Pt(w, h), "wide": l.wide, "controls": l.controls, "menu": l.menu,
-		"arrows": pad.arrows, "padTargets": pad.targets, "talk": pad.talk, "party": pad.party, "bag": pad.bag, "menuButton": pad.menu, "toggle": pad.toggle,
+		"arrows": pad.arrows, "padTargets": pad.targets, "interact": pad.interact, "emote": pad.emote, "party": pad.party, "bag": pad.bag, "menuButton": pad.menu, "toggle": pad.toggle,
 		"scene": l.scene,
+		// The presets that Emote opens, in game.Emotes order.
+		"emoteMenu": emoteMenuGeometry(l, pad.emote, f).rows,
 		// The overworld's view, which in portrait reaches under the dialogue box.
 		"view": l.view, "dialogue": l.dialogue,
 		// Battle cards' type emblems, the player's then the opponent's.
@@ -93,9 +95,10 @@ func LayoutReport(cssW, cssH int) map[string]any {
 		// The overworld with the D-pad hidden, as desktops start.
 		"compact": map[string]any{
 			"scene": compact.scene, "view": compact.view, "dialogue": compact.dialogue, "controls": compact.controls,
-			"talk": bar.talk, "party": bar.party, "bag": bar.bag, "menuButton": bar.menu, "toggle": bar.toggle,
-			"prompt":   answers(compact),
-			"continue": continueButton(compact, f),
+			"interact": bar.interact, "emote": bar.emote, "party": bar.party, "bag": bar.bag, "menuButton": bar.menu, "toggle": bar.toggle,
+			"emoteMenu": emoteMenuGeometry(compact, bar.emote, f).rows,
+			"prompt":    answers(compact),
+			"continue":  continueButton(compact, f),
 		},
 		// The Continue button that reads on from a battle message or skips a transition.
 		"continue": continueButton(l, f),

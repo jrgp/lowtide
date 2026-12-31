@@ -82,7 +82,7 @@ def launch(browser, url, db, pos, rtt, jitter):
 def run(browser, url, db, rtt, jitter, baseline):
     g = launch(browser, url, db, (0, 5, 11, 2), rtt, jitter)
     g.launch(url, signed_in=True)
-    g.can_talk()
+    g.can_interact()
     sent, received = [], []
 
     def observe(ws):
@@ -91,7 +91,7 @@ def run(browser, url, db, rtt, jitter, baseline):
 
     g.page.on("websocket", observe)
     g.page.reload()
-    g.can_talk()
+    g.can_interact()
     cycle = g.page.evaluate("performance.now()")
     g.down(*g.pad("right"))
     g.message(lambda m: m.get("Pos", {}).get("X", 0) >= 19, "14 authoritative steps", timeout=12)
@@ -129,7 +129,7 @@ def run(browser, url, db, rtt, jitter, baseline):
 def interruption(browser, url, db):
     g = launch(browser, url, db, (0, 14, 11, 2), 0, 0)
     g.launch(url, signed_in=True)
-    g.can_talk()
+    g.can_interact()
     initial = g.incoming[0]["Player"]["Pos"]
     crop = (*g.xy(16, 48), *g.xy(223, 210))
     before = g.shot().crop(crop)
@@ -141,7 +141,7 @@ def interruption(browser, url, db):
     reconnect = len(g.incoming)
     g.page.evaluate("window.gameSocket.close(4000, 'test interruption')")
     g.player(lambda p: p["Pos"] == initial, since=reconnect)
-    g.can_talk()
+    g.can_interact()
     g.up()
     assert not g.outgoing, "a held touch must not send stale movement after reconnect"
     g.page.evaluate("window.extraSend = 0")
@@ -155,7 +155,7 @@ def transition(browser, url, db):
     """Walk north out of Del Mar onto Orange Grove and back, checking the fade and the kept road offset."""
     g = launch(browser, url, db, (0, 20, 3, 3), 100, 25)
     g.launch(url, signed_in=True)
-    g.can_talk()
+    g.can_interact()
     frames = []
     g.cdp.on("Page.screencastFrame", frames.append)
     for hold, there, arrival in [("up", 15, {"Map": 15, "X": 15, "Y": 30}), ("down", 0, {"Map": 0, "X": 20, "Y": 1})]:
@@ -181,7 +181,7 @@ def transition(browser, url, db):
         assert crossed["Pos"] == arrival and crossed["Reset"], crossed
         g.up()
         g.page.wait_for_timeout(400)
-        g.can_talk()
+        g.can_interact()
     assert not g.errors, g.errors
     g.page.context.close()
 
@@ -192,7 +192,7 @@ def collision(browser, url, db):
                             ((0, 12, 11, 2), {"Map": 0, "X": 13, "Y": 10}, "wall")]:
         g = launch(browser, url, db, start, 100, 25)
         g.launch(url, signed_in=True)
-        g.can_talk()
+        g.can_interact()
         if who == "wall":
             since = len(g.incoming)
             g.tap(*g.pad("up"))
@@ -219,14 +219,14 @@ def collision(browser, url, db):
 def diagnostics(browser, url, db):
     g = launch(browser, url, db, (0, 14, 11, 2), 100, 0)
     g.launch(url, signed_in=True)
-    g.can_talk()
+    g.can_interact()
     assert not g.outgoing, "diagnostics must be off by default"
     g.open_settings("Account")
     smoke.button_color(g, g.report()["accountDiagnostics"], smoke.BUTTON, "diagnostics toggle rendered")
     g.tap(*smoke.center(g.report()["accountDiagnostics"]))
     g.tap(*smoke.center(g.report()["back"]))  # Back to Settings
     g.tap(*smoke.center(g.report()["back"]))  # Back to overworld
-    g.can_talk()
+    g.can_interact()
     g.message(lambda m: m.get("ProbeID"), "diagnostic RTT reply")
     g.page.wait_for_timeout(1150)
     g.shot("movement-diagnostics")

@@ -53,7 +53,7 @@ def nicknames(browser, url):
     desktop_edit.click()
     expect(field).to_have_value(d["Name"])
 
-    mobile.can_talk()
+    mobile.can_interact()
     mobile.tap(132, 12)
     mobile.message(lambda m: m.get("Riders"), "online list")
     mobile.tap(116, 75)

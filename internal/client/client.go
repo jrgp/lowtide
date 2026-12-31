@@ -132,9 +132,16 @@ type client struct {
 	sprites          map[spriteSource]*ebiten.Image
 	objects          []scenery.Sprite
 	tags             []tag
-	layout           layout
-	input            controls
-	now              time.Time
+	// self is where the rider's own emote bubble points, as a tag without a name.
+	self tag
+	// bubbles are the emotes riders on this map are showing, and emoting is whether the
+	// emote menu is open.
+	bubbles      bubbles
+	emoting      bool
+	shownBubbles []shownBubble
+	layout       layout
+	input        controls
+	now          time.Time
 	// padHidden is whether the overworld shows the compact toolbar instead of the D-pad;
 	// padChosen is whether that is the player's saved choice rather than the device default.
 	padHidden, padChosen bool
@@ -600,12 +607,25 @@ func (c *client) message(m protocol.Message) {
 				}
 			}
 		}
+		c.bubbles.moved(m.Pos.Map)
 		for _, id := range m.Left {
+			c.bubbles.leave(id)
 			if a, ok := c.actors[id]; ok {
 				// Someone leaving from beside a door is seen walking in through it.
 				c.fx.depart(id, a, c.now)
 			}
 			delete(c.actors, id)
+		}
+	case protocol.Emote:
+		e := m.Emote
+		if c.p == nil || e == nil || e.Emote < 0 || e.Emote >= len(game.Emotes) {
+			return
+		}
+		if e.Rider == c.p.ID {
+			c.awaiting = time.Time{}
+		}
+		if e.Map == c.p.Pos.Map {
+			c.bubbles.show(e.Rider, e.Emote, e.Map, c.now)
 		}
 	case protocol.Error:
 		c.awaiting = time.Time{}
@@ -713,6 +733,8 @@ func (c *client) Update() error {
 			c.directory = nil
 			c.input.reset()
 			clear(c.actors)
+			clear(c.bubbles)
+			c.emoting = false
 			c.walk = walkers{m: -1}
 			c.p = nil
 			// Battle messages still to be read, such as a victory's rewards, outlast a
@@ -736,6 +758,7 @@ func (c *client) Update() error {
 		}
 	}
 	c.fx.advance(c.now)
+	c.bubbles.expire(c.now)
 	for len(c.results) > 0 {
 		c.loaded(<-c.results)
 	}

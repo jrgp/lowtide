@@ -102,7 +102,7 @@ def rider(browser, url, db, state, size=SIZE):
 
 
 def ready(g):
-    smoke.talk_ready(g, g.report()["compact"]["talk"], "overworld controls")
+    smoke.interact_ready(g, g.report()["compact"]["interact"], "overworld controls")
 
 
 def walk(g, key, pred, name):

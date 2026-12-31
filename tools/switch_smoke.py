@@ -187,7 +187,7 @@ class Run:
         state = save("Marisol", 32, (22, 8, 5, 3), Badges=badges)
         state["Party"] = party()
         g = self.rider(state, records=[(3, 7, 2, 3, 4, ["W", "W", "L", "W"])] if rematch else ())
-        g.can_talk()
+        g.can_interact()
         since = len(g.incoming)
         g.challenge(rematch)
         g.message(lambda m: (m.get("Player") or {}).get("Battle"), "gym battle", since=since)

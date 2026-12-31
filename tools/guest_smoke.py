@@ -72,7 +72,7 @@ def discord_id(db, pid):
 
 
 def ready(g):
-    smoke.talk_ready(g, trade_smoke.overworld(g)["talk"], "overworld controls enabled")
+    smoke.interact_ready(g, trade_smoke.overworld(g)["interact"], "overworld controls enabled")
 
 
 def account(g, shot=None):

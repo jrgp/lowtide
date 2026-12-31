@@ -120,7 +120,7 @@ def main():
                 place(g, url, db, where)
                 g.launch(url, signed_in=True)
                 if viewport == VIEWPORT:
-                    g.can_talk()
+                    g.can_interact()
                     g.page.wait_for_timeout(900)
                 else:
                     g.page.wait_for_timeout(2500)

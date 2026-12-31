@@ -82,9 +82,9 @@ def watch(g, until, timeout=30):
 
 def overworld(g, name):
     if g.mobile:
-        g.can_talk()
+        g.can_interact()
     else:
-        smoke.talk_ready(g, g.report()["compact"]["talk"], f"{name}: desktop overworld controls")
+        smoke.interact_ready(g, g.report()["compact"]["interact"], f"{name}: desktop overworld controls")
 
 
 def ends_after_ack(g, last, name):
@@ -95,7 +95,7 @@ def ends_after_ack(g, last, name):
     stays(g, d, 1.5, f"{name} outcome waits")
     assert g.dialogue()["Steps"] > 0, f"{name}: the battle closed before the outcome was read"
     if g.mobile:
-        assert not g.talk_drawn(g.report()["talk"]), f"{name}: the overworld came back before the outcome was read"
+        assert not g.interact_drawn(g.report()["interact"]), f"{name}: the overworld came back before the outcome was read"
     g.press_continue()
     g.read_on(f"{name} after the outcome")
     overworld(g, name)
@@ -134,7 +134,7 @@ def portrait_touch(browser, url, db):
     box = g.report()["dialogue"]
     g.tap(box["Min"]["X"] + 20, box["Min"]["Y"] + 20)
     wait(g.page, lambda: g.dialogue()["Steps"] == 0, "a tap on the dialogue panel reads the outcome")
-    g.can_talk()
+    g.can_interact()
     assert not g.errors, g.errors
     g.page.context.close()
 
@@ -153,7 +153,7 @@ def reward_summary(browser, url, db):
     shot(g, "reward-summary")
     stays(g, d, 1.0, "the summary waits")
     g.press_continue()
-    g.can_talk()
+    g.can_interact()
     g.page.context.close()
 
 
@@ -175,7 +175,7 @@ def endings(browser, url, db):
     assert [t for t, _, _ in shown] == ["Got away safely!"] and not shown[0][1], shown
     assert shown[0][2] >= 0.8, f"the escape shows long enough to read: {shown}"
     assert len(g.outgoing) == sent, "the run needed no input to end"
-    g.can_talk()
+    g.can_interact()
     g.page.context.close()
 
     g = Game(browser)
@@ -194,7 +194,7 @@ def endings(browser, url, db):
     if caught:
         g.press_continue()
         g.read_on("capture outcome")
-        g.can_talk()
+        g.can_interact()
     else:
         g.read_on("failed capture")
         g.can_attack()
@@ -262,7 +262,7 @@ def auto_text(browser, url, db):
     s = Game(browser)
     smoke.seed(s, url, db, "trainer")
     s.launch(url, signed_in=True)
-    s.can_talk()
+    s.can_interact()
     s.open_settings("Battle text")
     wait(s.page, lambda: s.page.evaluate("localStorage.getItem('lowtide-battle-text')") == "auto", "Auto saved")
     shot(s, "settings-battle-text-auto")
@@ -289,7 +289,7 @@ def auto_text(browser, url, db):
     assert len(shown) >= 4 and any(t.startswith("Victory!") for t, _ in shown.values()), shown
     gaps = [b - a for a, b in zip(times, times[1:])]
     assert min(gaps) >= 0.8, f"each message stays at least 0.8 s: {gaps}"
-    g.can_talk()
+    g.can_interact()
     assert not g.errors, g.errors
     g.page.context.close()
 

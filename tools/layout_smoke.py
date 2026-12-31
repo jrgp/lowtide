@@ -128,7 +128,7 @@ def overworld(browser, url, db, layouts):
             g.page.keyboard.press("Escape")
             button_color(g, l["settingsRows"]["Account"], smoke.BUTTON, f"Account goes back to Settings at {w}x{h}")
             g.page.keyboard.press("Escape")
-            smoke.talk_ready(g, l["talk"], f"overworld after Settings at {w}x{h}")
+            smoke.interact_ready(g, l["interact"], f"overworld after Settings at {w}x{h}")
             # The online count opens the directory without losing the streak badge.
             online = l["onlineTop"]
             g.tap(online["X"], online["Y"])
@@ -136,7 +136,7 @@ def overworld(browser, url, db, layouts):
             g.page.wait_for_timeout(300)
             g.color(*flame(l["streak"]), EMBER, f"streak badge stays with the online list at {w}x{h}")
             g.page.keyboard.press("Escape")
-            smoke.talk_ready(g, l["talk"], f"overworld after the online list at {w}x{h}")
+            smoke.interact_ready(g, l["interact"], f"overworld after the online list at {w}x{h}")
             g.color(*flame(l["streak"]), EMBER, f"streak badge after the online list at {w}x{h}")
         # The speaker icon shows a red cross while muted.
         sound = l["sound"]
@@ -176,8 +176,8 @@ def compact_controls(browser, url, db, layouts):
         resize(g, w, h)
         l = layouts[f"{w}x{h}"]
         bar = l["compact"]
-        smoke.talk_ready(g, bar["talk"], f"compact toolbar at {w}x{h}")
-        assert not g.talk_drawn(l["talk"]), f"no D-pad layout at {w}x{h}"
+        smoke.interact_ready(g, bar["interact"], f"compact toolbar at {w}x{h}")
+        assert not g.interact_drawn(l["interact"]), f"no D-pad layout at {w}x{h}"
         assert g.pixel(1, 1) != PAPER, f"no stray D-pad arrows in the corner at {w}x{h}"
         g.page.screenshot(path=f"build/layout-compact-{w}x{h}.png")
         since = len(g.incoming)
@@ -191,9 +191,9 @@ def compact_controls(browser, url, db, layouts):
         menu = l["menu"]
         g.color(menu["Min"]["X"] + 4, menu["Max"]["Y"] - 4, smoke.PLATE, f"toolbar {name} opens its menu")
         g.page.keyboard.press("Escape")
-        smoke.talk_ready(g, bar["talk"], f"back to the toolbar from {name}")
+        smoke.interact_ready(g, bar["interact"], f"back to the toolbar from {name}")
     g.tap(*center(bar["toggle"]))
-    smoke.talk_ready(g, l["talk"], "the D-pad shows again")
+    smoke.interact_ready(g, l["interact"], "the D-pad shows again")
     assert saved_controls(g) == "dpad"
     since = len(g.incoming)
     g.page.mouse.move(*g.xy(*center(l["arrows"][2])))
@@ -205,28 +205,28 @@ def compact_controls(browser, url, db, layouts):
     g.page.reload()
     g.page.locator("canvas").wait_for(timeout=20_000)
     g.message(lambda m: m.get("Player") is not None, "rider after reload", since=len(g.incoming))
-    smoke.talk_ready(g, l["talk"], "the shown D-pad survives a reload")
+    smoke.interact_ready(g, l["interact"], "the shown D-pad survives a reload")
     since = len(g.incoming)
     stepped(g, 1, since, "keyboard step with the D-pad shown", key="a")
     g.tap(*center(l["toggle"]))
-    smoke.talk_ready(g, bar["talk"], "the D-pad hides again")
+    smoke.interact_ready(g, bar["interact"], "the D-pad hides again")
     assert saved_controls(g) == "compact"
     g.page.reload()
     g.page.locator("canvas").wait_for(timeout=20_000)
-    smoke.talk_ready(g, bar["talk"], "the hidden D-pad survives a reload")
+    smoke.interact_ready(g, bar["interact"], "the hidden D-pad survives a reload")
     assert not g.errors, g.errors
     g.page.context.close()
 
     # A desktop without a saved choice shows the D-pad as soon as its touchscreen is used.
     g = rider(browser, url, db, save(Pos={"Map": 0, "X": 6, "Y": 12}), mobile=False)
     g.page.wait_for_timeout(1200)
-    smoke.talk_ready(g, bar["talk"], "a fresh desktop starts compact")
+    smoke.interact_ready(g, bar["interact"], "a fresh desktop starts compact")
     since = len(g.incoming)
     stepped(g, 2, since, "keyboard before touching", key="ArrowRight")
     g.cdp.send("Emulation.setTouchEmulationEnabled", {"enabled": True, "maxTouchPoints": 5})
     g.down(*center(l["compact"]["scene"]))
     g.up()
-    smoke.talk_ready(g, l["talk"], "touch shows the D-pad")
+    smoke.interact_ready(g, l["interact"], "touch shows the D-pad")
     assert saved_controls(g) is None, "showing the D-pad for touch isn't a saved choice"
     since = len(g.incoming)
     g.down(*center(l["arrows"][1]))
@@ -243,20 +243,20 @@ def compact_controls(browser, url, db, layouts):
     g = rider(browser, url, db, save(Pos={"Map": 0, "X": 6, "Y": 12}))
     g.page.wait_for_timeout(1200)
     l = layouts["390x844"]
-    smoke.talk_ready(g, l["talk"], "a phone starts with the D-pad")
+    smoke.interact_ready(g, l["interact"], "a phone starts with the D-pad")
     g.tap(*center(l["toggle"]))
     bar = l["compact"]
-    smoke.talk_ready(g, bar["talk"], "the phone's D-pad hides")
+    smoke.interact_ready(g, bar["interact"], "the phone's D-pad hides")
     assert saved_controls(g) == "compact"
     g.down(*center(bar["scene"]))
     g.up()
     g.page.wait_for_timeout(200)
-    smoke.talk_ready(g, bar["talk"], "a chosen hidden D-pad stays hidden on touch")
+    smoke.interact_ready(g, bar["interact"], "a chosen hidden D-pad stays hidden on touch")
     g.page.screenshot(path="build/layout-compact-touch-390x844.png")
     since = len(g.incoming)
     stepped(g, 2, since, "keyboard on a phone with the D-pad hidden", key="d")
     g.tap(*center(bar["toggle"]))
-    smoke.talk_ready(g, l["talk"], "the phone's D-pad shows again")
+    smoke.interact_ready(g, l["interact"], "the phone's D-pad shows again")
     assert saved_controls(g) == "dpad"
     assert not g.errors, g.errors
     g.page.context.close()
@@ -296,8 +296,8 @@ def shop(browser, url, db, layouts):
     g = smoke.Game(browser)
     smoke.seed(g, url, db, "shop")
     g.launch(url, signed_in=True)
-    g.can_talk()
-    g.talk()
+    g.can_interact()
+    g.interact()
     g.message(lambda m: m.get("Result", {}).get("Panel") == "shop", "shop opened")
     for w, h in VIEWPORTS:
         resize(g, w, h)
@@ -326,8 +326,8 @@ def shop(browser, url, db, layouts):
     g = smoke.Game(browser)
     smoke.seed(g, url, db, "shop-full")
     g.launch(url, signed_in=True)
-    g.can_talk()
-    g.talk()
+    g.can_interact()
+    g.interact()
     g.message(lambda m: m.get("Result", {}).get("Panel") == "shop", "shop opened with a full slot")
     buys = layouts["390x844"]["shopBuy"]
     before = len(g.outgoing)
@@ -342,20 +342,20 @@ def shop(browser, url, db, layouts):
     g.page.context.close()
 
 
-def talk(browser, url, db, layouts):
-    """Talk is dimmed and sends nothing with nobody in reach, and lights up facing the clerk.
+def interact(browser, url, db, layouts):
+    """Interact is dimmed and sends nothing with nobody in reach, and lights up facing the clerk.
     The D-pad's arms steer from the free space around the cross too."""
     l = layouts["390x844"]
     below = dict(smoke.DEL_MAR_SHOP_COUNTER, Y=smoke.DEL_MAR_SHOP_COUNTER["Y"] + 1)
     g = rider(browser, url, db, save(Pos=below, Dir=0))
-    smoke.wait(g.page, lambda: g.controls() == {"Working": True, "Talk": False}, "nothing in reach of the aisle")
-    button_color(g, l["talk"], smoke.DISABLED, "Talk dimmed in the aisle")
-    g.page.screenshot(path="build/layout-talk-disabled-390x844.png")
+    smoke.wait(g.page, lambda: (lambda c: c["Working"] and not c["Interact"])(g.controls()), "nothing in reach of the aisle")
+    button_color(g, l["interact"], smoke.DISABLED, "Interact dimmed in the aisle")
+    g.page.screenshot(path="build/layout-interact-disabled-390x844.png")
     before = len(g.outgoing)
-    g.tap(*center(l["talk"]))
+    g.tap(*center(l["interact"]))
     g.page.keyboard.press("e")
     g.page.wait_for_timeout(500)
-    assert not any(i[0] == ACT_TALK for i in g.outgoing[before:]), "a dimmed Talk sent a Talk"
+    assert not any(i[0] == ACT_TALK for i in g.outgoing[before:]), "a dimmed Interact sent an Interact"
     # Step up to the counter by holding the D-pad's up target above the drawn arm.
     up = l["padTargets"][3]
     assert up["Min"]["Y"] < l["arrows"][3]["Min"]["Y"], "up's target reaches above the arm"
@@ -366,12 +366,12 @@ def talk(browser, url, db, layouts):
         g.message(lambda m: m.get("Pos") == smoke.DEL_MAR_SHOP_COUNTER, "at the counter", since=since)
     finally:
         g.up()
-    smoke.wait(g.page, lambda: g.controls()["Talk"], "the clerk in reach")
-    button_color(g, l["talk"], smoke.GOLD, "Talk lit facing the clerk")
-    g.page.screenshot(path="build/layout-talk-enabled-390x844.png")
+    smoke.wait(g.page, lambda: g.controls()["Interact"], "the clerk in reach")
+    button_color(g, l["interact"], smoke.GOLD, "Interact lit facing the clerk")
+    g.page.screenshot(path="build/layout-interact-enabled-390x844.png")
     since = len(g.incoming)
-    g.talk()
-    g.message(lambda m: m.get("Result", {}).get("Panel") == "shop", "Talk opens the shop")
+    g.interact()
+    g.message(lambda m: m.get("Result", {}).get("Panel") == "shop", "Interact opens the shop")
     assert not g.errors, g.errors
     g.page.context.close()
 
@@ -388,12 +388,12 @@ def main():
             compact_controls(browser, url, db, layouts)
             battle(browser, url, db, layouts)
             shop(browser, url, db, layouts)
-            talk(browser, url, db, layouts)
+            interact(browser, url, db, layouts)
         finally:
             smoke.stop(child)
     print(f"Passed: live relayout filling the canvas at every shape, daily streak details and tappable D-pad, tabs, party and shop at {len(set(VIEWPORTS))} viewports, "
           "turning between portrait and landscape without reloading; the desktop's compact toolbar, keyboard and touch "
-          "input with the D-pad hidden or shown, the saved choice across reloads, and Talk dimmed with nothing in reach.")
+          "input with the D-pad hidden or shown, the saved choice across reloads, and Interact dimmed with nothing in reach.")
 
 
 if __name__ == "__main__":

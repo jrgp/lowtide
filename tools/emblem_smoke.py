@@ -191,7 +191,7 @@ class Run:
                 self.shot(g, "caught-captured-390x844")
                 self.turned(g, "caught-captured-844x390")
                 g.read_on("catch read")
-                g.can_talk()
+                g.can_interact()
                 break
             assert self.caught_pixels(g) == 0, "a monster that broke free isn't checked off"
             g.read_on("escape from the snare read")
@@ -227,7 +227,7 @@ class Run:
         state["Party"] = [monster(1, 52, 50, [0]), monster(2, PUNGENT, 50, [0])]
         records = [(3, 7, 2, 3, 4, ["W", "W", "L", "W"])] if rematch else ()
         g = self.rider(state, records=records)
-        g.can_talk()
+        g.can_interact()
         since = len(g.incoming)
         g.challenge(rematch)
         g.message(lambda m: (m.get("Player") or {}).get("Battle"), "gym battle", since=since)
@@ -287,7 +287,7 @@ class Run:
         state["Party"] = [monster(1, PUNGENT, 30, [0]), monster(2, SAILS, 30, [0]), monster(3, 52, 30, [0]),
                           monster(4, 26, 30, [0]), monster(5, 0, 30, [0]), monster(6, 1, 30, [0])]
         g = self.rider(state)
-        g.can_talk()
+        g.can_interact()
         g.tap(*smoke.center(g.report()["party"]))
         g.color(9, 32, smoke.PLATE, "party panel")
         g.tap(*smoke.center(g.report()["roster"]["party"]["cards"][0]))  # Select the lead through its profile
@@ -298,7 +298,7 @@ class Run:
         self.shot(g, "party-390x844")
         self.turned(g, "party-844x390")
         g.page.keyboard.press("Escape")
-        g.can_talk()
+        g.can_interact()
         g.open_menu("Collection")
         g.page.wait_for_timeout(300)
         self.shot(g, "collection-390x844")
@@ -307,7 +307,7 @@ class Run:
         self.shot(g, "details-390x844")
         g.page.keyboard.press("Escape")
         g.page.keyboard.press("Escape")
-        g.can_talk()
+        g.can_interact()
         g.open_menu("Guide")
         g.page.wait_for_timeout(300)
         self.shot(g, "guide-badges-390x844")

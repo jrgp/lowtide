@@ -44,16 +44,16 @@ def travel(browser, url, db):
     a.launch(url, signed_in=True)
     b.launch(url, signed_in=True)
     ben = b.player(lambda p: p["Pos"]["Map"] == 23)
-    b.can_talk()
+    b.can_interact()
     b.shot("flying-gym-portrait")
     b.landscape_shot("flying-gym-landscape")
     a.page.bring_to_front()
-    a.can_talk()
-    a.talk()
+    a.can_interact()
+    a.interact()
     a.message(lambda m: (m.get("Result") or {}).get("Speaker") == "Sign", "read a sign")
     a.page.keyboard.press("m")
     a.page.wait_for_timeout(175)
-    a.can_talk()  # Unread dialogue keeps the travel menu from obscuring it.
+    a.can_interact()  # Unread dialogue keeps the travel menu from obscuring it.
     a.page.keyboard.press("Escape")
 
     sizes = [(390, 844), (844, 390)]
@@ -63,7 +63,7 @@ def travel(browser, url, db):
                                                     [(11, 112, 72), (1, 38, 164)]):
         l = layouts[key]
         a.page.set_viewport_size({"width": width, "height": height})
-        smoke.talk_ready(a, l["talk"], "overworld controls")
+        smoke.interact_ready(a, l["interact"], "overworld controls")
         if label == "portrait":
             # The header's map button opens the atlas; landscape uses the M key.
             r = l["mapButton"]
@@ -78,7 +78,7 @@ def travel(browser, url, db):
         a.shot(f"travel-atlas-{label}")
         p = fly(a, l["atlasTravel"], dest)
         assert p["Visits"] & (1 << dest)
-        smoke.talk_ready(a, l["talk"], "atlas closes after the fade")
+        smoke.interact_ready(a, l["interact"], "atlas closes after the fade")
 
         since = len(a.incoming)
         a.tap(*l["onlineTop"].values())
@@ -102,7 +102,7 @@ def travel(browser, url, db):
         assert p["Visits"] & (1 << 11)
         b.message(lambda m: any(r["ID"] == p["ID"] and r["Pos"] == p["Pos"] for r in m.get("Nearby", [])),
                   "target sees incoming rider", since=since)
-        smoke.talk_ready(a, l["talk"], "rider menu closes after the fade")
+        smoke.interact_ready(a, l["interact"], "rider menu closes after the fade")
 
     since = len(a.incoming)
     a.page.reload()
@@ -140,7 +140,7 @@ def local_riders(a, b, ben):
     and his marker follows him, leaves with him and comes back with him, then goes when he
     disconnects."""
     a.page.set_viewport_size({"width": 390, "height": 844})
-    a.can_talk()
+    a.can_interact()
     a.page.keyboard.press("m")
     menu = a.report()["menu"]
     a.tap(menu["Min"]["X"] + 98, menu["Min"]["Y"] + 17)  # Local

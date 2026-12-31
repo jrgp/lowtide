@@ -273,9 +273,12 @@ func (c *client) drawOverworld(dst *ebiten.Image, p *game.Player, now time.Time)
 			return
 		}
 		objects = append(objects, sp)
+		ax, ay := sp.X-camX+sp.Src.Dx()/2, sp.Y-camY+10
+		at := tag{id, c.worldFit.artToUI(ax), c.worldFit.artToUI(ay), ax, ay, name, a.Battling}
 		if name != "" {
-			ax, ay := sp.X-camX+sp.Src.Dx()/2, sp.Y-camY+10
-			tags = append(tags, tag{id, c.worldFit.artToUI(ax), c.worldFit.artToUI(ay), ax, ay, name, a.Battling})
+			tags = append(tags, at)
+		} else if id == p.ID {
+			c.self = at
 		}
 	}
 	for id, a := range c.actors {
@@ -293,6 +296,7 @@ func (c *client) drawOverworld(dst *ebiten.Image, p *game.Player, now time.Time)
 			}
 		}
 	}
+	c.self = tag{}
 	add(p.ID, p.Appearance, "", local)
 	slices.SortFunc(tags, func(a, b tag) int {
 		if a.y != b.y {

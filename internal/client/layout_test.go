@@ -24,7 +24,7 @@ var viewports = []image.Point{
 	// Squarer and wider shapes: tablets, square and narrow desktop windows, ultrawide.
 	{800, 800}, {1000, 900}, {900, 1000}, {820, 1180}, {1180, 820}, {600, 900}, {3440, 1440},
 	// The longest shapes: 32:9 monitors and very tall, narrow windows.
-	{3840, 1080}, {5120, 1440}, {360, 1000}, {300, 900},
+	{3840, 1080}, {5120, 1440}, {360, 1000}, {300, 900}, {900, 1200},
 }
 
 func testFonts() fontSet {
@@ -284,7 +284,7 @@ func TestOverworldControlsDoNotOverlap(t *testing.T) {
 		if l.compact {
 			toggle = showPadLabel
 		}
-		rects := map[string]image.Rectangle{"Talk": p.talk, monstersLabel: p.party, "Bag": p.bag, menuLabel: p.menu, toggle: p.toggle}
+		rects := map[string]image.Rectangle{interactLabel: p.interact, emoteLabel: p.emote, monstersLabel: p.party, "Bag": p.bag, menuLabel: p.menu, toggle: p.toggle}
 		if l.compact {
 			assert.Equal(t, [4]image.Rectangle{}, p.arrows, "the compact toolbar has no D-pad")
 			assert.True(t, p.hub.Empty())
@@ -302,14 +302,19 @@ func TestOverworldControlsDoNotOverlap(t *testing.T) {
 			area.Max.Y = l.bounds.Max.Y
 		}
 		separate(t, area, rects)
-		icons := map[string]string{"Talk": "talk", monstersLabel: "party", "Bag": "bag", menuLabel: "menu", showPadLabel: "up"}
-		for _, label := range []string{"Talk", monstersLabel, "Bag", menuLabel, toggle} {
+		icons := map[string]string{interactLabel: "interact", emoteLabel: "emote", monstersLabel: "party", "Bag": "bag", menuLabel: "menu", showPadLabel: "up"}
+		if p.plain {
+			icons = nil
+		}
+		shown := map[string]bool{}
+		for _, label := range []string{interactLabel, emoteLabel, monstersLabel, "Bag", menuLabel, toggle} {
 			r := rects[label]
 			target(t, label, r)
 			if label == hidePadLabel {
 				assert.LessOrEqual(t, f.small.width(label)+1+iconGap+iconSize("down").X, r.Dx()-8, "Hide fits")
 				continue
 			}
+			// Every button shows its whole label, never its icon alone.
 			face := r
 			face.Max.Y -= 2
 			if g := iconLabelGeometry(face, iconSize(icons[label]), label, f); !g.icon.Empty() {
@@ -318,17 +323,28 @@ func TestOverworldControlsDoNotOverlap(t *testing.T) {
 					m = f.small
 				}
 				glyphs := image.Rect(g.label.Min.X, g.label.Min.Y+m.ascent-m.cap, g.label.Max.X, g.label.Min.Y+m.ascent)
+				assert.Equal(t, m.width(label), g.label.Dx(), "%q is whole beside its icon", label)
 				assert.True(t, g.icon.In(face.Inset(2)) && glyphs.In(face.Inset(2)), "%q and its icon fit %v: %+v", label, r, g)
 				assert.False(t, g.icon.Overlaps(g.label), label)
+				shown[label] = true
 			} else {
 				fits(t, f, r, label)
 			}
 		}
-		if !l.compact {
-			for _, label := range []string{"Talk", monstersLabel, "Bag", menuLabel} {
-				face := rects[label]
-				face.Max.Y -= 2
-				assert.False(t, iconLabelGeometry(face, iconSize(icons[label]), label, f).icon.Empty(), "%s shows its icon", label)
+		for _, label := range []string{emoteLabel, monstersLabel, "Bag", menuLabel, toggle} {
+			a, b := rects[label].Size(), p.interact.Size()
+			assert.Less(t, a.X*a.Y, b.X*b.Y, "Interact stays the largest button, bigger than %s", label)
+		}
+		// Emote shows its icon wherever Bag and Menu show theirs, and every action button
+		// shows its icon unless the toolbar is plain labels.
+		assert.Equal(t, shown["Bag"], shown[emoteLabel], "Emote and Bag show icons alike")
+		assert.Equal(t, shown[menuLabel], shown[emoteLabel], "Emote and Menu show icons alike")
+		if !p.plain {
+			for _, label := range []string{interactLabel, emoteLabel, "Bag", menuLabel} {
+				assert.True(t, shown[label], "%s shows its icon", label)
+			}
+			if !l.compact {
+				assert.True(t, shown[monstersLabel], "Monsters shows its icon")
 			}
 		}
 	})
@@ -347,7 +363,7 @@ func TestDPadIsOneCross(t *testing.T) {
 		assert.Equal(t, image.Pt(p.hub.Min.X, p.hub.Min.Y), image.Pt(left.Max.X, left.Min.Y), "left adjoins the center")
 		assert.Equal(t, image.Pt(p.hub.Max.X, p.hub.Min.Y), right.Min, "right adjoins the center")
 		pad := image.Rect(left.Min.X, up.Min.Y, right.Max.X, down.Max.Y).Inset(-4)
-		for _, b := range []image.Rectangle{p.talk, p.party, p.bag, p.menu, p.toggle} {
+		for _, b := range []image.Rectangle{p.interact, p.emote, p.party, p.bag, p.menu, p.toggle} {
 			assert.False(t, b.Overlaps(pad), "buttons stay clear of the pad")
 		}
 		for dir, r := range p.targets {
@@ -357,7 +373,7 @@ func TestDPadIsOneCross(t *testing.T) {
 			for other, o := range p.targets {
 				assert.True(t, dir == other || !r.Overlaps(o), "arrow %d's target overlaps %d's", dir, other)
 			}
-			for _, b := range []image.Rectangle{p.talk, p.party, p.bag, p.menu, p.toggle} {
+			for _, b := range []image.Rectangle{p.interact, p.emote, p.party, p.bag, p.menu, p.toggle} {
 				assert.False(t, r.Overlaps(b), "arrow %d's target %v overlaps a button %v", dir, r, b)
 			}
 		}
@@ -623,7 +639,7 @@ func TestContinueClearsBattleActions(t *testing.T) {
 		battle := screenLayout(l.bounds.Dx(), l.bounds.Dy(), f, false)
 		p := overworldControls(l, f)
 		for _, cont := range []image.Rectangle{continueButton(l, f), continueButton(battle, f)} {
-			for _, r := range append(p.arrows[:], p.hub, p.talk, p.party, p.bag, p.menu, p.toggle) {
+			for _, r := range append(p.arrows[:], p.hub, p.interact, p.emote, p.party, p.bag, p.menu, p.toggle) {
 				assert.False(t, cont.Overlaps(r), "Continue %v overlaps the overworld's %v", cont, r)
 			}
 		}
@@ -650,13 +666,14 @@ func TestPortraitLayout(t *testing.T) {
 		assert.Equal(t, box(0, h-67, 37, 30), p.targets[1], "left's target reaches the screen's edge")
 		assert.Equal(t, box(67, h-67, 32, 30), p.targets[2])
 		assert.Equal(t, box(37, h-37, 30, 37), p.targets[0], "down's target reaches the screen's bottom")
-		assert.Equal(t, box(102, h-97, 131, 30), p.talk)
-		// Monsters, Bag and Menu share a row below Talk, as evenly as their labels allow,
-		// and Hide sits under Menu.
+		assert.Equal(t, box(102, h-97, 131, 30), p.interact)
+		// Monsters, Bag and Menu share a row below Interact, as evenly as their labels allow,
+		// and Hide sits under Menu with Emote beside it.
 		assert.Equal(t, box(102, h-64, 54, 31), p.party)
 		assert.Equal(t, box(160, h-64, 35, 31), p.bag)
 		assert.Equal(t, box(199, h-64, 34, 31), p.menu)
 		assert.Equal(t, image.Rect(191, h-32, 234, h), p.toggle)
+		assert.Equal(t, image.Rect(102, h-31, 188, h-4), p.emote)
 		// Battle cells are two columns and tabs are quarter-width slots from the left.
 		b := battleControls(l.controls, 2, 3, battleTabLabels(true, false), f)
 		assert.Equal(t, box(121, h-53, 111, 19), b.cells[5])
@@ -1504,4 +1521,43 @@ func widestHP() int {
 		hp = max(hp, d.HP+4*widestLevel)
 	}
 	return hp
+}
+
+func TestEmoteMenuFitsBesideEmote(t *testing.T) {
+	eachOverworld(t, func(t *testing.T, l layout, f fontSet) {
+		p := overworldControls(l, f)
+		g := emoteMenuGeometry(l, p.emote, f)
+		assert.True(t, g.panel.In(l.bounds), "the menu %v is on screen", g.panel)
+		assert.False(t, g.panel.Overlaps(p.emote), "the menu leaves Emote uncovered")
+		rows := map[string]image.Rectangle{}
+		for i, r := range g.rows {
+			assert.True(t, r.In(g.panel.Inset(2)), "%q is inside the menu", game.Emotes[i])
+			target(t, game.Emotes[i], r)
+			fits(t, f, r, game.Emotes[i])
+			rows[game.Emotes[i]] = r
+		}
+		separate(t, g.panel, rows)
+	})
+}
+
+func TestEmoteBubblesStayInView(t *testing.T) {
+	eachOverworld(t, func(t *testing.T, l layout, f fontSet) {
+		v := l.view
+		w := 0
+		for _, e := range game.Emotes {
+			w = max(w, f.small.width(e))
+		}
+		mid := image.Pt((v.Min.X+v.Max.X)/2, (v.Min.Y+v.Max.Y)/2)
+		for _, at := range []image.Point{mid, v.Min, {v.Max.X - 1, v.Min.Y + 3}, {v.Min.X + 2, v.Max.Y - 1}, v.Max.Sub(image.Pt(1, 1))} {
+			b, tip, text := bubbleGeometry(v, at, w, f)
+			assert.True(t, b.In(v), "the bubble over %v is clipped: %v", at, b)
+			assert.True(t, tip.In(v), "the tail over %v is clipped: %v", at, tip)
+			assert.GreaterOrEqual(t, tip.Y, b.Max.Y, "the tail hangs below the bubble")
+			glyphs := image.Rect(text.X, text.Y+f.small.ascent-f.small.cap, text.X+w, text.Y+f.small.ascent)
+			assert.True(t, glyphs.In(b.Inset(2)), "the text fits the bubble")
+		}
+		b, tip, _ := bubbleGeometry(v, mid, w, f)
+		assert.Equal(t, mid.X, tip.X, "away from the edges the tail points at the rider")
+		assert.Less(t, b.Max.Y, mid.Y, "and the bubble sits above them")
+	})
 }

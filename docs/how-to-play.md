@@ -14,12 +14,13 @@ never expire. See [Your account](#your-account).
 |---|---|---|
 | Walk | Hold the on-screen D-pad | Arrow keys or WASD |
 | Show or hide the D-pad | **D-pad** or **Hide** | |
-| Talk or read a sign | **Talk** | `E` |
+| Talk to someone or read a sign | **Interact** | `E` |
+| Show a quick phrase to riders on your map | **Emote** | `T` |
 | Open your monsters or Bag | **Monsters** or **Bag** | `P` or `B` |
 | Open the map | The **map** button in the top bar, or **Menu → Map** | `M` |
 | Use menus | Tap a button | `Tab` to move, `Enter` to choose, `Esc` to go back |
 
-Stand next to a person or sign, or across a counter from them, and face it before using **Talk**. **Talk** turns
+Stand next to a person or sign, or across a counter from them, and face it before using **Interact**. **Interact** turns
 gold when there's someone or something to talk to, and stays dimmed otherwise. Nurses heal your
 team, shopkeepers sell supplies, and trainers offer battles you can accept or decline. Try
 talking to someone in Del Mar before heading out. What people and signs say stays in the
@@ -31,6 +32,12 @@ near their spot, pausing now and then. Walk up, face them and talk; they stop an
 you while you talk and battle, and wait if you stand in their way. Every rider sees them
 in the same place, and the Local map marks them where they are. Clinic nurses and shop
 clerks stay behind their counters.
+
+**Emote** (the speech bubble beside **Menu**, or `T`) opens a short list of phrases: **Hi!**,
+**Follow me!**, **Let’s duel!**, **Nice!** and **Good game!**. Pick one and it appears in a
+bubble over your head for five seconds, for you and every rider on the same map. A new
+phrase replaces your last one. Tap outside the list or press `Esc` to close it without
+sending. You can't emote during a battle.
 
 The toolbar's **Menu** leads to **Collection**, **Records**, **Learn moves**, **Map**,
 **Guide**, **Settings** and **My profile**, and lists the riders nearby. **Guide** keeps this help: a
@@ -48,10 +55,10 @@ map, speaker or gear for its name. Links in the game, such as **How to play** an
 [![The Menu with Collection, Records, Learn moves, Map, Guide, Settings and My profile above the nearby riders](screenshots/guide-menu.png)](screenshots/guide-menu.png)
 [![Settings with Sound, Battle speed, Battle text, On-screen D-pad, Appearance and Account](screenshots/guide-settings.png)](screenshots/guide-settings.png)
 
-[![The Del Mar waterfront and the on-screen D-pad and Talk controls](screenshots/guide-del-mar.png)](screenshots/guide-del-mar.png)
+[![The Del Mar waterfront and the on-screen D-pad, Interact and Emote controls](screenshots/guide-del-mar.png)](screenshots/guide-del-mar.png)
 
 On a computer with a mouse or trackpad, the D-pad starts hidden so you can see more of
-the map. **Talk**, **Monsters**, **Bag** and **Menu** stay in a small toolbar, and the
+the map. **Interact**, **Emote**, **Monsters**, **Bag** and **Menu** stay in a small toolbar, and the
 keyboard works as usual. Press **D-pad** to show the on-screen pad and **Hide** to put it
 away. Phones and tablets start with the D-pad shown. Your browser remembers your choice.
 
@@ -71,7 +78,7 @@ paved plazas lead between the buildings, and a painted arrow marks the end of ea
 out of town. Walk into a doorway to go inside, and step back out the way you came to
 leave. Buildings, trees, rocks, fences and benches block the way, but you can pass just
 behind them without disappearing. Signposts at junctions name the towns and
-routes each road leads to: face one and use **Talk**. To see how places connect, open
+routes each road leads to: face one and use **Interact**. To see how places connect, open
 the [Pocket Atlas](#read-the-maps): the regional map shows the whole coast, and
 **Local** shows the exits from where you stand.
 
@@ -80,7 +87,7 @@ the [Pocket Atlas](#read-the-maps): the regional map shows the whole coast, and
 ## Stock up at the Supply Shop
 
 Walk through the door of a town's shop (the building signed SHOP) and straight up the
-aisle to the counter, across from the shopkeeper, and use **Talk**. The shop shows your cash, how many of
+aisle to the counter, across from the shopkeeper, and use **Interact**. The shop shows your cash, how many of
 each item you own, the price for one, and what it does. Descriptions sit below
 the item on a narrow screen. A Buy button is disabled if you can't afford the
 item or already have 99 of it. Open **Bag** to review your supplies away from
@@ -230,7 +237,7 @@ Talking to a trainer or gym leader never starts a battle by itself. They introdu
 themselves and their role, say a line, and show their team's size and level range
 (never which monsters). Choose **Challenge** to battle or **Not Now** to walk away
 with nothing lost. **Challenge** is on the right and already selected, but the prompt
-ignores the **Talk** or `E` press that opened it, so you won't start a fight by accident:
+ignores the **Interact** or `E` press that opened it, so you won't start a fight by accident:
 use the arrow keys or `Tab` to pick an answer, then `Enter`, `Space` or `E`, or press
 `Escape` to decline. When a battle isn't available yet, the
 trainer says why and offers only **OK**.
@@ -269,7 +276,7 @@ Tap the **online count** in the top bar. **Online** shows
 connected riders and where they are. Switch to **All Players** to browse the
 directory, including offline trainers. Select a rider to open their profile and
 see badges, collection progress, and their duel record. In the overworld, you
-can also tap a nearby rider or use **Talk** next to them.
+can also tap a nearby rider or use **Interact** next to them.
 
 [![Player directory with the All Players tab open and an offline rider listed](screenshots/guide-directory.png)](screenshots/guide-directory.png)
 
@@ -288,7 +295,7 @@ and then a past battle to see both teams and the result.
 
 ## Trade monsters
 
-Open a nearby rider (tap them, use **Talk** beside them, or pick them under **Menu**) and
+Open a nearby rider (tap them, use **Interact** beside them, or pick them under **Menu**) and
 choose **Offer to Trade**. Once they accept, your **Party** opens: pick the monster you
 want to give and press **Offer this monster**. You can also switch to the **Storage** tab.
 

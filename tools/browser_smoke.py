@@ -167,10 +167,10 @@ def button_color(g, r, color, name):
     g.color(r["Min"]["X"] + 4, r["Min"]["Y"] + 4, color, name)
 
 
-def talk_ready(g, r, name):
-    """Wait for the overworld's controls to take actions with the Talk button drawn at r:
-    gold when Talk has something in reach, and dimmed when it hasn't (see lowtideControls)."""
-    wait(g.page, lambda: g.talk_drawn(r), name)
+def interact_ready(g, r, name):
+    """Wait for the overworld's controls to take actions with the Interact button drawn at r:
+    gold when Interact has something in reach, and dimmed when it hasn't (see lowtideControls)."""
+    wait(g.page, lambda: g.interact_drawn(r), name)
 
 
 WORLD = 2  # protocol.World
@@ -334,11 +334,11 @@ class Game:
         arm = r["arrows"][r["directions"].index(direction)]
         return arm["Min"]["X"] + 3, arm["Min"]["Y"] + 3
 
-    def talk(self):
-        """Tap Talk once it lights up for something in reach, as a player would."""
-        talk = self.report()["talk"]
-        wait(self.page, lambda: self.controls()["Talk"] and self.talk_drawn(talk), "Talk has something in reach")
-        self.tap(*center(talk))
+    def interact(self):
+        """Tap Interact once it lights up for something in reach, as a player would."""
+        interact = self.report()["interact"]
+        wait(self.page, lambda: self.controls()["Interact"] and self.interact_drawn(interact), "Interact has something in reach")
+        self.tap(*center(interact))
 
     LAYOUTS = {}
 
@@ -364,10 +364,10 @@ class Game:
         return self.message(lambda m: (m.get("Result") or {}).get("Offer"), "battle offer", since=since)["Result"]["Offer"]
 
     def challenge(self, rematch=False):
-        """Talk to the trainer ahead, then accept the challenge once the prompt is armed."""
+        """Interact with the trainer ahead, then accept the challenge once the prompt is armed."""
         self.patroller_ahead()
         since = len(self.incoming)
-        self.talk()
+        self.interact()
         offer = self.offer(since)
         assert not offer.get("Reason") and bool(offer.get("Rematch")) == rematch, offer
         label = "Rematch" if rematch else "Challenge"
@@ -414,21 +414,21 @@ class Game:
             self.up(pid)
 
     def controls(self):
-        """Whether the overworld's controls take actions (Working) and whether Talk has
-        anything in reach (Talk); see lowtideControls."""
+        """Whether the overworld's controls take actions (Working) and whether Interact has
+        anything in reach (Interact); see lowtideControls."""
         raw = self.page.evaluate("window.lowtideControls ? lowtideControls() : null")
-        return json.loads(raw) if raw else {"Working": False, "Talk": False}
+        return json.loads(raw) if raw else {"Working": False, "Interact": False}
 
-    def talk_drawn(self, r):
-        """Whether the controls take actions and the Talk button at r shows it: gold when
-        Talk has something in reach, dimmed when it hasn't."""
+    def interact_drawn(self, r):
+        """Whether the controls take actions and the Interact button at r shows it: gold when
+        Interact has something in reach, dimmed when it hasn't."""
         c = self.controls()
-        return c["Working"] and self.pixel(r["Min"]["X"] + 4, r["Min"]["Y"] + 4) == (GOLD if c["Talk"] else DISABLED)
+        return c["Working"] and self.pixel(r["Min"]["X"] + 4, r["Min"]["Y"] + 4) == (GOLD if c["Interact"] else DISABLED)
 
-    def can_talk(self):
+    def can_interact(self):
         """Wait until the overworld's controls take actions."""
-        talk = self.report()["talk"]
-        self.read_until(lambda: self.talk_drawn(talk), "overworld controls enabled")
+        interact = self.report()["interact"]
+        self.read_until(lambda: self.interact_drawn(interact), "overworld controls enabled")
 
     def dialogue(self):
         """The battle message on screen and whether it waits for Continue; see lowtideDialogue."""
@@ -494,14 +494,14 @@ def multiplayer(browser, url):
     assert any(re.search(r"/assets/[0-9a-f]+/person-", r) for r in a.page.evaluate("performance.getEntriesByType('resource').map(r => r.name)"))
 
     a.page.bring_to_front()
-    a.can_talk()
+    a.can_interact()
     since = len(a.incoming)
     a.tap(*a.report()["onlineTop"].values())  # The top bar's online count opens the same list.
     a.message(lambda m: len(m.get("Riders", [])) == 2, "online list from the top bar", since=since)
     a.shot("online-mobile")
     a.landscape_shot("online-landscape")
     a.tap(*center(a.report()["back"]))  # Back from a directory opened in the overworld returns there.
-    a.can_talk()
+    a.can_interact()
     a.open_menu()
     button_color(a, a.report()["mainMenu"]["Collection"], BUTTON, "main menu")
     a.tap(*center(a.report()["nearbyRows"][0]))  # The main menu's first nearby rider
@@ -542,7 +542,7 @@ def multiplayer(browser, url):
     b.read_on("the turn and the win, read after the duel is over")
     b.page.keyboard.press("Escape")
     a.page.bring_to_front()
-    a.can_talk()
+    a.can_interact()
 
     a.down(*a.pad("right"))
     a.color(*a.pad_face("right"), PRESSED, "visible pressed direction")
@@ -584,11 +584,11 @@ def multiplayer(browser, url):
     assert crossed["Visits"] & 3 == 3
     wait(a.page, lambda: max(a.pixel(117, 52)) < 95, "map fade")
     a.up()
-    a.can_talk()
+    a.can_interact()
     a.page.set_viewport_size({"width": 844, "height": 390})
     a.shot("town-landscape")
     a.page.set_viewport_size({"width": 390, "height": 844})
-    a.can_talk()
+    a.can_interact()
     # This wider opening tolerates a queued touch step without getting stuck on a palm.
     a.move_until("left", lambda p: p["X"] <= 11, "route brush entrance")
     since = len(a.incoming)
@@ -677,7 +677,7 @@ def atlas(a, b):
     a.shot("atlas-landscape")
     a.tap(a.layout()[0]-37, 44)
     a.page.set_viewport_size({"width": 390, "height": 844})
-    a.can_talk()
+    a.can_interact()
     assert not any(i[0] == 1 for i in a.outgoing[before:]), "map gesture sent overworld movement"
 
     b.page.bring_to_front()
@@ -744,8 +744,8 @@ def battles(browser, url, db):
         seed(a, url, db, mode)
         a.launch(url, signed_in=True)
         if mode == "shop":
-            a.can_talk()
-            a.talk()
+            a.can_interact()
+            a.interact()
             a.message(lambda m: m.get("Result", {}).get("Panel") == "shop", "shop opened")
             for item, buy in enumerate(shop):
                 # $140 buys anything but the $500 Buff Tonic.
@@ -754,7 +754,7 @@ def battles(browser, url, db):
             a.tap(*center(shop[1]))
             a.player(lambda p: p["Money"] == 70 and p["Bag"][1] == 1)
         elif mode == "trainer":
-            a.can_talk()
+            a.can_interact()
             since = len(a.incoming)
             a.challenge()
             a.message(lambda m: m.get("Player", {}).get("Battle"), "trainer started", since=since)
@@ -793,7 +793,7 @@ def battles(browser, url, db):
             a.shot("capture-mobile")
             a.read_on("capture messages")
             if beat["Value"] > 0:
-                a.can_talk()
+                a.can_interact()
             elif res["Player"]["Battle"]["Active"] == 0:
                 a.can_attack()
         else:
@@ -815,7 +815,7 @@ def battles(browser, url, db):
                 assert max(a.pixel(115, 65)) < 95, "the recovery is told on black"
             a.shot(f"{mode}-mobile")
             a.read_on(f"{mode} outcome")
-            a.can_talk()
+            a.can_interact()
             if mode == "victory":
                 assert final["Player"]["Party"][0]["Level"] == 6 and final["Player"]["Money"] == 157
             else:
@@ -840,8 +840,8 @@ def header_tooltip(g):
         button_color(g, row, BUTTON, "Settings row")
     g.page.mouse.move(*g.xy(x, h // 2))
     g.page.keyboard.press("Escape")  # Back to the overworld
-    talk = l["talk"] if g.mobile else l["compact"]["talk"]  # Desktops hide the D-pad.
-    talk_ready(g, talk, "overworld controls after Settings")
+    interact = l["interact"] if g.mobile else l["compact"]["interact"]  # Desktops hide the D-pad.
+    interact_ready(g, interact, "overworld controls after Settings")
 
 
 def crop(g, x0, y0, x1, y1):
@@ -878,7 +878,7 @@ def still_online(g, name):
 def settings(c):
     """Settings holds the preferences and Account; sound volume and mute, battle speed and
     battle text survive a reload."""
-    c.can_talk()
+    c.can_interact()
     c.open_settings()
     c.color(60, 80, BUTTON, "settings rows")
     sound, speed, text = (13, 64, 227, 96), (13, 101, 227, 133), (13, 138, 227, 170)
@@ -903,7 +903,7 @@ def settings(c):
     assert prefs == ["100", "off", "2x", "auto"], prefs
     c.page.reload()
     c.page.locator("canvas").wait_for(timeout=20_000)
-    c.can_talk()
+    c.can_interact()
     same(c, *speaker, muted, "mute survives a reload")
     c.open_settings()
     same(c, *sound, off, "Sound stays Muted (100%) after a reload")
@@ -932,7 +932,7 @@ def settings(c):
     c.page.keyboard.press("Escape")
     same(c, 13, 64, 227, 281, rows, "Appearance goes back to Settings")
     c.page.keyboard.press("Escape")
-    c.can_talk()
+    c.can_interact()
 
     c.open_menu()
     c.color(60, 78, BUTTON, "main menu")
@@ -948,7 +948,7 @@ def settings(c):
         c.tap(202, 46)
         same(c, 13, 64, 227, 156, grid, f"{label} goes back to the main menu")
     c.tap(202, 46)
-    c.can_talk()
+    c.can_interact()
 
 
 def accounts(browser, url):
@@ -980,7 +980,7 @@ def accounts(browser, url):
     c.page.locator("canvas").wait_for(timeout=20_000)
     p = c.player(lambda p: True)
     assert p["ID"] == first["ID"] and p["Party"] == first["Party"] and p["Pos"] == first["Pos"], p
-    c.can_talk()
+    c.can_interact()
     c.open_settings("Account")
     c.color(30, c.h-58, GOLD, "Log out button")
     # In-game links open new tabs, so the game keeps its session and connection.
@@ -994,7 +994,7 @@ def accounts(browser, url):
     c.color(30, c.h-58, GOLD, "Account stays open after the credits tab")
     c.tap(202, 46)  # Back to Settings
     c.tap(202, 46)  # Back to the overworld
-    c.can_talk()
+    c.can_interact()
     still_online(c, "after the credits tab")
     c.open_menu("Guide")
     guide = open_link(c, 130, 46, "/docs", "How to play")
@@ -1003,7 +1003,7 @@ def accounts(browser, url):
     guide.close()
     c.tap(202, 46)  # Back to the main menu
     c.tap(202, 46)  # Back to the overworld
-    c.can_talk()
+    c.can_interact()
     still_online(c, "after the guide tab")
     assert not c.errors, c.errors
     c.page.context.close()

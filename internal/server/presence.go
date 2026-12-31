@@ -8,6 +8,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/vmihailenco/msgpack/v5"
 	"lowtide/internal/game"
 	"lowtide/internal/protocol"
 )
@@ -182,4 +183,32 @@ func (s *Server) talkRider(c *peer, now time.Time) bool {
 	}
 	s.interact(c, nearest, protocol.Interaction, now)
 	return true
+}
+
+// emote shows game.Emotes[id] over c to every rider on c's map, c included. There is no
+// cooldown beyond the connection's intent rate limit. Battles are private, so a rider in a
+// battle or duel can't emote.
+func (s *Server) emote(c *peer, id int) {
+	switch {
+	case id < 0 || id >= len(game.Emotes):
+		c.reject("Unknown emote.")
+		return
+	case len(c.p.Party) == 0:
+		c.reject("Choose your first monster before emoting.")
+		return
+	case c.battling():
+		c.reject("You can't emote during a battle.")
+		return
+	}
+	raw, err := msgpack.Marshal(protocol.Message{Kind: protocol.Emote,
+		Emote: &protocol.EmoteBubble{Rider: c.p.ID, Emote: id, Map: c.p.Pos.Map}})
+	if err != nil {
+		s.log.Error("encode emote", "player_id", c.p.ID, "err", err)
+		return
+	}
+	for _, other := range s.peers {
+		if other.online() && other.p.Pos.Map == c.p.Pos.Map {
+			other.enqueue(raw)
+		}
+	}
 }

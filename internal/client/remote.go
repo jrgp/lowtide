@@ -79,7 +79,7 @@ func (c *client) here(id int) game.Map {
 	return m
 }
 
-// talkable is whether Talk has anything to act on where the rider stands and faces.
+// talkable is whether Interact has anything to act on where the rider stands and faces.
 func (c *client) talkable() bool {
 	if c.p == nil {
 		return false

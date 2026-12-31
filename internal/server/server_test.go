@@ -395,3 +395,66 @@ func TestValidOrigin(t *testing.T) {
 		assert.NoError(t, ValidOrigin(good), "origin %q", good)
 	}
 }
+
+// emotesUntil reads c's emotes until one from rider, returning them all.
+func emotesUntil(t *testing.T, c *websocket.Conn, rider int64) []protocol.EmoteBubble {
+	t.Helper()
+	var seen []protocol.EmoteBubble
+	for {
+		m := next(t, c, protocol.Emote)
+		require.NotNil(t, m.Emote)
+		seen = append(seen, *m.Emote)
+		if m.Emote.Rider == rider {
+			return seen
+		}
+	}
+}
+
+func TestEmotesReachOnlyTheSendersMap(t *testing.T) {
+	w := newWorld(t)
+	a, b, c := newChallenger(t, w, ana), newChallenger(t, w, ben), newChallenger(t, w, cyd)
+	a.place(game.Pos{Map: 1, X: 5, Y: 5}, [7]bool{})
+	b.place(game.Pos{Map: 1, X: 9, Y: 7}, [7]bool{})
+	c.place(game.Pos{Map: 2, X: 5, Y: 5}, [7]bool{})
+
+	send(t, a.c, game.ActEmote, 2, 0)
+	want := protocol.EmoteBubble{Rider: a.id, Emote: 2, Map: 1}
+	assert.Equal(t, []protocol.EmoteBubble{want}, emotesUntil(t, a.c, a.id), "the sender sees their own bubble")
+	assert.Equal(t, []protocol.EmoteBubble{want}, emotesUntil(t, b.c, a.id), "a rider on the same map sees it")
+	// C's own emote comes after anything sent to it before, so A's never arrived.
+	send(t, c.c, game.ActEmote, 0, 0)
+	assert.Equal(t, []protocol.EmoteBubble{{Rider: c.id, Emote: 0, Map: 2}}, emotesUntil(t, c.c, c.id),
+		"a rider on another map gets only their own")
+
+	// A newer emote follows; the client replaces the bubble.
+	send(t, b.c, game.ActEmote, len(game.Emotes)-1, 0)
+	assert.Equal(t, game.Emotes[len(game.Emotes)-1], game.Emotes[emotesUntil(t, a.c, b.id)[0].Emote])
+}
+
+func TestInvalidEmotesAreRejected(t *testing.T) {
+	w := newWorld(t)
+	a, b := newChallenger(t, w, ana), newChallenger(t, w, ben)
+	a.place(game.Pos{Map: 1, X: 5, Y: 5}, [7]bool{})
+	b.place(game.Pos{Map: 1, X: 6, Y: 5}, [7]bool{})
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	// A negative arg is a malformed packet; one past the presets is an unknown emote.
+	require.NoError(t, a.c.Write(ctx, websocket.MessageBinary, []byte{0x93, game.ActEmote, 0xff, 0}))
+	assert.Equal(t, "Invalid gameplay packet.", next(t, a.c, protocol.Error).Error)
+	for _, id := range []int{len(game.Emotes), 1 << 20} {
+		send(t, a.c, game.ActEmote, id, 0)
+		assert.Equal(t, "Unknown emote.", next(t, a.c, protocol.Error).Error)
+	}
+	w.s.mu.Lock()
+	w.s.peers[a.id].p.Battle = &game.Battle{}
+	w.s.mu.Unlock()
+	send(t, a.c, game.ActEmote, 0, 0)
+	assert.Equal(t, "You can't emote during a battle.", next(t, a.c, protocol.Error).Error)
+	w.s.mu.Lock()
+	w.s.peers[a.id].p.Battle = nil
+	w.s.mu.Unlock()
+
+	// None of those reached B: the first emote B sees is a valid one sent afterwards.
+	send(t, a.c, game.ActEmote, 1, 0)
+	assert.Equal(t, []protocol.EmoteBubble{{Rider: a.id, Emote: 1, Map: 1}}, emotesUntil(t, b.c, a.id))
+}

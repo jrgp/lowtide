@@ -324,7 +324,7 @@ def shop(browser, url, db, mobile):
     g = open_game(browser, url, db, save((29, 4, 3), Bag=[99, 0, 3]), mobile)
     unlock(g)
     since = len(g.incoming)
-    g.talk() if mobile else g.page.keyboard.press("e")
+    g.interact() if mobile else g.page.keyboard.press("e")
     g.message(lambda m: (m.get("Result") or {}).get("Panel") == "shop", "shop opened", since=since)
     g.page.wait_for_timeout(400)
     buy = g.report()["shopBuy"]
@@ -347,7 +347,7 @@ def clinic(browser, url, db):
     g = open_game(browser, url, db, save((30, 6, 3), party))
     unlock(g)
     since, at = mark(g), len(g.incoming)
-    g.talk()
+    g.interact()
     g.message(lambda m: "fully restored" in ((m.get("Result") or {}).get("Text") or ""), "the nurse heals", since=at)
     heard(g, since, ["heal"], "the nurse")
     g.page.wait_for_timeout(500)
@@ -385,7 +385,7 @@ def encounter(browser, url, db):
 
 def trainer(browser, url, db):
     g = open_game(browser, url, db, save((1, 17, 10)))
-    g.can_talk()
+    g.can_interact()
     unlock(g)
     g.challenge()
     since = mark(g)

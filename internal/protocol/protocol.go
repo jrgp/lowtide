@@ -69,7 +69,7 @@ func Decode(raw []byte) (Intent, error) {
 		fields[i] = int(value)
 	}
 	if _, err := dec.PeekCode(); err != io.EOF || fields[0] < game.ActMove ||
-		fields[0] > game.ActTradeCancel || fields[0] == game.ActNickname ||
+		fields[0] > game.ActEmote || fields[0] == game.ActNickname ||
 		fields[0] == game.ActResetNickname && (fields[1] != 0 || fields[2] != 0) {
 		return Intent{}, bad
 	}
@@ -110,6 +110,8 @@ const (
 	TrainerName
 	// Trade is a monster trade's current state; a nil Trade with Error ends it.
 	Trade
+	// Emote is a rider on the recipient's map showing one of game.Emotes.
+	Emote
 )
 
 type NameChange struct {
@@ -228,6 +230,13 @@ type TradeView struct {
 	Confirmed [2]bool
 }
 
+// EmoteBubble is rider Rider showing game.Emotes[Emote] on map Map.
+type EmoteBubble struct {
+	_msgpack   struct{} `msgpack:",as_array"`
+	Rider      int64
+	Emote, Map int
+}
+
 type Message struct {
 	_msgpack struct{} `msgpack:",omitempty"`
 	Kind     int
@@ -260,4 +269,5 @@ type Message struct {
 	Streak    *game.StreakStatus `msgpack:",omitempty"`
 	Name      *NameChange        `msgpack:",omitempty"`
 	Trade     *TradeView         `msgpack:",omitempty"`
+	Emote     *EmoteBubble       `msgpack:",omitempty"`
 }

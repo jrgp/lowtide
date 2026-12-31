@@ -48,7 +48,7 @@ def results(g):
 def challenge(a, b, b_id):
     # Only replies to this challenge count: a relaunched page keeps the earlier duels' messages.
     since = [len(a.incoming), len(b.incoming)]
-    a.can_talk()
+    a.can_interact()
     a.open_menu()
     smoke.button_color(a, a.report()["mainMenu"]["Collection"], smoke.BUTTON, "main menu")
     a.tap(*smoke.center(a.report()["nearbyRows"][0]))  # The nearby rider
@@ -94,7 +94,7 @@ def duel(a, b, b_id, shots=False, again=False):
 def records(a, b, b_id):
     """Walk the record, rivalry and duel screens, and Ryan's view of Ana's profile."""
     a.tap(193, a.h - 28)  # Done
-    a.can_talk()
+    a.can_interact()
     a.open_menu("Records")
     page = a.message(lambda m: m.get("Records"), "battle record")["Records"]
     assert page["Record"]["Wins"] == 2 and page["Record"]["Streak"] == 2, page
@@ -118,7 +118,7 @@ def records(a, b, b_id):
     a.landscape_shot("pvp-duel-detail-landscape")
 
     b.tap(193, b.h - 28)  # Done
-    b.can_talk()
+    b.can_interact()
     b.open_menu()
     b.color(60, 78, smoke.BUTTON, "main menu")
     b.tap(*smoke.center(b.report()["nearbyRows"][0]))  # The nearby rider
@@ -170,7 +170,7 @@ def offline_directory(a, b, b_id, browser, url):
     start = len(a.incoming)
     a.launch(url, signed_in=True)
     a.message(lambda m: m.get("Online") == 1, "other rider is offline", since=start)
-    a.can_talk()
+    a.can_interact()
     tap_until(a, lambda: a.tap(*a.report()["onlineTop"].values()), lambda m: len(m.get("Riders", [])) == 1, "online tab")
     start = len(a.incoming)
     a.tap(116, 75)  # All Players

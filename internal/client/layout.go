@@ -215,7 +215,11 @@ func screenLayout(w, h int, f fontSet, compact bool) layout {
 		l := layout{bounds: box(0, 0, w, h), controls: box(2, h-2-padPanel, w-4, padPanel), menu: box(4, 26, w-8, h-30), compact: compact}
 		dialogue := 70
 		if compact {
-			l.controls = box(2, h-2-compactBar, w-4, compactBar)
+			bar := compactBar
+			if !compactOneRow(w, f) {
+				bar = compactBars
+			}
+			l.controls = box(2, h-2-bar, w-4, bar)
 			dialogue = compactDialogue
 		}
 		l.dialogue = box(4, l.controls.Min.Y-3-dialogue, w-8, dialogue)
@@ -404,22 +408,49 @@ func placeCardGeometry(view image.Rectangle, name, subtitle string, f fontSet) p
 }
 
 const (
-	// compactBar is the height of portrait's one-row toolbar and compactDialogue that of its
-	// two-line dialogue box.
-	compactBar, compactDialogue = 34, 56
-	// compactToolbar is the height of landscape's three-row toolbar.
-	compactToolbar = 82
+	// compactBar is the height of portrait's one-row toolbar, compactBars of its two-row
+	// toolbar and compactDialogue that of its two-line dialogue box.
+	compactBar, compactBars, compactDialogue = 34, 8 + 2*compactRow + compactBarGap, 56
+	// compactRow is the height of a row of portrait's two-row toolbar.
+	compactRow = 20
+	// compactToolbar is the height of landscape's four-row toolbar, whose first row, Interact,
+	// is compactLead pixels taller than the rest.
+	compactToolbar = 8 + 4*toolbarRow + compactLead + 3*toolbarGap
+	toolbarRow     = 22
+	compactLead    = 6
 	toolbarGap     = 3
 )
 
-// compactRows is how wide the buttons of the compact landscape toolbar's two rows below Talk
-// must be: Monsters and Bag, then Menu and D-pad, each with its icon beside its label except
-// Monsters, whose label alone keeps the column, and so the map, as wide as before.
-func compactRows(f fontSet) [2][]int {
-	return [2][]int{
+// compactRows is how wide the buttons of the compact landscape toolbar's rows must be:
+// Interact alone, Monsters and Bag, Menu and Emote, then D-pad alone, each with its icon
+// beside its label except Monsters, whose label alone keeps the column, and so the map,
+// about as wide as before.
+func compactRows(f fontSet) [4][]int {
+	return [4][]int{
+		{iconLabelWidth("interact", interactLabel, f)},
 		{f.title.width(monstersLabel) + 2*buttonPad, iconLabelWidth("bag", "Bag", f)},
-		{iconLabelWidth("menu", menuLabel, f), iconLabelWidth("up", showPadLabel, f)},
+		{iconLabelWidth("menu", menuLabel, f), iconLabelWidth("emote", emoteLabel, f)},
+		{iconLabelWidth("up", showPadLabel, f)},
 	}
+}
+
+// compactLabels are the compact portrait toolbar's buttons in its one row.
+var compactLabels = []string{interactLabel, monstersLabel, "Bag", menuLabel, emoteLabel, showPadLabel}
+
+// compactOneRow is whether a portrait UI w wide fits the compact toolbar's buttons in one
+// row by their labels alone, with Interact the widest; otherwise the toolbar takes two rows.
+func compactOneRow(w int, f fontSet) bool {
+	return compactInteract(w, f) > f.title.width(monstersLabel)+2*buttonPad
+}
+
+// compactInteract is how wide Interact is in the compact portrait toolbar's one row, which
+// gives it the room the other buttons' labels leave.
+func compactInteract(w int, f fontSet) int {
+	room := w - 4 - 8 - compactBarGap*(len(compactLabels)-1)
+	for _, l := range compactLabels[1:] {
+		room -= f.title.width(l) + 2*buttonPad
+	}
+	return room
 }
 
 // iconLabelWidth is the narrowest button that shows icon beside label (iconLabelGeometry's
@@ -428,13 +459,17 @@ func iconLabelWidth(icon, label string, f fontSet) int {
 	return iconSize(icon).X + iconGap + f.title.width(label) + 6
 }
 
-// compactWidth is the width of the compact landscape column: room for the toolbar's buttons
-// two to a row with their icons, and for every place and speaker name to wrap in the
+// compactWidth is the width of the compact landscape column: room for the toolbar's rows of
+// buttons with their icons, and for every place and speaker name to wrap in the
 // dialogue's title without breaking a word.
 func compactWidth(f fontSet) int {
 	label := 0
 	for _, need := range compactRows(f) {
-		label = max(label, need[0]+toolbarGap+need[1]+8)
+		w := toolbarGap*(len(need)-1) + 8
+		for _, n := range need {
+			w += n
+		}
+		label = max(label, w)
 	}
 	word := 0
 	for _, m := range game.World {
@@ -904,12 +939,19 @@ func cellText(r image.Rectangle, name, detail string, f fontSet) (nameAt, detail
 // pad's center, the action buttons and the button that shows or hides the D-pad. A compact
 // layout has no arrows or center. targets are where each arrow takes a touch: the arm
 // itself and, in portrait, the free space beyond it, so a thumb that drifts off the pad
-// still steers.
+// still steers. plain is whether the buttons show their labels without icons.
 type padLayout struct {
-	arrows, targets                [4]image.Rectangle
-	hub                            image.Rectangle
-	talk, party, bag, menu, toggle image.Rectangle
+	arrows, targets                           [4]image.Rectangle
+	hub                                       image.Rectangle
+	interact, emote, party, bag, menu, toggle image.Rectangle
+	plain                                     bool
 }
+
+// Labels of the overworld's action buttons.
+const (
+	interactLabel = "Interact"
+	emoteLabel    = "Emote"
+)
 
 func overworldControls(l layout, f fontSet) padLayout {
 	var p padLayout
@@ -917,22 +959,40 @@ func overworldControls(l layout, f fontSet) padLayout {
 	if l.compact {
 		inside := r.Inset(4)
 		if !l.wide {
-			// Labels alone, as narrow as they fit, to leave Monsters room.
-			labels := []string{"Talk", monstersLabel, "Bag", menuLabel, showPadLabel}
-			need := make([]int, len(labels))
-			for i, label := range labels {
-				need[i] = f.title.width(label) + 2*buttonPad
+			if compactOneRow(l.bounds.Dx(), f) {
+				// Labels alone, as narrow as they fit, and Interact the rest.
+				need := []int{compactInteract(l.bounds.Dx(), f)}
+				for _, label := range compactLabels[1:] {
+					need = append(need, f.title.width(label)+2*buttonPad)
+				}
+				row := fitRow(inside, need, compactBarGap)
+				p.interact, p.party, p.bag, p.menu, p.emote, p.toggle = row[0], row[1], row[2], row[3], row[4], row[5]
+				p.plain = true
+				return p
 			}
-			row := fitRow(inside, need, compactBarGap)
-			p.talk, p.party, p.bag, p.menu, p.toggle = row[0], row[1], row[2], row[3], row[4]
+			// Two rows of icons beside labels: Interact, taking the room Emote and D-pad
+			// leave, above Monsters, Bag and Menu.
+			d, e := iconLabelWidth("up", showPadLabel, f), iconLabelWidth("emote", emoteLabel, f)
+			p.toggle = box(inside.Max.X-d, inside.Min.Y, d, compactRow)
+			p.emote = box(p.toggle.Min.X-compactBarGap-e, inside.Min.Y, e, compactRow)
+			p.interact = image.Rect(inside.Min.X, inside.Min.Y, p.emote.Min.X-compactBarGap, p.toggle.Max.Y)
+			row := fitRow(image.Rect(inside.Min.X, p.toggle.Max.Y+compactBarGap, inside.Max.X, inside.Max.Y),
+				[]int{iconLabelWidth("party", monstersLabel, f), iconLabelWidth("bag", "Bag", f), iconLabelWidth("menu", menuLabel, f)}, compactBarGap)
+			p.party, p.bag, p.menu = row[0], row[1], row[2]
 			return p
 		}
-		h := (inside.Dy() - 2*toolbarGap) / 3
-		p.talk = box(inside.Min.X, inside.Min.Y, inside.Dx(), h)
 		needs := compactRows(f)
-		for i, b := range [][2]*image.Rectangle{{&p.party, &p.bag}, {&p.menu, &p.toggle}} {
-			row := fitRow(box(inside.Min.X, inside.Min.Y+(1+i)*(h+toolbarGap), inside.Dx(), h), needs[i], toolbarGap)
-			*b[0], *b[1] = row[0], row[1]
+		y := inside.Min.Y
+		for i, b := range [][]*image.Rectangle{{&p.interact}, {&p.party, &p.bag}, {&p.menu, &p.emote}, {&p.toggle}} {
+			h := toolbarRow
+			if i == 0 {
+				h += compactLead
+			}
+			row := fitRow(box(inside.Min.X, y, inside.Dx(), h), needs[i], toolbarGap)
+			for j := range b {
+				*b[j] = row[j]
+			}
+			y += h + toolbarGap
 		}
 		return p
 	}
@@ -949,12 +1009,12 @@ func overworldControls(l layout, f fontSet) padLayout {
 	right := x + 3*size + gap
 	labels := []string{monstersLabel, "Bag", menuLabel}
 	if l.wide {
-		// Talk and Hide beside the pad, and Monsters, Bag and Menu in a row below it.
+		// Interact and Hide beside the pad, and Monsters, Bag, Menu and Emote in a row below it.
 		w := r.Max.X - 5 - right
-		p.talk = box(right, y, w, 2*size-8)
-		p.toggle = box(right, p.talk.Max.Y+2, w, y+3*size-p.talk.Max.Y-2)
-		row := fitRow(image.Rect(r.Min.X+5, y+3*size+5, r.Max.X-5, r.Max.Y-5), stackedNeeds(labels, f), 4)
-		p.party, p.bag, p.menu = row[0], row[1], row[2]
+		p.interact = box(right, y, w, 2*size-8)
+		p.toggle = box(right, p.interact.Max.Y+2, w, y+3*size-p.interact.Max.Y-2)
+		row := fitRow(image.Rect(r.Min.X+5, y+3*size+5, r.Max.X-5, r.Max.Y-5), stackedNeeds(append(labels, emoteLabel), f), 4)
+		p.party, p.bag, p.menu, p.emote = row[0], row[1], row[2], row[3]
 		return p
 	}
 	// In portrait the arms' targets reach past the cross: up to the panel's top, left and
@@ -964,19 +1024,21 @@ func overworldControls(l layout, f fontSet) padLayout {
 	p.targets[0].Max.Y = l.bounds.Max.Y
 	p.targets[2].Max.X += gap / 2
 	w := r.Max.X - 5 - right
-	p.talk = box(right, y, w, 30)
+	p.interact = box(right, y, w, 30)
 	row := fitRow(box(right, y+33, w, 31), stackedNeeds(labels, f), 4)
 	p.party, p.bag, p.menu = row[0], row[1], row[2]
-	// Hide is small text on the panel's lower edge whose target reaches the screen's.
+	// Hide is small text on the panel's lower edge whose target reaches the screen's, and
+	// Emote fills the rest of that edge.
 	hide := f.small.width(hidePadLabel) + 1 + iconGap + iconSize("down").X + 12
 	p.toggle = image.Rect(r.Max.X-4-hide, p.party.Max.Y+1, r.Max.X-4, l.bounds.Max.Y)
+	p.emote = image.Rect(right, p.party.Max.Y+2, p.toggle.Min.X-3, r.Max.Y-2)
 	return p
 }
 
 // padArm is the size of the D-pad's arms in portrait, and padArmWide in landscape.
 const padArm, padArmWide = 30, 26
 
-// compactBarGap is the gap between the compact portrait toolbar's five buttons.
+// compactBarGap is the gap between the compact portrait toolbar's six buttons.
 const compactBarGap = 2
 
 // transitionLayout is a scene transition's message box: one panel over the dialogue box and
@@ -1657,8 +1719,8 @@ func settingsLayout(r image.Rectangle, y int, wide bool) []image.Rectangle {
 
 // Guide reference text: the keyboard, then touch controls and where things are.
 const (
-	keyboardHelp = "Keyboard: arrows or WASD move, E talks, Enter confirms or reads on, Tab picks a button, Esc goes back. M opens the map, P your monsters and B the bag."
-	touchHelp    = "Touch: the D-pad moves and Talk speaks to whoever you face. The top bar's map button opens the map. Menu holds Collection, Records, Learn moves and My profile. The gear opens Settings for sound, battle speed, battle text and the D-pad."
+	keyboardHelp = "Keyboard: arrows or WASD move, E interacts, T emotes, Enter confirms or reads on, Tab picks a button, Esc goes back. M opens the map, P your monsters and B the bag."
+	touchHelp    = "Touch: the D-pad moves and Interact acts on what you face. Emote shows a phrase. The top bar's map button opens the map. Menu holds Collection, Records, Learn moves and My profile. The gear opens Settings for sound, battle speed, battle text and the D-pad."
 )
 
 // guideLayout places the guide's controls reference and, below it, the badge grid: a
@@ -2019,3 +2081,48 @@ func tradeCanConfirm(t protocol.TradeView) bool {
 // tradeCanOffer is whether the rider can pick (or change) their monster: the offering
 // rider at any time, their partner once they have seen what is offered.
 func tradeCanOffer(t protocol.TradeView) bool { return t.Initiator || t.Theirs != nil }
+
+// emoteMenuLayout is the menu of game.Emotes that Emote opens: a panel of one button per
+// preset.
+type emoteMenuLayout struct {
+	panel image.Rectangle
+	rows  [len(game.Emotes)]image.Rectangle
+}
+
+// emoteMenuGeometry places the emote menu just above the Emote button at from, or below it
+// when there's no room above, and always on screen.
+func emoteMenuGeometry(l layout, from image.Rectangle, f fontSet) emoteMenuLayout {
+	const row, gap, pad = 22, 2, 4
+	w := 0
+	for _, e := range game.Emotes {
+		w = max(w, f.title.width(e)+2*buttonPad+12)
+	}
+	w += 2 * pad
+	h := 2*pad + len(game.Emotes)*row + (len(game.Emotes)-1)*gap
+	area := l.bounds.Inset(2)
+	y := from.Min.Y - 2 - h
+	if y < area.Min.Y {
+		y = from.Max.Y + 2
+	}
+	x := min(max(from.Min.X+(from.Dx()-w)/2, area.Min.X), area.Max.X-w)
+	var g emoteMenuLayout
+	g.panel = box(x, min(max(y, area.Min.Y), area.Max.Y-h), w, h)
+	for i := range g.rows {
+		g.rows[i] = box(x+pad, g.panel.Min.Y+pad+i*(row+gap), w-2*pad, row)
+	}
+	return g
+}
+
+// bubbleGeometry is an emote's speech bubble over the rider whose head (or nameplate) top is
+// at anchor: a box for text textW wide, the tip of its tail, and the top left of the text. The
+// bubble stays inside area, and its tail points at the rider as far as the box allows.
+func bubbleGeometry(area image.Rectangle, anchor image.Point, textW int, f fontSet) (bubble image.Rectangle, tip, text image.Point) {
+	const tail = 3
+	w, h := textW+8, f.small.cap+8
+	inside := area.Inset(1)
+	x := min(max(anchor.X-w/2, inside.Min.X), inside.Max.X-w)
+	y := min(max(anchor.Y-1-tail-h, inside.Min.Y), inside.Max.Y-tail-h)
+	bubble = box(x, y, w, h)
+	tip = image.Pt(min(max(anchor.X, x+4), bubble.Max.X-5), bubble.Max.Y+tail-1)
+	return bubble, tip, image.Pt(x+4, f.small.capTop(bubble))
+}

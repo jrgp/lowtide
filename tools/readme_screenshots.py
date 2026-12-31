@@ -155,7 +155,7 @@ def guide(browser, url, db, out):
             img.convert("RGB").save(out / f"guide-{name}.png", optimize=True)
 
     g = rider(browser, url, db, save("Marisol", 32, (4, 15, 14, 3)))  # Palmetto's south side street
-    g.can_talk()
+    g.can_interact()
     g.page.wait_for_timeout(500)
     keep(g, out, "guide-intersection")
     g.page.context.close()
@@ -163,7 +163,7 @@ def guide(browser, url, db, out):
     state = save("Marisol", 32, (0, 10, 11, 2))
     state["Party"][0]["Origin"] = {"Kind": 3}  # Chosen in Del Mar, map 0.
     g = rider(browser, url, db, state)
-    g.can_talk()
+    g.can_interact()
     g.tap(*smoke.center(g.report()["party"]))
     g.color(9, 32, smoke.PLATE, "Party panel")
     g.tap(*smoke.center(g.report()["roster"]["party"]["cards"][0]))  # The lead's profile.
@@ -249,7 +249,7 @@ def main():
                 return
 
             g = rider(browser, url, db, save("Marisol", 32, (2, 20, 12, 3)))
-            g.can_talk()
+            g.can_interact()
             g.page.wait_for_timeout(500)
             keep(g, out, "key-largo")
             logo(out)

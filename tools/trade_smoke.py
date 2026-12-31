@@ -39,7 +39,7 @@ def overworld(g):
 
 
 def ready(g):
-    smoke.talk_ready(g, overworld(g)["talk"], "overworld controls enabled")
+    smoke.interact_ready(g, overworld(g)["interact"], "overworld controls enabled")
 
 
 def view(g, pred, name, since=0):

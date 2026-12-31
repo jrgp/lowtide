@@ -156,7 +156,7 @@ Talking to a trainer or gym leader never starts a battle on its own. They introd
 themselves, say a line of their own, and show how many monsters they have and their level
 range, but not which ones. **Challenge** (or **Rematch**) starts the battle and **Not Now**
 walks away with no penalty. **Challenge** sits on the right and is selected, but the prompt
-ignores the Talk press itself and anything in its first moment, so a stray tap or key can't
+ignores the Interact press itself and anything in its first moment, so a stray tap or key can't
 start a fight. When a battle isn't available, the trainer says why.
 
 If your whole party faints, you wake up at the last nurse who healed you.
@@ -185,12 +185,14 @@ of the day, and stacks with the usual friendly-duel XP fraction.
 
 Everyone on the same server shares the world. Riders in the same area see each other walk
 around in real time, with names over their heads and a marker when someone is in a battle.
+Tap **Emote** (or press `T`) to show a preset phrase such as **Hi!** or **Good game!** in a
+bubble over your head for five seconds to every rider on your map.
 Tap the top bar's online count to open the player directory.
 The **Online** tab lists connected riders and where they are. Switch to **All Players**
 to find riders by when they were last seen and open their trainer profiles, even when
 they're offline. Older accounts may show **Last seen unknown** until they return.
 
-Tap a nearby rider, or press **Talk** next to them, to view their trainer profile (badges,
+Tap a nearby rider, or press **Interact** next to them, to view their trainer profile (badges,
 collection progress and duel record) or challenge them to a **friendly duel** with
 **Offer to Duel**. They have to accept. Each turn, you both choose a move or a switch
 without seeing the other's choice, with 30 seconds per turn. Duels use your real teams as they are. Every monster
@@ -256,7 +258,8 @@ Start with the **[illustrated beginner guide](docs/how-to-play.md)**, or open
 |---|---|---|
 | Walk | Hold the on-screen D-pad | Arrow keys or WASD |
 | Show/hide the D-pad | **D-pad**, **Hide** | |
-| Talk, check a sign | **Talk** | `E` |
+| Talk, check a sign | **Interact** | `E` |
+| Emote to riders on your map | **Emote** | `T` |
 | Monsters (Party and Storage), Bag | **Monsters**, **Bag** | `P`, `B` |
 | Map | **Menu → Map** | `M` |
 | Menus | Tap | `Tab` to move, `Enter` to choose, `Esc` to go back |

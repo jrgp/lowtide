@@ -24,7 +24,7 @@ def main():
             state["Party"][0].update(Species=10, Level=14, Learned=[41, 42, 44, 48], Pending=1 << 45)
             smoke.import_save(db, player_id, state)
             g.launch(url, signed_in=True)
-            g.can_talk()
+            g.can_interact()
             g.open_menu("Collection")
             g.tap(202, 77)  # Next page; Chips is first
             g.page.wait_for_timeout(250)
