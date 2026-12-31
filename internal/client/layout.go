@@ -105,6 +105,15 @@ func purchaseLabel(i game.Item) string { return fmt.Sprintf("Buy $%d", i.Price) 
 // The wide layout fits the three columns to their content; portrait puts the
 // description below the icon, quantity and purchase target.
 func itemListGeometry(l layout, mode string, snares bool, f fontSet) itemListLayout {
+	if g := itemListRows(l, mode, snares, 6, f); g.panel.Max.Y <= l.menu.Max.Y {
+		return g
+	}
+	// Short menus space the rows closer so every item still fits.
+	return itemListRows(l, mode, snares, 2, f)
+}
+
+// itemListRows is itemListGeometry with rowGap pixels between rows.
+func itemListRows(l layout, mode string, snares bool, rowGap int, f fontSet) itemListLayout {
 	const inset, gap, rowHeight = 7, 6, 24
 	const iconSize, iconGap, descWidth = 16, 5, 186
 	var g itemListLayout
@@ -155,7 +164,7 @@ func itemListGeometry(l layout, mode string, snares bool, f fontSet) itemListLay
 			row.buy = box(area.Min.X+itemWidth+gap, top, buyWidth, rowHeight)
 		}
 		g.rows[j] = row
-		top = max(top+rowHeight, row.desc.Max.Y) + gap
+		top = max(top+rowHeight, row.desc.Max.Y) + rowGap
 	}
 	if cash {
 		lines := 2
@@ -649,6 +658,9 @@ func cardLines(card image.Rectangle, f fontSet) switchCard {
 	const barGap = 4
 	content := f.title.cap + barGap + hpBarHeight + 1 + f.small.cap + f.small.descent
 	baseline := card.Min.Y + (card.Dy()-content)/2 + f.title.cap
+	// Shrunken cards lift their lines so the HP numbers stay inside.
+	numbersBottom := barGap + (hpBarHeight-f.small.cap)/2 - (f.small.ascent - f.small.cap) + f.small.line()
+	baseline -= max(0, baseline+numbersBottom-card.Max.Y)
 	left, right := card.Min.X+buttonPad+1, card.Max.X-buttonPad-1
 	c := switchCard{card: card, emblem: box(left, baseline+1-emblemBox, emblemBox, emblemBox)}
 	c.name = image.Rect(c.emblem.Max.X+2, baseline-f.title.ascent, right, baseline-f.title.ascent+f.title.line())
@@ -769,7 +781,28 @@ const (
 	addLabel  = "Add to Party"
 )
 
-var partyActions = []string{"Lead", moveLabel, "Tonic"}
+var partyActions = []string{"Lead", moveLabel, "Tonic", "Buff Tonic"}
+
+// partyActionsHeight is the height of Party's actions in width: one row of buttons when
+// every label fits, otherwise two rows as tall as tabs, so a whole party still fits one
+// page on short portrait screens.
+func partyActionsHeight(width int, f fontSet) int {
+	if rowWidth(partyActions, 2, f) <= width {
+		return 24
+	}
+	return 2*tabHeight + 2
+}
+
+// partyActionButtons divides r, partyActionsHeight tall, among partyActions: in one row,
+// or two rows of two.
+func partyActionButtons(r image.Rectangle, f fontSet) []image.Rectangle {
+	if r.Dy() < 2*tabHeight+2 {
+		return labelRow(r, partyActions, 2, f)
+	}
+	half := len(partyActions) / 2
+	top := labelRow(box(r.Min.X, r.Min.Y, r.Dx(), tabHeight), partyActions[:half], 2, f)
+	return append(top, labelRow(box(r.Min.X, r.Max.Y-tabHeight, r.Dx(), tabHeight), partyActions[half:], 2, f)...)
+}
 
 // labelRow divides row into buttons that fit their labels: equal widths when every label
 // fits one, otherwise each label's width plus an even share of what's left, so short
@@ -1156,12 +1189,12 @@ func rosterSummaryWidth(f fontSet) int {
 	return rosterSpriteW + 3 + rosterNameWidth(f) + 6 + f.small.width("XP 99999/99999")
 }
 
-// rosterGeometry lays out the Party or Storage panel for a list of n monsters. Cards are a
+// rosterGeometry lays out the Party (party) or Storage panel for a list of n monsters. Cards are a
 // fixed, touch-friendly height in as many columns and rows as the menu holds, so a larger
 // screen shows more at once; page controls appear only when the list needs them, beside the
 // tabs if the top row has room and otherwise in a row of their own under the cards. On the
 // shortest screens cards get a little shorter so the whole party still fits one page.
-func rosterGeometry(l layout, n int, f fontSet) rosterLayout {
+func rosterGeometry(l layout, n int, party bool, f fontSet) rosterLayout {
 	r := l.menu.Inset(7)
 	var g rosterLayout
 	g.back = backButton(r)
@@ -1179,13 +1212,17 @@ func rosterGeometry(l layout, n int, f fontSet) rosterLayout {
 		lines = 1
 	}
 	g.notice = box(r.Min.X, r.Max.Y-lines*f.body.line(), r.Dx(), lines*f.body.line())
-	actions := rowWidth(partyActions, 2, f)
+	// Storage's only action is Add to Party, and a trade's pick only offers the monster.
+	actions, h := max(f.title.width(addLabel), f.title.width(tradeOfferLabel))+2*buttonPad+2, 24
+	if party {
+		actions, h = rowWidth(partyActions, 2, f), partyActionsHeight(r.Dx(), f)
+	}
 	if r.Dx() >= rosterSummaryWidth(f)+6+actions {
 		// Wide menus put the summary and the actions on one row.
 		g.actions = box(r.Max.X-actions, g.notice.Min.Y-2-24, actions, 24)
 		g.summary = image.Rect(r.Min.X, g.actions.Min.Y, g.actions.Min.X-6, g.actions.Max.Y)
 	} else {
-		g.actions = box(r.Min.X, g.notice.Min.Y-2-24, r.Dx(), 24)
+		g.actions = box(r.Min.X, g.notice.Min.Y-2-h, r.Dx(), h)
 		g.summary = box(r.Min.X, g.actions.Min.Y-2-22, r.Dx(), 22)
 	}
 	top, bottom := g.tabs[0].Max.Y+4, g.summary.Min.Y-4
@@ -1236,6 +1273,9 @@ func rosterCardLines(card image.Rectangle, f fontSet) rosterCard {
 	k.sprite = box(card.Min.X+3, card.Min.Y+(card.Dy()-rosterSpriteH+1)/2, rosterSpriteW, rosterSpriteH)
 	content := f.title.cap + barGap + hpBarHeight
 	baseline := card.Min.Y + (card.Dy()-content)/2 + f.title.cap
+	// Shrunken cards lift their lines so the HP numbers stay inside.
+	numbersBottom := barGap + (hpBarHeight-f.small.cap)/2 - (f.small.ascent - f.small.cap) + f.small.line()
+	baseline -= max(0, baseline+numbersBottom-card.Max.Y)
 	left, right := k.sprite.Max.X+3, card.Max.X-buttonPad-1
 	k.emblem = box(left, baseline+1-emblemBox, emblemBox, emblemBox)
 	level := f.small.width(levelText(rosterCardLevel))
@@ -1263,20 +1303,20 @@ type tonicLayout struct {
 	cards                                    []rosterCard
 }
 
-const tonicHeading = "Use a Tonic on"
+func tonicHeading(item game.Item) string { return "Use a " + item.Name + " on" }
 
-func tonicCount(n int) string { return "Tonic " + ownedItems(n) }
+func tonicCount(item game.Item, n int) string { return item.Name + " " + ownedItems(n) }
 
-// tonicGeometry lays the picker out on rosterGeometry's whole-party page.
-func tonicGeometry(l layout, f fontSet) tonicLayout {
-	g := rosterGeometry(l, game.PartyMax, f)
+// tonicGeometry lays the picker for healing item out on rosterGeometry's whole-party page.
+func tonicGeometry(l layout, item game.Item, f fontSet) tonicLayout {
+	g := rosterGeometry(l, game.PartyMax, true, f)
 	t := tonicLayout{back: g.back, notice: g.notice, cards: g.cards[:game.PartyMax]}
 	t.heading = image.Rect(g.tabs[0].Min.X, g.tabs[0].Min.Y, g.back.Min.X-4, g.tabs[0].Max.Y)
 	info := g.summary.Union(g.actions)
 	t.icon = box(info.Min.X, info.Min.Y+(info.Dy()-16)/2, 16, 16)
 	text := image.Rect(t.icon.Max.X+5, info.Min.Y, info.Max.X, info.Max.Y)
-	count := f.body.width(tonicCount(game.ItemStackMax))
-	if desc := f.small.width(game.Items[2].Description()); text.Dx() >= count+8+desc {
+	count := f.body.width(tonicCount(item, game.ItemStackMax))
+	if desc := f.small.width(item.Description()); text.Dx() >= count+8+desc {
 		middle := text.Min.Y + text.Dy()/2
 		t.count = image.Rect(text.Min.X, middle-f.body.line()/2, text.Min.X+count, middle-f.body.line()/2+f.body.line())
 		t.desc = image.Rect(t.count.Max.X+8, middle-f.small.line()/2, text.Max.X, middle-f.small.line()/2+f.small.line())
@@ -1285,6 +1325,52 @@ func tonicGeometry(l layout, f fontSet) tonicLayout {
 		t.desc = image.Rect(text.Min.X, t.count.Max.Y, text.Max.X, text.Max.Y)
 	}
 	return t
+}
+
+// bagItems are the battle Bag's items by index: all of them in a wild battle, and only
+// the healing items otherwise.
+func bagItems(wild bool) []int {
+	var items []int
+	for j, item := range game.Items {
+		if wild || item.Catch == 0 {
+			items = append(items, j)
+		}
+	}
+	return items
+}
+
+// itemInfoLabel is the battle Bag's last cell, which lists what each item does.
+const itemInfoLabel = "Item info"
+
+// bagCells are the battle Bag's cells: one for each of bagItems, then Item info. They
+// share the moves' two-by-two grid when it has room. A wild battle's four items take two
+// rows, three items then Buff Tonic and Item info, each cell as wide as its text needs
+// and the rest shared out; where three don't fit a row, three rows of two.
+func bagCells(controls image.Rectangle, labels []string, wild bool, f fontSet) []image.Rectangle {
+	items := bagItems(wild)
+	grid := battleControls(controls, 2, 2, labels, f).cells
+	if len(items) < len(grid) {
+		return append(grid[:len(items):len(items)], grid[len(grid)-1])
+	}
+	h := grid[0].Dy()
+	need := make([]int, len(items)+1)
+	for i, j := range items {
+		name, detail := game.Items[j].Name, ownedItems(game.ItemStackMax)
+		nw, dw := f.title.width(name), f.small.width(detail)
+		need[i] = nw + 6 + dw + 2*(buttonPad+3)
+		if _, _, ok := cellText(box(0, 0, max(nw, dw)+2*buttonPad, h), name, detail, f); ok {
+			need[i] = min(need[i], max(nw, dw)+2*buttonPad)
+		}
+	}
+	need[len(items)] = f.title.width(itemInfoLabel) + 2*buttonPad + 2
+	row := image.Rect(grid[0].Min.X, grid[0].Min.Y, grid[1].Max.X, grid[0].Max.Y)
+	first := 3
+	if width := (first-1)*cellGap + need[0] + need[1] + need[2]; width > row.Dx() {
+		cells := battleControls(controls, 2, 3, labels, f).cells
+		return append(cells[:len(items):len(items)], cells[len(cells)-1])
+	}
+	cells := fitRow(row, need[:first], cellGap)
+	return append(cells, fitRow(row.Add(image.Pt(0, grid[2].Min.Y-row.Min.Y)), need[first:], cellGap)...)
 }
 
 // tonicTargets is which party slots can take a tonic, by the server's rule.
@@ -1349,8 +1435,9 @@ func profileGeometry(l layout, moves int, origin string, f fontSet) profileLayou
 		g.actions = box(r.Max.X-actions, r.Max.Y-24, actions, 24)
 		g.notice = image.Rect(r.Min.X, r.Max.Y-2*f.body.line(), g.actions.Min.X-6, r.Max.Y)
 	} else {
+		h := partyActionsHeight(actions, f)
 		g.notice = box(r.Min.X, r.Max.Y-2*f.body.line(), r.Dx(), 2*f.body.line())
-		g.actions = box(r.Min.X, g.notice.Min.Y-2-24, actions, 24)
+		g.actions = box(r.Min.X, g.notice.Min.Y-2-h, actions, h)
 	}
 	g.view = image.Rect(r.Min.X, r.Min.Y+27, r.Max.X, min(g.actions.Min.Y, g.notice.Min.Y)-4)
 

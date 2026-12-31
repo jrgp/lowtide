@@ -634,7 +634,14 @@ available (badges, rematch eligibility), that no battle, duel or duel challenge 
 in progress, and only then starts it. Older clients ignore `Offer` and show its text.
 `ActItem` (6) in a battle takes `monster<<8 | item` (`game.ItemTarget`): a tonic goes to
 the party monster with that ID, which needn't be the one out, and a monster of 0 (older
-clients) means the one out. Snares take no monster.
+clients) means the one out. Snares take no monster. Outside a battle `ActItem` uses a tonic
+or Buff Tonic from the Party or a profile; its turn must match `Player.Turn`. Older clients
+never sent `ActItem` outside a battle (the server refused it), and their `ActUse` (9, arg:
+monster ID) still means a Tonic, so no old action can spend a Buff Tonic. `Player.Bag` has
+one count per `game.Items` entry in item order; new items are appended so saved inventory
+rows and JSON saves keep their indexes, and a missing count loads as 0. There's no protocol
+version check: a client built before an item was added fails to decode the longer `Bag` and
+keeps reconnecting until the page is reloaded.
 `ActTrade` (34) offers a nearby rider a trade (arg: rider ID) through the same invitation
 path as `ActChallenge`; `ActAccept`, `ActDecline` and `ActCancelInvite` answer it. Inside a
 trade, `ActTradeOffer` (35, arg: monster ID), `ActTradeConfirm` (36, arg: the trade's
@@ -933,15 +940,19 @@ battles and duels use the same `strike`, turn-order and technique code.
   percent. The modifier is 100 for a Snare and 150 for a Grip Snare. Every throw uses one
   item. With a full party, catches go to Storage (120 slots). The shop, overworld Bag,
   and battle Bag's **Item info** use descriptions from the same game item definitions.
-- **Battle tonics:** the battle Bag's **Tonic** opens a picker (`tonicGeometry`, reusing
+- **Tonics:** a Tonic heals 30 HP up to max HP; a Buff Tonic (`Item.Full`, $500) heals to
+  max HP. The wild battle Bag (`bagCells`) puts Snare, Grip Snare and Tonic on the first row
+  and Buff Tonic and Item info on the second; trainer battles hide the snares. The battle
+  Bag's **Tonic** or **Buff Tonic** opens a picker (`tonicGeometry`, reusing
   Party's `rosterGeometry` page and `rosterCard`s) of the whole Party in party order, with
-  the tonic's count and description; only injured, conscious monsters (`game.TonicTarget`,
-  the rule Party's **Tonic** uses too) are enabled, the rest dimmed. Back or Escape returns
-  to the Bag and sends nothing. Choosing a card sends `ActItem` with that monster's ID; the
+  the chosen item's heading, count, icon and description; only injured, conscious monsters (`game.TonicTarget`,
+  the rule Party's **Tonic** and **Buff Tonic** use too) are enabled, the rest dimmed. Back or Escape returns
+  to the Bag and sends nothing. Choosing a card sends `ActItem` with that monster's ID and the item; the
   server checks it is in the Party and eligible before using the tonic, heals it in place
   (a benched monster stays benched; the battle HUD only animates a heal of the one out),
   then the opponent acts, and the party is saved with the action as usual. A refused target
-  uses neither the tonic nor the turn. Duels have no items.
+  uses neither the tonic nor the turn. The log names the item ("Used a Buff Tonic on Pogo.").
+  Duels have no items.
 - Nurses restore HP and PP for free and become the respawn point. They stand behind the
   counter inside each town's clinic, and clerks behind the shop counter; Talk reaches them
   across it (`Map.Reaches`). A wipe returns the player, healed, to the clinic floor across
@@ -1313,7 +1324,9 @@ battle menu's tab (`Menu`) and the overworld dialogue line (`Notice`), for `tool
   Settings; the directory, rider and profile panels to wherever they were opened from (the
   rider's own profile, like the directory, to Menu if it was open and otherwise the map).
 - **Party and Storage:** the two monster lists are always called **Party** and **Storage**.
-  A Party monster's actions are **Lead**, **Move to Storage** (`ActDeposit`) and **Tonic**;
+  A Party monster's actions are **Lead**, **Move to Storage** (`ActDeposit`), **Tonic** and
+  **Buff Tonic** (`ActItem`; `partyActionButtons` wraps them onto two rows when one row
+  can't fit the labels);
   a stored monster's is **Add to Party** (`ActWithdraw`). Never "Store" or "Withdraw",
   which read like a shop. Server replies name the monster and the list ("Moved Pogo to
   Storage.", "Added Pogo to your Party.", "Your Party is full. Move a monster to Storage
@@ -1324,13 +1337,14 @@ battle menu's tab (`Menu`) and the overworld dialogue line (`Notice`), for `tool
   emblem, HP and XP gauges, a row per known move (emblem, name, type, power, PP and max PP)
   and `originText` of `Monster.Origin`, sent as an omitempty msgpack field (`Kind`, `Map`,
   `From`) so unknown origins cost nothing. The map name comes from `game.World` when drawn.
-  The footer hosts the card's actions (Lead, Move to Storage and Tonic, or Add to Party), so
+  The footer hosts the card's actions (Lead, Move to Storage, Tonic and Buff Tonic, or Add
+  to Party), so
   every common task still takes two taps, and the profile stays open after them. Wide
   layouts put the moves in a right column so four moves and a two-line origin need no
   scrolling; otherwise the content scrolls inside its clipped view with ↑/↓ beside Back,
   a finger drag, the mouse wheel, Page Up/Down and Home/End. Back and `Esc` return to the
   same tab and page with the card still selected. A server reply that would switch to Party
-  (Add to Party) leaves the profile in place. Battle swaps, the Tonic picker and trade
+  (Add to Party) leaves the profile in place. Battle swaps, the tonic picker and trade
   offers pick a monster and never open the profile.
 - **Party and Storage layout** (`rosterGeometry`, `partyMenu`): one responsive screen with
   **Party N** and **Storage N** tabs in place of a title, a grid of monster cards, and the
@@ -1877,7 +1891,7 @@ python tools/layout_smoke.py       # live resizing through phone, tablet, deskto
 python tools/travel_smoke.py       # atlas and online rider travel in portrait/landscape, gym artwork, replication, reconnect and Local map rider markers
 python tools/guide_smoke.py        # public guide links, images and layout at desktop and iPhone sizes
 python tools/emblem_smoke.py       # type emblems in every battle mode and size, switches, tap/hover tooltips, monster screens, caught check
-python tools/tonic_smoke.py        # battle Bag tonic picker: eligible cards only, Back/Escape spend nothing, a benched monster healed and saved, 390x844, 844x390 and 1280x800
+python tools/tonic_smoke.py        # battle Bag tonic picker: eligible cards only, Back/Escape spend nothing, a benched monster healed and saved, 390x844, 844x390 and 1280x800; Buff Tonics bought, listed in the Bag and used in battle and from a profile for full HP, and a Tonic's 30 HP
 python tools/switch_smoke.py       # battle monster selection: forced and voluntary, wild/trainer/gym/rematch/PvP, 390x844, 844x390 and 1280x800
 python tools/challenge_smoke.py    # trainer, gym, rematch and unavailable battle prompts: touch, keyboard and mouse at 390x844, 844x390 and 1280x800
 python tools/party_smoke.py        # own profile from the top bar name and Menu; Party and Storage pages, Move to Storage and Add to Party at four sizes; monster profiles from Party and Storage (origins, scrolling, Back to the same tab, page and card, no tap-through) at six sizes

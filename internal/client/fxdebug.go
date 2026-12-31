@@ -131,7 +131,7 @@ func (c *client) bindPanelDebug() {
 			if c.panel == "storage" {
 				list = p.Storage
 			}
-			g := rosterGeometry(c.layout, len(list), uiFonts)
+			g := rosterGeometry(c.layout, len(list), c.panel == "party" && c.trade == nil, uiFonts)
 			r.Pages = g.pages(len(list))
 			r.Page = min(c.page, r.Pages-1)
 			for _, m := range list[min(len(list), r.Page*g.perPage()):min(len(list), (r.Page+1)*g.perPage())] {
@@ -145,7 +145,7 @@ func (c *client) bindPanelDebug() {
 			if ok {
 				r.Origin = originText(m.Origin)
 				if !stored {
-					for i, b := range labelRow(g.actions, partyActions, 2, uiFonts) {
+					for i, b := range partyActionButtons(g.actions, uiFonts) {
 						r.Controls[partyActions[i]] = b
 					}
 				}

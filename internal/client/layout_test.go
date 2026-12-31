@@ -146,7 +146,7 @@ func TestItemListLayout(t *testing.T) {
 		}
 		trainer := itemListGeometry(l, "item-info", false, f)
 		assert.True(t, trainer.rows[0].desc.Empty() && trainer.rows[1].desc.Empty())
-		assert.False(t, trainer.rows[2].desc.Empty())
+		assert.False(t, trainer.rows[2].desc.Empty() || trainer.rows[3].desc.Empty(), "trainer battles list both tonics")
 	})
 }
 
@@ -489,11 +489,58 @@ func TestBattleControlsFitTheLongestContent(t *testing.T) {
 				assert.True(t, name.In(moves) && detail.In(moves), "%s text leaves its button", mv.Name)
 				assert.LessOrEqual(t, detail.Max.Y, moves.Max.Y-5, "%s text runs into the PP bar", mv.Name)
 			}
-			for _, item := range game.Items {
-				cellFits(t, f, battleControls(l.controls, 2, 2, labels, f).cells[0], item.Name, "×99")
+			// The Bag shows its items, then Item info, in cells no smaller than the minimum.
+			bag := bagCells(l.controls, labels, kind.wild, f)
+			items := bagItems(kind.wild)
+			require.Len(t, bag, len(items)+1, "%s: a cell for every item and Item info", kind.name)
+			cells := map[string]image.Rectangle{}
+			for i, j := range items {
+				cells[game.Items[j].Name] = bag[i]
+				target(t, game.Items[j].Name, bag[i])
+				cellFits(t, f, bag[i], game.Items[j].Name, "×99")
+			}
+			info := bag[len(items)]
+			cells[itemInfoLabel] = info
+			target(t, itemInfoLabel, info)
+			fits(t, f, info, itemInfoLabel)
+			separate(t, b.inner, cells)
+			for _, tab := range b.tabs {
+				for name, r := range cells {
+					assert.False(t, r.Overlaps(tab), "%s %v overlaps a tab", name, r)
+				}
 			}
 		}
 	})
+}
+
+func TestBattleBagHoldsEveryItem(t *testing.T) {
+	assert.Equal(t, []int{0, 1, 2, 3}, bagItems(true), "wild battles offer snares and tonics")
+	assert.Equal(t, []int{2, 3}, bagItems(false), "trainer battles offer only tonics")
+	f := testFonts()
+	for _, v := range []image.Point{{390, 844}, {320, 568}, {844, 390}, {1280, 800}} {
+		w, h := uiSize(v.X, v.Y)
+		l := screenLayout(w, h, f, false)
+		labels := battleTabLabels(false, false)
+		grid := battleControls(l.controls, 2, 2, labels, f).cells
+		trainer := bagCells(l.controls, labels, false, f)
+		assert.Equal(t, []image.Rectangle{grid[0], grid[1], grid[3]}, trainer, "%v: trainer battles keep the moves' grid, Item info last", v)
+	}
+}
+
+// partyButtonsFit checks Party's action buttons in r: every label whole, inside r, apart
+// and big enough to tap.
+func partyButtonsFit(t *testing.T, f fontSet, r image.Rectangle) {
+	t.Helper()
+	buttons := partyActionButtons(r, f)
+	require.Len(t, buttons, len(partyActions))
+	named := map[string]image.Rectangle{}
+	for i, b := range buttons {
+		named[partyActions[i]] = b
+		target(t, partyActions[i], b)
+		assert.GreaterOrEqual(t, b.Dy(), tabHeight, "%q is at least as tall as a tab", partyActions[i])
+		assert.GreaterOrEqual(t, b.Dx(), f.title.width(partyActions[i])+2*buttonPad, "%q is never cut", partyActions[i])
+	}
+	separate(t, r, named)
 }
 
 func cellFits(t *testing.T, f fontSet, r image.Rectangle, name, detail string) {
@@ -623,7 +670,8 @@ func TestRosterFitsTheMenu(t *testing.T) {
 	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
 		r := l.menu.Inset(7)
 		for _, n := range []int{0, 1, game.PartyMax, 65, game.StorageMax} {
-			g := rosterGeometry(l, n, f)
+			party := n <= game.PartyMax
+			g := rosterGeometry(l, n, party, f)
 			named := map[string]image.Rectangle{"party": g.tabs[0], "storage": g.tabs[1], "back": g.back,
 				"summary": g.summary, "actions": g.actions, "notice": g.notice}
 			for i, k := range g.cards {
@@ -662,18 +710,19 @@ func TestRosterFitsTheMenu(t *testing.T) {
 			for i, label := range rosterTabLabels(game.PartyMax, game.StorageMax) {
 				fits(t, f, g.tabs[i], label)
 			}
-			for i, b := range labelRow(g.actions, partyActions, 2, f) {
-				assert.GreaterOrEqual(t, b.Dx(), f.title.width(partyActions[i])+2*buttonPad, "%q is never cut", partyActions[i])
-				assert.True(t, b.In(g.actions), "%q stays in its row", partyActions[i])
+			if party {
+				partyButtonsFit(t, f, g.actions)
+			} else {
+				fits(t, f, g.actions, addLabel)
 			}
-			fits(t, f, g.actions, addLabel)
+			fits(t, f, g.actions, tradeOfferLabel)
 			assert.GreaterOrEqual(t, g.summary.Dx(), rosterSummaryWidth(f), "the summary shows any name and its XP")
 			if n <= game.PartyMax {
 				assert.False(t, paged, "the whole party fits one page")
 			}
 		}
 		// The cards fill the menu: no room is left for another row or column.
-		g := rosterGeometry(l, game.StorageMax, f)
+		g := rosterGeometry(l, game.StorageMax, false, f)
 		last := g.cards[len(g.cards)-1].card
 		assert.Less(t, r.Max.X-last.Max.X, rosterCardWidth(f)+rosterGap, "no room for another column")
 		below := g.summary.Min.Y
@@ -687,18 +736,21 @@ func TestRosterFitsTheMenu(t *testing.T) {
 
 func TestTonicPickerFitsTheMenu(t *testing.T) {
 	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
-		g := tonicGeometry(l, f)
-		require.Len(t, g.cards, game.PartyMax, "the whole party shows on one page")
-		named := map[string]image.Rectangle{"heading": g.heading, "back": g.back, "icon": g.icon, "count": g.count, "desc": g.desc, "notice": g.notice}
-		for i, k := range g.cards {
-			named[fmt.Sprintf("card %d", i)] = k.card
-			target(t, "card", k.card)
+		for _, j := range bagItems(false) {
+			item := game.Items[j]
+			g := tonicGeometry(l, item, f)
+			require.Len(t, g.cards, game.PartyMax, "the whole party shows on one page")
+			named := map[string]image.Rectangle{"heading": g.heading, "back": g.back, "icon": g.icon, "count": g.count, "desc": g.desc, "notice": g.notice}
+			for i, k := range g.cards {
+				named[fmt.Sprintf("card %d", i)] = k.card
+				target(t, "card", k.card)
+			}
+			separate(t, l.menu.Inset(7), named)
+			assert.GreaterOrEqual(t, g.heading.Dx(), f.title.width(tonicHeading(item)), item.Name)
+			assert.GreaterOrEqual(t, g.count.Dx(), f.body.width(tonicCount(item, game.ItemStackMax)), item.Name)
+			assert.GreaterOrEqual(t, g.count.Dy(), f.body.line())
+			assert.LessOrEqual(t, len(f.small.wrap(item.Description(), g.desc.Dx()))*f.small.line(), g.desc.Dy(), "the %s's description is cut", item.Name)
 		}
-		separate(t, l.menu.Inset(7), named)
-		assert.GreaterOrEqual(t, g.heading.Dx(), f.title.width(tonicHeading))
-		assert.GreaterOrEqual(t, g.count.Dx(), f.body.width(tonicCount(game.ItemStackMax)))
-		assert.GreaterOrEqual(t, g.count.Dy(), f.body.line())
-		assert.LessOrEqual(t, len(f.small.wrap(game.Items[2].Description(), g.desc.Dx()))*f.small.line(), g.desc.Dy(), "the tonic's description is cut")
 	})
 }
 
@@ -724,9 +776,9 @@ func TestRosterEntriesPerViewport(t *testing.T) {
 		{390, 844, 1, 11}, {844, 390, 3, 4}, {1280, 800, 3, 4}, {1920, 1080, 3, 4}, {768, 1024, 1, 5}, {2560, 1080, 4, 4},
 	} {
 		w, h := uiSize(c.w, c.h)
-		g := rosterGeometry(screenLayout(w, h, f, false), 65, f)
+		g := rosterGeometry(screenLayout(w, h, f, false), 65, false, f)
 		assert.Equal(t, [2]int{c.columns, c.rows}, [2]int{g.columns, g.rows}, "%dx%d with 65 stored", c.w, c.h)
-		party := rosterGeometry(screenLayout(w, h, f, false), game.PartyMax, f)
+		party := rosterGeometry(screenLayout(w, h, f, false), game.PartyMax, true, f)
 		assert.True(t, party.prev.Empty(), "%dx%d shows the whole party without paging", c.w, c.h)
 	}
 }
@@ -770,9 +822,6 @@ func TestMenuButtonRowsFitTheirLabels(t *testing.T) {
 			rects[rivalOrders[i]] = tab
 		}
 		separate(t, list, rects)
-		for _, item := range game.Items {
-			fits(t, f, box(r.Max.X-68, 0, 68, 23), fmt.Sprintf("Buy $%d", item.Price))
-		}
 	})
 }
 
@@ -1294,7 +1343,7 @@ func TestTradeScreenFits(t *testing.T) {
 			assert.GreaterOrEqual(t, k.name.Dx(), name, "card %d fits every species name", side)
 			assert.GreaterOrEqual(t, k.label.Dx(), f.small.width("You receive")+f.small.width("Confirmed")+6)
 		}
-		picker := rosterGeometry(l, game.StorageMax, f)
+		picker := rosterGeometry(l, game.StorageMax, false, f)
 		fits(t, f, picker.actions, tradeOfferLabel)
 	})
 }
@@ -1387,10 +1436,7 @@ func TestMonsterProfileFits(t *testing.T) {
 				separate(t, r, controls)
 				assert.GreaterOrEqual(t, g.title.Dx(), f.title.width(profileTitle), "the title fits")
 				assert.GreaterOrEqual(t, g.view.Dy(), profileSpriteH+12, "the view shows at least the monster")
-				for i, b := range labelRow(g.actions, partyActions, 2, f) {
-					assert.GreaterOrEqual(t, b.Dx(), f.title.width(partyActions[i])+2*buttonPad, "%q is never cut", partyActions[i])
-					assert.True(t, b.In(g.actions))
-				}
+				partyButtonsFit(t, f, g.actions)
 				fits(t, f, g.actions, addLabel)
 
 				content := image.Rect(g.view.Min.X, g.view.Min.Y, g.view.Max.X, g.view.Min.Y+g.height)

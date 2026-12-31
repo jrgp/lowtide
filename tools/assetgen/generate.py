@@ -9,7 +9,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 import credits
 import favicon
@@ -80,16 +80,29 @@ def shape(d, color, *points):
 
 
 def details():
-    im,d=art(64,16)
+    # One 16px icon per game.Items entry, in order, then the catch sparkle.
+    im,d=art(80,16)
     for i,color in enumerate(("#e2a36d","#7ccbc0")):
         x=i*16
         shape(d,color,(x+3,5),(x+7,2),(x+12,3),(x+14,6),(x+12,12),(x+7,14),(x+3,11))
         d.polygon([(x+5,6),(x+8,4),(x+11,5),(x+11,9),(x+8,11),(x+5,9)],"#516773")
         d.line((x+4,6,x+7,3,x+11,4),"#ffedb5")
-    shape(d,"#ea9a7f",(37,3),(43,3),(43,6),(45,8),(45,13),(42,15),(37,15),(35,13),(35,8),(37,6))
-    d.line((38,8,38,12),"#ffdfaa",2)
-    d.line((37,2,43,2),"#f9d79c",2)
-    shape(d,"#ffcf84",(56,0),(58,6),(63,4),(60,9),(63,14),(57,12),(54,15),(54,10),(49,8),(54,6))
+    def bottle(x,liquid,shine,cap):
+        shape(d,liquid,(x+5,3),(x+11,3),(x+11,6),(x+13,8),(x+13,13),(x+10,15),(x+5,15),(x+3,13),(x+3,8),(x+5,6))
+        d.line((x+6,8,x+6,12),shine,2)
+        d.line((x+5,2,x+11,2),cap,2)
+    bottle(32,"#ea9a7f","#ffdfaa","#f9d79c")
+    # Buff Tonic: the Tonic's bottle filled with gold, a soft halo and two glints.
+    glow,g=art(16,16)
+    mask=Image.new("L",(16,16))
+    ImageDraw.Draw(mask).polygon([(5,2),(11,2),(11,6),(13,8),(13,13),(10,15),(5,15),(3,13),(3,8),(5,6)],255)
+    halo=mask.filter(ImageFilter.MaxFilter(3))
+    g.bitmap((0,0),halo,"#fff2a880")
+    im.alpha_composite(glow,(48,0))
+    bottle(48,"#f2c13d","#fff6c2","#fff0b8")
+    for x,y in ((49,3),(62,5)):
+        d.point((x,y),"#ffffff")
+    shape(d,"#ffcf84",(72,0),(74,6),(79,4),(76,9),(79,14),(73,12),(70,15),(70,10),(65,8),(70,6))
     save(im,"details")
 
 

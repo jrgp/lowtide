@@ -179,6 +179,8 @@ type Item struct {
 	Name        string
 	Price, Heal int
 	Catch       int
+	// Full restores all of a monster's HP in place of Heal.
+	Full bool
 }
 
 const (
@@ -190,10 +192,14 @@ const (
 	catchMax        = 95
 )
 
-var Items = [...]Item{{"Snare", 30, 0, catchBase}, {"Grip Snare", 70, 0, 150}, {"Tonic", 25, 30, 0}}
+// Items' indices are saved and sent as Bag slots, so new items are appended.
+var Items = [...]Item{{"Snare", 30, 0, catchBase, false}, {"Grip Snare", 70, 0, 150, false}, {"Tonic", 25, 30, 0, false},
+	{Name: "Buff Tonic", Price: 500, Full: true}}
 
 func (i Item) Description() string {
 	switch {
+	case i.Full:
+		return "Fully restores an injured, conscious monster's HP."
 	case i.Heal > 0:
 		return fmt.Sprintf("Heals an injured, conscious monster by %d HP, up to max HP.", i.Heal)
 	case i.Catch == catchBase:

@@ -198,10 +198,10 @@ def wild(browser, url, db, work, take):
         return None
     g.page.wait_for_timeout(400)
     click(g, rep["tabs"]["Bag"])
-    smoke.button_color(g, rep["moves"][1], GOLD, "the Bag's Grip Snare")
+    smoke.button_color(g, rep["bagCells"][1], GOLD, "the Bag's Grip Snare")
     g.page.wait_for_timeout(500)
     since = len(g.incoming)
-    click(g, rep["moves"][1])
+    click(g, rep["bagCells"][1])
     res = g.message(lambda m: any(b["Kind"] == 5 for b in (m.get("Result") or {}).get("Beats", [])), "the Grip Snare",
                     since=since)
     if not next(b for b in res["Result"]["Beats"] if b["Kind"] == 5)["Value"] > 0:

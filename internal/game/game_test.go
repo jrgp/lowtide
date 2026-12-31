@@ -837,6 +837,79 @@ func TestStrikeBeatsNameTheirMove(t *testing.T) {
 	assert.Zero(t, beat.Move, "Struggle isn't a move in Moves")
 }
 
+// A Buff Tonic costs $500 at the shop and restores a monster's whole HP outside battle; a
+// Tonic still heals 30. Neither is used up on a monster it can't help.
+func TestBuffTonicFullyHealsOutsideBattle(t *testing.T) {
+	now := time.Now()
+	p := NewPlayer()
+	p.Party = []Monster{createMonster(1, 0, 40), createMonster(2, 1, 40), createMonster(3, 2, 40)}
+	shop := RoomOf(0, "shop")
+	p.Pos = World[shop].ServiceFront(shop, World[shop].NPCs[0])
+	const buff = 3
+	require.Equal(t, "Buff Tonic", Items[buff].Name)
+	require.Equal(t, 500, Items[buff].Price)
+
+	p.Money = 499
+	_, err := p.Act(ActBuy, buff, 0, now)
+	require.EqualError(t, err, "Not enough cash or room in your bag.")
+	assert.Equal(t, 499, p.Money)
+	assert.Zero(t, p.Bag[buff])
+	p.Money = 1200
+	res, err := p.Act(ActBuy, buff, 0, now)
+	require.NoError(t, err)
+	assert.Equal(t, "Bought Buff Tonic.", res.Text)
+	assert.Equal(t, 700, p.Money)
+	assert.Equal(t, 1, p.Bag[buff])
+	p.Bag[buff] = ItemStackMax
+	_, err = p.Act(ActBuy, buff, 0, now)
+	require.EqualError(t, err, "Not enough cash or room in your bag.", "a full stack")
+	assert.Equal(t, 700, p.Money)
+	p.Bag[buff] = 1
+
+	p.Party[0].HP = 1
+	p.Party[1].HP = 0
+	for _, bad := range []struct {
+		name, err string
+		op, arg   int
+	}{
+		{"full HP", "A tonic needs an injured, conscious party monster.", ActItem, ItemTarget(buff, 3)},
+		{"fainted", "A tonic needs an injured, conscious party monster.", ActItem, ItemTarget(buff, 2)},
+		{"not a monster", "A tonic needs an injured, conscious party monster.", ActItem, ItemTarget(buff, 9)},
+		{"a snare", "A tonic needs an injured, conscious party monster.", ActItem, ItemTarget(0, 1)},
+		{"none owned", "You don't have that item.", ActItem, ItemTarget(1, 1)},
+		{"unknown item", "You don't have that item.", ActItem, ItemTarget(7, 1)},
+	} {
+		before := p.Clone()
+		_, err := p.Act(bad.op, bad.arg, p.Turn, now)
+		require.EqualError(t, err, bad.err, bad.name)
+		assert.Equal(t, before, p, "%s changes nothing", bad.name)
+	}
+	_, err = p.Act(ActItem, ItemTarget(buff, 1), p.Turn+1, now)
+	assert.Error(t, err, "an item from another turn")
+
+	res, err = p.Act(ActItem, ItemTarget(buff, 1), p.Turn, now)
+	require.NoError(t, err)
+	assert.Equal(t, "Used a Buff Tonic.", res.Text)
+	assert.Equal(t, p.Party[0].MaxHP(), p.Party[0].HP)
+	assert.Zero(t, p.Bag[buff])
+	p.Party[0].HP = 1
+	_, err = p.Act(ActItem, ItemTarget(buff, 1), p.Turn, now)
+	require.EqualError(t, err, "You don't have that item.", "the last one is gone")
+	assert.Equal(t, 1, p.Party[0].HP)
+
+	// A Tonic heals exactly 30, from the profile or as older clients' ActUse.
+	tonics := p.Bag[2]
+	res, err = p.Act(ActItem, ItemTarget(2, 1), p.Turn, now)
+	require.NoError(t, err)
+	assert.Equal(t, "Used a Tonic.", res.Text)
+	assert.Equal(t, 31, p.Party[0].HP)
+	p.Party[0].HP = p.Party[0].MaxHP() - 5
+	_, err = p.Act(ActUse, 1, 0, now)
+	require.NoError(t, err)
+	assert.Equal(t, p.Party[0].MaxHP(), p.Party[0].HP, "capped at max HP")
+	assert.Equal(t, tonics-2, p.Bag[2])
+}
+
 // A battle tonic can go to any injured, conscious party monster, not only the one out;
 // anything else is refused without using the tonic or the turn.
 func TestBattleTonicsHealAnyPartyMonster(t *testing.T) {
@@ -897,4 +970,21 @@ func TestBattleTonicsHealAnyPartyMonster(t *testing.T) {
 		assert.Equal(t, "Used a Tonic.", res.Beats[0].Text)
 		assert.Equal(t, min(p.Party[0].MaxHP(), before+30), res.Beats[0].Monster.HP)
 	}
+
+	// A Buff Tonic restores all of a monster's HP; on a monster it can't help it isn't used.
+	p.Bag[3] = 1
+	for _, arg := range []int{ItemTarget(3, 3), ItemTarget(3, 4)} {
+		before := p.Clone()
+		_, err = p.Act(ActItem, arg, p.Turn, now)
+		require.EqualError(t, err, "A tonic needs an injured, conscious monster.")
+		assert.Equal(t, before, p)
+	}
+	p.Party[1].HP = 1
+	res, err = p.Act(ActItem, ItemTarget(3, 2), p.Turn, now)
+	require.NoError(t, err)
+	assert.Equal(t, p.Party[1].MaxHP(), p.Party[1].HP)
+	assert.Zero(t, p.Bag[3])
+	assert.Equal(t, "Used a Buff Tonic on "+Dex[1].Name+".", res.Beats[0].Text)
+	_, err = p.Act(ActItem, ItemTarget(3, 2), p.Turn, now)
+	require.EqualError(t, err, "You don't have that item.")
 }

@@ -825,7 +825,7 @@ func (c *client) battleMenu(dst *ebiten.Image, p *game.Player, working bool) {
 		c.itemList(dst, p, "item-info", b.Wild, false)
 		return
 	}
-	if c.sub == "tonic" && !b.Duel && !b.Waiting && active.HP > 0 && p.Bag[2] > 0 {
+	if c.sub == "tonic" && !b.Duel && !b.Waiting && active.HP > 0 && p.Bag[c.tonicItem] > 0 {
 		c.tonicMenu(dst, p, working)
 		return
 	}
@@ -868,20 +868,17 @@ func (c *client) battleMenu(dst *ebiten.Image, p *game.Player, working bool) {
 	if !b.Waiting {
 		switch sub {
 		case "items":
-			i := 0
-			for j, item := range game.Items {
-				if !b.Wild && item.Catch != 0 {
-					continue
-				}
+			cells := bagCells(c.layout.controls, tabs, b.Wild, uiFonts)
+			for i, j := range bagItems(b.Wild) {
+				item := game.Items[j]
 				cmd, enabled := action(game.ActItem, j), working && p.Bag[j] > 0
-				if item.Heal > 0 {
+				if item.Catch == 0 {
 					// A tonic opens the picker of the party monsters it can heal.
-					cmd, enabled = named("tonic"), enabled && slices.Contains(tonicTargets(p.Party), true)
+					cmd, enabled = choice("tonic", j), enabled && slices.Contains(tonicTargets(p.Party), true)
 				}
-				c.cell(dst, cell(i), item.Name, ownedItems(p.Bag[j]), cmd, enabled, true)
-				i++
+				c.cell(dst, cells[i], item.Name, ownedItems(p.Bag[j]), cmd, enabled, true)
 			}
-			c.button(dst, cell(3), "Item info", named("item-info"), true, false)
+			c.button(dst, cells[len(cells)-1], itemInfoLabel, named("item-info"), true, false)
 		default:
 			hasPP := false
 			for i := range active.Moves() {
@@ -1123,7 +1120,7 @@ func (c *client) partyMenu(dst *ebiten.Image, p *game.Player, working bool) {
 	if c.panel == "storage" {
 		list = p.Storage
 	}
-	g := rosterGeometry(c.layout, len(list), uiFonts)
+	g := rosterGeometry(c.layout, len(list), c.panel == "party" && c.trade == nil, uiFonts)
 	for i, label := range rosterTabLabels(len(p.Party), len(p.Storage)) {
 		panel := [2]string{"party", "storage"}[i]
 		c.button(dst, g.tabs[i], label, named(panel), true, c.panel == panel)
@@ -1176,16 +1173,19 @@ func (c *client) partyMenu(dst *ebiten.Image, p *game.Player, working bool) {
 }
 
 // rosterActions are what can be done with monster m where it is: Lead, Move to Storage and
-// Tonic in the Party, or Add to Party from Storage.
+// the healing items in the Party, or Add to Party from Storage.
 func (c *client) rosterActions(dst *ebiten.Image, r image.Rectangle, p *game.Player, m game.Monster, stored, working bool) {
 	if stored {
 		c.button(dst, r, addLabel, action(game.ActWithdraw, m.ID), working && len(p.Party) < game.PartyMax, true)
 		return
 	}
-	b := labelRow(r, partyActions, 2, uiFonts)
+	b := partyActionButtons(r, uiFonts)
 	c.button(dst, b[0], "Lead", action(game.ActLead, m.ID), working && m.HP > 0 && m.ID != p.Party[0].ID, false)
 	c.button(dst, b[1], moveLabel, action(game.ActDeposit, m.ID), working && len(p.Party) > 1, false)
-	c.button(dst, b[2], "Tonic", action(game.ActUse, m.ID), working && p.Bag[2] > 0 && m.HP > 0 && m.HP < m.MaxHP(), false)
+	for i, j := range []int{2, 3} {
+		item := game.Items[j]
+		c.button(dst, b[2+i], item.Name, action(game.ActItem, game.ItemTarget(j, m.ID)), working && p.Bag[j] > 0 && game.TonicTarget(m), false)
+	}
 }
 
 // ownedMonster finds the rider's monster id and whether it is in Storage.
@@ -1333,20 +1333,23 @@ func (c *client) rosterCard(dst *ebiten.Image, k rosterCard, m game.Monster, cmd
 // enabled. Choosing one uses the tonic on it, whether or not it is out; Back returns to the
 // Bag without using anything.
 func (c *client) tonicMenu(dst *ebiten.Image, p *game.Player, working bool) {
-	g := tonicGeometry(c.layout, uiFonts)
+	j := c.tonicItem
+	item := game.Items[j]
+	g := tonicGeometry(c.layout, item, uiFonts)
 	menuPanel(dst, c.layout)
-	titleFont.center(dst, box(g.heading.Min.X, g.heading.Min.Y, titleFont.width(tonicHeading), g.heading.Dy()), tonicHeading, gold)
+	heading := tonicHeading(item)
+	titleFont.center(dst, box(g.heading.Min.X, g.heading.Min.Y, titleFont.width(heading), g.heading.Dy()), heading, gold)
 	c.button(dst, g.back, "Back", named("back"), true, false)
 	ok := tonicTargets(p.Party)
 	for i, m := range p.Party {
-		c.rosterCard(dst, g.cards[i], m, action(game.ActItem, game.ItemTarget(2, m.ID)), working && ok[i], false)
+		c.rosterCard(dst, g.cards[i], m, action(game.ActItem, game.ItemTarget(j, m.ID)), working && ok[i], false)
 	}
 	if dst == nil {
 		return
 	}
-	c.itemIcon(dst, 2, g.icon.Min.X, g.icon.Min.Y, 1)
-	bodyFont.draw(dst, g.count.Min.X, g.count.Min.Y, tonicCount(p.Bag[2]), paper)
-	smallFont.paragraph(dst, g.desc, game.Items[2].Description(), mist, 1000)
+	c.itemIcon(dst, j, g.icon.Min.X, g.icon.Min.Y, 1)
+	bodyFont.draw(dst, g.count.Min.X, g.count.Min.Y, tonicCount(item, p.Bag[j]), paper)
+	smallFont.paragraph(dst, g.desc, item.Description(), mist, 1000)
 	bodyFont.paragraph(dst, g.notice, c.said().text, gold, 1000)
 }
 

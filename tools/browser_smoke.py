@@ -748,7 +748,8 @@ def battles(browser, url, db):
             a.talk()
             a.message(lambda m: m.get("Result", {}).get("Panel") == "shop", "shop opened")
             for item, buy in enumerate(shop):
-                button_color(a, buy, GOLD, f"buy button {item} drawn")
+                # $140 buys anything but the $500 Buff Tonic.
+                button_color(a, buy, DISABLED if item == 3 else GOLD, f"buy button {item} drawn")
             a.shot("shop-mobile")
             a.tap(*center(shop[1]))
             a.player(lambda p: p["Money"] == 70 and p["Bag"][1] == 1)
@@ -774,11 +775,11 @@ def battles(browser, url, db):
             button_color(a, moves[0], GOLD, "first move enabled")
         elif mode == "capture":
             a.can_attack()
-            cells = a.report()["moves"]
+            cells = a.report()["bagCells"]
             a.tap(*center(a.report()["tabs"]["Bag"]))
             button_color(a, cells[0], GOLD, "snare button")
             a.shot("snare-mobile")
-            a.tap(*center(cells[3]))  # Item info, below the Grip Snare
+            a.tap(*center(cells[-1]))  # Item info, after the items
             a.color(9, 32, PLATE, "battle item descriptions panel")
             a.tap(*center(a.report()["back"]))  # Back to battle Bag
             button_color(a, cells[0], GOLD, "snare button after returning from item info")

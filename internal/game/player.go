@@ -178,7 +178,7 @@ type Player struct {
 	Dir            int
 	Party, Storage []Monster
 	NextID, Money  int
-	Bag            [3]int
+	Bag            [len(Items)]int
 	Badges         [7]bool
 	GymRecords     [7]GymRecord
 	Streak         Streak `json:"-" msgpack:"-"`
@@ -241,7 +241,7 @@ func (r *GymRecord) add(win bool) {
 }
 
 func NewPlayer() Player {
-	p := Player{Money: 140, NextID: 1, Bag: [3]int{5, 0, 3}}
+	p := Player{Money: 140, NextID: 1, Bag: [len(Items)]int{5, 0, 3}}
 	p.Enter(Start)
 	return p
 }
@@ -409,13 +409,25 @@ func (p *Player) ActWithXP(op, a, turn int, now time.Time, xpMultiplier float64,
 		p.Bag[a]++
 		p.Money -= Items[a].Price
 		return Result{Text: "Bought " + Items[a].Name + ".", Panel: "shop", Sound: "money"}, nil
-	case ActUse:
-		i := find(p.Party, a)
-		if i < 0 || p.Bag[2] == 0 || !tonic(&p.Party[i]) {
+	case ActUse, ActItem:
+		// Outside battle, ActItem takes ItemTarget(item, monster) with the current turn;
+		// ActUse is older clients' Tonic, its arg a monster ID.
+		item, id := 2, a
+		if op == ActItem {
+			if turn != p.Turn {
+				return reject("That action is not available on this turn.")
+			}
+			item, id = a&0xff, a>>8
+		}
+		if item >= len(Items) || p.Bag[item] == 0 {
+			return reject("You don't have that item.")
+		}
+		i := find(p.Party, id)
+		if i < 0 || Items[item].Catch > 0 || !tonic(&p.Party[i], Items[item]) {
 			return reject("A tonic needs an injured, conscious party monster.")
 		}
-		p.Bag[2]--
-		return Result{Text: "Used a Tonic.", Panel: "party", Sound: "heal"}, nil
+		p.Bag[item]--
+		return Result{Text: "Used a " + Items[item].Name + ".", Panel: "party", Sound: "heal"}, nil
 	case ActLead, ActDeposit:
 		i := find(p.Party, a)
 		if i < 0 {
@@ -601,11 +613,15 @@ func TonicTarget(m Monster) bool { return m.HP > 0 && m.HP < m.MaxHP() }
 // or on the active monster when monster is 0.
 func ItemTarget(item, monster int) int { return monster<<8 | item }
 
-func tonic(m *Monster) bool {
+// tonic uses the healing item on m if m is a TonicTarget.
+func tonic(m *Monster, item Item) bool {
 	if !TonicTarget(*m) {
 		return false
 	}
-	m.HP = min(m.MaxHP(), m.HP+Items[2].Heal)
+	m.HP = min(m.MaxHP(), m.HP+item.Heal)
+	if item.Full {
+		m.HP = m.MaxHP()
+	}
 	return true
 }
 
@@ -876,13 +892,13 @@ func (p *Player) battleAction(op, a int, now time.Time, xpMultiplier float64) (R
 					}
 					healed = &p.Party[i]
 				}
-				if !tonic(healed) {
+				if !tonic(healed, Items[a]) {
 					return reject("A tonic needs an injured, conscious monster.")
 				}
 				p.Bag[a]--
-				b.Log = []string{"Used a Tonic."}
+				b.Log = []string{"Used a " + Items[a].Name + "."}
 				if healed != m {
-					b.Log[0] = "Used a Tonic on " + Dex[healed.Species].Name + "."
+					b.Log[0] = "Used a " + Items[a].Name + " on " + Dex[healed.Species].Name + "."
 				}
 				beats = append(beats, BattleBeat{Kind: BeatHeal, Side: 0, Monster: *healed, Text: b.Log[0]})
 			}

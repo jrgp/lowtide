@@ -52,8 +52,8 @@ to **Carmel**. Mission Road and the **Sawgrass** wetlands join those three towns
 climb north from each of them, up **Red Grade** to **Mesa Vista**, through the hills to
 **Sierra Vista** and through the swamp to **St. Augustine**. **Alpine Pass** climbs on to
 **Tahoe**. Paths loop back on each other, and a few quiet corners are off the main road.
-Towns have a clinic, whose nurse heals your party for free, and a shop that sells snares
-and tonics; step inside and talk across the counter. Every interior is shared, so you'll
+Towns have a clinic, whose nurse heals your party for free, and a shop that sells snares,
+tonics and Buff Tonics; step inside and talk across the counter. Every interior is shared, so you'll
 see the other riders browsing or healing there too.
 Every town's nurse, clerk and local guide is someone different, from Nurse Coral in the
 Key Largo clinic to Ranger Tess up at Tahoe.
@@ -120,8 +120,8 @@ also raise your monster's stats, lower the foe's accuracy, heal the user, drain 
 the attacker some recoil. Each monster has up to four moves, each with limited uses.
 Weaken a wild monster before throwing a snare, since weaker monsters are easier to catch.
 A battle tonic can heal any injured, conscious monster in your Party, including ones on
-the bench: **Bag → Tonic** lists your Party, and **Back** closes the list without using
-anything. Using a tonic takes your turn.
+the bench: **Bag → Tonic** (30 HP) or **Bag → Buff Tonic** (full HP) lists your Party, and
+**Back** closes the list without using anything. Using a tonic takes your turn.
 Every monster that damaged a foe shares the experience when it's knocked out. Monsters
 keep leveling with no cap. Monsters learn Normal moves and moves of their own element. When one
 learns a fifth move, you choose which move to replace, or skip the new one.

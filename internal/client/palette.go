@@ -301,7 +301,7 @@ var labelIcons = map[string]string{
 	"Back": "back", "Close": "close", "Cancel": "close", "Decline": "close",
 	"Cancel challenge": "close", "Cancel offer": "close", "Done": "confirm", "Confirm trade": "confirm",
 	"Accept duel": "duel", "Offer to Duel": "duel", "Rematch": "duel",
-	"Accept trade": "trade", "Offer to Trade": "trade", "Tonic": "heal",
+	"Accept trade": "trade", "Offer to Trade": "trade", "Tonic": "heal", "Buff Tonic": "heal",
 	"Fast Travel": "travel", "Fast Travel to Player": "travel",
 }
 

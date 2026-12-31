@@ -594,8 +594,10 @@ func (c *client) activate(cmd command) {
 		return
 	}
 	switch cmd.name {
-	case "moves", "items", "item-info", "switch", "tonic":
+	case "moves", "items", "item-info", "switch":
 		c.sub = cmd.name
+	case "tonic":
+		c.sub, c.tonicItem = cmd.name, cmd.arg
 	case "party", "storage", "bag", "main", "settings", "guide", "account", "catalog", "lessons":
 		c.panel = cmd.name
 		c.page, c.selected = 0, -1

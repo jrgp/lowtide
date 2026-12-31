@@ -102,3 +102,32 @@ func TestBattleTonicOnBenchedMonsterIsSaved(t *testing.T) {
 	assert.Equal(t, 35, saved.Party[1].HP, "the benched monster's HP is saved")
 	assert.Equal(t, tonics-1, saved.Bag[2])
 }
+
+// A Buff Tonic used from the Party outside battle fully heals and is saved; a full-HP
+// target spends nothing.
+func TestBuffTonicOutsideBattleIsSaved(t *testing.T) {
+	w := newWorld(t)
+	r := newChallenger(t, w, ana)
+	w.s.mu.Lock()
+	rider := w.s.peers[r.id]
+	lead := sureMonster(rider.p.Party[0].ID, 1, 20)
+	rider.p.Party = []game.Monster{lead}
+	rider.p.Bag[3] = 2
+	turn := rider.p.Turn
+	w.s.mu.Unlock()
+
+	send(t, r.c, game.ActItem, game.ItemTarget(3, lead.ID), turn)
+	assert.Equal(t, "A tonic needs an injured, conscious party monster.", next(t, r.c, protocol.Error).Error)
+	w.s.mu.Lock()
+	rider.p.Party[0].HP = 1
+	w.s.mu.Unlock()
+	send(t, r.c, game.ActItem, game.ItemTarget(3, lead.ID), turn)
+	healed := next(t, r.c, protocol.State)
+	require.NotNil(t, healed.Result)
+	assert.Equal(t, "Used a Buff Tonic.", healed.Result.Text)
+	assert.Equal(t, lead.MaxHP(), healed.Player.Party[0].HP)
+	assert.Equal(t, 1, healed.Player.Bag[3])
+	saved := r.saved()
+	assert.Equal(t, lead.MaxHP(), saved.Party[0].HP)
+	assert.Equal(t, 1, saved.Bag[3])
+}

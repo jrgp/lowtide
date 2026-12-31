@@ -86,7 +86,7 @@ the item on a narrow screen. A Buy button is disabled if you can't afford the
 item or already have 99 of it. Open **Bag** to review your supplies away from
 the shop; in battle, use **Bag → Item info** for details without taking a turn.
 
-[![The Supply Shop in portrait with prices, owned quantities and descriptions for all three items](screenshots/guide-shop.png)](screenshots/guide-shop.png)
+[![The Supply Shop in portrait with prices, owned quantities and descriptions for all four items](screenshots/guide-shop.png)](screenshots/guide-shop.png)
 
 <a id="monsters-and-battles"></a>
 
@@ -164,16 +164,17 @@ difference in the final chance.
 - Step into a town's clinic, marked by a hospital sign, and talk to the
   **nurse** across the counter (look for the white shirt and pink uniform) to
   restore HP and PP for free. She also makes that clinic your healing point. A **Tonic** restores 30 HP, up to max HP, to an
-  injured, conscious monster. Use it from **Party** or on your active monster
-  from the battle **Bag**. If the whole team faints, you
+  injured, conscious monster, and a **Buff Tonic** ($500) restores all of its HP. Use
+  them from a monster's profile in **Party**, or on any Party monster from the battle
+  **Bag**. If the whole team faints, you
   wake up healed in the clinic where you last healed, or in Del Mar's.
 - Knocking out foes earns XP. The active monster and conscious teammates that
   helped damage the foe can share it. Monsters keep leveling with no cap. When all four
   move slots are full, use **Menu → Learn moves** to replace a move or skip the lesson.
 
-[![A monster's profile with its type, level, HP and XP bars, its four moves with type, power and PP, where it came from, and its Lead, Move to Storage and Tonic buttons](screenshots/guide-monster-profile.png)](screenshots/guide-monster-profile.png)
+[![A monster's profile with its type, level, HP and XP bars, its four moves with type, power and PP, where it came from, and its Lead, Move to Storage, Tonic and Buff Tonic buttons](screenshots/guide-monster-profile.png)](screenshots/guide-monster-profile.png)
 
-[![The Party screen with monster cards, the selected lead's XP and its Lead, Move to Storage and Tonic buttons](screenshots/guide-party.png)](screenshots/guide-party.png)
+[![The Party screen with monster cards, the selected lead's XP and its Lead, Move to Storage, Tonic and Buff Tonic buttons](screenshots/guide-party.png)](screenshots/guide-party.png)
 
 ## Match elements
 

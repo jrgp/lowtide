@@ -75,8 +75,10 @@ type client struct {
 	out                         chan protocol.Intent
 	awaiting, noticeAt          time.Time
 	panel, sub                  string
-	notice                      line
-	tooltip                     tooltip
+	// tonicItem is the healing item whose picker the "tonic" battle sub-menu is.
+	tonicItem int
+	notice    line
+	tooltip   tooltip
 	// tapped is the battle card whose type emblem was last tapped, named until tappedUntil.
 	tapped                       int
 	tappedUntil                  time.Time

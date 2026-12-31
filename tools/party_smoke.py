@@ -27,7 +27,8 @@ SIZES = [(390, 844, True), (844, 390, True), (1280, 800, False), (1920, 1080, Fa
 PROFILE_SIZES = [(390, 844, True), (844, 390, True), (1280, 800, False), (360, 780, True), (320, 568, True),
                  (360, 540, True)]
 LONG = "Captain Marisol Vega of the Lantern Cove Harbour"  # as long as a Discord name gets
-ACT_USE, ACT_DEPOSIT, ACT_WITHDRAW, ACT_LEAD = 9, 10, 11, 12
+ACT_ITEM, ACT_DEPOSIT, ACT_WITHDRAW, ACT_LEAD = 6, 10, 11, 12
+TONIC = 2
 CAUGHT, TRADED, STARTER = 1, 2, 3
 
 
@@ -242,7 +243,7 @@ def review(g, name):
 
 
 def roster_ops(g):
-    return [i for i in g.outgoing if i and i[0] in (ACT_USE, ACT_DEPOSIT, ACT_WITHDRAW, ACT_LEAD)]
+    return [i for i in g.outgoing if i and i[0] in (ACT_ITEM, ACT_DEPOSIT, ACT_WITHDRAW, ACT_LEAD)]
 
 
 def opened(g, ident, origin, label):
@@ -283,7 +284,7 @@ def monster_profiles(browser, url, db, w, h, mobile):
     g.player(lambda p: p["Party"][1]["HP"] > 12, since=since)
     g.page.wait_for_timeout(300)
     assert (u := panel(g))["Panel"] == "monster" and u.get("Notice") == "Used a Tonic.", f"{tag}: the profile shows its Tonic: {u}"
-    assert [i[:2] for i in roster_ops(g)] == [[ACT_USE, 2]], f"{tag}: one Tonic on the traded monster: {roster_ops(g)}"
+    assert [i[:2] for i in roster_ops(g)] == [[ACT_ITEM, 2 << 8 | TONIC]], f"{tag}: one Tonic on the traded monster: {roster_ops(g)}"
 
     # Back returns to Party with the card still selected, and doesn't go on to close Party.
     g.tap(*center(v["Controls"]["back"]))

@@ -80,7 +80,7 @@ def answer(b, row):
 
 def pick(g, tab, card, since):
     """Offer the card'th monster of Party (tab 0) or Storage (tab 1) from the picker."""
-    roster = g.report()["roster"]["party"]
+    roster = g.report()["roster"]["trade"]
     smoke.button_color(g, roster["tabs"][0], GOLD, "trade picker opens on Party")
     if tab:
         g.tap(*center(roster["tabs"][1]))
@@ -132,7 +132,7 @@ def trade(a, b, b_id, size, files, *, storage, cancel):
     b.page.wait_for_timeout(300)
     b.tap(*center(b.report()["trade"]["offer"]))  # Pick monster
     if size == (390, 844):
-        roster = b.report()["roster"]["party"]
+        roster = b.report()["roster"]["trade"]
         b.tap(*center(roster["cards"][1]))
         smoke.button_color(b, roster["add"], GOLD, "B's choice")
         keep(b, f"trade-pick-{tag}", files)

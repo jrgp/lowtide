@@ -173,6 +173,9 @@ func (c *client) beastAlpha(dst *ebiten.Image, species int, x, y, scale, flash f
 	dst.DrawImage(sprite, op)
 }
 
+// details.png holds an icon for each of game.Items, in order, then the hit sparkle.
+const sparkleIcon = len(game.Items)
+
 func (c *client) itemIcon(dst *ebiten.Image, i, x, y, scale int) {
 	if dst == nil {
 		return
@@ -218,7 +221,7 @@ func (c *client) drawBattle(p *game.Player) {
 				if k > .32 && k < .72 && c.view.monsters[i].HP > b.Monster.HP {
 					x += 3 * math.Sin(k*72)
 					flash = .75 + .25*math.Sin(k*72)
-					c.itemIcon(dst, 3, int(x+24), int(y+17), 1)
+					c.itemIcon(dst, sparkleIcon, int(x+24), int(y+17), 1)
 					if b.Element > 0 && b.Element <= len(game.Elements) {
 						tint := elemental(game.Element(b.Element - 1))
 						for j := range 3 {
