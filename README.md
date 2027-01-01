@@ -149,7 +149,10 @@ leader shows that gym's wins, losses, win rate, current and longest streaks, and
 results; records are saved separately for each gym.
 
 Trainers, guides and townsfolk outdoors walk short loops near their spot, pausing now and
-then, and stop to face you when you talk to them. Ordinary trainers can be rematched indefinitely. Each victory makes that trainer's
+then, and stop to face you when you talk to them. New riders start with one Snare, and
+Coach Remy, who wanders beside the starting point calling "Let’s duel!", welcomes them
+with an easy first battle: one level 3 monster their starter is strong against. After
+that he is an ordinary trainer. Ordinary trainers can be rematched indefinitely. Each victory makes that trainer's
 next team 3–5 levels stronger (up to level 50) and reshuffles it with other
 monsters of the same element. Progress is per rider, and losing or leaving a battle
 never rerolls the opponent.

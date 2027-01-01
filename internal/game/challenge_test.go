@@ -35,8 +35,12 @@ func TestEveryTrainerOffersAGreetingAndTeamSummary(t *testing.T) {
 			p.Party = []Monster{createMonster(1, 9, MaxLevel)}
 			p.Pos, p.Dir = Pos{id, npc.X, npc.Y + 1}, North
 			o, _ := p.offer(n)
+			size := len(trainer.Team)
+			if Openers[id][n] {
+				size = 1 // The first battle is one easy monster.
+			}
 			assert.Equal(t, BattleOffer{Map: id, NPC: n, Name: npc.Name, Role: TrainerRole(id, n), Greeting: trainer.Greeting,
-				Monsters: len(trainer.Team), MinLevel: trainer.Level, MaxLevel: trainer.Level + len(trainer.Team) - 1}, o)
+				Monsters: size, MinLevel: trainer.Level, MaxLevel: trainer.Level + size - 1}, o)
 		}
 	}
 	for id, rematch := range GymRematches {

@@ -288,7 +288,8 @@ func (c *client) emoteMenu(dst *ebiten.Image, working bool) {
 	}
 }
 
-// drawBubbles draws the emote each rider in view shows, above their nameplate, oldest first.
+// drawBubbles draws the emote each rider in view shows, above their nameplate, and each NPC
+// in view shows, oldest first.
 func (c *client) drawBubbles(dst *ebiten.Image, p *game.Player) {
 	if dst == nil {
 		return
@@ -303,7 +304,7 @@ func (c *client) drawBubbles(dst *ebiten.Image, p *game.Player) {
 		emote int
 	}
 	var all []shown
-	for _, t := range append(c.tags, c.self) {
+	for _, t := range append(append(c.tags, c.self), c.beckoners...) {
 		if e, ok := c.bubbles.emote(t.id, p.Pos.Map, c.now); ok && t.id != 0 && !t.battling {
 			all = append(all, shown{t, e})
 		}
@@ -312,7 +313,11 @@ func (c *client) drawBubbles(dst *ebiten.Image, p *game.Player) {
 	slices.SortStableFunc(all, func(a, b shown) int { return c.bubbles[a.t.id].until.Compare(c.bubbles[b.t.id].until) })
 	for _, s := range all {
 		t, text := s.t, game.Emotes[s.emote]
-		b, tip, at := bubbleGeometry(v, v.Min.Add(image.Pt(t.x, t.y-above)), smallFont.width(text), uiFonts)
+		lift := above
+		if t.id < 0 {
+			lift = c.worldFit.artToUI(2) // NPCs have no nameplate: just above the head.
+		}
+		b, tip, at := bubbleGeometry(v, v.Min.Add(image.Pt(t.x, t.y-lift)), smallFont.width(text), uiFonts)
 		rounded(clip, b, ink)
 		rounded(clip, b.Inset(1), paper)
 		for i := range 3 {
@@ -321,12 +326,13 @@ func (c *client) drawBubbles(dst *ebiten.Image, p *game.Player) {
 			rect(clip, box(tip.X-half, b.Max.Y-1+i, 2*half+1, 1), paper)
 		}
 		smallFont.draw(clip, at.X, at.Y, text, ink)
-		c.shownBubbles = append(c.shownBubbles, shownBubble{t.id, text, b.Intersect(v), image.Pt(t.x, t.y-above).Add(v.Min)})
+		c.shownBubbles = append(c.shownBubbles, shownBubble{t.id, text, b.Intersect(v), image.Pt(t.x, t.y-lift).Add(v.Min)})
 	}
 }
 
-// shownBubble is an emote bubble as drawn, in UI pixels, for browser tests: Above is the
-// top of the rider's nameplate.
+// shownBubble is an emote bubble as drawn, in UI pixels, for browser tests: Rider is the
+// rider's ID, or npcBubble for an NPC, and Above is the top of the rider's nameplate, or
+// just above the NPC's head.
 type shownBubble struct {
 	Rider int64
 	Text  string

@@ -86,6 +86,7 @@ var World = buildWorld(withRooms([]Map{
 			{23, 20, 44, "Fisher Nell", "local", "Mackerel run past the end of this pier every evening. Cast toward the boat and keep your line tight."},
 			{12, 3, 45, "Gardener Pim", "local", "I plant the town garden fresh every spring. The salt air keeps the daisies short but stubborn."},
 			{16, 19, 46, "Kai", "local", "Water's warm today! Follow the sand west and it turns into the Sunline dunes."},
+			{7, 15, 10, "Coach Remy", "trainer", "Here we go! Show me what your team can do."},
 		},
 		layout: `
 ####################==##########

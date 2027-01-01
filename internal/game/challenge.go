@@ -1,5 +1,7 @@
 package game
 
+import "math"
+
 // BattleOffer is what an NPC trainer says when talked to: who they are and how big and
 // strong their team is, never which monsters or moves. Talking never starts the battle;
 // the rider accepts with ActBattle and Arg, which the server validates again. Reason,
@@ -48,6 +50,8 @@ func (p *Player) offer(n int) (BattleOffer, Trainer) {
 		o.Rematch, t = true, rematch.Rematch(p.ID, p.TrainerWins[rematch.ID])
 	case t.Badge == 0 && p.TrainerWins[t.ID] > 0:
 		o.Rematch, t = true, t.Rematch(p.ID, p.TrainerWins[t.ID])
+	case Openers[m][n]:
+		t.Team = []int{p.easiest(t.Team)}
 	}
 	o.Greeting, o.Monsters, o.MinLevel, o.MaxLevel = t.Greeting, len(t.Team), t.level(0), t.level(len(t.Team)-1)
 	return o, t
@@ -81,6 +85,21 @@ func (p *Player) acceptBattle(here Map, arg, turn int) (Result, error) {
 		}
 	}
 	return Result{Speaker: npc.Name, Text: text, Sound: "encounter"}, nil
+}
+
+// easiest is the species in team that the rider's lead, the first monster able to battle,
+// has the clearest type advantage over: the most damage dealt over damage taken, by
+// Effect. Ties go to the earlier species.
+func (p *Player) easiest(team []int) int {
+	lead := Dex[p.Party[max(0, p.firstHealthy(-1))].Species].Type
+	best, edge := team[0], math.MinInt
+	for _, id := range team {
+		foe := Dex[id].Type
+		if e := Effect[lead][foe] - Effect[foe][lead]; e > edge {
+			best, edge = id, e
+		}
+	}
+	return best
 }
 
 func abs(n int) int { return max(n, -n) }

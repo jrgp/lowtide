@@ -851,6 +851,7 @@ func (s *Server) Run(ctx context.Context) {
 				}
 			}
 			s.replicate(slot, s.crowd.Advance(now, s.npcWait))
+			s.beckon(now)
 			s.mu.Unlock()
 		}
 	}

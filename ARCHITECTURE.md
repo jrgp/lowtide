@@ -620,6 +620,7 @@ cleanly.
 3. Cancel invitations that expired or whose riders became unavailable.
 4. Walk the patrolling NPCs (`game.Crowd.Advance`) and replicate positions to other
    riders and the NPCs' steps (`replicate`).
+5. Send any beckoning NPC's emote that has fallen due (`game.Crowd.Beckoning`, `beckon`).
 
 Each WebSocket has a reader goroutine that decodes intents and puts them on a bounded
 queue (8). It drops the connection if a client exceeds 16 intents per second. A writer
@@ -694,7 +695,7 @@ connection.
 | `Error` | Rejected action | Message text, and the speaker when an NPC refuses |
 | `Invite` | Duel challenge or trade offer sent, received, canceled or expired | Challenger summary, invitation ID, time left, and `Trade` for a trade offer |
 | `Trade` | A trade opens, an offer or confirmation changes, or it ends | A `TradeView` (trade ID, `Rev`, partner, whether this rider offered first, both offered monsters, both confirmations); nil with `Error` when it ends |
-| `Emote` | A rider on the recipient's map emoted | An `EmoteBubble` array `[rider ID, emote index, map]` |
+| `Emote` | A rider on the recipient's map emoted, or a beckoning NPC there showed its emote | An `EmoteBubble` array `[rider ID, emote index, map]` in `Emote`, or for an NPC `[NPC index, emote index, map]` in `NPCEmote` with no `Emote` |
 | `Replaced` | The rider connected elsewhere | Nothing. The client pauses. |
 | `UpdateRequired` | The page runs another client build than the server's | Nothing. It is the connection's only message; the page reloads. |
 | `ProbeReply` | Diagnostics round trip | Probe ID |
@@ -762,7 +763,7 @@ sequenceDiagram
 
 **Patrolling NPCs** (`internal/game/patrol.go`):
 
-- Every outdoor NPC (the seven ordinary trainers and the 26 guides and townsfolk) walks a
+- Every outdoor NPC (the eight ordinary trainers and the 26 guides and townsfolk) walks a
   short authored loop (`game.Patrols`, keyed by map and NPC index): straight runs between
   stops, each with its own wait, and a pace per NPC (300–450 ms a step for trainers, a
   slower 440–680 ms stroll for townsfolk). Indoor trainers, gym leaders, nurses and shop
@@ -813,6 +814,20 @@ Riders see everyone on the same map, including interiors, regardless of distance
   (`bubbleGeometry`); it is hidden while its rider battles. **Emote** (or `T`) opens a modal
   menu of the presets above the button (`emoteMenuGeometry`); tapping outside it, `Esc` or `T`
   closes it without sending, and arrows, `Tab` and `Enter` pick a preset.
+- Beckoning NPCs (`game.Beckons`, keyed by map and NPC index, valued with an emote index;
+  only Coach Remy, with "Let’s duel!") show their emote every 4 s (`game.BeckonEvery`) of
+  server time. There is no timer: `game.Crowd` keeps when each is next due, and the tick
+  loop (`Server.beckon`) sends the due ones and schedules the next 4 s after that tick, so
+  a late tick never sends two. It goes, as an `Emote` message with `NPCEmote`, to every
+  connected rider with a monster on that map except, while it lasts, one in a battle or
+  duel and one beside the NPC facing it, as when talking to it. Trainer battles are
+  private, so the NPC keeps beckoning everyone else and reaches each rider again at the
+  next beat after their talk or battle. Leaving the map, disconnecting or stopping the
+  server stops it with nothing to clean up. `EmoteBubble` is encoded as an array, which an
+  older client can't decode with an extra field, so NPCs use their own `Message` field,
+  which older clients skip. The client keys an NPC's bubble by `-1 - index` in the same
+  `bubbles` (so a map change and reconnect clear it too) and draws it just above the
+  NPC's head, where it walks, but not while that NPC is talking to the rider.
 - Riders don't block each other's movement. Collision only considers terrain, scenery and
   NPCs, so nobody can stand in a doorway and stop others.
 
@@ -1033,7 +1048,7 @@ battles and duels use the same `strike`, turn-order and technique code.
   from the badges and the leader's `Trainer.Badge`, so none of them depends on where an NPC
   sits in a map's list. A battle in progress saves its own badge and prize. Victories over
   ordinary trainers and gym rematches (`Player.TrainerWins`, `player_trainer_wins`) are
-  keyed by the explicit, never-reused `Trainer.ID` (1–17 for ordinary trainers, 18–24 for
+  keyed by the explicit, never-reused `Trainer.ID` (1–17 and 25 for ordinary trainers, 18–24 for
   the `game.GymRematches` entries; gym leaders' first-time teams have 0), so moving or
   reordering NPCs can't move progress to another trainer.
 - **Progressive trainer rematches** (`internal/game/rematch.go`): an ordinary trainer's first
@@ -1053,6 +1068,21 @@ battles and duels use the same `strike`, turn-order and technique code.
   progress saves its foes like any other. Every seed is XORed with the
   `rematchGeneration` constant (0), which would reroll every rider's rematches if
   changed.
+- **The opening trainer:** new riders (`game.NewPlayer`, used by both the guest and the
+  Discord sign-up paths) start with one Snare and three Tonics, and Coach Remy (Lowtide
+  NPC 4, `Trainer.ID` 25) walks a short patrol on the lawn two rows below the spawn point
+  (`game.Start`), never on or beside it. He is an ordinary trainer with a normal team of
+  Kelp, Wisp and Drift (Grass, Fire and Water) at level 3, marked in `game.Openers`. Until
+  the rider has beaten him (`TrainerWins[25] == 0`) his offer and battle use only the one
+  species from that team that the rider's lead (first monster able to battle) hits hardest
+  and that resists it most (`Player.easiest`, by `game.Effect`): Kelp for Smog, Wisp for
+  Skim and Drift for Burr, each 200% dealt and 50% taken, at level 3 against the level 5
+  starter. Nothing about it is stored: a loss leaves the next battle the same, and the
+  first victory counts in `player_trainer_wins` like any other, after which he offers the
+  usual progressive rematches of his whole team. His greeting is the welcome ("Welcome to
+  Lowtide! Want to try a friendly duel?") shown by the normal Challenge prompt, and like
+  every trainer he never starts a battle unasked. He also beckons with the "Let’s duel!"
+  emote (see Multiplayer).
   Gym rematches use the same code and storage. A gym leader's first-time team and badge
   are unchanged, and rematches still unlock with all seven badges. The `GymRematches` entry
   for that gym supplies the ID, prize, team size (six) and starting level, and
@@ -1914,6 +1944,14 @@ the same gesture and Ring/Silent rules. `sound.js` stays.
   unknown and in-battle emotes are refused with no broadcast. `TestEmoteBubbles` checks the
   client's 5-second bubbles, replacement and clearing, and the layout tests place Emote, its
   menu and bubbles at every viewport.
+- The opening (`internal/game/opening_test.go`, `internal/server/opening_test.go`,
+  `TestNewPlayersStartWithOneSnareAndExistingSavesKeepTheirs`): one Snare for new guest and
+  Discord riders and none granted to an existing save; Coach Remy's patrol near but never
+  on or beside the spawn point; each starter's level 3 first opponent from his roster with
+  a clear type disadvantage, the starter still level 5, a loss changing nothing and a
+  victory leading to the ordinary rematch; the beckon cadence under controlled time, its
+  pause for a rider facing him or battling and for no one else, its resumption and its
+  absence on another map; a real 4 s interval; and that older clients skip `NPCEmote`.
 - Duel XP: the multiplier (including zero), sharing between monsters, XP for both sides,
   level-ups and move lessons, restored parties, forfeits, disconnects, reconnects,
   exactly-once settlement and persistence across restarts.
@@ -1985,6 +2023,7 @@ python tools/emblem_smoke.py       # type emblems in every battle mode and size,
 python tools/tonic_smoke.py        # battle Bag tonic picker: eligible cards only, Back/Escape spend nothing, a benched monster healed and saved, 390x844, 844x390 and 1280x800; Buff Tonics bought, listed in the Bag and used in battle and from a profile for full HP, and a Tonic's 30 HP; a battle Cordial revives the bench to half HP; Cordials bought (and refused at $500), and Tonic, Buff Tonic and Cordial used from the overworld Bag's picker by touch at 390x844 and keyboard/mouse at 1280x800, with Back/Escape/disabled cards spending nothing and 844x390 rendered
 python tools/switch_smoke.py       # battle monster selection: forced and voluntary, wild/trainer/gym/rematch/PvP, 390x844, 844x390 and 1280x800
 python tools/challenge_smoke.py    # trainer, gym, rematch and unavailable battle prompts: touch, keyboard and mouse at 390x844, 844x390 and 1280x800
+python tools/opening_smoke.py      # new guests at 390x844 and 1280x800: one Snare, Coach Remy's "Let’s duel!" bubble over him near spawn every 4 s, hidden while he talks, the welcome, a level 3 foe the starter beats, the win and his ordinary rematch; OPENING_SHOTS=dir for its screenshots (default build/opening)
 python tools/emote_smoke.py        # emotes between real riders at 390x844 (touch) and 1280x800 (mouse and keyboard): the menu, bubbles over the nameplate for both riders on the map, replacement, expiry after 5 s, nothing for a rider on another map, Esc and tapping outside send nothing; EMOTE_SHOTS=dir for its screenshots (default build/emote)
 python tools/party_smoke.py        # own profile from the top bar name and Menu; Party and Storage pages, Move to Storage and Add to Party at four sizes; monster profiles from Party and Storage (origins, scrolling, Back to the same tab, page and card, no tap-through) at six sizes
 python tools/interior_smoke.py [dir] # into Del Mar's shop to buy and its clinic to heal beside a second rider, its line closing as the rider walks away, and out; into St. Augustine's fort from the bottom, north through it into the Poison Gym and back

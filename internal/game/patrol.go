@@ -30,6 +30,7 @@ var Patrols = map[int]map[int]Patrol{
 		1: {[]Stop{{23, 20, 6 * time.Second}, {22, 20, 2500 * time.Millisecond}, {22, 16, 3500 * time.Millisecond}, {23, 16, 500 * time.Millisecond}}, 600 * time.Millisecond},
 		2: {[]Stop{{12, 3, 3 * time.Second}, {8, 3, 0}, {8, 5, 2500 * time.Millisecond}, {12, 5, 1 * time.Second}}, 480 * time.Millisecond},
 		3: {[]Stop{{16, 19, 2 * time.Second}, {12, 19, 1500 * time.Millisecond}, {12, 17, 5 * time.Second}, {16, 17, 0}}, 640 * time.Millisecond},
+		4: {[]Stop{{7, 15, 4 * time.Second}, {4, 15, 2500 * time.Millisecond}}, 560 * time.Millisecond},
 	},
 	1: {
 		0: {[]Stop{{17, 9, 4 * time.Second}, {17, 7, 2 * time.Second}, {14, 7, 3500 * time.Millisecond}, {14, 9, 2 * time.Second}}, 400 * time.Millisecond},
@@ -84,6 +85,17 @@ var Patrols = map[int]map[int]Patrol{
 	},
 }
 
+// Beckons are NPCs who keep showing one of Emotes to the riders on their map, by map and
+// NPC index: the value is the emote's index. Each shows it every BeckonEvery of server
+// time (Crowd.Beckoning); the server leaves out riders who can't be beckoned just then.
+var Beckons = map[int]map[int]int{0: {4: 2}} // Coach Remy: "Let’s duel!"
+
+// BeckonEvery is how often a beckoning NPC shows its emote.
+const BeckonEvery = 4 * time.Second
+
+// Beckon is NPC NPC of map Map showing Emotes[Emote].
+type Beckon struct{ Map, NPC, Emote int }
+
 // NPCStep is where a walking NPC now stands and faces.
 type NPCStep struct{ Map, NPC, X, Y, Dir int }
 
@@ -102,6 +114,9 @@ type Crowd struct {
 	npcs    map[int][]NPC
 	walkers []walker
 	steps   []NPCStep
+	beckons []Beckon
+	next    []time.Time // When each of beckons is next due.
+	due     []Beckon
 }
 
 // NewCrowd puts every patrolling trainer at home, waiting out its first stop from now.
@@ -114,7 +129,25 @@ func NewCrowd(now time.Time) *Crowd {
 			c.walkers = append(c.walkers, walker{m: m, n: n, patrol: p, next: now.Add(p.Stops[0].Wait)})
 		}
 	}
+	for _, m := range slices.Sorted(maps.Keys(Beckons)) {
+		for _, n := range slices.Sorted(maps.Keys(Beckons[m])) {
+			c.beckons, c.next = append(c.beckons, Beckon{m, n, Beckons[m][n]}), append(c.next, now)
+		}
+	}
 	return c
+}
+
+// Beckoning returns the beckons due at now, the first at the time the Crowd was made, and
+// schedules each one's next BeckonEvery after now, so a late call never sends two at once.
+// The slice is reused.
+func (c *Crowd) Beckoning(now time.Time) []Beckon {
+	c.due = c.due[:0]
+	for i, b := range c.beckons {
+		if !now.Before(c.next[i]) {
+			c.due, c.next[i] = append(c.due, b), now.Add(BeckonEvery)
+		}
+	}
+	return c.due
 }
 
 // Map is map id with its NPCs where they stand now.

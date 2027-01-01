@@ -232,7 +232,7 @@ class Game:
         world = next((m for m in reversed(self.incoming) if m.get("Pos") and m.get("Kind") == WORLD), None)
         if not world or not any(m.get("NPCs") for m in self.incoming):
             return
-        dx, dy = ((0, 1), (-1, 0), (1, 0), (0, -1))[world["Dir"]]
+        dx, dy = ((0, 1), (-1, 0), (1, 0), (0, -1))[world.get("Dir", 0)]
         ahead = (world["Pos"]["X"] + dx, world["Pos"]["Y"] + dy)
         npcs = {step[0] for m in self.incoming for step in m.get("NPCs") or ()}
         wait(self.page, lambda: any(self.npc(i) == ahead for i in npcs), "patrolling trainer ahead", timeout=30)

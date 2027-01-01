@@ -212,3 +212,31 @@ func (s *Server) emote(c *peer, id int) {
 		}
 	}
 }
+
+// beckon shows each beckoning NPC's emote that is due at now (game.Crowd.Beckoning) to the
+// riders on its map, except those battling, including battling it, and those beside it
+// facing it, as when talking to it. Each rider is left out only while that lasts: trainer
+// battles are private, so the NPC keeps beckoning everyone else, and it reaches the rider
+// again at its next beckon after they turn away or the battle ends.
+func (s *Server) beckon(now time.Time) {
+	for _, b := range s.crowd.Beckoning(now) {
+		npc := s.crowd.Map(b.Map).NPCs[b.NPC]
+		var raw []byte
+		for _, c := range s.peers {
+			if !c.online() || c.p.Pos.Map != b.Map || len(c.p.Party) == 0 || c.battling() ||
+				c.p.Pos.X+game.DX[c.p.Dir] == npc.X && c.p.Pos.Y+game.DY[c.p.Dir] == npc.Y {
+				continue
+			}
+			if raw == nil {
+				var err error
+				raw, err = msgpack.Marshal(protocol.Message{Kind: protocol.Emote,
+					NPCEmote: &protocol.EmoteBubble{Rider: int64(b.NPC), Emote: b.Emote, Map: b.Map}})
+				if err != nil {
+					s.log.Error("encode NPC emote", "map", b.Map, "npc", b.NPC, "err", err)
+					break
+				}
+			}
+			c.enqueue(raw)
+		}
+	}
+}

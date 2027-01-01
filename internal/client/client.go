@@ -136,6 +136,8 @@ type client struct {
 	tags             []tag
 	// self is where the rider's own emote bubble points, as a tag without a name.
 	self tag
+	// beckoners are the NPCs in view showing an emote, as tags keyed by npcBubble.
+	beckoners []tag
 	// bubbles are the emotes riders on this map are showing, and emoting is whether the
 	// emote menu is open.
 	bubbles      bubbles
@@ -668,6 +670,9 @@ func (c *client) message(m protocol.Message) {
 			delete(c.actors, id)
 		}
 	case protocol.Emote:
+		if e := m.NPCEmote; e != nil && c.p != nil && e.Emote >= 0 && e.Emote < len(game.Emotes) && e.Map == c.p.Pos.Map {
+			c.bubbles.show(npcBubble(int(e.Rider)), e.Emote, e.Map, c.now)
+		}
 		e := m.Emote
 		if c.p == nil || e == nil || e.Emote < 0 || e.Emote >= len(game.Emotes) {
 			return

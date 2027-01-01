@@ -396,12 +396,15 @@ func TestValidOrigin(t *testing.T) {
 	}
 }
 
-// emotesUntil reads c's emotes until one from rider, returning them all.
+// emotesUntil reads c's riders' emotes until one from rider, returning them all.
 func emotesUntil(t *testing.T, c *websocket.Conn, rider int64) []protocol.EmoteBubble {
 	t.Helper()
 	var seen []protocol.EmoteBubble
 	for {
 		m := next(t, c, protocol.Emote)
+		if m.NPCEmote != nil {
+			continue
+		}
 		require.NotNil(t, m.Emote)
 		seen = append(seen, *m.Emote)
 		if m.Emote.Rider == rider {

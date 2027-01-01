@@ -90,6 +90,13 @@ type Trainer struct {
 	Greeting string
 }
 
+// Openers are the trainers who welcome new riders near Start, by map and NPC index. Until
+// a rider first beats one, it sends only the monster from its team that the rider's lead
+// fares best against, at the trainer's level (see Player.offer); from then on it rematches
+// like any other trainer. Its team holds a Grass, a Fire and a Water monster, so each
+// starter has one it clearly beats.
+var Openers = map[int]map[int]bool{0: {4: true}}
+
 var BadgeNames = [...]string{"Water", "Grass", "Fire", "Electric", "Flying", "Poison", "Ice"}
 
 // GymRematches are the starting points of each rider's gym rematches: the ID keys their
@@ -110,6 +117,7 @@ var GymRematches = map[int]Trainer{
 var (
 	Start    = Pos{0, 6, 12}
 	Trainers = map[int]map[int]Trainer{
+		0:  {4: {25, []int{15, 18, 20}, 3, 0, 50, "Welcome to Lowtide! Want to try a friendly duel?"}},
 		1:  {0: {1, []int{9, 13}, 4, 0, 65, "Sunline's dunes make a perfect practice ring. Care to trade a few moves?"}},
 		3:  {0: {2, []int{2, 25}, 8, 0, 90, "The wetlands toughen up every team. Want to see how yours holds up?"}},
 		5:  {0: {3, []int{40, 7}, 12, 0, 115, "This red rock makes a fine arena. Fancy a match on the climb?"}},

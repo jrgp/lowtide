@@ -248,7 +248,7 @@ func (r *GymRecord) add(win bool) {
 }
 
 func NewPlayer() Player {
-	p := Player{Money: 140, NextID: 1, Bag: [len(Items)]int{5, 0, 3}}
+	p := Player{Money: 140, NextID: 1, Bag: [len(Items)]int{1, 0, 3}}
 	p.Enter(Start)
 	return p
 }

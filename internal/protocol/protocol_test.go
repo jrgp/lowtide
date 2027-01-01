@@ -7,6 +7,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/vmihailenco/msgpack/v5"
 
 	"lowtide/internal/game"
 )
@@ -73,4 +74,20 @@ func FuzzDecode(f *testing.F) {
 		require.NoError(t, err)
 		assert.Equal(t, i, back)
 	})
+}
+
+func TestOlderClientsSkipNPCEmotes(t *testing.T) {
+	raw, err := msgpack.Marshal(Message{Kind: Emote, NPCEmote: &EmoteBubble{Rider: 4, Emote: 2}})
+	require.NoError(t, err)
+	// A Message as older clients decode it, without NPCEmote.
+	var old struct {
+		Kind  int
+		Emote *EmoteBubble `msgpack:",omitempty"`
+	}
+	require.NoError(t, msgpack.Unmarshal(raw, &old))
+	assert.Equal(t, Emote, old.Kind)
+	assert.Nil(t, old.Emote, "which they ignore")
+	var m Message
+	require.NoError(t, msgpack.Unmarshal(raw, &m))
+	assert.Equal(t, &EmoteBubble{Rider: 4, Emote: 2}, m.NPCEmote)
 }

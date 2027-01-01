@@ -1,7 +1,10 @@
 # How to play Lowtide
 
 Press **Play Now**, choose your rider's look, and pick a starter monster. You begin in
-**Del Mar**. Your progress saves automatically. As a guest it belongs to this browser:
+**Del Mar** with one Snare and three Tonics. Coach Remy wanders the lawn just below you,
+calling "Let’s duel!": talk to him for a friendly first battle against one level 3
+monster your starter is strong against. Once you've beaten him, he's an ordinary trainer
+you can rematch. Your progress saves automatically. As a guest it belongs to this browser:
 link Discord in **Settings → Account** to continue on another device and to keep it if
 your cookies are cleared. Guest riders nobody plays for 30 days are deleted; linked riders
 never expire. See [Your account](#your-account).
@@ -142,7 +145,7 @@ out. Tap **Move** or press Escape to change your mind about a voluntary swap.
 3. If it escapes the Snare and the battle continues, try again. A catch joins
    your party if there's room; otherwise it goes to Storage.
 
-Buy more Snares at a town shop or earn them from your [daily streak](#build-a-daily-streak).
+You start with one. Buy more Snares at a town shop or earn them from your [daily streak](#build-a-daily-streak).
 Snares only work on wild monsters, not trainers' teams. A **Grip Snare** is a stronger
 snare that catches wild monsters more reliably.
 

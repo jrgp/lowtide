@@ -110,7 +110,7 @@ const (
 	TrainerName
 	// Trade is a monster trade's current state; a nil Trade with Error ends it.
 	Trade
-	// Emote is a rider on the recipient's map showing one of game.Emotes.
+	// Emote is a rider, or an NPC (NPCEmote), on the recipient's map showing one of game.Emotes.
 	Emote
 	// UpdateRequired is the only message on a connection from a page running an older
 	// client build than the server's; the page reloads to fetch the current one.
@@ -273,4 +273,9 @@ type Message struct {
 	Name      *NameChange        `msgpack:",omitempty"`
 	Trade     *TradeView         `msgpack:",omitempty"`
 	Emote     *EmoteBubble       `msgpack:",omitempty"`
+	// NPCEmote is an NPC on the recipient's map showing an emote (game.Beckons), in an Emote
+	// message without Emote; its Rider is the NPC's index in game.Map.NPCs. EmoteBubble is
+	// encoded as an array, which older clients can't decode with another field, so NPCs
+	// have this field of their own, which those clients skip.
+	NPCEmote *EmoteBubble `msgpack:",omitempty"`
 }

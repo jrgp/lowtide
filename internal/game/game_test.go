@@ -149,7 +149,7 @@ func TestInventoryAndPartyOwnership(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "money", bought.Sound, "a purchase sounds the till, not a menu tick as well")
 	assert.Equal(t, 110, p.Money)
-	assert.Equal(t, 6, p.Bag[0])
+	assert.Equal(t, 2, p.Bag[0])
 	p.Party[0].HP--
 	_, err = p.Act(ActUse, 123, 0, now)
 	assert.Error(t, err, "tonic on an invalid monster")

@@ -233,6 +233,7 @@ func (c *client) drawOverworld(dst *ebiten.Image, p *game.Player, now time.Time)
 	// An NPC someone is talking to turns to face them, and back once they step away.
 	// Patrolling trainers walk where the server sends them.
 	speaker := c.said().speaker
+	beckoners := c.beckoners[:0]
 	for i, n := range s.npcs {
 		sp, step := n.Sprite, standingFrame(now, n.phase)
 		walker, walking := c.walk.actors[i]
@@ -251,8 +252,14 @@ func (c *client) drawOverworld(dst *ebiten.Image, p *game.Player, now time.Time)
 		}
 		if visible.Overlaps(sp.Src.Sub(sp.Src.Min).Add(image.Pt(sp.X, sp.Y))) {
 			objects = append(objects, frame(sp, step))
+			// An NPC's emote points at its head, like a rider's, but not while it talks to the rider.
+			if _, ok := c.bubbles.emote(npcBubble(i), pos.Map, now); ok && n.name != speaker {
+				ax, ay := sp.X-camX+sp.Src.Dx()/2, sp.Y-camY+10
+				beckoners = append(beckoners, tag{npcBubble(i), c.worldFit.artToUI(ax), c.worldFit.artToUI(ay), ax, ay, "", false})
+			}
 		}
 	}
+	c.beckoners = beckoners
 	// Doors swinging open are drawn over their building and under anyone in the doorway.
 	for _, d := range s.Doors {
 		if i := c.fx.door(d.X, d.Y, now); i != scenery.DoorShut && visible.Overlaps(d.Sprite.Src.Sub(d.Sprite.Src.Min).Add(image.Pt(d.Sprite.X, d.Sprite.Y))) {

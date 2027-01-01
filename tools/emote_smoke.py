@@ -41,8 +41,13 @@ def state(g):
     return g.controls()
 
 
+def riders_bubbles(g):
+    """The riders' bubbles in drawing order, leaving out Coach Remy's beckons near spawn."""
+    return [b for b in state(g)["Bubbles"] or [] if b["Rider"] > 0]
+
+
 def bubbles(g):
-    return {b["Rider"]: b for b in state(g)["Bubbles"] or []}
+    return {b["Rider"]: b for b in riders_bubbles(g)}
 
 
 def shows(g, rider_id, text, name):
@@ -126,7 +131,7 @@ def pair(browser, url, db, size, names, files, c, c_id):
     pick(b, 4)
     for g in (a, b):
         shows(g, b_id, EMOTES[4], f"{names[1]}'s Good game! at {tag}")
-        assert a_id in bubbles(g) and state(g)["Bubbles"][-1]["Rider"] == b_id, "the newest bubble goes on top"
+        assert a_id in bubbles(g) and riders_bubbles(g)[-1]["Rider"] == b_id, "the newest bubble goes on top"
     b.page.screenshot(path=f"{files}/bubbles-{tag}-{names[1]}.png")
     a.page.screenshot(path=f"{files}/bubbles-{tag}-{names[0]}.png")
 

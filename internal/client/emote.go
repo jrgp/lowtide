@@ -10,8 +10,12 @@ type bubble struct {
 	until    time.Time
 }
 
-// bubbles holds the one emote bubble each rider on the viewer's map is showing.
+// bubbles holds the one emote bubble each rider, or NPC (npcBubble), on the viewer's map is
+// showing.
 type bubbles map[int64]bubble
+
+// npcBubble is the key of NPC n's bubble, its index in game.Map.NPCs, apart from riders' IDs.
+func npcBubble(n int) int64 { return -1 - int64(n) }
 
 // show puts emote over rider on map m from now, replacing any bubble they had.
 func (b *bubbles) show(rider int64, emote, m int, now time.Time) {

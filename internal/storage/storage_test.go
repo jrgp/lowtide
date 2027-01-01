@@ -317,3 +317,31 @@ func TestFlyingLessonMigrationQueuesPastLessons(t *testing.T) {
 		assert.Equal(t, l.Level <= 10 && game.Moves[l.Move].Type == game.Flying && l.Move != 55, kite.HasPending(l.Move), "move %d", l.Move)
 	}
 }
+
+func TestNewPlayersStartWithOneSnareAndExistingSavesKeepTheirs(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "world.db")
+	db, err := Open(path)
+	require.NoError(t, err)
+	defer db.Close()
+	rider := login(t, db, Identity{ID: "1001", Name: "anna"})
+	guest, err := db.CreateGuest([]byte("guest-token"), time.Now().Add(time.Hour))
+	require.NoError(t, err)
+	for _, id := range []int64{rider, guest} {
+		p, err := db.Load(id)
+		require.NoError(t, err)
+		assert.Equal(t, 1, p.Bag[0], "player %d starts with one Snare", id)
+	}
+
+	spent, err := db.Load(rider)
+	require.NoError(t, err)
+	spent.Bag[0] = 0
+	require.NoError(t, db.Save(spent))
+	require.NoError(t, db.Close())
+	reopened, err := Open(path)
+	require.NoError(t, err)
+	defer reopened.Close()
+	assert.Equal(t, rider, login(t, reopened, Identity{ID: "1001", Name: "anna"}))
+	got, err := reopened.Load(rider)
+	require.NoError(t, err)
+	assert.Zero(t, got.Bag[0], "signing in again grants no Snare")
+}
