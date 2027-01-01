@@ -15,6 +15,7 @@ func (s *Server) newMetrics() *metrics.Set {
 	set.NewGauge("lowtide_uptime_seconds", func() float64 { return time.Since(processStarted).Seconds() })
 	set.NewGauge("lowtide_connected_players", func() float64 { return float64(s.connected.Load()) })
 	set.NewGauge("lowtide_active_battles", func() float64 { return float64(s.battles.Load()) })
+	set.NewGauge("lowtide_npc_battles_in_progress", func() float64 { return float64(s.npcBattles.Load()) })
 	set.NewGauge("lowtide_player_accounts", func() float64 { return float64(s.db.Accounts()) })
 	set.NewGauge("lowtide_guest_accounts", func() float64 { return float64(s.db.Guests()) })
 	set.NewGauge("lowtide_connected_guests", func() float64 { return float64(s.connectedGuests.Load()) })
@@ -60,18 +61,4 @@ func account(guest bool) string {
 		return "guest"
 	}
 	return "discord"
-}
-
-// countBattle counts c's wild or trainer battle while c is connected; duels are counted
-// when they start and finish. The caller holds s.mu.
-func (s *Server) countBattle(c *peer, battling bool) {
-	if battling == c.counted {
-		return
-	}
-	c.counted = battling
-	if battling {
-		s.battles.Add(1)
-	} else {
-		s.battles.Add(-1)
-	}
 }

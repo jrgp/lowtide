@@ -54,6 +54,7 @@ type match struct {
 	ended     time.Time
 	finishing bool
 	retry     time.Time
+	runs      [2]*battleRun // Each rider's battle_started and battle_ended.
 }
 
 var endings = map[string]string{
@@ -153,6 +154,7 @@ func (m *match) complete(s *Server, now time.Time, winner int, reason string) {
 	// A rider reconnecting can settle a duel again after it was recorded; count it once.
 	if s.duels[m.peers[0].p.ID] == m {
 		s.battles.Add(-1)
+		s.endDuelRuns(m, m.reason, m.winner, now)
 		winner := []any{"draw", m.winner < 0}
 		if m.winner >= 0 {
 			winner = append(winner, "winner_id", players[m.winner].ID, "winner", players[m.winner].Name)
@@ -359,6 +361,7 @@ func (s *Server) challenge(c *peer, i protocol.Intent, now time.Time) {
 		}
 		m := &match{peers: [2]*peer{c, other}, duel: game.NewDuel(c.p.Party, other.p.Party, s.pvpXP), id: invite.id,
 			key: rand.Text(), started: now, deadline: now.Add(duelTurn), grace: [2]time.Duration{duelGrace, duelGrace}}
+		s.startDuelRuns(m, now)
 		for _, p := range m.peers {
 			s.duels[p.p.ID] = m
 			p.game = m

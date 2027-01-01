@@ -70,7 +70,7 @@ type peer struct {
 	onlineCount     int
 	streakReset     int64
 	closing         bool
-	counted         bool // The rider's wild or trainer battle is in Server.battles.
+	run             *battleRun // The rider's wild or trainer battle, counted in Server.battles.
 }
 
 type Server struct {
@@ -116,6 +116,7 @@ type Server struct {
 	// connectedGuests counts the connected riders that are guests.
 	connectedGuests atomic.Int64
 	battles         atomic.Int64 // Wild and trainer battles of connected riders, plus duels.
+	npcBattles      atomic.Int64 // The wild and trainer battles in battles.
 	// crowd is where the patrolling trainers stand; the simulation alone moves them.
 	crowd *game.Crowd
 	// walkers and walked are replicate's reusable buffers for NPC positions.
@@ -314,6 +315,7 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		replaced = old
 		if s.closed {
+			s.endBattle(old, resultCancelled, time.Now())
 			s.leave(old)
 			s.mu.Unlock()
 			reject(http.StatusServiceUnavailable, "World is shutting down")
@@ -324,6 +326,7 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		if replaced != nil {
+			s.endBattle(replaced, resultError, time.Now())
 			s.leave(replaced)
 		}
 		s.mu.Unlock()
@@ -337,6 +340,10 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithCancel(r.Context())
 	c := &peer{p: p, ip: ip, guest: signedIn.Guest, session: signedIn.hash, expires: signedIn.Expires, cancel: cancel, done: make(chan struct{}), in: make(chan request, 8), out: make(chan []byte, 24), saved: p.Clone()}
+	if replaced != nil {
+		// The rider's battle moves to the newer connection, which goes on logging it.
+		c.run, replaced.run = replaced.run, nil
+	}
 	resuming := s.duels[p.ID]
 	s.peers[p.ID] = c
 	s.mu.Unlock()
@@ -345,7 +352,12 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 		cancel()
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		s.countBattle(c, false)
+		switch {
+		case s.closed:
+			s.endBattle(c, resultCancelled, time.Now())
+		case !c.closing:
+			s.endBattle(c, resultDisconnect, time.Now())
+		}
 		if s.peers[p.ID] == c {
 			// A replaced connection's rider stays connected through the newer one.
 			if !c.closing {
@@ -396,7 +408,7 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 		s.resumeDuel(c, resuming, time.Now())
 	}
 	s.join(c)
-	s.countBattle(c, c.p.Battle != nil)
+	s.trackBattle(c, resultError, true, time.Now())
 	c.state(s.pendingDuel(c))
 	c.sendStreak(s.streak.Status(c.p.Streak, time.Now()))
 	s.mu.Unlock()
@@ -608,6 +620,7 @@ func (s *Server) process(c *peer, i protocol.Intent, now time.Time) (travelled b
 	if i.Op == game.ActMove && c.p.Battle == nil && streak == nil {
 		return
 	}
+	s.trackBattle(c, outcome(result), false, now)
 	c.state(&result)
 	if streak != nil {
 		c.sendStreak(*streak)
@@ -804,13 +817,14 @@ func (s *Server) Run(ctx context.Context) {
 				if c.ws != nil {
 					s.markSeen(c, time.Now())
 				}
-				s.countBattle(c, false)
+				s.endBattle(c, resultCancelled, time.Now())
 				s.leave(c)
 				c.cancel()
 			}
 			for id, m := range s.duels {
 				if id == m.peers[0].p.ID {
 					s.battles.Add(-1)
+					s.endDuelRuns(m, resultCancelled, -1, time.Now())
 				}
 			}
 			clear(s.peers)

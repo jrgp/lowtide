@@ -1973,6 +1973,14 @@ the same gesture and Ring/Silent rules. `sound.js` stays.
   connected and battle gauges through wild battles, duels, a replaced connection, a
   disconnect mid-battle, its resumption and shutdown, while another goroutine keeps scraping
   under the race detector; and the connect, disconnect and duel log lines.
+- Battle lifecycle (`TestNPCBattleLifecycleLogsAndGauge`, `TestDuelBattleLifecycleLogs`,
+  `TestMetricsAndLifecycleLogs`): every field of `battle_started` for a Discord
+  rider's wild battle, a guest's trainer battle and both sides of a duel; `victory`,
+  `defeat`, `forfeit` (running, a duel forfeit), `disconnect`, `timeout`, `cancelled` at
+  shutdown and `error` for a battle cleared outside the rules; a replaced connection
+  keeping the battle and a reconnection resuming it as a new one; exactly one start and end
+  per battle and rider; the NPC battle gauge through each, unchanged by duels and by ending
+  a battle twice, scraped from `/metrics`.
 - A 12-socket movement load test.
 
 Discord sign-in tests use a fake Discord that checks client credentials, the redirect URI,
@@ -2197,6 +2205,8 @@ proxy, otherwise the connecting peer, without a port. The lifecycle events are:
 | `player disconnected` | `player_id`, `nickname`, `account`, `ip` | The rider's last connection closes, including at shutdown. `ip` is the address that connection opened from. A replaced connection doesn't log it. |
 | `duel started` | `duel_id`, `player_a_id`, `player_a`, `player_b_id`, `player_b` | A challenge is accepted. Player A accepted it. |
 | `duel completed` | the above, `outcome` (`knockout`, `forfeit`, `disconnect` or `timeout`), `draw`, and `winner_id` and `winner` unless drawn | The result is saved. |
+| `battle_started` | `battle_id`, `player_id`, `account` (`guest` or `discord`), `player_name`, `map_id`, `map_name`, `opponent_kind` (`npc` or `player`), `opponent_type`, `opponent_id`, `opponent_name`, and `resumed` for NPC battles or `duel_id` for duels | A battle becomes active for a rider in this server process. See [Battle lifecycle](#battle-lifecycle). |
+| `battle_ended` | the same as its `battle_started`, plus `result` and `duration_ms`, and for duels `duel_result` (`won`, `lost` or `drawn`) unless cancelled | That battle ends for that rider, exactly once. |
 | `trade completed` | `trade_id`, both players as above, and for each player's monster `monster_a_species`, `monster_a_level`, `monster_a_id` (its ID with player A) and `monster_a_new_id` (its ID with player B), likewise `monster_b_*` | The exchange's transaction commits. Failed trades log `save trade` at `ERROR`. |
 
 For example, behind nginx with `TRUSTED_PROXY=127.0.0.1,::1`:
@@ -2208,8 +2218,39 @@ For example, behind nginx with `TRUSTED_PROXY=127.0.0.1,::1`:
 {"time":"2026-12-26T20:41:36.237500953-08:00","level":"INFO","msg":"player disconnected","player_id":1,"nickname":"Smoke Rider 1","ip":"203.0.113.50"}
 ```
 
+### Battle lifecycle
+
+Every battle logs one `battle_started` and one `battle_ended` per rider, written under the
+simulation lock from the server's own state, never from client messages. `time` is the
+event's timestamp; no address or other private data is logged.
+
+- **NPC battles** (wild, trainer, gym and gym rematch) have `opponent_kind` `npc`.
+  `opponent_type` is `wild`, `trainer`, `gym` or `gym_rematch`; `opponent_id` is the wild
+  species or the trainer's `game.Trainer.ID` (0 for a gym leader's first team), and
+  `opponent_name` is the battle title, such as `Wild Pogo` or `Dale`. `battle_id` is a random
+  ID the server gives the battle when it starts; it is neither saved nor sent to clients.
+  The battle starts when an action or a connection finds the rider in a battle the server
+  isn't tracking yet, and ends when an action ends it (`victory`, including a catch;
+  `defeat`; `forfeit` for running away), when the rider's last connection closes
+  (`disconnect`), when the server shuts down (`cancelled`) or when the battle disappears
+  any other way, such as a failed reload of a replaced connection (`error`). A connection
+  that replaces an open one carries the battle on with the same ID. Battles are saved, so a
+  rider reconnecting, even after a restart, resumes it as a new battle with a new ID and
+  `resumed` true.
+- **Duels** log a pair for each of the two riders, sharing `battle_id` (the duel's
+  `match_key`) and `duel_id`, with `opponent_kind` `player` and `opponent_type` `duel`. A
+  knockout is `victory` for the winner and `defeat` for the loser; a forfeit, reconnect
+  timeout or turn timeout is `forfeit`, `disconnect` or `timeout` for both, with
+  `duel_result` telling who won. A duel ends when its result is saved, not when a duelist
+  drops out: it waits for them to reconnect. A duel in progress at shutdown is `cancelled`.
+
+`result` is one of `victory`, `defeat`, `forfeit`, `disconnect`, `cancelled`, `timeout` and
+`error`. `duration_ms` is the time between the two events.
+
+### Metrics
+
 `GET /metrics` serves Prometheus text-format gauges on the game's own listener, without
-signing in. It exposes only these six aggregate numbers, with no labels; restrict it at the reverse
+signing in. It exposes only these seven aggregate numbers, with no labels; restrict it at the reverse
 proxy if it shouldn't be public. Scrapes read atomics, never the database or the
 simulation lock.
 
@@ -2218,6 +2259,7 @@ simulation lock.
 | `lowtide_uptime_seconds` | Seconds since the server process started, computed at each scrape. |
 | `lowtide_connected_players` | Riders with an open game connection. A rider with a replaced connection counts once. |
 | `lowtide_active_battles` | Wild and trainer battles of connected riders, plus duels. A duel counts once, including while a duelist is away. A saved battle of an offline rider counts again when they reconnect. |
+| `lowtide_npc_battles_in_progress` | NPC (non-player) battles currently active: wild, trainer and gym battles, raised and lowered exactly once each with their `battle_started` and `battle_ended` ([Battle lifecycle](#battle-lifecycle)). Unlike `lowtide_active_battles` it never counts duels. |
 | `lowtide_player_accounts` | Player accounts linked to Discord. Riders without a Discord account, such as imported test riders, aren't counted. Counted once when the database opens and raised when a sign-in creates a new account or a guest links Discord, so a scrape never queries SQLite. |
 | `lowtide_guest_accounts` | Guest accounts (no Discord, not expired). Counted when the database opens and kept current as guests are created, linked and expired. |
 | `lowtide_connected_guests` | The connected riders that are guests; `lowtide_connected_players` includes them. |

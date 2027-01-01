@@ -90,7 +90,7 @@ func TestMetricsAndLifecycleLogs(t *testing.T) {
 	w := newWorld(t)
 	body := w.scrape()
 	for _, name := range []string{"lowtide_uptime_seconds", "lowtide_connected_players", "lowtide_active_battles", "lowtide_player_accounts",
-		"lowtide_guest_accounts", "lowtide_connected_guests"} {
+		"lowtide_guest_accounts", "lowtide_connected_guests", "lowtide_npc_battles_in_progress"} {
 		assert.Contains(t, body, "# TYPE "+name+" gauge\n")
 	}
 	uptime := gauge(t, body, "lowtide_uptime_seconds")
@@ -127,12 +127,15 @@ func TestMetricsAndLifecycleLogs(t *testing.T) {
 
 	turn := a.wildBattle()
 	w.waitGauges(2, 1)
+	assert.Equal(t, 1.0, gauge(t, w.scrape(), "lowtide_npc_battles_in_progress"))
 	send(t, a.c, game.ActAttack, 0, turn)
 	require.Nil(t, next(t, a.c, protocol.State).Player.Battle)
 	w.waitGauges(2, 0)
+	assert.Equal(t, 0.0, gauge(t, w.scrape(), "lowtide_npc_battles_in_progress"))
 
 	id, turn := startDuel(t, a, b)
 	w.waitGauges(2, 1)
+	assert.Equal(t, 0.0, gauge(t, w.scrape(), "lowtide_npc_battles_in_progress"), "duels aren't NPC battles")
 	assert.Contains(t, w.logs.logged(t, "duel started"), event(t, "duel started", "duel_id", id, "player_a_id", b.id, "player_a", "ben", "player_b_id", a.id, "player_b", "Ana Lopez"))
 	sendDuel(t, a.c, game.ActFlee, 0, turn, id)
 	next(t, a.c, protocol.State)
@@ -175,6 +178,7 @@ func TestMetricsAndLifecycleLogs(t *testing.T) {
 	w.stop()
 	assert.Zero(t, w.s.connected.Load())
 	assert.Zero(t, w.s.battles.Load())
+	assert.Zero(t, w.s.npcBattles.Load())
 	assert.Contains(t, w.logs.logged(t, "player disconnected"), event(t, "player disconnected", "player_id", b.id, "nickname", "ben", "ip", "127.0.0.1", "account", "discord"))
 	assert.NotContains(t, w.logs.String(), session.Value, "session tokens are never logged")
 }
