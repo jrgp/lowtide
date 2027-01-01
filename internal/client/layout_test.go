@@ -134,6 +134,19 @@ func TestItemListLayout(t *testing.T) {
 				} else {
 					assert.True(t, row.buy.Empty())
 				}
+				if mode == "bag" && l.wide {
+					// Items used on no monster leave the Use column empty.
+					last = g.rows[2].use
+				}
+				if mode == "bag" && item.Usable() {
+					rects[item.Name+" use"] = row.use
+					target(t, item.Name+" use", row.use)
+					fits(t, f, row.use, useLabel)
+					assert.LessOrEqual(t, row.use.Min.X-row.owned.Max.X, 10)
+					last = row.use
+				} else {
+					assert.True(t, row.use.Empty(), "%s: only the overworld Bag uses items on monsters", mode)
+				}
 				if l.wide {
 					assert.Equal(t, row.name.Min.Y, row.desc.Min.Y)
 					assert.Equal(t, g.rows[0].desc.Min.X, row.desc.Min.X)
@@ -147,7 +160,7 @@ func TestItemListLayout(t *testing.T) {
 		}
 		trainer := itemListGeometry(l, "item-info", false, f)
 		assert.True(t, trainer.rows[0].desc.Empty() && trainer.rows[1].desc.Empty())
-		assert.False(t, trainer.rows[2].desc.Empty() || trainer.rows[3].desc.Empty(), "trainer battles list both tonics")
+		assert.False(t, trainer.rows[2].desc.Empty() || trainer.rows[3].desc.Empty() || trainer.rows[4].desc.Empty(), "trainer battles list both tonics and the Cordial")
 	})
 }
 
@@ -531,8 +544,8 @@ func TestBattleControlsFitTheLongestContent(t *testing.T) {
 }
 
 func TestBattleBagHoldsEveryItem(t *testing.T) {
-	assert.Equal(t, []int{0, 1, 2, 3}, bagItems(true), "wild battles offer snares and tonics")
-	assert.Equal(t, []int{2, 3}, bagItems(false), "trainer battles offer only tonics")
+	assert.Equal(t, []int{0, 1, 2, 3, 4}, bagItems(true), "wild battles offer snares, tonics and the Cordial")
+	assert.Equal(t, []int{2, 3, 4}, bagItems(false), "trainer battles offer only tonics and the Cordial")
 	f := testFonts()
 	for _, v := range []image.Point{{390, 844}, {320, 568}, {844, 390}, {1280, 800}} {
 		w, h := uiSize(v.X, v.Y)
@@ -540,7 +553,7 @@ func TestBattleBagHoldsEveryItem(t *testing.T) {
 		labels := battleTabLabels(false, false)
 		grid := battleControls(l.controls, 2, 2, labels, f).cells
 		trainer := bagCells(l.controls, labels, false, f)
-		assert.Equal(t, []image.Rectangle{grid[0], grid[1], grid[3]}, trainer, "%v: trainer battles keep the moves' grid, Item info last", v)
+		assert.Equal(t, grid, trainer, "%v: trainer battles keep the moves' grid, Item info last", v)
 	}
 }
 
@@ -772,11 +785,15 @@ func TestTonicPickerFitsTheMenu(t *testing.T) {
 	})
 }
 
-func TestTonicPickerOffersOnlyInjuredConsciousMonsters(t *testing.T) {
+func TestItemPickerOffersOnlyMonstersTheItemHelps(t *testing.T) {
 	party := []game.Monster{{ID: 1, Species: 57, Level: 30, HP: 20}, {ID: 2, Species: 51, Level: 24, HP: 0},
 		{ID: 3, Species: 51, Level: 31}, {ID: 4, Species: 57, Level: 12, HP: 1}}
 	party[2].Heal()
-	assert.Equal(t, []bool{true, false, false, true}, tonicTargets(party), "the active monster and the bench alike; not fainted or full")
+	for _, j := range []int{2, 3} {
+		assert.Equal(t, []bool{true, false, false, true}, itemTargets(game.Items[j], party), "%s: the active monster and the bench alike; not fainted or full", game.Items[j].Name)
+	}
+	assert.Equal(t, []bool{false, true, false, false}, itemTargets(game.Items[4], party), "a Cordial: only the fainted")
+	assert.Equal(t, []bool{false, false, false, false}, itemTargets(game.Items[0], party), "a Snare isn't used on the Party")
 	assert.Equal(t, "items", battleBack("tonic"), "leaving the picker returns to the Bag without an intent")
 	assert.Equal(t, "items", battleBack("item-info"))
 	assert.Equal(t, "moves", battleBack("items"))

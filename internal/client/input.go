@@ -627,6 +627,9 @@ func (c *client) activate(cmd command) {
 		c.sub = cmd.name
 	case "tonic":
 		c.sub, c.tonicItem = cmd.name, cmd.arg
+	case "use":
+		// The picker shows only the results of its own picks.
+		c.panel, c.tonicItem, c.selected, c.notice = cmd.name, cmd.arg, -1, line{}
 	case "party", "storage", "bag", "main", "settings", "guide", "account", "catalog", "lessons":
 		c.panel = cmd.name
 		c.page, c.selected = 0, -1
@@ -707,6 +710,8 @@ func (c *client) parentPanel() (string, bool) {
 		return c.profileFrom, true
 	case "monster":
 		return c.monsterFrom, true
+	case "use":
+		return "bag", true
 	}
 	return "", true
 }

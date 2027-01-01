@@ -961,9 +961,9 @@ func (c *client) battleMenu(dst *ebiten.Image, p *game.Player, working bool) {
 			for i, j := range bagItems(b.Wild) {
 				item := game.Items[j]
 				cmd, enabled := action(game.ActItem, j), working && p.Bag[j] > 0
-				if item.Catch == 0 {
-					// A tonic opens the picker of the party monsters it can heal.
-					cmd, enabled = choice("tonic", j), enabled && slices.Contains(tonicTargets(p.Party), true)
+				if item.Usable() {
+					// A tonic or Cordial opens the picker of the party monsters it can help.
+					cmd, enabled = choice("tonic", j), enabled && slices.Contains(itemTargets(item, p.Party), true)
 				}
 				c.cell(dst, cells[i], item.Name, ownedItems(p.Bag[j]), cmd, enabled, true)
 			}
@@ -1108,6 +1108,10 @@ func (c *client) menu(dst *ebiten.Image, p *game.Player, working bool) {
 		c.itemList(dst, p, c.panel, true, working)
 		return
 	}
+	if c.panel == "use" {
+		c.tonicMenu(dst, p, working)
+		return
+	}
 	if c.panel == "monster" {
 		c.monsterProfile(dst, p, working)
 		return
@@ -1186,6 +1190,9 @@ func (c *client) itemList(dst *ebiten.Image, p *game.Player, mode string, snares
 		if !row.buy.Empty() {
 			c.button(dst, row.buy, purchaseLabel(item), action(game.ActBuy, j), working && p.Money >= item.Price && p.Bag[j] < game.ItemStackMax, true)
 		}
+		if !row.use.Empty() {
+			c.button(dst, row.use, useLabel, choice("use", j), working && p.Bag[j] > 0 && slices.Contains(itemTargets(item, p.Party), true), true)
+		}
 		smallFont.paragraph(dst, row.desc, row.text, paper, 1000)
 	}
 }
@@ -1262,7 +1269,7 @@ func (c *client) partyMenu(dst *ebiten.Image, p *game.Player, working bool) {
 }
 
 // rosterActions are what can be done with monster m where it is: Lead, Move to Storage and
-// the healing items in the Party, or Add to Party from Storage.
+// the items used on monsters in the Party, or Add to Party from Storage.
 func (c *client) rosterActions(dst *ebiten.Image, r image.Rectangle, p *game.Player, m game.Monster, stored, working bool) {
 	if stored {
 		c.button(dst, r, addLabel, action(game.ActWithdraw, m.ID), working && len(p.Party) < game.PartyMax, true)
@@ -1271,9 +1278,12 @@ func (c *client) rosterActions(dst *ebiten.Image, r image.Rectangle, p *game.Pla
 	b := partyActionButtons(r, uiFonts)
 	c.button(dst, b[0], "Lead", action(game.ActLead, m.ID), working && m.HP > 0 && m.ID != p.Party[0].ID, false)
 	c.button(dst, b[1], moveLabel, action(game.ActDeposit, m.ID), working && len(p.Party) > 1, false)
-	for i, j := range []int{2, 3} {
-		item := game.Items[j]
-		c.button(dst, b[2+i], item.Name, action(game.ActItem, game.ItemTarget(j, m.ID)), working && p.Bag[j] > 0 && game.TonicTarget(m), false)
+	i := 2
+	for j, item := range game.Items {
+		if item.Usable() {
+			c.button(dst, b[i], item.Name, action(game.ActItem, game.ItemTarget(j, m.ID)), working && p.Bag[j] > 0 && item.CanUse(m), false)
+			i++
+		}
 	}
 }
 
@@ -1418,9 +1428,9 @@ func (c *client) rosterCard(dst *ebiten.Image, k rosterCard, m game.Monster, cmd
 	smallFont.draw(dst, k.hp.Max.X-smallFont.width(hp), k.hp.Min.Y, hp, numbers)
 }
 
-// tonicMenu is the battle Bag's tonic picker: Party's cards, with those a tonic can heal
-// enabled. Choosing one uses the tonic on it, whether or not it is out; Back returns to the
-// Bag without using anything.
+// tonicMenu is the battle or overworld Bag's picker for a healing or reviving item: Party's
+// cards, with those the item can help enabled. Choosing one uses the item on it, whether or
+// not it is out; Back returns to the Bag without using anything.
 func (c *client) tonicMenu(dst *ebiten.Image, p *game.Player, working bool) {
 	j := c.tonicItem
 	item := game.Items[j]
@@ -1429,9 +1439,9 @@ func (c *client) tonicMenu(dst *ebiten.Image, p *game.Player, working bool) {
 	heading := tonicHeading(item)
 	titleFont.center(dst, box(g.heading.Min.X, g.heading.Min.Y, titleFont.width(heading), g.heading.Dy()), heading, gold)
 	c.button(dst, g.back, "Back", named("back"), true, false)
-	ok := tonicTargets(p.Party)
+	ok := itemTargets(item, p.Party)
 	for i, m := range p.Party {
-		c.rosterCard(dst, g.cards[i], m, action(game.ActItem, game.ItemTarget(j, m.ID)), working && ok[i], false)
+		c.rosterCard(dst, g.cards[i], m, action(game.ActItem, game.ItemTarget(j, m.ID)), working && p.Bag[j] > 0 && ok[i], false)
 	}
 	if dst == nil {
 		return

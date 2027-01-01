@@ -988,3 +988,127 @@ func TestBattleTonicsHealAnyPartyMonster(t *testing.T) {
 	_, err = p.Act(ActItem, ItemTarget(3, 2), p.Turn, now)
 	require.EqualError(t, err, "You don't have that item.")
 }
+
+// halfHPMonsters are two level-20 monsters, one with an even and one with an odd max HP.
+func halfHPMonsters(t *testing.T) (even, odd Monster) {
+	t.Helper()
+	for s := range Dex {
+		m := createMonster(10+s, s, 20)
+		if m.MaxHP()%2 == 0 && even.ID == 0 {
+			even = m
+		} else if m.MaxHP()%2 == 1 && odd.ID == 0 {
+			odd = m
+		}
+	}
+	require.True(t, even.ID != 0 && odd.ID != 0, "species with even and odd max HP")
+	return even, odd
+}
+
+// A Cordial costs $1,000 and brings a fainted monster back to exactly half its max HP,
+// rounded down; it is spent only on a fainted Party monster.
+func TestCordialRevivesToHalfHP(t *testing.T) {
+	now := time.Now()
+	const cordial = 4
+	require.Equal(t, "Cordial", Items[cordial].Name)
+	require.Equal(t, 1000, Items[cordial].Price)
+	assert.Equal(t, "Restores a fainted monster to half HP.", Items[cordial].Description())
+	assert.True(t, Items[cordial].Usable() && Items[cordial].Revives() && !Items[cordial].Heals())
+
+	p := NewPlayer()
+	even, odd := halfHPMonsters(t)
+	conscious := createMonster(1, 1, 20)
+	conscious.HP--
+	p.Party = []Monster{conscious, even, odd}
+	p.Party[1].HP, p.Party[2].HP = 0, 0
+	p.Party[2].Combat.Condition = PoisonStatus
+	shop := RoomOf(0, "shop")
+	p.Pos = World[shop].ServiceFront(shop, World[shop].NPCs[0])
+
+	p.Money = 999
+	_, err := p.Act(ActBuy, cordial, 0, now)
+	require.EqualError(t, err, "Not enough cash or room in your bag.")
+	assert.Equal(t, 999, p.Money)
+	assert.Zero(t, p.Bag[cordial])
+	p.Money = 2000
+	for range 2 {
+		res, err := p.Act(ActBuy, cordial, 0, now)
+		require.NoError(t, err)
+		assert.Equal(t, "Bought Cordial.", res.Text)
+	}
+	assert.Zero(t, p.Money)
+	assert.Equal(t, 2, p.Bag[cordial])
+
+	for _, bad := range []struct {
+		name string
+		arg  int
+	}{{"conscious", ItemTarget(cordial, conscious.ID)}, {"not a monster", ItemTarget(cordial, 99)}} {
+		before := p.Clone()
+		_, err := p.Act(ActItem, bad.arg, p.Turn, now)
+		require.EqualError(t, err, "A Cordial needs a fainted party monster.", bad.name)
+		assert.Equal(t, before, p, "%s spends nothing", bad.name)
+	}
+	before := p.Clone()
+	_, err = p.Act(ActItem, ItemTarget(2, even.ID), p.Turn, now)
+	require.EqualError(t, err, "A tonic needs an injured, conscious party monster.", "a Tonic can't revive")
+	assert.Equal(t, before, p)
+
+	res, err := p.Act(ActItem, ItemTarget(cordial, even.ID), p.Turn, now)
+	require.NoError(t, err)
+	assert.Equal(t, "Used a Cordial.", res.Text)
+	assert.Equal(t, even.MaxHP()/2, p.Party[1].HP, "exactly half of an even max HP")
+	assert.Equal(t, 1, p.Bag[cordial])
+	res, err = p.Act(ActItem, ItemTarget(cordial, odd.ID), p.Turn, now)
+	require.NoError(t, err)
+	assert.Equal(t, (odd.MaxHP()-1)/2, p.Party[2].HP, "half of an odd max HP, rounded down")
+	assert.Zero(t, p.Party[2].Combat, "revived without the condition it fainted with")
+	assert.Zero(t, p.Bag[cordial])
+	p.Party[1].HP = 0
+	_, err = p.Act(ActItem, ItemTarget(cordial, even.ID), p.Turn, now)
+	require.EqualError(t, err, "You don't have that item.", "the last one is gone")
+	assert.Zero(t, p.Party[1].HP)
+}
+
+// In battle a Cordial revives a benched fainted monster without sending it in, and the
+// opponent then acts. It is refused, spending nothing, on conscious monsters and while a
+// fainted active monster waits to be replaced.
+func TestBattleCordialRevivesTheBench(t *testing.T) {
+	now := time.Now()
+	const cordial = 4
+	p := NewPlayer()
+	even, _ := halfHPMonsters(t)
+	p.Party = []Monster{createMonster(1, 1, 30), even, createMonster(3, 2, 30)}
+	p.Party[1].HP = 0
+	p.Bag[cordial] = 2
+	p.startBattle("Wild Pogo", true, -1, Trainer{Team: []int{9}, Level: 2})
+
+	for _, arg := range []int{ItemTarget(cordial, 1), cordial, ItemTarget(cordial, 3)} {
+		before := p.Clone()
+		_, err := p.Act(ActItem, arg, p.Turn, now)
+		require.EqualError(t, err, "A Cordial needs a fainted monster.")
+		assert.Equal(t, before, p)
+	}
+
+	turn := p.Turn
+	res, err := p.Act(ActItem, ItemTarget(cordial, even.ID), turn, now)
+	require.NoError(t, err)
+	assert.Equal(t, even.MaxHP()/2, p.Party[1].HP)
+	assert.Equal(t, 0, p.Battle.Active, "revived on the bench")
+	assert.Equal(t, 1, p.Bag[cordial])
+	assert.Equal(t, turn+1, p.Turn)
+	require.GreaterOrEqual(t, len(res.Beats), 2)
+	assert.Equal(t, BeatHeal, res.Beats[0].Kind)
+	assert.Equal(t, "Used a Cordial on "+Dex[even.Species].Name+".", res.Beats[0].Text)
+	assert.Equal(t, p.Party[0].ID, res.Beats[1].Monster.ID, "then the opponent strikes the one out")
+
+	// With the active monster fainted, only a switch is accepted.
+	p.Party[0].HP, p.Party[2].HP = 0, 0
+	before := p.Clone()
+	for _, arg := range []int{ItemTarget(cordial, 1), ItemTarget(cordial, 3), cordial} {
+		_, err = p.Act(ActItem, arg, p.Turn, now)
+		require.EqualError(t, err, "Switch to a conscious monster.")
+		assert.Equal(t, before, p)
+	}
+	_, err = p.Act(ActSwitch, even.ID, p.Turn, now)
+	require.NoError(t, err)
+	assert.Equal(t, 1, p.Battle.Active)
+}

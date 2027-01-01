@@ -659,10 +659,11 @@ available (badges, rematch eligibility), that no battle, duel or duel challenge 
 in progress, and only then starts it. Older clients ignore `Offer` and show its text.
 `ActItem` (6) in a battle takes `monster<<8 | item` (`game.ItemTarget`): a tonic goes to
 the party monster with that ID, which needn't be the one out, and a monster of 0 (older
-clients) means the one out. Snares take no monster. Outside a battle `ActItem` uses a tonic
-or Buff Tonic from the Party or a profile; its turn must match `Player.Turn`. Older clients
+clients) means the one out. Snares take no monster. Outside a battle `ActItem` uses any
+`Item.Usable` item (Tonic, Buff Tonic, Cordial) from the Bag's picker, the Party or a
+profile; its turn must match `Player.Turn`. Older clients
 never sent `ActItem` outside a battle (the server refused it), and their `ActUse` (9, arg:
-monster ID) still means a Tonic, so no old action can spend a Buff Tonic. `Player.Bag` has
+monster ID) still means a Tonic, so no old action can spend a Buff Tonic or Cordial. `Player.Bag` has
 one count per `game.Items` entry in item order; new items are appended so saved inventory
 rows and JSON saves keep their indexes, and a missing count loads as 0. There's no protocol
 build check for this: a page running an older client build is told to reload before it joins
@@ -982,19 +983,36 @@ battles and duels use the same `strike`, turn-order and technique code.
   percent. The modifier is 100 for a Snare and 150 for a Grip Snare. Every throw uses one
   item. With a full party, catches go to Storage (120 slots). The shop, overworld Bag,
   and battle Bag's **Item info** use descriptions from the same game item definitions.
-- **Tonics:** a Tonic heals 30 HP up to max HP; a Buff Tonic (`Item.Full`, $500) heals to
-  max HP. The wild battle Bag (`bagCells`) puts Snare, Grip Snare and Tonic on the first row
-  and Buff Tonic and Item info on the second; trainer battles hide the snares. The battle
-  Bag's **Tonic** or **Buff Tonic** opens a picker (`tonicGeometry`, reusing
+- **Tonics and Cordials:** a Tonic heals 30 HP up to max HP; a Buff Tonic (`Item.Full`, $500)
+  heals to max HP; a Cordial (`Item.Revive`, $1,000, `Items[4]`) sets a fainted monster's HP to
+  `Item.ReviveHP`, `max(1, MaxHP/2)` (half, rounded down), and clears its battle boosts and
+  condition. `Item.Heals`/`Item.Revives`/`Item.Usable` classify items from those fields and
+  `Item.CanUse` is the single eligibility rule: a healing item needs an injured, conscious
+  monster and a revival item a fainted one. The server (`useItem`) and every client picker
+  use it, so new items with `Heal`, `Full` or `Revive` follow the same flow. The wild battle
+  Bag (`bagCells`) puts Snare, Grip Snare and Tonic on the first row and Buff Tonic, Cordial
+  and Item info on the second (three rows of two when either row's labels don't fit); trainer
+  battles hide the snares, leaving a 2×2 grid. The battle Bag's usable items open a picker (`tonicGeometry`, reusing
   Party's `rosterGeometry` page and `rosterCard`s) of the whole Party in party order, with
-  the chosen item's heading, count, icon and description; only injured, conscious monsters (`game.TonicTarget`,
-  the rule Party's **Tonic** and **Buff Tonic** use too) are enabled, the rest dimmed. Back or Escape returns
+  the chosen item's heading, count, icon and description; only monsters `Item.CanUse` accepts
+  (`itemTargets`) are enabled, the rest dimmed. Back or Escape returns
   to the Bag and sends nothing. Choosing a card sends `ActItem` with that monster's ID and the item; the
   server checks it is in the Party and eligible before using the tonic, heals it in place
   (a benched monster stays benched; the battle HUD only animates a heal of the one out),
   then the opponent acts, and the party is saved with the action as usual. A refused target
   uses neither the tonic nor the turn. The log names the item ("Used a Buff Tonic on Pogo.").
-  Duels have no items.
+  A Cordial in battle revives a fainted *benched* monster without sending it in and takes
+  the turn. The one out is always conscious when items are allowed (a fainted lead forces a
+  switch, which refuses every other action), so a Cordial on it is refused unspent and can't
+  disturb the forced switch. Duels have no items.
+- **Overworld Bag use:** the Bag (`itemListGeometry`, mode bag) gives each usable item a
+  **Use** button (`itemRow.use`, reported as `bagUse`), disabled without stock or an
+  eligible Party monster. It opens panel `"use"` (`tonicItem` holds the item), which draws the
+  same picker as the battle Bag; `parentPanel` returns it to the Bag, so Back, Escape or a
+  touch on Back spends nothing. Choosing a card sends `ActItem`; a successful `State` reply
+  returns to the Bag with "Used a Cordial." as its notice, and a refusal keeps the picker
+  open with the error. The item list tries row gaps 6, 2 and 0 before scrolling so five
+  items fit at 768x1024.
 - Nurses restore HP and PP for free and become the respawn point. They stand behind the
   counter inside each town's clinic, and clerks behind the shop counter; Interact reaches them
   across it (`Map.Reaches`). A wipe returns the player, healed, to the clinic floor across
@@ -1366,9 +1384,10 @@ battle menu's tab (`Menu`) and the overworld dialogue line (`Notice`), for `tool
   Settings; the directory, rider and profile panels to wherever they were opened from (the
   rider's own profile, like the directory, to Menu if it was open and otherwise the map).
 - **Party and Storage:** the two monster lists are always called **Party** and **Storage**.
-  A Party monster's actions are **Lead**, **Move to Storage** (`ActDeposit`), **Tonic** and
-  **Buff Tonic** (`ActItem`; `partyActionButtons` wraps them onto two rows when one row
-  can't fit the labels);
+  A Party monster's actions are **Lead**, **Move to Storage** (`ActDeposit`), then one
+  button per usable item, **Tonic**, **Buff Tonic** and **Cordial** (`ActItem`;
+  `partyActions`; `partyActionButtons` wraps them onto two rows when one row can't fit the
+  labels);
   a stored monster's is **Add to Party** (`ActWithdraw`). Never "Store" or "Withdraw",
   which read like a shop. Server replies name the monster and the list ("Moved Pogo to
   Storage.", "Added Pogo to your Party.", "Your Party is full. Move a monster to Storage
@@ -1379,7 +1398,7 @@ battle menu's tab (`Menu`) and the overworld dialogue line (`Notice`), for `tool
   emblem, HP and XP gauges, a row per known move (emblem, name, type, power, PP and max PP)
   and `originText` of `Monster.Origin`, sent as an omitempty msgpack field (`Kind`, `Map`,
   `From`) so unknown origins cost nothing. The map name comes from `game.World` when drawn.
-  The footer hosts the card's actions (Lead, Move to Storage, Tonic and Buff Tonic, or Add
+  The footer hosts the card's actions (Lead, Move to Storage, Tonic, Buff Tonic and Cordial, or Add
   to Party), so
   every common task still takes two taps, and the profile stays open after them. Wide
   layouts put the moves in a right column so four moves and a two-line origin need no
@@ -1402,7 +1421,8 @@ battle menu's tab (`Menu`) and the overworld dialogue line (`Notice`), for `tool
   room and under the cards otherwise; Page Up/Down and the mouse wheel page too
   (`rosterKeys`). Paging, not scrolling, matches the other paged menus and keeps every
   card a whole tap target. `window.lowtidePanel()` reports the page, page count and the
-  IDs shown for `tools/party_smoke.py`.
+  IDs shown for `tools/party_smoke.py`, and the keyboard-focused button (`Focus`) for
+  `tools/tonic_smoke.py`.
 - **Preferences** are client-only `localStorage` keys read at startup: `lowtide-controls`
   (D-pad), `lowtide-volume` (`0`, `25`, `50`, `75` or `100`, default `75`), `lowtide-sound`
   (`on`/`off`, the header's mute), `lowtide-speed` (`1x`/`2x`) and
@@ -1962,7 +1982,7 @@ python tools/layout_smoke.py       # live resizing through phone, tablet, deskto
 python tools/travel_smoke.py       # atlas and online rider travel in portrait/landscape, gym artwork, replication, reconnect and Local map rider markers
 python tools/guide_smoke.py        # public guide links, images and layout at desktop and iPhone sizes
 python tools/emblem_smoke.py       # type emblems in every battle mode and size, switches, tap/hover tooltips, monster screens, caught check
-python tools/tonic_smoke.py        # battle Bag tonic picker: eligible cards only, Back/Escape spend nothing, a benched monster healed and saved, 390x844, 844x390 and 1280x800; Buff Tonics bought, listed in the Bag and used in battle and from a profile for full HP, and a Tonic's 30 HP
+python tools/tonic_smoke.py        # battle Bag tonic picker: eligible cards only, Back/Escape spend nothing, a benched monster healed and saved, 390x844, 844x390 and 1280x800; Buff Tonics bought, listed in the Bag and used in battle and from a profile for full HP, and a Tonic's 30 HP; a battle Cordial revives the bench to half HP; Cordials bought (and refused at $500), and Tonic, Buff Tonic and Cordial used from the overworld Bag's picker by touch at 390x844 and keyboard/mouse at 1280x800, with Back/Escape/disabled cards spending nothing and 844x390 rendered
 python tools/switch_smoke.py       # battle monster selection: forced and voluntary, wild/trainer/gym/rematch/PvP, 390x844, 844x390 and 1280x800
 python tools/challenge_smoke.py    # trainer, gym, rematch and unavailable battle prompts: touch, keyboard and mouse at 390x844, 844x390 and 1280x800
 python tools/emote_smoke.py        # emotes between real riders at 390x844 (touch) and 1280x800 (mouse and keyboard): the menu, bubbles over the nameplate for both riders on the map, replacement, expiry after 5 s, nothing for a rider on another map, Esc and tapping outside send nothing; EMOTE_SHOTS=dir for its screenshots (default build/emote)

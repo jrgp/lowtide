@@ -87,6 +87,8 @@ type panelReport struct {
 	Controls          map[string]image.Rectangle `json:",omitempty"`
 	// Notice is the message shown at the bottom of the menu, if any.
 	Notice string `json:",omitempty"`
+	// Focus is the button the keyboard has focused, in UI pixels, if any.
+	Focus *image.Rectangle `json:",omitempty"`
 	// The map's details title and, on the Local map, its rider and trainer markers.
 	MapTitle string            `json:",omitempty"`
 	Riders   []mapRiderReport  `json:",omitempty"`
@@ -105,6 +107,9 @@ type mapRiderReport struct {
 func (c *client) bindPanelDebug() {
 	js.Global().Set("lowtidePanel", js.FuncOf(func(js.Value, []js.Value) any {
 		r := panelReport{Panel: c.panel, Selected: c.selected, Notice: c.notice.text}
+		if i := c.input.focus; i >= 0 && i < len(c.input.buttons) {
+			r.Focus = &c.input.buttons[i].box
+		}
 		if c.panel == "atlas" && c.p != nil {
 			r.MapTitle, _, _ = c.chartText()
 			w, h := c.chartSize()

@@ -748,8 +748,8 @@ def battles(browser, url, db):
             a.interact()
             a.message(lambda m: m.get("Result", {}).get("Panel") == "shop", "shop opened")
             for item, buy in enumerate(shop):
-                # $140 buys anything but the $500 Buff Tonic.
-                button_color(a, buy, DISABLED if item == 3 else GOLD, f"buy button {item} drawn")
+                # $140 buys anything but the $500 Buff Tonic and the $1,000 Cordial.
+                button_color(a, buy, DISABLED if item >= 3 else GOLD, f"buy button {item} drawn")
             a.shot("shop-mobile")
             a.tap(*center(shop[1]))
             a.player(lambda p: p["Money"] == 70 and p["Bag"][1] == 1)

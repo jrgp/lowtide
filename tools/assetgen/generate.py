@@ -81,7 +81,7 @@ def shape(d, color, *points):
 
 def details():
     # One 16px icon per game.Items entry, in order, then the catch sparkle.
-    im,d=art(80,16)
+    im,d=art(96,16)
     for i,color in enumerate(("#e2a36d","#7ccbc0")):
         x=i*16
         shape(d,color,(x+3,5),(x+7,2),(x+12,3),(x+14,6),(x+12,12),(x+7,14),(x+3,11))
@@ -102,7 +102,17 @@ def details():
     bottle(48,"#f2c13d","#fff6c2","#fff0b8")
     for x,y in ((49,3),(62,5)):
         d.point((x,y),"#ffffff")
-    shape(d,"#ffcf84",(72,0),(74,6),(79,4),(76,9),(79,14),(73,12),(70,15),(70,10),(65,8),(70,6))
+    # Cordial: a round flask of rose cordial with a cork and a white heart, for reviving.
+    x=64
+    d.ellipse((x+2,5,x+14,16),"#d9506e",INK)
+    d.rectangle((x+6,2,x+10,6),"#d9506e",INK)
+    d.line((x+7,6,x+9,6),"#d9506e")
+    d.rectangle((x+6,0,x+10,2),"#b98353",INK)
+    for px,py in ((x+6,9),(x+7,9),(x+9,9),(x+10,9),(x+5,10),(x+6,10),(x+7,10),(x+8,10),(x+9,10),(x+10,10),(x+11,10),
+                  (x+6,11),(x+7,11),(x+8,11),(x+9,11),(x+10,11),(x+7,12),(x+8,12),(x+9,12),(x+8,13)):
+        d.point((px,py),"#fff3f2")
+    d.line((x+4,9,x+4,12),"#f59bb0")
+    shape(d,"#ffcf84",(88,0),(90,6),(95,4),(92,9),(95,14),(89,12),(86,15),(86,10),(81,8),(86,6))
     save(im,"details")
 
 

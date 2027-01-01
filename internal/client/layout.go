@@ -94,22 +94,30 @@ type itemListLayout struct {
 	rows                      [len(game.Items)]itemRow
 }
 
+// itemRow is one item's row. The shop sells it with buy; the overworld Bag has use for an
+// item used on a Party monster, which opens the picker of the monsters it can help.
 type itemRow struct {
-	icon, name, owned, buy, desc image.Rectangle
-	text                         string
+	icon, name, owned, buy, use, desc image.Rectangle
+	text                              string
 }
 
 func ownedItems(n int) string          { return fmt.Sprintf("×%d", n) }
 func purchaseLabel(i game.Item) string { return fmt.Sprintf("Buy $%d", i.Price) }
 
+// useLabel is the overworld Bag's button that opens an item's picker.
+const useLabel = "Use"
+
 // The wide layout fits the three columns to their content; portrait puts the
 // description below the icon, quantity and purchase target.
 func itemListGeometry(l layout, mode string, snares bool, f fontSet) itemListLayout {
-	if g := itemListRows(l, mode, snares, 6, f); g.panel.Max.Y <= l.menu.Max.Y {
-		return g
-	}
 	// Short menus space the rows closer so every item still fits.
-	return itemListRows(l, mode, snares, 2, f)
+	var g itemListLayout
+	for _, gap := range []int{6, 2, 0} {
+		if g = itemListRows(l, mode, snares, gap, f); g.panel.Max.Y <= l.menu.Max.Y {
+			break
+		}
+	}
+	return g
 }
 
 // itemListRows is itemListGeometry with rowGap pixels between rows.
@@ -117,7 +125,7 @@ func itemListRows(l layout, mode string, snares bool, rowGap int, f fontSet) ite
 	const inset, gap, rowHeight = 7, 6, 24
 	const iconSize, iconGap, descWidth = 16, 5, 186
 	var g itemListLayout
-	shop := mode == "shop"
+	shop, bag := mode == "shop", mode == "bag"
 	cash := mode != "item-info"
 	nameWidth, buyWidth := 0, 0
 	for _, item := range game.Items {
@@ -126,9 +134,12 @@ func itemListRows(l layout, mode string, snares bool, rowGap int, f fontSet) ite
 	}
 	ownedWidth := f.small.width(ownedItems(game.ItemStackMax))
 	itemWidth := iconSize + iconGap + nameWidth + gap + ownedWidth
+	useWidth := f.title.width(useLabel) + 2*buttonPad + 6
 	columns := itemWidth
 	if shop {
 		columns += gap + buyWidth
+	} else if bag {
+		columns += gap + useWidth
 	}
 	width := l.menu.Dx()
 	if l.wide {
@@ -162,6 +173,8 @@ func itemListRows(l layout, mode string, snares bool, rowGap int, f fontSet) ite
 		}
 		if shop {
 			row.buy = box(area.Min.X+itemWidth+gap, top, buyWidth, rowHeight)
+		} else if bag && item.Usable() {
+			row.use = box(area.Min.X+itemWidth+gap, top, useWidth, rowHeight)
 		}
 		g.rows[j] = row
 		top = max(top+rowHeight, row.desc.Max.Y) + rowGap
@@ -816,7 +829,19 @@ const (
 	addLabel  = "Add to Party"
 )
 
-var partyActions = []string{"Lead", moveLabel, "Tonic", "Buff Tonic"}
+// partyActions are a Party monster's buttons: Lead, Move to Storage, then one for each
+// item used on a monster, in item order.
+var partyActions = append([]string{"Lead", moveLabel}, usableItemNames()...)
+
+func usableItemNames() []string {
+	var names []string
+	for _, item := range game.Items {
+		if item.Usable() {
+			names = append(names, item.Name)
+		}
+	}
+	return names
+}
 
 // partyActionsHeight is the height of Party's actions in width: one row of buttons when
 // every label fits, otherwise two rows as tall as tabs, so a whole party still fits one
@@ -829,7 +854,7 @@ func partyActionsHeight(width int, f fontSet) int {
 }
 
 // partyActionButtons divides r, partyActionsHeight tall, among partyActions: in one row,
-// or two rows of two.
+// or two rows, Lead and Move to Storage above the items.
 func partyActionButtons(r image.Rectangle, f fontSet) []image.Rectangle {
 	if r.Dy() < 2*tabHeight+2 {
 		return labelRow(r, partyActions, 2, f)
@@ -1357,9 +1382,10 @@ func (k rosterCard) nameRoom(lv string, f fontSet) int {
 	return min(k.name.Dx(), k.level.Max.X-f.small.width(lv)-4-k.name.Min.X)
 }
 
-// tonicLayout is the battle Bag's tonic picker: Party's monster cards, in party order,
-// under a heading and beside Back, with the tonic's icon, count and description below them
-// where Party shows the selected monster's summary and actions.
+// tonicLayout is the picker of the Party monster to use a healing or reviving item on, from
+// the battle Bag or the overworld Bag: Party's monster cards, in party order, under a
+// heading and beside Back, with the item's icon, count and description below them where
+// Party shows the selected monster's summary and actions.
 type tonicLayout struct {
 	heading, back, icon, count, desc, notice image.Rectangle
 	cards                                    []rosterCard
@@ -1369,7 +1395,7 @@ func tonicHeading(item game.Item) string { return "Use a " + item.Name + " on" }
 
 func tonicCount(item game.Item, n int) string { return item.Name + " " + ownedItems(n) }
 
-// tonicGeometry lays the picker for healing item out on rosterGeometry's whole-party page.
+// tonicGeometry lays the picker for item out on rosterGeometry's whole-party page.
 func tonicGeometry(l layout, item game.Item, f fontSet) tonicLayout {
 	g := rosterGeometry(l, game.PartyMax, true, f)
 	t := tonicLayout{back: g.back, notice: g.notice, cards: g.cards[:game.PartyMax]}
@@ -1390,11 +1416,11 @@ func tonicGeometry(l layout, item game.Item, f fontSet) tonicLayout {
 }
 
 // bagItems are the battle Bag's items by index: all of them in a wild battle, and only
-// the healing items otherwise.
+// those used on the rider's own monsters otherwise.
 func bagItems(wild bool) []int {
 	var items []int
 	for j, item := range game.Items {
-		if wild || item.Catch == 0 {
+		if wild || item.Usable() {
 			items = append(items, j)
 		}
 	}
@@ -1405,9 +1431,10 @@ func bagItems(wild bool) []int {
 const itemInfoLabel = "Item info"
 
 // bagCells are the battle Bag's cells: one for each of bagItems, then Item info. They
-// share the moves' two-by-two grid when it has room. A wild battle's four items take two
-// rows, three items then Buff Tonic and Item info, each cell as wide as its text needs
-// and the rest shared out; where three don't fit a row, three rows of two.
+// share the moves' two-by-two grid when it has room. A wild battle's five items take two
+// rows of three, Snare, Grip Snare and Tonic then Buff Tonic, Cordial and Item info, each
+// cell as wide as its text needs and the rest shared out; where three don't fit a row,
+// three rows of two.
 func bagCells(controls image.Rectangle, labels []string, wild bool, f fontSet) []image.Rectangle {
 	items := bagItems(wild)
 	grid := battleControls(controls, 2, 2, labels, f).cells
@@ -1427,7 +1454,7 @@ func bagCells(controls image.Rectangle, labels []string, wild bool, f fontSet) [
 	need[len(items)] = f.title.width(itemInfoLabel) + 2*buttonPad + 2
 	row := image.Rect(grid[0].Min.X, grid[0].Min.Y, grid[1].Max.X, grid[0].Max.Y)
 	first := 3
-	if width := (first-1)*cellGap + need[0] + need[1] + need[2]; width > row.Dx() {
+	if rowNeed(need[:first]) > row.Dx() || rowNeed(need[first:]) > row.Dx() {
 		cells := battleControls(controls, 2, 3, labels, f).cells
 		return append(cells[:len(items):len(items)], cells[len(cells)-1])
 	}
@@ -1435,17 +1462,26 @@ func bagCells(controls image.Rectangle, labels []string, wild bool, f fontSet) [
 	return append(cells, fitRow(row.Add(image.Pt(0, grid[2].Min.Y-row.Min.Y)), need[first:], cellGap)...)
 }
 
-// tonicTargets is which party slots can take a tonic, by the server's rule.
-func tonicTargets(party []game.Monster) []bool {
+// rowNeed is the width of a row of cells each as wide as need, cellGap apart.
+func rowNeed(need []int) int {
+	width := (len(need) - 1) * cellGap
+	for _, w := range need {
+		width += w
+	}
+	return width
+}
+
+// itemTargets is which party slots item can be used on, by the server's rule.
+func itemTargets(item game.Item, party []game.Monster) []bool {
 	ok := make([]bool, len(party))
 	for i, m := range party {
-		ok[i] = game.TonicTarget(m)
+		ok[i] = item.CanUse(m)
 	}
 	return ok
 }
 
 // battleBack is the battle sub-menu that Back or Escape returns to from sub. Leaving the
-// tonic picker this way sends nothing, so it spends neither the tonic nor the turn.
+// item picker this way sends nothing, so it spends neither the item nor the turn.
 func battleBack(sub string) string {
 	if sub == "item-info" || sub == "tonic" {
 		return "items"

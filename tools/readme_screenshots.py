@@ -6,7 +6,7 @@ The 480x1041 viewport at a device pixel ratio of 4/3 draws the map's artwork 1:1
 pixel is resampled.
 
 Usage: python3 tools/readme_screenshots.py [--guide | --landing] [OUTPUT_DIR]
-       (default docs/screenshots; --guide uses fresh browser, appearance, travel, PvP, trade, layout, emblem, challenge and switch smokes;
+       (default docs/screenshots; --guide uses fresh browser, appearance, travel, PvP, trade, layout, emblem, challenge, switch and tonic smokes;
        --landing captures the sign-in page's battle screenshot at 1280x800 on a desktop)
 """
 import argparse
@@ -32,6 +32,7 @@ GUIDE_SHOTS = {
     "menu": "menu-mobile",
     "settings": "settings-mobile",
     "shop": "shop-mobile",
+    "bag-use": "tonic-use-cordial-390x844",
     "wild-battle": "wild-mobile",
     "battle-text": "battle-dialogue-waiting-for-continue",
     "type-emblem": "emblems-after-tooltip-wild-foe",

@@ -55,7 +55,7 @@ func TestReopenAndIsolation(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, a.Party, 1)
 	a.Pos = game.Pos{Map: 3, X: 10, Y: 11}
-	a.Bag[1], a.Bag[3] = 7, 2
+	a.Bag[1], a.Bag[3], a.Bag[4] = 7, 2, 1
 	a.Badges[0] = true
 	a.Party[0].HP = 4
 	a.Party[0].PP[1] = 2

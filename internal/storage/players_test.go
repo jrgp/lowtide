@@ -209,6 +209,7 @@ func TestSaveWritesOnlyChangedRows(t *testing.T) {
 	step("a battle turn", 3, func() { p.Party[0].HP--; p.Party[0].PP[0]--; p.Turn++ })
 	step("buying adds one inventory row", 1, func() { p.Bag[1] = 1 })
 	step("buying a Buff Tonic adds one inventory row", 1, func() { p.Bag[3] = 1 })
+	step("buying a Cordial adds one inventory row", 1, func() { p.Bag[4] = 1 })
 	step("earning money updates the player row", 1, func() { p.Money++ })
 	step("high species and move IDs roundtrip", 2, func() {
 		p.SeenHigh, p.CaughtHigh = uint64(1)<<15, uint64(1)<<15
@@ -373,7 +374,7 @@ func TestImportReplacesASave(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 49, p.Party[0].Level)
 	assert.Equal(t, game.Pos{Map: 0, X: 7, Y: 12}, p.Pos)
-	assert.Equal(t, [len(game.Items)]int{5, 0, 3, 0}, p.Bag, "saves from before the Buff Tonic have none")
+	assert.Equal(t, [len(game.Items)]int{5, 0, 3, 0, 0}, p.Bag, "saves from before the Buff Tonic and Cordial have none")
 	assert.ErrorIs(t, db.Import(99, []byte(save)), sql.ErrNoRows)
 }
 

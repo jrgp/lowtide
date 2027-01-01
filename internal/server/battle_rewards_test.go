@@ -131,3 +131,32 @@ func TestBuffTonicOutsideBattleIsSaved(t *testing.T) {
 	assert.Equal(t, lead.MaxHP(), saved.Party[0].HP)
 	assert.Equal(t, 1, saved.Bag[3])
 }
+
+// A Cordial used outside battle revives a fainted Party monster to half its max HP and is
+// saved; a conscious target spends nothing.
+func TestCordialOutsideBattleIsSaved(t *testing.T) {
+	w := newWorld(t)
+	r := newChallenger(t, w, ana)
+	w.s.mu.Lock()
+	rider := w.s.peers[r.id]
+	lead := sureMonster(rider.p.Party[0].ID, 1, 20)
+	bench := sureMonster(rider.p.NextID, 2, 21)
+	bench.HP = 0
+	rider.p.Party = []game.Monster{lead, bench}
+	rider.p.NextID++
+	rider.p.Bag[4] = 2
+	turn := rider.p.Turn
+	w.s.mu.Unlock()
+
+	send(t, r.c, game.ActItem, game.ItemTarget(4, lead.ID), turn)
+	assert.Equal(t, "A Cordial needs a fainted party monster.", next(t, r.c, protocol.Error).Error)
+	send(t, r.c, game.ActItem, game.ItemTarget(4, bench.ID), turn)
+	revived := next(t, r.c, protocol.State)
+	require.NotNil(t, revived.Result)
+	assert.Equal(t, "Used a Cordial.", revived.Result.Text)
+	assert.Equal(t, game.ReviveHP(bench), revived.Player.Party[1].HP)
+	assert.Equal(t, 1, revived.Player.Bag[4])
+	saved := r.saved()
+	assert.Equal(t, bench.MaxHP()/2, saved.Party[1].HP)
+	assert.Equal(t, 1, saved.Bag[4])
+}

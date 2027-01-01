@@ -51,12 +51,12 @@ func LayoutReport(cssW, cssH int) map[string]any {
 	}
 	trade := tradeGeometry(l, f)
 	shop := itemListGeometry(l, "shop", true, f)
-	var buys, bagIcons [len(game.Items)]image.Rectangle
+	var buys, bagIcons, bagUse [len(game.Items)]image.Rectangle
 	for i, row := range shop.rows {
 		buys[i] = row.buy
 	}
 	for i, row := range itemListGeometry(l, "bag", true, f).rows {
-		bagIcons[i] = row.icon
+		bagIcons[i], bagUse[i] = row.icon, row.use
 	}
 	mainButtons, riders := mainMenuLayout(menu, menuY, l.wide)
 	mainMenu, settings := map[string]image.Rectangle{}, map[string]image.Rectangle{}
@@ -115,7 +115,9 @@ func LayoutReport(cssW, cssH int) map[string]any {
 		"streak": streak, "streakClose": streakClose,
 		"shopBuy": buys,
 		// The overworld Bag's item icons, in item order.
-		"bagIcons":  bagIcons,
+		"bagIcons": bagIcons,
+		// The overworld Bag's Use buttons, in item order, empty for items not used on monsters.
+		"bagUse":    bagUse,
 		"atlasView": chart.Inset(7), "atlasTravel": atlasTravel, "atlasLegend": atlasLegend, "profileTravel": profileTravel(profileSide),
 		"onlineRows": onlineRows, "riderTravel": riderTravel, "onlineTop": header.online.Min.Add(header.online.Size().Div(2)), "settings": header.settings, "mapButton": header.atlas, "sound": header.sound,
 		// The top bar's name button for "Rider 1", which opens the rider's own profile (none in portrait).
@@ -128,7 +130,7 @@ func LayoutReport(cssW, cssH int) map[string]any {
 		// monster pick shows a full Party with only the offer button.
 		"roster": map[string]any{"party": rosterReport(l, game.PartyMax, true, f), "storage": rosterReport(l, 65, false, f),
 			"trade": rosterReport(l, game.PartyMax, false, f)},
-		// The battle Bag's tonic picker: Party's cards in party order, their HP bars and Back.
+		// The battle and overworld Bag's item picker: Party's cards in party order, their HP bars and Back.
 		"tonic": tonicReport(l, f),
 		// A nearby rider's buttons, by label, and a trade's review screen.
 		"riderMenu": riderMenu,

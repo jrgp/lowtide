@@ -302,15 +302,15 @@ def shop(browser, url, db, layouts):
     for w, h in VIEWPORTS:
         resize(g, w, h)
         for item, buy in enumerate(layouts[f"{w}x{h}"]["shopBuy"]):
-            if item == 3:
-                button_color(g, buy, smoke.DISABLED, f"the $500 Buff Tonic is unaffordable at {w}x{h}")
+            if item >= 3:
+                button_color(g, buy, smoke.DISABLED, f"the ${(500, 1000)[item - 3]} item {item} is unaffordable at {w}x{h}")
             else:
                 button_color(g, buy, smoke.GOLD, f"item {item} is affordable at {w}x{h}")
         g.shot(f"layout-shop-{w}x{h}")
     for (w, h), item, cash, bag in [
-        ((844, 390), 1, 70, [5, 1, 3, 0]),
-        ((1280, 800), 2, 45, [5, 1, 4, 0]),
-        ((2560, 1080), 0, 15, [6, 1, 4, 0]),
+        ((844, 390), 1, 70, [5, 1, 3, 0, 0]),
+        ((1280, 800), 2, 45, [5, 1, 4, 0, 0]),
+        ((2560, 1080), 0, 15, [6, 1, 4, 0, 0]),
     ]:
         resize(g, w, h)
         buy = layouts[f"{w}x{h}"]["shopBuy"][item]
@@ -337,7 +337,7 @@ def shop(browser, url, db, layouts):
     button_color(g, buys[2], smoke.GOLD, "affordable Tonic has room")
     assert not any(i[0] == ACT_BUY for i in g.outgoing[before:]), "a disabled button sent a purchase"
     g.tap(*center(buys[2]))
-    g.player(lambda p: p["Money"] == 5 and p["Bag"] == [99, 0, 4, 0])
+    g.player(lambda p: p["Money"] == 5 and p["Bag"] == [99, 0, 4, 0, 0])
     assert not g.errors, g.errors
     g.page.context.close()
 

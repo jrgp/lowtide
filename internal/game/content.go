@@ -181,6 +181,8 @@ type Item struct {
 	Catch       int
 	// Full restores all of a monster's HP in place of Heal.
 	Full bool
+	// Revive brings a fainted monster back with ReviveHP.
+	Revive bool
 }
 
 const (
@@ -193,20 +195,46 @@ const (
 )
 
 // Items' indices are saved and sent as Bag slots, so new items are appended.
-var Items = [...]Item{{"Snare", 30, 0, catchBase, false}, {"Grip Snare", 70, 0, 150, false}, {"Tonic", 25, 30, 0, false},
-	{Name: "Buff Tonic", Price: 500, Full: true}}
+var Items = [...]Item{{Name: "Snare", Price: 30, Catch: catchBase}, {Name: "Grip Snare", Price: 70, Catch: 150},
+	{Name: "Tonic", Price: 25, Heal: 30}, {Name: "Buff Tonic", Price: 500, Full: true},
+	{Name: "Cordial", Price: 1000, Revive: true}}
 
+// Heals is whether the item restores HP to an injured, conscious monster.
+func (i Item) Heals() bool { return i.Heal > 0 || i.Full }
+
+// Revives is whether the item brings a fainted monster back.
+func (i Item) Revives() bool { return i.Revive }
+
+// Usable is whether the item is used on one of the rider's own monsters.
+func (i Item) Usable() bool { return i.Heals() || i.Revives() }
+
+// CanUse is whether the item would help m: a heal needs an injured, conscious monster and
+// a revive a fainted one.
+func (i Item) CanUse(m Monster) bool {
+	switch {
+	case i.Revives():
+		return m.HP == 0
+	case i.Heals():
+		return m.HP > 0 && m.HP < m.MaxHP()
+	}
+	return false
+}
+
+// ReviveHP is the HP a revived m comes back with: half its max HP, rounded down, at least 1.
+func ReviveHP(m Monster) int { return max(1, m.MaxHP()/2) }
+
+// Description is the item's player-facing summary, without the rules behind it.
 func (i Item) Description() string {
 	switch {
+	case i.Revives():
+		return "Restores a fainted monster to half HP."
 	case i.Full:
 		return "Fully restores an injured, conscious monster's HP."
 	case i.Heal > 0:
 		return fmt.Sprintf("Heals an injured, conscious monster by %d HP, up to max HP.", i.Heal)
 	case i.Catch == catchBase:
-		return fmt.Sprintf("Wild catch %%: species rate × (%d × max HP - %d × current HP) / (%d × max HP). Round down; limit to %d–%d%%.",
-			catchMaxHPScale, catchHPWeight, catchMaxHPScale, catchMin, catchMax)
+		return "Catches wild monsters."
 	default:
-		return fmt.Sprintf("Wild catch: Snare's raw chance ×%g before rounding or limits. The %d%% floor and %d%% ceiling can shrink or erase the gain.",
-			float64(i.Catch)/catchBase, catchMin, catchMax)
+		return "A stronger snare that catches wild monsters more reliably."
 	}
 }

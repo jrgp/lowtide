@@ -77,7 +77,7 @@ type client struct {
 	out                         chan protocol.Intent
 	awaiting, noticeAt          time.Time
 	panel, sub                  string
-	// tonicItem is the healing item whose picker the "tonic" battle sub-menu is.
+	// tonicItem is the item whose picker the "tonic" battle sub-menu or "use" panel is.
 	tonicItem int
 	notice    line
 	tooltip   tooltip
@@ -581,8 +581,12 @@ func (c *client) message(m protocol.Message) {
 			c.notice = line{}
 			c.view.arm(c.now, interactHeld())
 		} else if r := m.Result; r != nil && !animate {
-			// Party and Storage actions taken from a monster's profile leave it open.
-			if r.Panel != "" && (c.panel != "monster" || r.Panel != "party") {
+			// Party and Storage actions taken from a monster's profile leave it open, and an
+			// item used from the Bag's picker returns to the Bag.
+			switch {
+			case c.panel == "use" && r.Panel == "party":
+				c.panel = "bag"
+			case r.Panel != "" && (c.panel != "monster" || r.Panel != "party"):
 				c.panel = r.Panel
 			}
 			if r.Offer != nil && c.p.Battle == nil {

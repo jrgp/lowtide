@@ -53,7 +53,7 @@ climb north from each of them, up **Red Grade** to **Mesa Vista**, through the h
 **Sierra Vista** and through the swamp to **St. Augustine**. **Alpine Pass** climbs on to
 **Tahoe**. Paths loop back on each other, and a few quiet corners are off the main road.
 Towns have a clinic, whose nurse heals your party for free, and a shop that sells snares,
-tonics and Buff Tonics; step inside and talk across the counter. Every interior is shared, so you'll
+tonics, Buff Tonics and Cordials; step inside and talk across the counter. Every interior is shared, so you'll
 see the other riders browsing or healing there too.
 Every town's nurse, clerk and local guide is someone different, from Nurse Coral in the
 Key Largo clinic to Ranger Tess up at Tahoe.
@@ -121,7 +121,9 @@ the attacker some recoil. Each monster has up to four moves, each with limited u
 Weaken a wild monster before throwing a snare, since weaker monsters are easier to catch.
 A battle tonic can heal any injured, conscious monster in your Party, including ones on
 the bench: **Bag → Tonic** (30 HP) or **Bag → Buff Tonic** (full HP) lists your Party, and
-**Back** closes the list without using anything. Using a tonic takes your turn.
+**Back** closes the list without using anything. Using a tonic takes your turn. A
+**Cordial** revives a fainted benched monster to half HP the same way, and outside battle
+the **Bag**'s **Use** button heals or revives Party monsters too.
 Every monster that damaged a foe shares the experience when it's knocked out. Monsters
 keep leveling with no cap. Monsters learn Normal moves and moves of their own element. When one
 learns a fifth move, you choose which move to replace, or skip the new one.

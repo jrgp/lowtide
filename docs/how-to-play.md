@@ -91,9 +91,9 @@ aisle to the counter, across from the shopkeeper, and use **Interact**. The shop
 each item you own, the price for one, and what it does. Descriptions sit below
 the item on a narrow screen. A Buy button is disabled if you can't afford the
 item or already have 99 of it. Open **Bag** to review your supplies away from
-the shop; in battle, use **Bag → Item info** for details without taking a turn.
+the shop and **Use** a Tonic, Buff Tonic or Cordial on a Party monster; in battle, use **Bag → Item info** for details without taking a turn.
 
-[![The Supply Shop in portrait with prices, owned quantities and descriptions for all four items](screenshots/guide-shop.png)](screenshots/guide-shop.png)
+[![The Supply Shop in portrait with prices, owned quantities and descriptions for all five items](screenshots/guide-shop.png)](screenshots/guide-shop.png)
 
 <a id="monsters-and-battles"></a>
 
@@ -143,13 +143,8 @@ out. Tap **Move** or press Escape to change your mind about a voluntary swap.
    your party if there's room; otherwise it goes to Storage.
 
 Buy more Snares at a town shop or earn them from your [daily streak](#build-a-daily-streak).
-Snares only work on wild monsters, not trainers' teams.
-
-For a **Snare**, multiply the species' catch rate by `(3 × max HP − 2 × current HP) /
-(3 × max HP)`. A **Grip Snare** multiplies that result by **1.5 before rounding
-down**. Both then apply a **5% minimum and 95% maximum**. The Grip Snare is
-stronger before those limits; rounding or either limit can shrink or erase the
-difference in the final chance.
+Snares only work on wild monsters, not trainers' teams. A **Grip Snare** is a stronger
+snare that catches wild monsters more reliably.
 
 [![The battle Bag with a Snare ready to use on a weakened wild monster](screenshots/guide-snare.png)](screenshots/guide-snare.png)
 
@@ -171,17 +166,22 @@ difference in the final chance.
 - Step into a town's clinic, marked by a hospital sign, and talk to the
   **nurse** across the counter (look for the white shirt and pink uniform) to
   restore HP and PP for free. She also makes that clinic your healing point. A **Tonic** restores 30 HP, up to max HP, to an
-  injured, conscious monster, and a **Buff Tonic** ($500) restores all of its HP. Use
-  them from a monster's profile in **Party**, or on any Party monster from the battle
-  **Bag**. If the whole team faints, you
+  injured, conscious monster, and a **Buff Tonic** ($500) restores all of its HP. A
+  **Cordial** ($1,000) restores a fainted monster to half its max HP (rounded down). Use
+  them from the **Bag**: choose **Use** beside the item, then pick a Party monster; only
+  monsters the item can help can be chosen, and **Back** (or `Esc`) puts it away unused.
+  A monster's profile in **Party** has the same buttons, and in battle the **Bag** offers
+  them for any Party monster, so a Cordial can revive a fainted teammate on the bench. If the whole team faints, you
   wake up healed in the clinic where you last healed, or in Del Mar's.
 - Knocking out foes earns XP. The active monster and conscious teammates that
   helped damage the foe can share it. Monsters keep leveling with no cap. When all four
   move slots are full, use **Menu → Learn moves** to replace a move or skip the lesson.
 
-[![A monster's profile with its type, level, HP and XP bars, its four moves with type, power and PP, where it came from, and its Lead, Move to Storage, Tonic and Buff Tonic buttons](screenshots/guide-monster-profile.png)](screenshots/guide-monster-profile.png)
+[![Using a Cordial from the Bag: the Party list with only the fainted Vesper enabled](screenshots/guide-bag-use.png)](screenshots/guide-bag-use.png)
 
-[![The Party screen with monster cards, the selected lead's XP and its Lead, Move to Storage, Tonic and Buff Tonic buttons](screenshots/guide-party.png)](screenshots/guide-party.png)
+[![A monster's profile with its type, level, HP and XP bars, its four moves with type, power and PP, where it came from, and its Lead, Move to Storage, Tonic, Buff Tonic and Cordial buttons](screenshots/guide-monster-profile.png)](screenshots/guide-monster-profile.png)
+
+[![The Party screen with monster cards, the selected lead's XP and its Lead, Move to Storage, Tonic, Buff Tonic and Cordial buttons](screenshots/guide-party.png)](screenshots/guide-party.png)
 
 ## Match elements
 

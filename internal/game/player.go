@@ -418,7 +418,7 @@ func (p *Player) ActWithXP(op, a, turn int, now time.Time, xpMultiplier float64,
 		return Result{Text: "Bought " + Items[a].Name + ".", Panel: "shop", Sound: "money"}, nil
 	case ActUse, ActItem:
 		// Outside battle, ActItem takes ItemTarget(item, monster) with the current turn;
-		// ActUse is older clients' Tonic, its arg a monster ID.
+		// ActUse is older clients' Tonic, its arg a monster ID. Only success spends the item.
 		item, id := 2, a
 		if op == ActItem {
 			if turn != p.Turn {
@@ -430,8 +430,8 @@ func (p *Player) ActWithXP(op, a, turn int, now time.Time, xpMultiplier float64,
 			return reject("You don't have that item.")
 		}
 		i := find(p.Party, id)
-		if i < 0 || Items[item].Catch > 0 || !tonic(&p.Party[i], Items[item]) {
-			return reject("A tonic needs an injured, conscious party monster.")
+		if i < 0 || !useItem(&p.Party[i], Items[item]) {
+			return reject(Items[item].targetError("party monster"))
 		}
 		p.Bag[item]--
 		return Result{Text: "Used a " + Items[item].Name + ".", Panel: "party", Sound: "heal"}, nil
@@ -613,23 +613,33 @@ func (p *Player) recordGymBattle(b *Battle, win bool) string {
 	return record.summary()
 }
 
-// TonicTarget is whether a tonic can be used on m: it is conscious and injured.
-func TonicTarget(m Monster) bool { return m.HP > 0 && m.HP < m.MaxHP() }
-
 // ItemTarget is ActItem's argument for using item on the party monster with ID monster,
 // or on the active monster when monster is 0.
 func ItemTarget(item, monster int) int { return monster<<8 | item }
 
-// tonic uses the healing item on m if m is a TonicTarget.
-func tonic(m *Monster, item Item) bool {
-	if !TonicTarget(*m) {
+// useItem uses the healing or reviving item on m if the item can help it. A revived
+// monster comes back without the battle boosts or condition it fainted with.
+func useItem(m *Monster, item Item) bool {
+	if !item.CanUse(*m) {
 		return false
 	}
-	m.HP = min(m.MaxHP(), m.HP+item.Heal)
-	if item.Full {
+	switch {
+	case item.Revives():
+		m.HP, m.Combat = ReviveHP(*m), combatStats{}
+	case item.Full:
 		m.HP = m.MaxHP()
+	default:
+		m.HP = min(m.MaxHP(), m.HP+item.Heal)
 	}
 	return true
+}
+
+// targetError is why the item was refused for the monster named by who.
+func (i Item) targetError(who string) string {
+	if i.Revives() {
+		return "A " + i.Name + " needs a fainted " + who + "."
+	}
+	return "A tonic needs an injured, conscious " + who + "."
 }
 
 func CaptureChance(m Monster, item Item) int {
@@ -899,8 +909,8 @@ func (p *Player) battleAction(op, a int, now time.Time, xpMultiplier float64) (R
 					}
 					healed = &p.Party[i]
 				}
-				if !tonic(healed, Items[a]) {
-					return reject("A tonic needs an injured, conscious monster.")
+				if !useItem(healed, Items[a]) {
+					return reject(Items[a].targetError("monster"))
 				}
 				p.Bag[a]--
 				b.Log = []string{"Used a " + Items[a].Name + "."}
