@@ -219,16 +219,25 @@ func (s *Server) gameRoutes(r chi.Router) {
 // previews keep the URL they were published with.
 const ogImage = "/og/lowtide.png"
 
+// legacyUpdate is UpdateRequired for pages from before builds were named, which don't know
+// it. Every one of them reloads, without a message, when its rider is on a map it doesn't
+// have (knownMap). Only Kind and the position are sent, so any older Player decodes it.
+var legacyUpdate = map[string]any{"Kind": protocol.State, "Player": map[string]any{"Pos": map[string]any{"Map": -1}}}
+
 // updateRequired tells a page running another client build to reload, before it joins
 // the world, so it never replaces the rider's connection from an up-to-date page.
-func (s *Server) updateRequired(w http.ResponseWriter, r *http.Request) {
+func (s *Server) updateRequired(w http.ResponseWriter, r *http.Request, legacy bool) {
 	origin, _ := url.Parse(s.origin)
 	ws, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: []string{origin.Scheme + "://" + origin.Host}})
 	if err != nil {
 		return
 	}
 	defer ws.CloseNow()
-	raw, err := msgpack.Marshal(protocol.Message{Kind: protocol.UpdateRequired})
+	var notice any = protocol.Message{Kind: protocol.UpdateRequired}
+	if legacy {
+		notice = legacyUpdate
+	}
+	raw, err := msgpack.Marshal(notice)
 	if err != nil {
 		return
 	}
@@ -253,9 +262,9 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 		reject(http.StatusForbidden, "Origin not allowed")
 		return
 	}
-	if build := r.URL.Query().Get("build"); s.build != "" && build != "" && build != s.build {
+	if build := r.URL.Query().Get("build"); s.build != "" && build != s.build {
 		s.log.Info("client update required", "ip", ip, "client_build", build, "server_build", s.build)
-		s.updateRequired(w, r)
+		s.updateRequired(w, r, build == "")
 		return
 	}
 	// requireSession has resolved the player from the session cookie; clients never name themselves.

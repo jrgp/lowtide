@@ -1723,9 +1723,11 @@ keep the manifests complete.
   in `sessionStorage` (`lowtide-reloaded-build`); if the reload brings back that same build,
   say from a cache, or storage is unavailable, it shows "Update needed" and asks for a manual
   reload instead of looping. The key is cleared once a connection gets its first state. Pages
-  from releases before builds were named send no `build`: `/auth/session` answers them 401,
-  which those clients already treat as signed out by returning to `/` (after briefly showing
-  "Your session ended"), and `/` serves the current page for a valid session. `boot.js`
+  from releases before builds were named send no `build` and don't know `UpdateRequired`, so
+  their `/play` instead gets a `State` holding only a position on map -1. Those clients
+  already reload, silently, when the rider is on a map they lack (`knownMap`), so they go
+  from "Connecting to Del Mar…" straight to the current page, never through their sign-out
+  or failure states. `boot.js`
   reloads once, with the same key, when the page's versioned `game.<hash>.wasm` is a 404, as
   for a page kept from before a deploy. Network failures keep the ordinary "Reconnecting"
   state. A build differs whenever the client binary does, so a server-only release doesn't
@@ -1955,7 +1957,7 @@ python tools/content_smoke.py      # collection and move-lesson screens
 python tools/pvp_smoke.py          # repeated duels between two phones, records, paged directory, offline profiles and rivalry
 python tools/trade_smoke.py        # trades between two browser contexts at 390x844, 844x390 and 1280x800: Offer to Trade, a declined invitation, a canceled trade, Party and Storage offers, both confirmations, ownership in both clients and the saved database; TRADE_SHOTS=dir also copies its screenshots there
 python tools/guest_smoke.py        # Play Now at 390x844 and 1280x800 without loading the game first, reload and server restart restore guests, two guests duel and trade, Link Discord from Settings › Account keeps the rider, a Discord account with a rider shows the choice page and both choices; GUEST_SHOTS=dir for its screenshots (default build/guest)
-python tools/update_smoke.py       # a page naming another client build shows Updating and reloads into the current one; a reload that brings back the old build stops with Update needed; a missing game binary reloads once; a real outage still shows Reconnecting and never reloads; LEGACY_LOWTIDE=path/to/old/lowtide also reloads a real page from a release before named builds after swapping servers
+python tools/update_smoke.py       # a page naming another client build shows Updating and reloads into the current one; a reload that brings back the old build stops with Update needed; a missing game binary reloads once; a real outage still shows Reconnecting and never reloads; LEGACY_LOWTIDE=path/to/old/lowtide also reloads a real page from a release before named builds after swapping servers, with every session check succeeding so it is never sent to sign in
 python tools/layout_smoke.py       # live resizing through phone, tablet, desktop and ultrawide; taps and purchases at reported positions
 python tools/travel_smoke.py       # atlas and online rider travel in portrait/landscape, gym artwork, replication, reconnect and Local map rider markers
 python tools/guide_smoke.py        # public guide links, images and layout at desktop and iPhone sizes

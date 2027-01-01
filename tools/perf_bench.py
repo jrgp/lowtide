@@ -335,7 +335,7 @@ class Rider:
                                                            "uploadThroughput": -1, **(cond or {})})
 
     def watch(self, ws):
-        if not ws.url.endswith("/play"):
+        if not ws.url.split("?")[0].endswith("/play"):
             return
         ws.on("framereceived", lambda raw: self.receive(raw))
 
@@ -877,9 +877,11 @@ def crowd(browser, v, args):
                 for i, s in enumerate(spots):
                     bctx = v.rider(browser, rider_save({"Map": 0, "X": s[0], "Y": s[1]}))
                     page = bctx.new_page()
-                    page.goto(v.url + "/auth/session?build=bench")
-                    page.evaluate("""() => {
-                      const ws = new WebSocket(location.origin.replace('http', 'ws') + '/play');
+                    page.goto(v.url + "/auth/session")
+                    page.evaluate("""async () => {
+                      const html = await (await fetch('/')).text();
+                      const build = html.match(/name="client-build" content="([^"]+)"/)[1];
+                      const ws = new WebSocket(location.origin.replace('http', 'ws') + '/play?build=' + build);
                       ws.binaryType = 'arraybuffer';
                       let seq = 0, d = 1;
                       ws.onopen = () => setInterval(() => {

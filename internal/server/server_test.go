@@ -472,8 +472,8 @@ func TestOutdatedClientIsToldToUpdate(t *testing.T) {
 		return conn
 	}
 
-	assert.Equal(t, http.StatusUnauthorized, w.do(http.MethodGet, "/auth/session", session).StatusCode,
-		"a page from before builds were named returns to / as if signed out, which loads the current client")
+	assert.Equal(t, http.StatusOK, w.do(http.MethodGet, "/auth/session", session).StatusCode,
+		"a page from before builds were named isn't sent to sign in")
 	assert.Equal(t, http.StatusOK, w.do(http.MethodGet, "/auth/session?build=0123456789abcdef", session).StatusCode)
 	assert.Equal(t, http.StatusOK, w.do(http.MethodGet, "/auth/session?build=fedcba9876543210", session).StatusCode,
 		"the game connection, not the session check, tells a named build to update")
@@ -486,15 +486,31 @@ func TestOutdatedClientIsToldToUpdate(t *testing.T) {
 	defer stale.CloseNow()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	_, raw, err := stale.Read(ctx)
-	require.NoError(t, err)
-	var m protocol.Message
-	require.NoError(t, msgpack.Unmarshal(raw, &m))
-	assert.Equal(t, protocol.UpdateRequired, m.Kind)
-	_, _, err = stale.Read(ctx)
-	assert.Equal(t, websocket.StatusNormalClosure, websocket.CloseStatus(err), "the outdated connection closes after the notice: %v", err)
-	assert.Equal(t, []map[string]any{event(t, "client update required", "ip", "127.0.0.1", "client_build", "fedcba9876543210", "server_build", "0123456789abcdef")},
-		w.logs.logged(t, "client update required"))
+	notice := func(c *websocket.Conn) protocol.Message {
+		_, raw, err := c.Read(ctx)
+		require.NoError(t, err)
+		var m protocol.Message
+		require.NoError(t, msgpack.Unmarshal(raw, &m))
+		_, _, err = c.Read(ctx)
+		assert.Equal(t, websocket.StatusNormalClosure, websocket.CloseStatus(err), "the outdated connection closes after the notice: %v", err)
+		return m
+	}
+	assert.Equal(t, protocol.UpdateRequired, notice(stale).Kind)
+
+	// Pages from before builds were named send no build and don't know UpdateRequired; they
+	// reload, with no message, when their rider is on a map they lack.
+	legacy := play("")
+	defer legacy.CloseNow()
+	m := notice(legacy)
+	assert.Equal(t, protocol.State, m.Kind)
+	require.NotNil(t, m.Player)
+	assert.Equal(t, game.Pos{Map: -1}, m.Player.Pos, "a map no client has")
+	assert.Empty(t, m.Player.Party, "nothing of the rider is sent")
+
+	assert.Equal(t, []map[string]any{
+		event(t, "client update required", "ip", "127.0.0.1", "client_build", "fedcba9876543210", "server_build", "0123456789abcdef"),
+		event(t, "client update required", "ip", "127.0.0.1", "client_build", "", "server_build", "0123456789abcdef"),
+	}, w.logs.logged(t, "client update required"))
 
 	send(t, current, game.ActStarter, 0, 0)
 	assert.NotEmpty(t, next(t, current, protocol.State).Player.Party, "the outdated page didn't take the rider from the current one")

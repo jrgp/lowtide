@@ -2,7 +2,8 @@
 
 Covers a page naming another build, a reload that can't fetch the new build (no reload loop),
 a page whose game binary is gone, a genuine outage, and optionally a real release from before
-builds were named: LEGACY_LOWTIDE=/path/to/old/lowtide python tools/update_smoke.py
+builds were named, which must reload without being sent to sign in:
+LEGACY_LOWTIDE=/path/to/old/lowtide python tools/update_smoke.py
 """
 import json
 import os
@@ -169,10 +170,17 @@ def legacy(browser, old, tmp):
         p = Page(browser, url)
         assert p.build() is None, "the old release's page names no build"
         p.g.message(lambda m: m.get("Player") is not None, "old page connects", timeout=20)
+        # The old client's only way to "Your session ended. Returning to sign-in…" is a 401
+        # from /auth/session, so every session check it makes must succeed.
+        sessions = []
+        p.g.page.on("response", lambda r: sessions.append(r.status) if "/auth/session" in r.url else None)
         loads, since = len(p.loads), len(p.g.incoming)
         smoke.stop(child)
         child = start("./build/lowtide", db, addr)
         smoke.wait(p.g.page, lambda: len(p.loads) > loads, "the old page reloads by itself", timeout=60)
+        assert sessions and all(s == 200 for s in sessions), f"the old page was never sent to sign in: {sessions}"
+        assert any(m.get("Player", {}).get("Pos", {}).get("Map") == -1 for m in p.g.incoming[since:]), \
+            "the old page reloaded on the legacy update notice"
         p.g.page.locator("canvas").wait_for(timeout=20_000)
         p.g.message(lambda m: m.get("Player") is not None, "current page connects", since=since, timeout=20)
         assert p.build(), "the page now runs the current build"
@@ -209,7 +217,7 @@ def main():
             legacy(browser, legacy_binary, tmp)
     print("Passed: current build connects, an older build reloads into the current one, a stale cache stops after "
           "one reload with a retry message, a missing game binary reloads once, a real outage still reconnects"
-          + (", and a release from before named builds reloads after a deploy." if legacy_binary else "."))
+          + (", and a release from before named builds reloads after a deploy without being sent to sign in." if legacy_binary else "."))
 
 
 if __name__ == "__main__":

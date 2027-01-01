@@ -711,14 +711,8 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) sessionInfo(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Cache-Control", "no-store")
-	if s.build != "" && !r.URL.Query().Has("build") {
-		// Clients from before builds were named don't understand UpdateRequired, but they
-		// do return to "/" when signed out, which loads the current client.
-		http.Error(w, "this page is out of date", http.StatusUnauthorized)
-		return
-	}
 	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
 	found := sessionFrom(r)
 	json.NewEncoder(w).Encode(struct {
 		Discord string `json:"discord"`
