@@ -213,6 +213,9 @@ func TestLinkPreviewImageURLsLast(t *testing.T) {
 	current := get(urls["og.png"]).Body.Bytes()
 	// og.32c45ccf6d945bdb.png is what lowtide.gg's pages published before the stable URL.
 	for _, path := range []string{OGImage, "/landing/og.32c45ccf6d945bdb.png", "/landing/og.0000000000000000.png"} {
+		if path == urls["og.png"] {
+			continue // This build's image is that published one, served as a versioned file.
+		}
 		w := get(path)
 		require.Equal(t, http.StatusOK, w.Code, path)
 		assert.Equal(t, "image/png", w.Header().Get("Content-Type"), path)
