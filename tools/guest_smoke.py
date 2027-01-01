@@ -227,7 +227,7 @@ def main():
         try:
             browser = pw.chromium.launch()
             a, b, c, moved = guests(browser, url, db)
-            a_id, b_id = player_id(a, db), player_id(b, db)
+            a_id, b_id, c_id = player_id(a, db), player_id(b, db), player_id(c, db)
             b_name = latest(b)["Name"]
         finally:
             stop(child)
@@ -240,6 +240,9 @@ def main():
         saved = smoke.export_save(db, b_id)
         beside = moved["Pos"] | {"X": moved["Pos"]["X"] - 1}
         smoke.import_save(db, b_id, saved | {"Pos": beside, "Dir": 3, "Party": [monster(1, 2, 49, 1, 917)], "Storage": [monster(3, 27, 12, 40)], "NextID": 10})
+        # The desktop guest started on B's tile; it moves onto A's so A can still tap B, who
+        # would otherwise be under it.
+        smoke.import_save(db, c_id, smoke.export_save(db, c_id) | {"Pos": moved["Pos"]})
 
         child, _ = start(db, addr)
         try:

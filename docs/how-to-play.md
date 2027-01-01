@@ -22,7 +22,7 @@ never expire. See [Your account](#your-account).
 | Talk to someone or read a sign | **Interact** | `E` |
 | Show a quick phrase to riders on your map | **Emote** | `T` |
 | Open your monsters or Bag | **Monsters** or **Bag** | `P` or `B` |
-| Open the map | The **map** button in the top bar, or **Menu → Map** | `M` |
+| Open the map | The **map** button in the top bar | `M` |
 | Use menus | Tap a button | `Tab` to move, `Enter` to choose, `Esc` to go back |
 
 Stand next to a person or sign, or across a counter from them, and face it before using **Interact**. **Interact** turns
@@ -44,21 +44,28 @@ bubble over your head for five seconds, for you and every rider on the same map.
 phrase replaces your last one. Tap outside the list or press `Esc` to close it without
 sending. You can't emote during a battle.
 
-The toolbar's **Menu** leads to **Collection**, **Records**, **Learn moves**, **Map**,
-**Guide**, **Settings** and **My profile**, and lists the riders nearby. **Guide** keeps this help: a
-**How to play** link, the controls and your badges. **My profile** opens your own trainer
-profile, as other riders see it; on wider screens, tapping your **name** in the top bar opens it too.
+The toolbar's **Menu** leads to **Monsters caught** (your collection), **Duels** (your battle
+record), **Moves** (moves waiting to be learned), **Guide** and **Settings**. **Guide** keeps this
+help: a **How to play** link, the controls and your badges. Below the buttons, **Progress** shows
+how complete your adventure is: species caught out of all 92, gyms defeated out of 7, areas
+explored out of 19 and player victories out of 5. The percentage is the average of the four, so
+you reach 100% only when all four are complete; duel wins past 5 still count on your record but
+not twice here.
+
+To meet another rider, tap them (or their name) in the world when they're within five steps, or
+face them and press **Interact**. **Settings → My profile** opens your own trainer profile, as other
+riders see it; on wider screens, tapping your **name** in the top bar opens it too.
 
 In the top bar, the folded **map** opens the Pocket Atlas, the **speaker** mutes or unmutes
 sound effects and the **gear** opens **Settings**: sound volume (tap to step Off, 25%, 50%, 75%
 and 100%; muting keeps the level), 2× battle speed, battle text, the on-screen D-pad,
-**Appearance** (your look and nickname) and **Account** (Link Discord or Log out,
+**Appearance** (your look and nickname), **My profile** and **Account** (Link Discord or Log out,
 diagnostics and artwork credits). Your browser remembers these choices. With a mouse, hover over the
 map, speaker or gear for its name. Links in the game, such as **How to play** and
 **Artwork credits**, open in a new tab so your game stays connected.
 
-[![The Menu with Collection, Records, Learn moves, Map, Guide, Settings and My profile above the nearby riders](screenshots/guide-menu.png)](screenshots/guide-menu.png)
-[![Settings with Sound, Battle speed, Battle text, On-screen D-pad, Appearance and Account](screenshots/guide-settings.png)](screenshots/guide-settings.png)
+[![The Menu with Monsters caught, Duels, Moves, Guide and Settings above the Progress dashboard](screenshots/guide-menu.png)](screenshots/guide-menu.png)
+[![Settings with Sound, Battle speed, Battle text, On-screen D-pad, Appearance, My profile and Account](screenshots/guide-settings.png)](screenshots/guide-settings.png)
 
 [![The Del Mar waterfront and the on-screen D-pad, Interact and Emote controls](screenshots/guide-del-mar.png)](screenshots/guide-del-mar.png)
 
@@ -166,7 +173,7 @@ snare that catches wild monsters more reliably.
   room. **Back** (or `Esc`) returns to the same tab and page. Each card shows the monster's sprite, type, level and HP, so
   two of the same species are easy to tell apart. Your whole Party fits on one screen;
   Storage shows as many monsters as your screen fits, and **Next** and **Prev** (or
-  Page Up/Down and the mouse wheel) turn its pages. **Menu → Collection** tracks seen and caught species and reveals
+  Page Up/Down and the mouse wheel) turn its pages. **Menu → Monsters caught** tracks seen and caught species and reveals
   habitats for the ones you've caught.
 - Step into a town's clinic, marked by a hospital sign, and talk to the
   **nurse** across the counter (look for the white shirt and pink uniform) to
@@ -180,7 +187,7 @@ snare that catches wild monsters more reliably.
   wake up healed in the clinic where you last healed, or in Del Mar's.
 - Knocking out foes earns XP. The active monster and conscious teammates that
   helped damage the foe can share it. Monsters keep leveling with no cap. When all four
-  move slots are full, use **Menu → Learn moves** to replace a move or skip the lesson.
+  move slots are full, use **Menu → Moves** to replace a move or skip the lesson.
 
 [![Using a Cordial from the Bag: the Party list with only the fainted Vesper enabled](screenshots/guide-bag-use.png)](screenshots/guide-bag-use.png)
 
@@ -191,7 +198,7 @@ snare that catches wild monsters more reliably.
 ## Match elements
 
 Species and moves have one of eight elements, each with its own emblem in battle,
-the Party, the Collection, and the guide's badges. Every monster learns Normal moves,
+the Party, Monsters caught, and the guide's badges. Every monster learns Normal moves,
 and all but Normal monsters also learn moves of their own element:
 
 | | | | |
@@ -212,7 +219,7 @@ See the [type chart](../MONSTERS.md#type-effectiveness) for every matchup and th
 
 ## Read the maps
 
-Open the **Pocket Atlas** with `M`, the top bar's **map** button or **Menu → Map**. The **regional map** shows
+Open the **Pocket Atlas** with `M` or the top bar's **map** button. The **regional map** shows
 the whole coast, which places you've visited, and the badges you've earned.
 Select a pin to check facilities and suggested levels. Switch to **Local** to see
 your position and nearby exits, nurses, shops, gyms, and other riders; select a
@@ -293,7 +300,7 @@ earn XP even if you lose (half the usual battle XP by default). You keep XP,
 levels, and new moves; your party's battle damage and spent PP don't carry over.
 
 The results show your head-to-head score and let you **Rematch**. Go to
-**Menu → Records** for lifetime wins, losses, streaks and duel XP. Pick a rival
+**Menu → Duels** for lifetime wins, losses, streaks and duel XP. Pick a rival
 and then a past battle to see both teams and the result.
 
 [![Duel results showing earned XP and the Rematch button](screenshots/guide-duel.png)](screenshots/guide-duel.png)
@@ -318,7 +325,7 @@ If either rider changes their offer, both have to confirm again.
 [![The trade review screen with You give, You receive and Confirm trade](screenshots/guide-trade-confirm.png)](screenshots/guide-trade-confirm.png)
 
 Traded monsters keep their level, XP, moves, HP and PP. A new species counts toward your
-**Collection**, and the species you gave away stays in it. Each rider must keep a conscious
+**Monsters caught**, and the species you gave away stays in it. Each rider must keep a conscious
 monster in their Party, so you can't trade away your last conscious one. If either rider cancels or
 disconnects before the last confirmation, nothing is traded.
 

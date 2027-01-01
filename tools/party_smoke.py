@@ -1,7 +1,7 @@
 """Check the rider's own profile, Party, Storage and monster profiles in the real client.
 
 The top bar's name opens the rider's own trainer profile where the bar has room for it, and
-Menu's My profile opens it everywhere. Party shows a whole party of six on one page and
+Settings' My profile opens it everywhere. Party shows a whole party of six on one page and
 Storage as many monsters as the screen fits, paged with Prev/Next, Page Up/Down and the
 mouse wheel. A card opens its monster's profile, whose Lead, Move to Storage, Tonic and Add
 to Party act on it there; Back returns to the same tab, page and card. Run from the
@@ -88,16 +88,22 @@ def profile(browser, url, db, w, h, mobile):
         back(g, "", tag)
     else:
         assert name["Max"]["X"] == name["Min"]["X"], f"{tag}: portrait's bar has no room for the name"
-    # Menu's My profile works at every size, and Back leads to Menu again.
+    # Settings' My profile works at every size, and Back leads to Settings again.
     g.outgoing.clear()
+    g.tap(*center(report["settings"]))
+    wait(g.page, lambda: panel(g)["Panel"] == "settings", f"{tag}: Settings")
+    button = report["settingsRows"]["My profile"]
+    smoke.button_color(g, button, BUTTON, f"{tag}: My profile row")
+    shot(g, f"settings-{tag}")
+    g.tap(*center(button))
+    opens(g, f"profile-settings-{tag}", f"{tag} Settings")
+    back(g, "settings", f"{tag} Settings")
+    back(g, "", f"{tag} Settings")
+    # Menu shows the Progress dashboard instead of the old profile and riders list.
     g.tap(*center(toolbar(g)["menuButton"]))
     wait(g.page, lambda: panel(g)["Panel"] == "main", f"{tag}: Menu")
-    button = report["mainMenu"]["My profile"]
-    smoke.button_color(g, button, BUTTON, f"{tag}: My profile button")
+    smoke.button_color(g, report["mainMenu"]["Monsters caught"], BUTTON, f"{tag}: Monsters caught button")
     shot(g, f"menu-{tag}")
-    g.tap(*center(button))
-    opens(g, f"profile-menu-{tag}", f"{tag} Menu")
-    back(g, "main", f"{tag} Menu")
     assert not g.errors, g.errors
     g.page.close()
 
@@ -357,7 +363,7 @@ def main():
                     monster_profiles(browser, url, db, w, h, mobile)
         finally:
             smoke.stop(child)
-    print("Passed: own profile from the top bar name and Menu, Party, Storage and monster profiles, at every size.")
+    print("Passed: own profile from the top bar name and Settings, the Menu, Party, Storage and monster profiles, at every size.")
 
 
 if __name__ == "__main__":

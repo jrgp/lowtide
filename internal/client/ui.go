@@ -15,7 +15,6 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
 	"lowtide/internal/game"
-	"lowtide/internal/protocol"
 )
 
 var uiFonts = fontSet{&titleFont.fontMetrics, &bodyFont.fontMetrics, &smallFont.fontMetrics}
@@ -258,19 +257,36 @@ func (c *client) interfaceAt(dst *ebiten.Image) {
 		c.dialog(dst, m.Name, m.Subtitle+".", 1000)
 	}
 	if dst == nil && working && c.panel == "" {
-		for _, t := range c.tags {
-			if a, ok := c.actors[t.id]; ok && game.Nearby(a.target, p.Pos, 5) {
-				r := box(l.view.Min.X+t.x-13, l.view.Min.Y+t.y-8, 26, 34).Intersect(c.openView())
-				if !r.Empty() {
-					c.input.buttons = append(c.input.buttons, button{r, action(game.ActInteract, int(t.id))})
-				}
-			}
+		for _, t := range c.riderTaps(p) {
+			c.input.buttons = append(c.input.buttons, button{t.Box, action(game.ActInteract, int(t.ID))})
 		}
 	}
 	c.overworldControls(dst, working)
 	if dst != nil && c.emoting && c.overworldIdle() {
 		c.emoteMenu(dst, working)
 	}
+}
+
+// riderTap is where tapping a nearby rider in the world opens their rider panel.
+type riderTap struct {
+	ID  int64
+	Box image.Rectangle
+}
+
+// riderTaps are the visible riders within five steps and the boxes over their art and
+// nametags that open them; this is how a rider reaches nearby riders to duel or trade.
+func (c *client) riderTaps(p *game.Player) []riderTap {
+	var out []riderTap
+	v := c.layout.view
+	for _, t := range c.tags {
+		if a, ok := c.actors[t.id]; ok && game.Nearby(a.target, p.Pos, 5) {
+			r := box(v.Min.X+t.x-13, v.Min.Y+t.y-8, 26, 34).Intersect(c.openView())
+			if !r.Empty() {
+				out = append(out, riderTap{t.id, r})
+			}
+		}
+	}
+	return out
 }
 
 // emoteMenu is the menu of game.Emotes over everything else, with a backdrop that closes it.
@@ -1156,7 +1172,7 @@ func (c *client) menu(dst *ebiten.Image, p *game.Player, working bool) {
 	menuPanel(dst, c.layout)
 	i := r.Inset(7)
 	// Party and Storage show their tabs instead of a title.
-	title := map[string]string{"main": "Menu", "settings": "Settings", "guide": "Guide", "account": "Account", "catalog": "Collection", "lessons": "Learn moves", "online": "Player directory", "rider": "Nearby rider", "profile": "Trainer profile", "duel-result": "Duel results", "record": "Battle record", "history": "Battle history", "duel": "Duel details"}[c.panel]
+	title := map[string]string{"main": "Menu", "settings": "Settings", "guide": "Guide", "account": "Account", "catalog": "Monsters caught", "lessons": "Moves", "online": "Player directory", "rider": "Nearby rider", "profile": "Trainer profile", "duel-result": "Duel results", "record": "Battle record", "history": "Battle history", "duel": "Duel details"}[c.panel]
 	if c.panel == "history" && c.history != nil && c.history.Rival != nil {
 		title = "Rivalry"
 	}
@@ -1170,7 +1186,7 @@ func (c *client) menu(dst *ebiten.Image, p *game.Player, working bool) {
 	case "main":
 		c.mainMenu(dst, p, i, y, working)
 	case "settings":
-		c.settingsMenu(dst, i, y)
+		c.settingsMenu(dst, p, i, y, working)
 	case "guide":
 		c.guideMenu(dst, p, i, y)
 	case "account":
@@ -1503,51 +1519,69 @@ func (c *client) rosterSummary(dst *ebiten.Image, r image.Rectangle, m game.Mons
 	gauge(dst, image.Rect(x, baseline+2, r.Max.X, baseline+7), m.XP, m.NextXP(), gold)
 }
 
-// mainMenu leads to the rider's collection, records, lessons, maps, the guide and
-// settings, and lists the riders nearby.
+// mainMenu leads to the rider's collection, duel records, lessons, the guide and settings,
+// and shows their progress through the game.
 func (c *client) mainMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle, y int, working bool) {
-	buttons, area := mainMenuLayout(r, y, c.layout.wide)
+	g := mainMenuLayout(r, y, c.layout.wide, uiFonts)
 	_, _, lesson := p.NextLesson()
+	commands := []command{named("catalog"), named("records"), named("lessons"), named("guide"), named("settings")}
 	for j, label := range mainMenuLabels {
-		cmd, enabled, primary := named(map[string]string{"Collection": "catalog", "Records": "records", "Learn moves": "lessons", "Map": "atlas", "Guide": "guide", "Settings": "settings"}[label]), true, false
+		enabled, primary := true, false
 		switch label {
-		case "Records":
+		case "Duels":
 			enabled = working
-		case "My profile":
-			cmd, enabled = action(game.ActDirectoryProfile, int(p.ID)), working
-		case "Learn moves":
+		case "Moves":
 			enabled, primary = lesson, lesson
-		case "Map":
-			primary = true
 		}
-		c.button(dst, buttons[j], label, cmd, enabled, primary)
+		c.menuButton(dst, g.buttons[j], mainMenuIcons[j], label, commands[j], enabled, primary)
 	}
-	titleFont.draw(dst, area.Min.X, area.Min.Y, "Nearby riders", gold)
-	var neighbors []protocol.Avatar
-	for id, a := range c.actors {
-		if id != p.ID && game.Nearby(a.Pos, p.Pos, 5) {
-			neighbors = append(neighbors, a.Avatar)
-		}
-	}
-	slices.SortFunc(neighbors, func(a, b protocol.Avatar) int { return strings.Compare(a.Name, b.Name) })
-	rows, prev, next := ridersList(area, uiFonts)
-	page := min(c.page, max(0, (len(neighbors)-1)/len(rows)))
-	first := page * len(rows)
-	for j := first; j < min(first+len(rows), len(neighbors)); j++ {
-		a := neighbors[j]
-		c.button(dst, rows[j-first], a.Name, action(game.ActInteract, int(a.ID)), working, false)
-	}
-	if len(neighbors) == 0 {
-		bodyFont.paragraph(dst, rows[0], "No riders within five steps.", mist, 1000)
-	}
-	if page > 0 || first+len(rows) < len(neighbors) {
-		c.button(dst, prev, "« Prev", choice("page", page-1), page > 0, false)
-		c.button(dst, next, "Next »", choice("page", page+1), first+len(rows) < len(neighbors), false)
+	if dst != nil {
+		c.progress(dst, g, p.Completion())
 	}
 }
 
-// settingsMenu holds the browser's preferences and leads to the rider's appearance and account.
-func (c *client) settingsMenu(dst *ebiten.Image, r image.Rectangle, y int) {
+// menuButton is one of Menu's destinations: a button with its icon left of its label.
+func (c *client) menuButton(dst *ebiten.Image, r image.Rectangle, icon, label string, cmd command, enabled, primary bool) {
+	content, t, ok := c.buttonFrame(dst, r, cmd, enabled, primary)
+	if !ok {
+		return
+	}
+	m := menuButtonFace(r, icon, label, uiFonts)
+	shift := content.Min.Sub(r.Min)
+	c.icon(dst, icon, m.icon.Min.X+shift.X, m.icon.Min.Y+shift.Y, t.text)
+	for i, line := range m.lines {
+		titleFont.draw(dst, m.text.Min.X+shift.X+(m.text.Dx()-titleFont.width(line))/2, m.text.Min.Y+shift.Y+i*titleFont.line(), line, t.text)
+	}
+}
+
+// progress draws Menu's Progress panel: the overall percentage, then each category's
+// count and bar, gold once complete.
+func (c *client) progress(dst *ebiten.Image, g mainMenuRects, done game.Completion) {
+	noticePanel(dst, g.panel)
+	goldTab(dst, g.tab, progressTitle)
+	big, rest := fmt.Sprintf("%d%%", done.Percent), " complete"
+	w := 2*titleFont.width(big) + titleFont.width(rest)
+	x, top := g.heading.Min.X+(g.heading.Dx()-w)/2, g.heading.Min.Y
+	titleFont.drawScaled(dst, x, top-2*(titleFont.ascent-titleFont.cap), 2, big, gold)
+	titleFont.draw(dst, x+2*titleFont.width(big), g.heading.Max.Y-titleFont.ascent, rest, paper)
+	for i, t := range done.Tallies() {
+		row := g.rows[i]
+		tint := leaf
+		if t.Count >= t.Total {
+			tint = gold
+		}
+		s := iconSize(progressIcons[i])
+		c.icon(dst, progressIcons[i], row.icon.Min.X+(row.icon.Dx()-s.X)/2, row.icon.Min.Y+(row.icon.Dy()-s.Y)/2, gold)
+		titleFont.draw(dst, row.text.Min.X, row.text.Min.Y, progressLabels[i], paper)
+		count := fmt.Sprintf("%d/%d", t.Count, t.Total)
+		titleFont.draw(dst, row.text.Max.X-titleFont.width(count), row.text.Min.Y, count, tint)
+		gauge(dst, row.bar, t.Count, t.Total, tint)
+	}
+}
+
+// settingsMenu holds the browser's preferences and leads to the rider's appearance, own
+// trainer profile and account.
+func (c *client) settingsMenu(dst *ebiten.Image, p *game.Player, r image.Rectangle, y int, working bool) {
 	rows := settingsLayout(r, y, c.layout.wide)
 	sound, speed, pad := c.snd.label(), "1x", "Shown"
 	if c.fast {
@@ -1560,10 +1594,11 @@ func (c *client) settingsMenu(dst *ebiten.Image, r image.Rectangle, y int) {
 	if c.autoRead {
 		text = "Auto"
 	}
-	details := []string{sound, speed, text, pad, "Look, nickname", "Discord, credits"}
-	commands := []string{"volume", "speed", "battle-text", "controls", "appearance", "account"}
+	details := []string{sound, speed, text, pad, "Look, nickname", "Record, collection", "Discord, credits"}
+	commands := []command{named("volume"), named("speed"), named("battle-text"), named("controls"), named("appearance"),
+		action(game.ActDirectoryProfile, int(p.ID)), named("account")}
 	for j, label := range settingsLabels {
-		c.cell(dst, rows[j], label, details[j], named(commands[j]), true, false)
+		c.cell(dst, rows[j], label, details[j], commands[j], label != "My profile" || working, false)
 	}
 }
 

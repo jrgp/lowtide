@@ -133,7 +133,7 @@ and select a monster to see its profile: HP, XP, every move's type, power and PP
 where it came from (caught on a road, traded from a rider, or chosen as your starter).
 There, choose **Move to Storage** for a Party monster or **Add to Party** for a stored one. Each card shows the monster's sprite, type, level and
 HP, and the screen shows as many cards as fit: the whole Party at once, and pages of
-Storage you can turn with **Next**, **Prev**, Page Up/Down or the mouse wheel. **Menu → Collection**
+Storage you can turn with **Next**, **Prev**, Page Up/Down or the mouse wheel. **Menu → Monsters caught**
 tracks which species you've seen and caught, and reveals where each one lives once caught.
 In battle, a green check on the opponent's type emblem means you've caught that species
 before, even if you no longer have one.
@@ -231,7 +231,7 @@ least one conscious monster in your Party.
 <a href="docs/screenshots/guide-trade-confirm.png"><img src="docs/screenshots/guide-trade-confirm.png" width="420" alt="The trade review screen showing the monster you give and the one you receive, with Confirm trade"></a>
 
 Every finished duel is kept for good. The results screen shows your head-to-head score
-and streak against that rider, and a **Rematch** button. **Menu → Records** opens your
+and streak against that rider, and a **Rematch** button. **Menu → Duels** opens your
 **battle record**: wins, losses, win rate, streaks, duel XP and every rival you've
 faced. Pick a rival to see your **rivalry**: the score between you, the last ten results
 and every duel you've fought, each with both teams exactly as they were that day. A
@@ -267,15 +267,17 @@ Start with the **[illustrated beginner guide](docs/how-to-play.md)**, or open
 | Talk, check a sign | **Interact** | `E` |
 | Emote to riders on your map | **Emote** | `T` |
 | Monsters (Party and Storage), Bag | **Monsters**, **Bag** | `P`, `B` |
-| Map | **Menu → Map** | `M` |
+| Map | The top bar's map button | `M` |
 | Menus | Tap | `Tab` to move, `Enter` to choose, `Esc` to go back |
 
-The toolbar's **Menu** opens your **Collection**, **Records**, **Learn moves**, the **Map**,
-the **Guide** (controls, badges and How to play), **Settings** and **My profile**, and lists
-nearby riders. **My profile**, or your name in the top bar on wider screens, opens your own
-trainer profile.
+The toolbar's **Menu** opens **Monsters caught** (your collection), **Duels** (your battle
+record), **Moves** (lessons waiting), the **Guide** (controls, badges and How to play) and
+**Settings**, above a **Progress** dashboard: species caught, gyms defeated, areas explored and
+player victories (out of 5), and their average as a completion percentage. Tap a rider within
+five steps in the world to duel or trade. **Settings → My profile**, or your name in the top bar
+on wider screens, opens your own trainer profile.
 The top bar's map button opens the Pocket Atlas, its speaker mutes sound and its gear opens **Settings**: sound volume, 2× battle speed,
-the on-screen D-pad, **Appearance** and **Account**. The browser remembers these choices.
+the on-screen D-pad, **Appearance**, **My profile** and **Account**. The browser remembers these choices.
 Desktops start with the D-pad hidden for a wider map. The camera shows a wide stretch of the
 world around you, and draws small rooms such as clinics and shops larger, still pixel-sharp,
 so they fill the screen. A card names each place as you arrive; on a phone held upright, the map

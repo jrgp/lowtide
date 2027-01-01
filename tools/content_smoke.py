@@ -25,7 +25,7 @@ def main():
             smoke.import_save(db, player_id, state)
             g.launch(url, signed_in=True)
             g.can_interact()
-            g.open_menu("Collection")
+            g.open_menu("Monsters caught")
             g.tap(202, 77)  # Next page; Chips is first
             g.page.wait_for_timeout(250)
             assert any(re.search(r"/assets/[0-9a-f]+/beast-10\.png", u) for u in g.page.evaluate(
@@ -33,7 +33,7 @@ def main():
             g.shot("collection-mobile")
             g.landscape_shot("collection-landscape")
             g.tap(204, 47)  # Back to the main menu
-            g.tap(*g.MENU["Learn moves"])
+            g.tap(*g.MENU["Moves"])
             g.shot("learning-mobile")
             g.landscape_shot("learning-landscape")
             start = len(g.incoming)

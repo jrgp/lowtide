@@ -58,12 +58,11 @@ func LayoutReport(cssW, cssH int) map[string]any {
 	for i, row := range itemListGeometry(l, "bag", true, f).rows {
 		bagIcons[i], bagUse[i] = row.icon, row.use
 	}
-	mainButtons, riders := mainMenuLayout(menu, menuY, l.wide)
+	main := mainMenuLayout(menu, menuY, l.wide, f)
 	mainMenu, settings := map[string]image.Rectangle{}, map[string]image.Rectangle{}
-	for i, r := range mainButtons {
+	for i, r := range main.buttons {
 		mainMenu[mainMenuLabels[i]] = r
 	}
-	nearby, _, _ := ridersList(riders, f)
 	for i, r := range settingsLayout(menu, menuY, l.wide) {
 		settings[settingsLabels[i]] = r
 	}
@@ -125,8 +124,9 @@ func LayoutReport(cssW, cssH int) map[string]any {
 		// The top bar's name button for "Rider 1", which opens the rider's own profile (none in portrait).
 		"headerName": headerName(header, small.width("Rider 1")),
 		"directions": []string{"down", "left", "right", "up"},
-		// The main menu, settings and guide, with the Back button they share.
-		"mainMenu": mainMenu, "nearbyRows": nearby, "settingsRows": settings, "guideHelp": guideHelp(menu, f), "back": backButton(menu),
+		// The main menu's buttons and Progress panel with its tab, settings and guide, with
+		// the Back button they share.
+		"mainMenu": mainMenu, "progress": main.panel, "progressTab": main.tab, "settingsRows": settings, "guideHelp": guideHelp(menu, f), "back": backButton(menu),
 		"accountCredits": account.credits, "accountDiagnostics": account.diagnostics, "accountAction": account.logout,
 		// Party and Storage: a full Party of six, and Storage holding 65, which pages. A trade's
 		// monster pick shows a full Party with only the offer button.

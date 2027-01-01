@@ -163,13 +163,19 @@ func (c *client) bindPanelDebug() {
 
 // bindControlsDebug lets browser tests tell whether the overworld's controls take actions
 // (Working) apart from whether Interact has anything to act on (Interact), whether the emote
-// menu is open (Emoting) and which emote bubbles the last frame drew (Bubbles).
+// menu is open (Emoting), which emote bubbles the last frame drew (Bubbles) and where
+// tapping a nearby rider opens them (Riders).
 func (c *client) bindControlsDebug() {
 	js.Global().Set("lowtideControls", js.FuncOf(func(js.Value, []js.Value) any {
+		var riders []riderTap
+		if p := c.view.shown; p != nil && c.working(p) && c.panel == "" {
+			riders = c.riderTaps(p)
+		}
 		raw, _ := json.Marshal(struct {
 			Working, Interact, Emoting bool
 			Bubbles                    []shownBubble
-		}{c.working(c.view.shown), c.talkable(), c.emoting && c.overworldIdle(), c.shownBubbles})
+			Riders                     []riderTap
+		}{c.working(c.view.shown), c.talkable(), c.emoting && c.overworldIdle(), c.shownBubbles, riders})
 		return string(raw)
 	}))
 }

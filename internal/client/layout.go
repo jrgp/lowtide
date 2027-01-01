@@ -616,7 +616,7 @@ const headerNamePad = 4
 
 // headerName is the top bar's button for the rider's own trainer profile: the name in the
 // area (landscape only) with a few pixels around it, at least as wide as two header icons
-// and never past the area. Portrait has no room for the name, so it has no button; Menu's
+// and never past the area. Portrait has no room for the name, so it has no button; Settings'
 // My profile opens the same profile there.
 func headerName(g headerLayout, textW int) image.Rectangle {
 	if g.area.Empty() {
@@ -1688,48 +1688,139 @@ const menuLabel = "Menu"
 // monstersLabel names the overworld button that opens the Party and Storage screen.
 const monstersLabel = "Monsters"
 
-var mainMenuLabels = []string{"Collection", "Records", "Learn moves", "Map", "Guide", "Settings", "My profile"}
+// mainMenuLabels name Menu's destinations in reading order, and mainMenuIcons their icons.
+var (
+	mainMenuLabels = []string{"Monsters caught", "Duels", "Moves", "Guide", "Settings"}
+	mainMenuIcons  = []string{"collection", "duel", "spark", "book", "gear"}
+)
+
+// progressLabels name the rows of Menu's Progress panel, in game.Completion.Tallies order,
+// and progressIcons their icons.
+var (
+	progressLabels = [4]string{"Monsters caught", "Gyms defeated", "Areas explored", "Player victories"}
+	progressIcons  = [4]string{"collection", "badge", "map", "trophy"}
+)
+
+const progressTitle = "Progress"
 
 var rivalOrders = []string{"Recent", "Most", "Win %"}
 
-// mainMenuLayout places the main menu's destinations in a grid of two columns, with the
-// nearby riders below. Landscape puts the riders in a column to the right instead. A last
-// destination without a partner spans both columns.
-func mainMenuLayout(r image.Rectangle, y int, wide bool) (buttons []image.Rectangle, riders image.Rectangle) {
-	const gap = 4
+// mainMenuRects is Menu below its title: the destinations' buttons in mainMenuLabels order,
+// and the Progress panel with its tab, its "12% complete" heading and a row per category.
+type mainMenuRects struct {
+	buttons                 []image.Rectangle
+	panel, tab, heading     image.Rectangle
+	rows                    [4]progressRow
+	buttonHeight, rowHeight int
+}
+
+// progressRow is a category of the Progress panel: its icon beside a line with the name on
+// the left and the count on the right, and a bar below the line.
+type progressRow struct{ icon, text, bar image.Rectangle }
+
+const (
+	// Menu's destination buttons are between these heights.
+	menuButtonMin, menuButtonMax = 32, 48
+	progressPad, progressBarH    = 8, 6
+	// progressIconW is the column the rows' icons are centered in.
+	progressIconW = 14
+)
+
+// progressMin is the smallest height of the Progress panel that fits its contents.
+func progressMin(f fontSet) int {
+	return progressTabH(f)/2 + 4 + 2*f.title.cap + 6 + 4*progressRowH(f) + 3*3 + 5
+}
+
+func progressTabH(f fontSet) int { return f.title.line() + 6 }
+
+func progressRowH(f fontSet) int { return f.title.line() + 1 + progressBarH }
+
+// panelTab is a tab w by h centered on the top edge of panel, as Progress and the first
+// partner picker's Type advantage have.
+func panelTab(panel image.Rectangle, w, h int) image.Rectangle {
+	return box(panel.Min.X+(panel.Dx()-w)/2, panel.Min.Y-h/2, w, h)
+}
+
+// mainMenuLayout places Menu: its destinations in a grid of two columns, the last spanning
+// both, and the Progress panel below them down to the bottom, its tab on its top edge.
+// Landscape puts the buttons in a column on the left and the panel on the right. The panel
+// spreads its contents evenly over its height.
+func mainMenuLayout(r image.Rectangle, y int, wide bool, f fontSet) mainMenuRects {
+	const gap, space = 4, 8
 	n := len(mainMenuLabels)
 	rows := (n + 1) / 2
-	area, h := box(r.Min.X, y, r.Dx(), rows*28+(rows-1)*gap), 28
-	riders = box(r.Min.X, area.Max.Y+8, r.Dx(), r.Max.Y-area.Max.Y-8)
+	tabH := progressTabH(f)
+	var g mainMenuRects
+	var area image.Rectangle
 	if wide {
 		half := (r.Dx() - 10) / 2
-		h = min(36, (r.Max.Y-y-(rows-1)*gap)/rows)
-		area = box(r.Min.X, y, half, rows*h+(rows-1)*gap)
-		riders = box(r.Max.X-half, y, half, r.Max.Y-y)
+		g.buttonHeight = min(menuButtonMax, (r.Max.Y-y-(rows-1)*gap)/rows)
+		area = box(r.Min.X, y, half, rows*g.buttonHeight+(rows-1)*gap)
+		g.panel = image.Rect(r.Max.X-half, y+tabH/2, r.Max.X, r.Max.Y)
+	} else {
+		free := r.Max.Y - y - (rows-1)*gap - space - tabH/2 - progressMin(f)
+		g.buttonHeight = max(menuButtonMin, min(menuButtonMax, free/rows))
+		area = box(r.Min.X, y, r.Dx(), rows*g.buttonHeight+(rows-1)*gap)
+		g.panel = image.Rect(r.Min.X, area.Max.Y+space+tabH/2, r.Max.X, r.Max.Y)
 	}
 	w := (area.Dx() - gap) / 2
 	for i := range n {
-		b := box(area.Min.X+i%2*(area.Dx()-w), area.Min.Y+i/2*(h+gap), w, h)
+		b := box(area.Min.X+i%2*(area.Dx()-w), area.Min.Y+i/2*(g.buttonHeight+gap), w, g.buttonHeight)
 		if i == n-1 && n%2 == 1 {
 			b.Max.X = area.Max.X
 		}
-		buttons = append(buttons, b)
+		g.buttons = append(g.buttons, b)
 	}
-	return buttons, riders
+	g.tab = panelTab(g.panel, f.title.width(progressTitle)+16, tabH)
+	// The six gaps above the heading, below it, between rows and below the last row share
+	// the room the contents leave.
+	g.rowHeight = progressRowH(f)
+	each := max(0, g.panel.Dy()-progressMin(f)) / 6
+	top := g.panel.Min.Y + tabH/2 + 4 + each
+	x, right := g.panel.Min.X+progressPad, g.panel.Max.X-progressPad
+	g.heading = image.Rect(x, top, right, top+2*f.title.cap)
+	top = g.heading.Max.Y + 6 + each
+	for i := range g.rows {
+		text := image.Rect(x+progressIconW+5, top, right, top+f.title.line())
+		g.rows[i] = progressRow{
+			icon: box(x, top, progressIconW, g.rowHeight),
+			text: text,
+			bar:  box(text.Min.X, text.Max.Y+1, text.Dx(), progressBarH),
+		}
+		top += g.rowHeight + 3 + each
+	}
+	return g
 }
 
-// ridersList places the main menu's nearby riders: a title, rows and a pager at the bottom.
-func ridersList(r image.Rectangle, f fontSet) (rows []image.Rectangle, prev, next image.Rectangle) {
-	top := r.Min.Y + f.title.line() + 3
-	n := max(1, (r.Max.Y-top-25)/23)
-	for i := range n {
-		rows = append(rows, box(r.Min.X, top+i*23, r.Dx(), 22))
+// menuFace is where a Menu button's icon and label go: the icon left of the label, which
+// wraps onto more lines when the button is too narrow for one, centered together on the
+// button's face. text is the lines' boxes, one title line tall each.
+type menuFace struct {
+	icon  image.Rectangle
+	lines []string
+	text  image.Rectangle
+}
+
+func menuButtonFace(r image.Rectangle, icon, label string, f fontSet) menuFace {
+	face := image.Rect(r.Min.X, r.Min.Y, r.Max.X, r.Max.Y-2)
+	s := iconSize(icon)
+	lines := f.title.wrap(label, labelRoom(face)-s.X-2*iconGap)
+	w := 0
+	for _, line := range lines {
+		w = max(w, f.title.width(line))
 	}
-	return rows, box(r.Min.X, r.Max.Y-21, 59, 21), box(r.Max.X-59, r.Max.Y-21, 59, 21)
+	x := face.Min.X + (face.Dx()-s.X-2*iconGap-w)/2
+	capH := (len(lines)-1)*f.title.line() + f.title.cap
+	capTop := face.Min.Y + (face.Dy()-capH+1)/2
+	return menuFace{
+		icon:  box(x, face.Min.Y+(face.Dy()-s.Y)/2, s.X, s.Y),
+		lines: lines,
+		text:  box(x+s.X+2*iconGap, capTop-(f.title.ascent-f.title.cap), w, len(lines)*f.title.line()),
+	}
 }
 
 // settingsLabels name the settings menu's rows; each also shows its current value.
-var settingsLabels = []string{"Sound", "Battle speed", "Battle text", "On-screen D-pad", "Appearance", "Account"}
+var settingsLabels = []string{"Sound", "Battle speed", "Battle text", "On-screen D-pad", "Appearance", "My profile", "Account"}
 
 // settingsLayout stacks the settings rows in portrait, and puts the preferences and the
 // rider's own pages in two columns in landscape.
@@ -1756,7 +1847,7 @@ func settingsLayout(r image.Rectangle, y int, wide bool) []image.Rectangle {
 // Guide reference text: the keyboard, then touch controls and where things are.
 const (
 	keyboardHelp = "Keyboard: arrows or WASD move, E interacts, T emotes, Enter confirms or reads on, Tab picks a button, Esc goes back. M opens the map, P your monsters and B the bag."
-	touchHelp    = "Touch: the D-pad moves and Interact acts on what you face. Emote shows a phrase. The top bar's map button opens the map. Menu holds Collection, Records, Learn moves and My profile. The gear opens Settings for sound, battle speed, battle text and the D-pad."
+	touchHelp    = "Touch: the D-pad moves and Interact acts on what you face. Emote shows a phrase. The top bar's map button opens the map. Menu holds Monsters caught, Duels, Moves and Progress. The gear opens Settings for sound, battle speed, battle text and the D-pad."
 )
 
 // guideLayout places the guide's controls reference and, below it, the badge grid: a
@@ -2232,7 +2323,7 @@ func starterGeometry(r image.Rectangle, f fontSet) starterLayout {
 	place := func(s *starterLayout, top int) {
 		s.title = box(r.Min.X+10, top+1, r.Dx()-20, 20)
 		s.subtitle = box(r.Min.X+10, top+22, r.Dx()-20, 18)
-		s.tab = box(s.advice.Min.X+(s.advice.Dx()-f.small.width(starterAdvice)-16)/2, s.advice.Min.Y-tabH/2, f.small.width(starterAdvice)+16, tabH)
+		s.tab = panelTab(s.advice, f.small.width(starterAdvice)+16, tabH)
 		for i, c := range s.cards {
 			s.buttons[i] = box(c.Min.X+3, c.Min.Y+64, c.Dx()-6, 28)
 		}

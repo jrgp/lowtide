@@ -192,7 +192,9 @@ func TestInvitationAndDuelDeadlines(t *testing.T) {
 	w.s.mu.Lock()
 	w.s.duels[pa.ID].deadline = time.Now().Add(-time.Second)
 	w.s.mu.Unlock()
-	assert.Equal(t, game.DuelWon, next(t, a, protocol.State).Result.Duel.Result)
+	first := next(t, a, protocol.State)
+	assert.Equal(t, game.DuelWon, first.Result.Duel.Result)
+	assert.Equal(t, 1, first.Player.DuelWins, "the win counts toward the rider's progress at once")
 	timedOut := next(t, b, protocol.State).Result.Duel
 	assert.Equal(t, game.DuelLost, timedOut.Result)
 	assert.Equal(t, game.EndTimeout, timedOut.Reason)
@@ -206,7 +208,9 @@ func TestInvitationAndDuelDeadlines(t *testing.T) {
 	m := w.s.duels[pa.ID]
 	m.grace[m.side(pb.ID)] = 0
 	w.s.mu.Unlock()
-	won := next(t, a, protocol.State).Result.Duel
+	last := next(t, a, protocol.State)
+	won := last.Result.Duel
+	assert.Equal(t, 2, last.Player.DuelWins)
 	assert.Equal(t, game.EndDisconnect, won.Reason)
 	assert.Equal(t, game.DuelRecord{Wins: 2, Opponents: 1, Streak: 2, BestStreak: 2, First: won.Rivalry.First,
 		Last: won.Rivalry.Last, Recent: []int{1, 1}}, *won.Rivalry)
@@ -215,6 +219,11 @@ func TestInvitationAndDuelDeadlines(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, history, 2, "the absent rider's loss is recorded too")
 	assert.Equal(t, []string{game.EndDisconnect, game.EndTimeout}, []string{history[0].Reason, history[1].Reason})
+	// Wins come from the duel history, which reconnecting riders read again.
+	a.CloseNow()
+	again := w.dial(w.login(ana))
+	defer again.CloseNow()
+	assert.Equal(t, 2, next(t, again, protocol.State).Player.DuelWins)
 }
 
 func TestWorldInterestTracksMapAndRidersDoNotBlock(t *testing.T) {

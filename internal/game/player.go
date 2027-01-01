@@ -195,6 +195,10 @@ type Player struct {
 	CaughtHigh     uint64 `json:"CaughtHigh,omitempty" msgpack:"CaughtHigh,omitempty"`
 	// EarlierDuels are totals from before individual duels were recorded. They no longer change.
 	EarlierDuels DuelStats `json:"Duels,omitzero" msgpack:",omitempty"`
+	// DuelWins is the rider's lifetime duel wins: the duels won in their recorded duel
+	// history plus EarlierDuels.Wins. The server reads it from that history when the rider
+	// connects and after each duel, so the client can show progress; it is never saved.
+	DuelWins int `json:"-" msgpack:",omitempty"`
 	// Respawn is where the player last stood when a nurse healed them. Nil means Start.
 	Respawn    *Pos `json:",omitempty"`
 	RespawnDir int  `json:",omitempty"`

@@ -475,7 +475,7 @@ stays in the game definitions; tables store their IDs.
 | `player_positions` | `player_id` (rowid) | Map, x, y, facing | Walking changes it constantly. Small rowid-keyed rows are batched and don't rewrite the wider `players` row. |
 | `player_monsters` | `(player_id, id)` | Species, level, XP, HP, battle stages and condition; `party_slot` or `storage_slot`; `battle_hit_order`; origin (`origin_kind`, `origin_map`, `origin_name`) | One-to-many. Exactly one slot is set; partial unique indexes keep slots unique. `battle_hit_order` marks party monsters that damaged the current opponent, in order, since they share its XP. The origin columns are `game.Origin`: null for monsters from before version 13 (shown as "Origin unknown"), `1` caught on map `origin_map`, `2` traded from `origin_name` (the sender's name when the trade completed) or `3` the starter chosen on map `origin_map`; CHECKs require exactly the columns each kind uses. |
 | `battle_foes` | `(player_id, slot)` | The battle's opponents in send-out order: species, level, HP, PP of move slots 0–3 (`pp_0`–`pp_3`), battle stages and condition | One-to-many, and changed every turn. Opponents' moves follow from species and level, so only their PP is stored; saving refuses an opponent whose moves differ. |
-| `monster_moves` | `(player_id, monster_id, move)` | `slot` 0–3 and PP; a null slot means the move waits in Learn moves | Up to four moves plus waiting lessons per monster. A partial unique index keeps slots unique. Its foreign key is deferred so a monster row can be replaced within a save. |
+| `monster_moves` | `(player_id, monster_id, move)` | `slot` 0–3 and PP; a null slot means the move waits in Menu → Moves | Up to four moves plus waiting lessons per monster. A partial unique index keeps slots unique. Its foreign key is deferred so a monster row can be replaced within a save. |
 | `player_inventory` | `(player_id, item)` | Quantity (above 0) | Items held |
 | `player_badges` | `(player_id, badge)` | Earned badges | |
 | `player_collection` | `(player_id, species)` | Seen, and whether caught | |
@@ -882,7 +882,7 @@ stateDiagram-v2
 - XP accumulates in `game.Duel.Earned` and doesn't touch the duel copies, so no monster
   levels up mid-duel. When the duel ends, `Duel.Settle` applies it to a clone of each
   rider's own party, which still holds the pre-duel HP, PP and status. Levels, the usual
-  level-up HP, and moves are kept; a move that needs a free slot waits in **Learn moves**.
+  level-up HP, and moves are kept; a move that needs a free slot waits in **Menu → Moves**.
   The settled riders are saved in the duel's transaction before the in-memory riders are
   replaced, so a failed save changes nothing and its retry can't double the XP.
 - The final state carries a `game.DuelSummary` (outcome, end reason, each monster's XP,
@@ -991,7 +991,7 @@ battles and duels use the same `strike`, turn-order and technique code.
 - A knockout gives `14 + 8 × foe level` XP. It's shared evenly (rounded up) between the
   active monster and every other conscious party monster that damaged that foe. The next
   level needs `species curve × (2 × level + 4)` XP, with no level cap. A move learned
-  with four moves already known becomes a pending lesson (**Menu → Learn moves**). Each
+  with four moves already known becomes a pending lesson (**Menu → Moves**). Each
   monster stores its learned moves and PP.
 - Capture chance is
   `clamp(5, 95, floor(catch score × (3 × max HP − 2 × current HP) × item modifier / (300 × max HP)))`
@@ -1396,23 +1396,38 @@ battle menu's tab (`Menu`) and the overworld dialogue line (`Notice`), for `tool
 
 - `index.html` and `boot.js` load `wasm_exec.js` and stream `game.wasm`. Everything after
   that, including sign-in status, menus and the atlas, is drawn in one Ebitengine canvas.
-- **Navigation:** the toolbar's **Menu** is the gameplay hub: Collection, Records, Learn
-  moves, Map, Guide, Settings and My profile, with nearby riders below. **Guide** holds only the How to
+- **Navigation:** the toolbar's **Menu** is the gameplay hub: Monsters caught (the
+  collection), Duels (the battle record), Moves (lessons), Guide and Settings in a grid of icon
+  buttons, above the **Progress** dashboard (`mainMenuLayout` in `layout.go`, below them in
+  portrait and beside them in landscape). Progress draws `game.Player.Completion()` (see
+  Completion below) under a centered gold tab (`goldTab`, placed by `panelTab` like the starter
+  picker's Type advantage tab). Riders meet nearby riders by tapping them in the world (within
+  five steps; `riderTaps`) or facing them and pressing Interact; the directory lists everyone
+  online. **Guide** holds only the How to
   play link, keyboard and touch help and a badge summary. The top bar's map button toggles the
   atlas like `M`; it sits left of the gear. The count reads "N online" and keeps the width of
   "99 online" up to 99 riders; only a longer count that leaves no room drops the LOWTIDE
   wordmark (`headerGeometry` in `layout.go`). The gear opens
-  **Settings** (sound volume, battle speed, battle text, on-screen D-pad, Appearance, Account), and the online count
+  **Settings** (sound volume, battle speed, battle text, on-screen D-pad, Appearance, My profile, Account), and the online count
   opens the directory. In landscape the rider's name sits between the streak and the online
   count; it is a button (`headerName`, the name plus 4 px each side, at least two header
-  icons wide and as tall as them) that opens the rider's own trainer profile. Like Menu's
+  icons wide and as tall as them) that opens the rider's own trainer profile. Like Settings'
   **My profile**, which portrait relies on because its bar has no room for the name, it
   sends `ActDirectoryProfile` with the rider's own ID, so the server answers with the same
   `TrainerProfile` other riders get (without a rivalry) and the client shows it in the
   usual profile panel. Back (`Esc`) goes to the parent (`parentPanel` in `input.go`):
-  Guide, Collection, Learn moves and Records return to Menu; Account and Appearance to
-  Settings; the directory, rider and profile panels to wherever they were opened from (the
-  rider's own profile, like the directory, to Menu if it was open and otherwise the map).
+  Guide, Monsters caught, Moves and Duels return to Menu; Account, Appearance and the own
+  profile opened from My profile to Settings; the directory, rider and profile panels to
+  wherever they were opened from (the rider's own profile from the top bar, like the
+  directory, to Menu if it was open and otherwise the map).
+- **Completion:** `game.Player.Completion()` in `internal/game/completion.go` is the one
+  place the Progress percentage is computed, at runtime from saved data with nothing stored:
+  species caught (`Caught`/`CaughtHigh` over `Dex`, 92), gyms defeated (`Badges`, 7), areas
+  explored (`Visits` over the atlas districts, 19) and player victories (`DuelWins`, capped at
+  `VictoryGoal` = 5). `DuelWins` is the lifetime duel wins from `duel_sides` plus
+  `EarlierDuels`; the server fills it at login and after each duel and never saves it. The
+  percentage is the equal-weight mean of the four fractions, each capped at 1, floored to a
+  whole percent with integer arithmetic, so it reads 100% only when every category is done.
 - **Party and Storage:** the two monster lists are always called **Party** and **Storage**.
   A Party monster's actions are **Lead**, **Move to Storage** (`ActDeposit`), then one
   button per usable item, **Tonic**, **Buff Tonic** and **Cordial** (`ActItem`;

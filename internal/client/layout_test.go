@@ -864,28 +864,73 @@ func TestMainMenuAndSettingsFit(t *testing.T) {
 	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
 		r := l.menu.Inset(7)
 		y := r.Min.Y + 29
-		buttons, riders := mainMenuLayout(r, y, l.wide)
-		rects := map[string]image.Rectangle{"riders": riders}
-		for i, b := range buttons {
-			fits(t, f, b, mainMenuLabels[i])
-			target(t, mainMenuLabels[i], b)
-			assert.GreaterOrEqual(t, b.Dy(), 28, "%s is a main destination", mainMenuLabels[i])
-			rects[mainMenuLabels[i]] = b
+		g := mainMenuLayout(r, y, l.wide, f)
+		require.Len(t, g.buttons, len(mainMenuLabels))
+		rects := map[string]image.Rectangle{"progress": image.Rect(g.panel.Min.X, g.tab.Min.Y, g.panel.Max.X, g.panel.Max.Y)}
+		for i, b := range g.buttons {
+			label := mainMenuLabels[i]
+			target(t, label, b)
+			assert.GreaterOrEqual(t, b.Dy(), menuButtonMin, "%s is a main destination", label)
+			face := image.Rect(b.Min.X+1, b.Min.Y+1, b.Max.X-1, b.Max.Y-2)
+			m := menuButtonFace(b, mainMenuIcons[i], label, f)
+			assert.LessOrEqual(t, len(m.lines), 2, "%s wraps onto at most two lines", label)
+			for _, line := range m.lines {
+				assert.LessOrEqual(t, f.title.width(line), m.text.Dx(), "%s: %q", label, line)
+			}
+			assert.True(t, m.icon.In(face), "%s icon %v is on the face %v", label, m.icon, face)
+			assert.True(t, m.text.In(face), "%s label %v is on the face %v", label, m.text, face)
+			assert.False(t, m.icon.Overlaps(m.text), "%s icon and label", label)
+			rects[label] = b
 		}
 		separate(t, image.Rect(r.Min.X, y, r.Max.X, r.Max.Y), rects)
-		rows, prev, next := ridersList(riders, f)
-		rects = map[string]image.Rectangle{"title": box(riders.Min.X, riders.Min.Y, f.title.width("Nearby riders"), f.title.line()), "prev": prev, "next": next}
-		for i, row := range rows {
-			rects[fmt.Sprintf("row %d", i)] = row
+		// Monsters caught | Duels, Moves | Guide, then Settings across both columns.
+		b := g.buttons
+		for _, pair := range [][2]int{{0, 1}, {2, 3}} {
+			assert.Equal(t, b[pair[0]].Min.Y, b[pair[1]].Min.Y, "%s beside %s", mainMenuLabels[pair[0]], mainMenuLabels[pair[1]])
+			assert.Less(t, b[pair[0]].Max.X, b[pair[1]].Min.X)
 		}
-		separate(t, riders, rects)
-		assert.GreaterOrEqual(t, len(rows), 2, "more than one nearby rider fits a page")
+		assert.Less(t, b[1].Max.Y, b[2].Min.Y)
+		assert.Less(t, b[3].Max.Y, b[4].Min.Y)
+		assert.Equal(t, image.Rect(b[2].Min.X, b[4].Min.Y, b[3].Max.X, b[4].Max.Y), b[4], "Settings spans both columns")
+		if l.wide {
+			assert.Less(t, b[1].Max.X, g.panel.Min.X, "Progress is right of the buttons")
+		} else {
+			assert.Less(t, b[4].Max.Y, g.tab.Min.Y, "Progress is below the buttons")
+			assert.Equal(t, r.Max.Y, g.panel.Max.Y, "Progress reaches the bottom, leaving no blank area")
+		}
+		// The gold tab is centered on the panel's top edge.
+		assert.Equal(t, g.panel.Min.Y, (g.tab.Min.Y+g.tab.Max.Y)/2, "the tab straddles the top edge")
+		assert.InDelta(t, (g.panel.Min.X+g.panel.Max.X)/2, (g.tab.Min.X+g.tab.Max.X)/2, 1, "the tab is centered")
+		assert.LessOrEqual(t, f.title.width(progressTitle)+8, g.tab.Dx())
+
+		inner := image.Rect(g.panel.Min.X+2, g.tab.Max.Y, g.panel.Max.X-2, g.panel.Max.Y-2)
+		assert.LessOrEqual(t, 2*f.title.width("100%")+f.title.width(" complete"), g.heading.Dx(), "the heading fits")
+		rects = map[string]image.Rectangle{"heading": g.heading}
+		for i, row := range g.rows {
+			label := progressLabels[i]
+			// The widest counts each row can show.
+			count := []string{"92/92", "7/7", "19/19", "5/5"}[i]
+			assert.LessOrEqual(t, f.title.width(label)+6+f.title.width(count), row.text.Dx(), "%s %s fits", label, count)
+			assert.LessOrEqual(t, iconSize(progressIcons[i]).X, row.icon.Dx())
+			assert.LessOrEqual(t, iconSize(progressIcons[i]).Y, row.icon.Dy())
+			assert.GreaterOrEqual(t, row.bar.Dx(), 100, "%s bar is long enough to read", label)
+			assert.Less(t, row.text.Max.Y, row.bar.Max.Y)
+			rects[label+" icon"], rects[label+" text"], rects[label+" bar"] = row.icon, row.text, row.bar
+			if i > 0 {
+				assert.Less(t, g.rows[i-1].bar.Max.Y, row.text.Min.Y, "rows are in order")
+			}
+		}
+		separate(t, inner, rects)
+		assert.Less(t, g.heading.Max.Y, g.rows[0].text.Min.Y, "the percentage heads the rows")
+		// The rows spread over the panel rather than leaving a blank area below them.
+		assert.LessOrEqual(t, g.panel.Max.Y-g.rows[3].bar.Max.Y, g.rows[0].text.Min.Y-g.heading.Max.Y+4,
+			"no more room below the rows than between the heading and them")
 
 		rects = map[string]image.Rectangle{}
 		for i, row := range settingsLayout(r, y, l.wide) {
 			target(t, settingsLabels[i], row)
 			// The longest values each row can show beside or below its name.
-			detail := []string{"Off", "2x", "Standard", "Hidden", "Look, nickname", "Discord, credits"}[i]
+			detail := []string{"Off", "2x", "Standard", "Hidden", "Look, nickname", "Record, collection", "Discord, credits"}[i]
 			_, _, ok := cellText(row, settingsLabels[i], detail, f)
 			assert.True(t, ok, "%s: %s fits %v", settingsLabels[i], detail, row)
 			rects[settingsLabels[i]] = row

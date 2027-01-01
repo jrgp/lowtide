@@ -52,13 +52,11 @@ def ended(g, error, since):
 
 
 def invite(a, b, b_id, shot=None):
-    """A offers B a trade from the main menu's nearby riders; returns B's invitation."""
+    """A taps B in the world and offers a trade; returns B's invitation."""
     ready(a)
     rep = a.report()
     since = len(b.incoming)
-    a.tap(*center(overworld(a)["menuButton"]))
-    smoke.button_color(a, rep["mainMenu"]["Collection"], BUTTON, "main menu")
-    a.tap(*center(rep["nearbyRows"][0]))
+    a.tap_rider(b_id)
     a.message(lambda m: m["Kind"] == 8 and m["Profile"]["ID"] == b_id, "rider interaction")
     a.page.wait_for_timeout(300)  # peer.allowInteraction: one rider interaction per 250 ms.
     smoke.button_color(a, rep["riderMenu"]["Offer to Trade"], GOLD, "Offer to Trade")

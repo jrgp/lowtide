@@ -71,7 +71,7 @@ func TestDirectoryReconnectAndActivity(t *testing.T) {
 	assert.Equal(t, 1, offline.Caught)
 }
 
-// The top bar's name and Menu's My profile ask for the rider's own directory profile.
+// The top bar's name and Settings' My profile ask for the rider's own directory profile.
 func TestOwnProfile(t *testing.T) {
 	w := newWorld(t)
 	a := w.dial(w.login(ana))

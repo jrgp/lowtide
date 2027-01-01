@@ -3,6 +3,7 @@ package server
 import (
 	"crypto/rand"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -182,6 +183,16 @@ func (m *match) complete(s *Server, now time.Time, winner int, reason string) {
 	}
 }
 
+// loadDuelWins sets p.DuelWins from the rider's duel history.
+func (s *Server) loadDuelWins(p *game.Player) error {
+	record, err := s.db.Record(p.ID, 0)
+	if err != nil {
+		return fmt.Errorf("load duel record: %w", err)
+	}
+	p.DuelWins = record.Totals(p.EarlierDuels).Wins
+	return nil
+}
+
 // duelResult is the results screen of a recorded duel from one side.
 func duelResult(reason string, result int, opponent string, opponentID int64, team []game.TeamMember) game.Result {
 	msg := endings[reason] + " " + map[int]string{game.DuelWon: "You won the friendly duel.",
@@ -191,7 +202,8 @@ func duelResult(reason string, result int, opponent string, opponentID int64, te
 }
 
 // addRecords puts the rider's head-to-head and lifetime records, which include the duel,
-// on its results screen. The result is already saved, so a failed read only leaves them off.
+// on its results screen, and updates the rider's DuelWins. The result is already saved, so
+// a failed read only leaves them off.
 func (s *Server) addRecords(p *game.Player, summary *game.DuelSummary) {
 	if rivalry, err := s.db.Record(p.ID, summary.OpponentID); err == nil {
 		summary.Rivalry = &rivalry
@@ -201,6 +213,7 @@ func (s *Server) addRecords(p *game.Player, summary *game.DuelSummary) {
 	if lifetime, err := s.db.Record(p.ID, 0); err == nil {
 		lifetime = lifetime.Totals(p.EarlierDuels)
 		summary.Lifetime = &lifetime
+		p.DuelWins = lifetime.Wins
 	} else {
 		s.log.Error("load duel record", "player_id", p.ID, "err", err)
 	}

@@ -49,9 +49,7 @@ def challenge(a, b, b_id):
     # Only replies to this challenge count: a relaunched page keeps the earlier duels' messages.
     since = [len(a.incoming), len(b.incoming)]
     a.can_interact()
-    a.open_menu()
-    smoke.button_color(a, a.report()["mainMenu"]["Collection"], smoke.BUTTON, "main menu")
-    a.tap(*smoke.center(a.report()["nearbyRows"][0]))  # The nearby rider
+    a.tap_rider(b_id)  # The nearby rider in the world
     a.message(lambda m: m["Kind"] == 8 and m["Profile"]["ID"] == b_id, "rider interaction", since=since[0])
     a.tap(*smoke.center(a.report()["riderMenu"]["Offer to Duel"]))
     b.message(lambda m: m.get("Challenge"), "challenge", since=since[1])
@@ -95,7 +93,7 @@ def records(a, b, b_id):
     """Walk the record, rivalry and duel screens, and Ryan's view of Ana's profile."""
     a.tap(193, a.h - 28)  # Done
     a.can_interact()
-    a.open_menu("Records")
+    a.open_menu("Duels")
     page = a.message(lambda m: m.get("Records"), "battle record")["Records"]
     assert page["Record"]["Wins"] == 2 and page["Record"]["Streak"] == 2, page
     assert [r["Name"] for r in page["Rivals"]] == ["Ryan"], page
@@ -119,9 +117,7 @@ def records(a, b, b_id):
 
     b.tap(193, b.h - 28)  # Done
     b.can_interact()
-    b.open_menu()
-    b.color(60, 78, smoke.BUTTON, "main menu")
-    b.tap(*smoke.center(b.report()["nearbyRows"][0]))  # The nearby rider
+    b.tap_rider()  # The nearby rider in the world
     b.message(lambda m: m.get("Profile", {}).get("Name") == "Ana", "rider interaction")
     # The server allows one rider interaction per 250 ms (peer.allowInteraction); a rider
     # reaching for the next button takes longer than that, so wait it out like they would.

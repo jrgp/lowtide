@@ -723,7 +723,7 @@ func (c *client) message(m protocol.Message) {
 		c.profile, c.panel = m.Profile, "rider"
 	case protocol.TrainerProfile:
 		c.awaiting = time.Time{}
-		// A rider's own profile opens from the top bar or Menu, wherever they asked from.
+		// A rider's own profile opens from the top bar or Settings, wherever they asked from.
 		own := m.Profile != nil && c.p != nil && m.Profile.ID == c.p.ID
 		if c.asking != c.panel {
 			return
@@ -731,6 +731,8 @@ func (c *client) message(m protocol.Message) {
 		switch {
 		case c.panel == "online" || c.panel == "rider":
 			c.profileFrom = c.panel
+		case own && c.panel == "settings":
+			c.profileFrom = "settings"
 		case own:
 			// Like the online count, Back leads to Menu if it was open, or else to the map.
 			c.profileFrom = mainOr(c.panel)

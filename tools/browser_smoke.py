@@ -391,7 +391,7 @@ class Game:
         r = self.report()
         self.tap(*center(r["menuButton"]))
         if label:
-            button_color(self, r["mainMenu"]["Collection"], BUTTON, "main menu")
+            button_color(self, r["mainMenu"]["Monsters caught"], BUTTON, "main menu")
             self.tap(*center(r["mainMenu"][label]))
 
     def open_settings(self, row=None):
@@ -417,6 +417,35 @@ class Game:
         anything in reach (Interact); see lowtideControls."""
         raw = self.page.evaluate("window.lowtideControls ? lowtideControls() : null")
         return json.loads(raw) if raw else {"Working": False, "Interact": False}
+
+    def rider_box(self, rider=None):
+        """Where tapping a rider within five steps in the world opens them: the first one, or
+        the one with ID rider, less any side a later rider's box covers (the later one takes
+        the tap); see lowtideControls' Riders."""
+        def found():
+            taps = self.controls().get("Riders") or []
+            for i, t in enumerate(taps):
+                if rider is not None and t["ID"] != rider:
+                    continue
+                box = {"Min": dict(t["Box"]["Min"]), "Max": dict(t["Box"]["Max"])}
+                for later in taps[i + 1:]:
+                    o = later["Box"]
+                    if o["Min"]["Y"] >= box["Max"]["Y"] or o["Max"]["Y"] <= box["Min"]["Y"]:
+                        continue
+                    if box["Min"]["X"] < o["Min"]["X"] < box["Max"]["X"]:
+                        box["Max"]["X"] = o["Min"]["X"]
+                    elif box["Min"]["X"] < o["Max"]["X"] < box["Max"]["X"]:
+                        box["Min"]["X"] = o["Max"]["X"]
+                    elif o["Min"]["X"] <= box["Min"]["X"] and o["Max"]["X"] >= box["Max"]["X"]:
+                        box["Max"]["X"] = box["Min"]["X"]
+                if box["Max"]["X"] - box["Min"]["X"] >= 4:
+                    return box
+            return None
+        return wait(self.page, found, f"rider {rider} to tap in the world")
+
+    def tap_rider(self, rider=None):
+        """Tap a nearby rider in the world, which opens their rider panel."""
+        self.tap(*center(self.rider_box(rider)))
 
     def interact_drawn(self, r):
         """Whether the controls take actions and the Interact button at r shows it: gold when
@@ -501,9 +530,7 @@ def multiplayer(browser, url):
     a.landscape_shot("online-landscape")
     a.tap(*center(a.report()["back"]))  # Back from a directory opened in the overworld returns there.
     a.can_interact()
-    a.open_menu()
-    button_color(a, a.report()["mainMenu"]["Collection"], BUTTON, "main menu")
-    a.tap(*center(a.report()["nearbyRows"][0]))  # The main menu's first nearby rider
+    a.tap_rider(two["ID"])  # Tapping the nearby rider in the world
     a.message(lambda m: m["Kind"] == 8 and m["Profile"]["ID"] == two["ID"], "rider interaction")
     a.tap(*center(a.report()["riderMenu"]["View trainer profile"]))
     a.message(lambda m: m["Kind"] == 9 and m["Profile"]["Caught"] == 1, "trainer profile")
@@ -609,7 +636,7 @@ def multiplayer(browser, url):
 
 
 def atlas(a, b):
-    a.open_menu("Map")
+    a.tap(*center(a.report()["mapButton"]))  # The top bar's map button
     a.color(15, 37, GOLD, "portrait atlas controls")
 
     chart_bottom = a.h - 121
@@ -938,10 +965,10 @@ def settings(c):
     c.page.wait_for_timeout(300)
     c.shot("menu-mobile")
     grid = crop(c, 13, 64, 227, 156)
-    for label in ("Collection", "Records", "Guide"):
+    for label in ("Monsters caught", "Duels", "Guide"):  # Moves waits for a lesson; see content_smoke
         since = len(c.incoming)
         c.tap(*c.MENU[label])
-        if label == "Records":
+        if label == "Duels":
             c.message(lambda m: m.get("Records"), "battle record from the main menu", since=since)
         wait(c.page, lambda: crop(c, 13, 64, 227, 156) != grid, f"{label} opened from the main menu")
         c.tap(202, 46)

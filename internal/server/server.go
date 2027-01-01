@@ -286,7 +286,11 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 				return game.Player{}, err
 			}
 		}
-		return s.db.Load(signedIn.PlayerID)
+		p, err := s.db.Load(signedIn.PlayerID)
+		if err != nil {
+			return p, err
+		}
+		return p, s.loadDuelWins(&p)
 	}
 	p, err := load()
 	var replaced *peer

@@ -299,7 +299,7 @@ class Run:
         self.turned(g, "party-844x390")
         g.page.keyboard.press("Escape")
         g.can_interact()
-        g.open_menu("Collection")
+        g.open_menu("Monsters caught")
         g.page.wait_for_timeout(300)
         self.shot(g, "collection-390x844")
         g.tap(75, 100)  # The first species' details

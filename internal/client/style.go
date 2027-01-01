@@ -51,6 +51,14 @@ func noticePanel(dst *ebiten.Image, r image.Rectangle) {
 	rounded(dst, r.Inset(1), plate)
 }
 
+// goldTab is a panel's title on a gold tab, drawn over the panel's top edge (see panelTab).
+func goldTab(dst *ebiten.Image, r image.Rectangle, label string) {
+	rounded(dst, r, ink)
+	rounded(dst, r.Inset(1), gold)
+	rect(dst, image.Rect(r.Min.X+3, r.Min.Y+1, r.Max.X-3, r.Min.Y+2), goldHi)
+	titleFont.center(dst, r, label, ink)
+}
+
 // inset is a recessed well inside a panel, such as a list or the D-pad's center.
 func inset(dst *ebiten.Image, r image.Rectangle) {
 	rounded(dst, r, ink)
