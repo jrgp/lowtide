@@ -78,6 +78,7 @@ type Server struct {
 	static http.Handler
 	// landing maps the sign-in page's image files to their versioned URLs.
 	landing map[string]string
+	build   string
 	origin  string
 	secure  bool
 	oauth   oauth2.Config
@@ -140,7 +141,7 @@ func New(db *storage.DB, static http.Handler, c Config) *Server {
 	if c.Logger == nil {
 		c.Logger = slog.Default()
 	}
-	s := &Server{db: db, static: static, landing: c.Landing, origin: c.PublicURL, secure: strings.HasPrefix(c.PublicURL, "https://"),
+	s := &Server{db: db, static: static, landing: c.Landing, build: c.ClientBuild, origin: c.PublicURL, secure: strings.HasPrefix(c.PublicURL, "https://"),
 		oauth: newOAuth(c), userURL: userURL, client: &http.Client{Timeout: 10 * time.Second},
 		peers: make(map[int64]*peer), duels: make(map[int64]*match), attempts: make(map[string]attempt), choices: make(map[string]choice), limits: make(map[string]*rate.Limiter), authRate: rate.Every(3 * time.Second),
 		guestLimits: make(map[string]*rate.Limiter), guestRate: rate.Every(30 * time.Second), guestLimit: rate.NewLimiter(rate.Every(3*time.Second), 30), trustedProxies: c.TrustedProxies, pvpXP: c.PvPXPMultiplier, streak: c.Streak,
@@ -178,6 +179,7 @@ func (s *Server) Handler() http.Handler {
 		// signing in.
 		get("/fonts/*", s.static.ServeHTTP)
 		get("/landing/*", s.static.ServeHTTP)
+		get(ogImage, s.static.ServeHTTP)
 		get("/assets/{sprite:beast-[0-9]+\\.png}", s.static.ServeHTTP)
 		get("/assets/{emblem:emblem-[a-z]+\\.png}", s.static.ServeHTTP)
 		get("/guide-images/{image:guide-[a-z-]+\\.png}", s.static.ServeHTTP)
@@ -213,6 +215,30 @@ func (s *Server) gameRoutes(r chi.Router) {
 	}
 }
 
+// ogImage is the social preview image's permanent URL, which web.Handler serves; link
+// previews keep the URL they were published with.
+const ogImage = "/og/lowtide.png"
+
+// updateRequired tells a page running another client build to reload, before it joins
+// the world, so it never replaces the rider's connection from an up-to-date page.
+func (s *Server) updateRequired(w http.ResponseWriter, r *http.Request) {
+	origin, _ := url.Parse(s.origin)
+	ws, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: []string{origin.Scheme + "://" + origin.Host}})
+	if err != nil {
+		return
+	}
+	defer ws.CloseNow()
+	raw, err := msgpack.Marshal(protocol.Message{Kind: protocol.UpdateRequired})
+	if err != nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+	if ws.Write(ctx, websocket.MessageBinary, raw) == nil {
+		ws.Close(websocket.StatusNormalClosure, "client update required")
+	}
+}
+
 func (s *Server) checkOrigin(r *http.Request) bool {
 	return strings.EqualFold(r.Header.Get("Origin"), s.origin)
 }
@@ -225,6 +251,11 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 	}
 	if !s.checkOrigin(r) {
 		reject(http.StatusForbidden, "Origin not allowed")
+		return
+	}
+	if build := r.URL.Query().Get("build"); s.build != "" && build != "" && build != s.build {
+		s.log.Info("client update required", "ip", ip, "client_build", build, "server_build", s.build)
+		s.updateRequired(w, r)
 		return
 	}
 	// requireSession has resolved the player from the session cookie; clients never name themselves.

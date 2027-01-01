@@ -60,6 +60,9 @@ type Config struct {
 	Logger *slog.Logger
 	// Landing maps the sign-in page's artwork and screenshot file names to their URLs.
 	Landing map[string]string
+	// ClientBuild is the build of the embedded game client; a page running any other build
+	// is told to reload. Empty skips the check.
+	ClientBuild string
 }
 
 // DefaultPvPXPMultiplier gives half the XP of an equivalent wild or trainer battle.
@@ -217,7 +220,7 @@ func (s *Server) landingPage(w http.ResponseWriter, status int, data loginData) 
 	pageHeaders(w)
 	w.WriteHeader(status)
 	data.Play, data.Login, data.Art, data.Species = s.origin+"/auth/guest", s.origin+"/auth/discord/login", s.landing, len(game.Dex)
-	data.Home, data.Preview = s.origin+"/", s.origin+s.landing["og.png"]
+	data.Home, data.Preview = s.origin+"/", s.origin+ogImage
 	if n := s.connected.Load(); n >= minOnline {
 		data.Online = n
 	}
@@ -708,8 +711,14 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) sessionInfo(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
+	if s.build != "" && !r.URL.Query().Has("build") {
+		// Clients from before builds were named don't understand UpdateRequired, but they
+		// do return to "/" when signed out, which loads the current client.
+		http.Error(w, "this page is out of date", http.StatusUnauthorized)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
 	found := sessionFrom(r)
 	json.NewEncoder(w).Encode(struct {
 		Discord string `json:"discord"`

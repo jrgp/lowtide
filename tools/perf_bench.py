@@ -877,7 +877,7 @@ def crowd(browser, v, args):
                 for i, s in enumerate(spots):
                     bctx = v.rider(browser, rider_save({"Map": 0, "X": s[0], "Y": s[1]}))
                     page = bctx.new_page()
-                    page.goto(v.url + "/auth/session")
+                    page.goto(v.url + "/auth/session?build=bench")
                     page.evaluate("""() => {
                       const ws = new WebSocket(location.origin.replace('http', 'ws') + '/play');
                       ws.binaryType = 'arraybuffer';

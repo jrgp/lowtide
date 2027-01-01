@@ -708,8 +708,13 @@ func (c *client) starters(dst *ebiten.Image, p *game.Player, working bool) {
 	if p == nil {
 		titleFont.center(dst, box(r.Min.X, r.Min.Y+12, r.Dx(), 18), "The Coastal League", gold)
 		heading := "Connecting to Del Mar…"
-		if c.connection == "Paused" {
+		switch c.connection {
+		case "Paused":
 			heading = "Paused"
+		case "Updating":
+			heading = "Updating Lowtide…"
+		case "Outdated":
+			heading = "Update needed"
 		}
 		bodyFont.center(dst, r, heading, paper)
 		middle := r.Min.Y + r.Dy()/2

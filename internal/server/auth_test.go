@@ -375,7 +375,6 @@ func TestSignedOutVisitorsOnlyReachTheSignInPage(t *testing.T) {
 func TestSignInPageHasLinkPreviews(t *testing.T) {
 	w := newWorld(t)
 	w.s.origin = "https://lowtide.example.org"
-	w.s.landing = map[string]string{"og.png": "/landing/og.0123abcd.png"}
 	req, err := http.NewRequest(http.MethodGet, w.url+"/", nil)
 	require.NoError(t, err)
 	req.Host = "attacker.example"
@@ -384,7 +383,7 @@ func TestSignInPageHasLinkPreviews(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, http.StatusOK, page.StatusCode)
 	html := body(t, page)
-	image := "https://lowtide.example.org/landing/og.0123abcd.png"
+	image := "https://lowtide.example.org/og/lowtide.png"
 	for _, tag := range []string{
 		`<link rel="canonical" href="https://lowtide.example.org/">`,
 		`<meta property="og:type" content="website">`,
@@ -403,7 +402,7 @@ func TestSignInPageHasLinkPreviews(t *testing.T) {
 	}
 	assert.NotContains(t, html, "attacker.example", "preview URLs come from PUBLIC_URL, not the request")
 
-	for _, path := range []string{"/", "/landing/og.0123abcd.png", "/fonts/Galmuri11.ttf", "/docs", "/favicon.ico"} {
+	for _, path := range []string{"/", "/og/lowtide.png", "/landing/og.0123abcd.png", "/fonts/Galmuri11.ttf", "/docs", "/favicon.ico"} {
 		assert.Equal(t, http.StatusOK, w.do(http.MethodHead, path).StatusCode, "HEAD %s", path)
 	}
 	for _, path := range []string{"/game.wasm", "/assets/terrain.png", "/auth/session"} {

@@ -290,10 +290,14 @@ sequenceDiagram
   serves them at content-hashed, immutable `/landing/` URLs. For link previews the page's
   `<head>` carries Open Graph and `summary_large_image` X card tags (title, description,
   canonical URL and image with its size and alt text), all absolute URLs under `PUBLIC_URL`.
-  Their image, `og.png`, is 1200×630 and drawn by `landing.py` too: the `LOWTIDE` heading in
+  Their image, `og.png`, is 1200×630 and has the permanent URL `/og/lowtide.png`, because
+  previews keep the URL they were published with. It is served with a one-hour cache
+  (`public, max-age=3600`), and so are the content-hashed `/landing/og.<hash>.png` URLs that
+  earlier releases published, whatever their hash; other `/landing/` files still 404 any
+  version but today's. The image is drawn by `landing.py` too: the `LOWTIDE` heading in
   Silkscreen, the trailer poster and battle screenshot in the page's frames, over its sky and
   coast at twice their pixel size. Public pages and files answer `HEAD` as well as `GET`, for
-  crawlers and link checkers. Only `/landing/`, `/credits`, the `/docs` player
+  crawlers and link checkers. Only `/landing/`, `/og/lowtide.png`, `/credits`, the `/docs` player
   guide with its monster sprites (`/assets/beast-N.png`), type emblems (`/assets/emblem-<type>.png`) and screenshots (`/guide-images/`), the sign-in fonts and the site
   icons (`/favicon.ico`, `/icon-192.png`, `/apple-touch-icon.png`) are public, and so are the versioned game files (`name.<content hash>.ext` and `/assets/<revision>/…`, see Loading and caching) so a CDN can cache them for everyone. Unversioned game files, `/auth/session` and `/play` return 401 without a session, guest or Discord.
 - **Settings → Account → Log out** posts to `/auth/logout` (Origin-checked). That revokes the
@@ -661,8 +665,8 @@ never sent `ActItem` outside a battle (the server refused it), and their `ActUse
 monster ID) still means a Tonic, so no old action can spend a Buff Tonic. `Player.Bag` has
 one count per `game.Items` entry in item order; new items are appended so saved inventory
 rows and JSON saves keep their indexes, and a missing count loads as 0. There's no protocol
-version check: a client built before an item was added fails to decode the longer `Bag` and
-keeps reconnecting until the page is reloaded.
+build check for this: a page running an older client build is told to reload before it joins
+(see Client builds below), so it never has to decode the longer `Bag`.
 `ActTrade` (34) offers a nearby rider a trade (arg: rider ID) through the same invitation
 path as `ActChallenge`; `ActAccept`, `ActDecline` and `ActCancelInvite` answer it. Inside a
 trade, `ActTradeOffer` (35, arg: monster ID), `ActTradeConfirm` (36, arg: the trade's
@@ -691,6 +695,7 @@ connection.
 | `Trade` | A trade opens, an offer or confirmation changes, or it ends | A `TradeView` (trade ID, `Rev`, partner, whether this rider offered first, both offered monsters, both confirmations); nil with `Error` when it ends |
 | `Emote` | A rider on the recipient's map emoted | An `EmoteBubble` array `[rider ID, emote index, map]` |
 | `Replaced` | The rider connected elsewhere | Nothing. The client pauses. |
+| `UpdateRequired` | The page runs another client build than the server's | Nothing. It is the connection's only message; the page reloads. |
 | `ProbeReply` | Diagnostics round trip | Probe ID |
 | `OnlineList` | Tapping the top bar's online count | Name, look, badge count and map for each connected rider |
 | `Interaction` | Tapping or talking to a nearby rider | Name, look, map and badge count |
@@ -1707,6 +1712,24 @@ keep the manifests complete.
   CDN caches one copy for every player rather than passing each download to the origin.
   The page and unversioned URLs use `no-cache` with an ETag, so a normal reload picks up a
   new build, and unversioned game files still need a session.
+- **Client builds:** the server writes the content hash of its `game.wasm`
+  (`web.ClientBuild`) into `index.html` as `<meta name="client-build">`, so a page knows
+  which build it runs, and the client sends it as `?build=` on `/auth/session` and `/play`.
+  A `/play` whose build isn't the server's is accepted only to send `UpdateRequired` and
+  close normally, before the rider is loaded, so an old tab never replaces the connection of
+  an up-to-date one; the server logs `client update required`. The page shows "Updating
+  Lowtide…" with "A new version of Lowtide is available. Reloading…" and reloads, which
+  revalidates `index.html` and gets the current build. Before reloading it stores its build
+  in `sessionStorage` (`lowtide-reloaded-build`); if the reload brings back that same build,
+  say from a cache, or storage is unavailable, it shows "Update needed" and asks for a manual
+  reload instead of looping. The key is cleared once a connection gets its first state. Pages
+  from releases before builds were named send no `build`: `/auth/session` answers them 401,
+  which those clients already treat as signed out by returning to `/` (after briefly showing
+  "Your session ended"), and `/` serves the current page for a valid session. `boot.js`
+  reloads once, with the same key, when the page's versioned `game.<hash>.wasm` is a 404, as
+  for a page kept from before a deploy. Network failures keep the ordinary "Reconnecting"
+  state. A build differs whenever the client binary does, so a server-only release doesn't
+  reload anyone.
 - `game.wasm` is built with `-trimpath -ldflags="-s -w"`, which drops the DWARF debug
   information, the symbol table and the `name` section (about 0.45 MB) and build paths.
   Go's own function table stays, so panics still print function names, files and lines in
@@ -1932,6 +1955,7 @@ python tools/content_smoke.py      # collection and move-lesson screens
 python tools/pvp_smoke.py          # repeated duels between two phones, records, paged directory, offline profiles and rivalry
 python tools/trade_smoke.py        # trades between two browser contexts at 390x844, 844x390 and 1280x800: Offer to Trade, a declined invitation, a canceled trade, Party and Storage offers, both confirmations, ownership in both clients and the saved database; TRADE_SHOTS=dir also copies its screenshots there
 python tools/guest_smoke.py        # Play Now at 390x844 and 1280x800 without loading the game first, reload and server restart restore guests, two guests duel and trade, Link Discord from Settings › Account keeps the rider, a Discord account with a rider shows the choice page and both choices; GUEST_SHOTS=dir for its screenshots (default build/guest)
+python tools/update_smoke.py       # a page naming another client build shows Updating and reloads into the current one; a reload that brings back the old build stops with Update needed; a missing game binary reloads once; a real outage still shows Reconnecting and never reloads; LEGACY_LOWTIDE=path/to/old/lowtide also reloads a real page from a release before named builds after swapping servers
 python tools/layout_smoke.py       # live resizing through phone, tablet, desktop and ultrawide; taps and purchases at reported positions
 python tools/travel_smoke.py       # atlas and online rider travel in portrait/landscape, gym artwork, replication, reconnect and Local map rider markers
 python tools/guide_smoke.py        # public guide links, images and layout at desktop and iPhone sizes

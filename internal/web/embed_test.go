@@ -200,6 +200,40 @@ func TestLandingArtworkIsVersioned(t *testing.T) {
 	}
 }
 
+func TestLinkPreviewImageURLsLast(t *testing.T) {
+	h, err := Handler()
+	require.NoError(t, err)
+	urls, err := LandingURLs()
+	require.NoError(t, err)
+	get := func(path string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+		return w
+	}
+	current := get(urls["og.png"]).Body.Bytes()
+	// og.32c45ccf6d945bdb.png is what lowtide.gg's pages published before the stable URL.
+	for _, path := range []string{OGImage, "/landing/og.32c45ccf6d945bdb.png", "/landing/og.0000000000000000.png"} {
+		w := get(path)
+		require.Equal(t, http.StatusOK, w.Code, path)
+		assert.Equal(t, "image/png", w.Header().Get("Content-Type"), path)
+		assert.Equal(t, "public, max-age=3600", w.Header().Get("Cache-Control"), "%s follows the current image", path)
+		assert.Equal(t, current, w.Body.Bytes(), path)
+	}
+	assert.Equal(t, http.StatusNotFound, get("/landing/coast.0000000000000000.png").Code, "only the preview image answers old versions")
+	assert.Equal(t, http.StatusNotFound, get("/og/other.png").Code)
+}
+
+func TestPageNamesItsClientBuild(t *testing.T) {
+	h, err := Handler()
+	require.NoError(t, err)
+	build, err := ClientBuild()
+	require.NoError(t, err)
+	require.Regexp(t, `^[0-9a-f]{16}$`, build)
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+	assert.Contains(t, w.Body.String(), `<meta name="client-build" content="`+build+`">`)
+}
+
 func TestLandingTrailerStreams(t *testing.T) {
 	h, err := Handler()
 	require.NoError(t, err)

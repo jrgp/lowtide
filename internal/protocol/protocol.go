@@ -112,6 +112,9 @@ const (
 	Trade
 	// Emote is a rider on the recipient's map showing one of game.Emotes.
 	Emote
+	// UpdateRequired is the only message on a connection from a page running an older
+	// client build than the server's; the page reloads to fetch the current one.
+	UpdateRequired
 )
 
 type NameChange struct {

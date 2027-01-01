@@ -169,6 +169,14 @@ func (c *client) bindControlsDebug() {
 	}))
 }
 
+// bindConnectionDebug lets browser tests read the connection status the screen shows.
+func (c *client) bindConnectionDebug() {
+	js.Global().Set("lowtideConnection", js.FuncOf(func(js.Value, []js.Value) any {
+		raw, _ := json.Marshal(struct{ Status, Detail string }{c.connection, c.connectionDetail})
+		return string(raw)
+	}))
+}
+
 // bindSoundDebug lets browser tests check which cues played without listening.
 func (c *client) bindSoundDebug() {
 	js.Global().Set("lowtideSound", js.FuncOf(func(js.Value, []js.Value) any {

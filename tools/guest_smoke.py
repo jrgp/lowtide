@@ -57,7 +57,7 @@ def play(g, url):
 
 
 def session(g, url):
-    return g.page.request.get(url + "/auth/session").json()
+    return g.page.request.get(url + "/auth/session?build=smoke").json()
 
 
 def player_id(g, db):

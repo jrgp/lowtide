@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"image"
 	_ "image/png"
+	"net/url"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -69,6 +70,7 @@ type client struct {
 	remoteTick                  int64
 	remoteAt                    time.Time
 	revision                    string
+	build                       string
 	wire                        *websocket.Conn
 	network                     chan networkEvent
 	resume                      chan struct{}
@@ -170,6 +172,7 @@ func Run() error {
 		viewports.Index(i).Set("content", "width=device-width, initial-scale=1")
 	}
 	c.revision = doc.Call("querySelector", `meta[name="assets-version"]`).Get("content").String()
+	c.build = doc.Call("querySelector", `meta[name="client-build"]`).Get("content").String()
 	c.bindBrowser(doc, canvas)
 	c.loadPreferences()
 	c.bindFXDebug()
@@ -177,6 +180,7 @@ func Run() error {
 	c.bindPanelDebug()
 	c.bindSoundDebug()
 	c.bindControlsDebug()
+	c.bindConnectionDebug()
 	doc.Call("getElementById", "boot-status").Set("hidden", true)
 	canvas.Call("focus")
 	go c.connect()
@@ -194,7 +198,7 @@ func (c *client) connect() {
 	for {
 		// The server authenticates the WebSocket too; this check only lets an expired
 		// session return to the sign-in page instead of retrying forever.
-		raw, err := fetch("/auth/session", "GET", 200)
+		raw, err := fetch("/auth/session?build="+url.QueryEscape(c.build), "GET", 200)
 		if errors.Is(err, errSignedOut) {
 			c.network <- networkEvent{status: &status{nil, "Signing in", "Your session ended. Returning to sign-in…", "", false}}
 			signIn()
@@ -210,7 +214,7 @@ func (c *client) connect() {
 		var wire *websocket.Conn
 		if err == nil {
 			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
-			wire, _, err = websocket.Dial(ctx, "ws"+strings.TrimPrefix(origin, "http")+"/play", nil)
+			wire, _, err = websocket.Dial(ctx, "ws"+strings.TrimPrefix(origin, "http")+"/play?build="+url.QueryEscape(c.build), nil)
 			cancel()
 			if err != nil {
 				// Browsers hide the handshake status; the server log records the reason.
@@ -227,6 +231,18 @@ func (c *client) connect() {
 			err = c.connected(wire)
 			wire.CloseNow()
 			pace.lasted(time.Since(began))
+			if errors.Is(err, errUpdate) {
+				if reloadedFrom() == c.build || !setReloadedFrom(c.build) {
+					// Reloading already brought back this same build, perhaps from a cache,
+					// or the tab can't remember reloading; another reload could loop.
+					c.network <- networkEvent{status: &status{nil, "Outdated", "A new version of Lowtide is available, but this page couldn't load it. Reload the page to try again.", "", false}}
+					return
+				}
+				c.network <- networkEvent{status: &status{nil, "Updating", "A new version of Lowtide is available. Reloading…", "", false}}
+				time.Sleep(time.Second)
+				js.Global().Get("location").Call("reload")
+				return
+			}
 			if errors.Is(err, errReplaced) {
 				// Reconnecting automatically would take the rider back from the newer tab or device.
 				select {
@@ -259,6 +275,7 @@ func (c *client) connect() {
 
 var (
 	errReplaced = errors.New("rider opened elsewhere")
+	errUpdate   = errors.New("client update required")
 	errRefused  = errors.New("game connection refused")
 	errSilent   = errors.New("no reply from the server")
 )
@@ -306,7 +323,6 @@ func (c *client) connected(wire *websocket.Conn) error {
 			}
 			return err
 		}
-		first = false
 		var m protocol.Message
 		if typ != websocket.MessageBinary {
 			return fmt.Errorf("unexpected non-binary message")
@@ -317,6 +333,13 @@ func (c *client) connected(wire *websocket.Conn) error {
 		if m.Kind == protocol.Replaced {
 			return errReplaced
 		}
+		if m.Kind == protocol.UpdateRequired {
+			return errUpdate
+		}
+		if first {
+			setReloadedFrom("")
+			first = false
+		}
 		if c.diag.enabled.Load() {
 			c.diag.received.Add(1)
 		}
@@ -326,6 +349,30 @@ func (c *client) connected(wire *websocket.Conn) error {
 			return ctx.Err()
 		}
 	}
+}
+
+// reloadKey remembers, for this tab, the client build that last reloaded to update, so a
+// reload that brings back the same build stops instead of looping. boot.js shares it.
+const reloadKey = "lowtide-reloaded-build"
+
+func reloadedFrom() (build string) {
+	defer func() { recover() }() // Storage can be disabled.
+	if v := js.Global().Get("sessionStorage").Call("getItem", reloadKey); v.Type() == js.TypeString {
+		build = v.String()
+	}
+	return build
+}
+
+// setReloadedFrom reports whether the tab stored build.
+func setReloadedFrom(build string) (ok bool) {
+	defer func() { recover() }()
+	storage := js.Global().Get("sessionStorage")
+	if build == "" {
+		storage.Call("removeItem", reloadKey)
+	} else {
+		storage.Call("setItem", reloadKey, build)
+	}
+	return true
 }
 
 // assetPath is key's URL for this build's artwork; the revision is in the path so a CDN

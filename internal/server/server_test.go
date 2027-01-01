@@ -458,3 +458,44 @@ func TestInvalidEmotesAreRejected(t *testing.T) {
 	send(t, a.c, game.ActEmote, 1, 0)
 	assert.Equal(t, []protocol.EmoteBubble{{Rider: a.id, Emote: 1, Map: 1}}, emotesUntil(t, b.c, a.id))
 }
+
+func TestOutdatedClientIsToldToUpdate(t *testing.T) {
+	w := newWorld(t)
+	w.s.build = "0123456789abcdef"
+	session := w.login(ana)
+	play := func(build string) *websocket.Conn {
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		h := http.Header{"Origin": {w.url}, "Cookie": {session.Name + "=" + session.Value}}
+		conn, resp, err := websocket.Dial(ctx, "ws"+w.url[4:]+"/play?build="+build, &websocket.DialOptions{HTTPHeader: h})
+		require.NoError(t, err, "WebSocket response: %v", resp)
+		return conn
+	}
+
+	assert.Equal(t, http.StatusUnauthorized, w.do(http.MethodGet, "/auth/session", session).StatusCode,
+		"a page from before builds were named returns to / as if signed out, which loads the current client")
+	assert.Equal(t, http.StatusOK, w.do(http.MethodGet, "/auth/session?build=0123456789abcdef", session).StatusCode)
+	assert.Equal(t, http.StatusOK, w.do(http.MethodGet, "/auth/session?build=fedcba9876543210", session).StatusCode,
+		"the game connection, not the session check, tells a named build to update")
+
+	current := play(w.s.build)
+	defer current.CloseNow()
+	next(t, current, protocol.State)
+
+	stale := play("fedcba9876543210")
+	defer stale.CloseNow()
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	_, raw, err := stale.Read(ctx)
+	require.NoError(t, err)
+	var m protocol.Message
+	require.NoError(t, msgpack.Unmarshal(raw, &m))
+	assert.Equal(t, protocol.UpdateRequired, m.Kind)
+	_, _, err = stale.Read(ctx)
+	assert.Equal(t, websocket.StatusNormalClosure, websocket.CloseStatus(err), "the outdated connection closes after the notice: %v", err)
+	assert.Equal(t, []map[string]any{event(t, "client update required", "ip", "127.0.0.1", "client_build", "fedcba9876543210", "server_build", "0123456789abcdef")},
+		w.logs.logged(t, "client update required"))
+
+	send(t, current, game.ActStarter, 0, 0)
+	assert.NotEmpty(t, next(t, current, protocol.State).Player.Party, "the outdated page didn't take the rider from the current one")
+}

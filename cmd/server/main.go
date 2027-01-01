@@ -144,6 +144,9 @@ func serve() {
 	if config.Landing, err = web.LandingURLs(); err != nil {
 		fatal("load sign-in page artwork", "err", err)
 	}
+	if config.ClientBuild, err = web.ClientBuild(); err != nil {
+		fatal("load game client", "err", err)
+	}
 	db, err := storage.Open(*dbPath)
 	if err != nil {
 		fatal("open database", "path", *dbPath, "err", err)

@@ -117,9 +117,25 @@
     }
   });
   const status = document.getElementById("boot-status");
+  // A page kept from before a deploy names a game binary the server no longer has. Reload
+  // once per build for the current page; the game shares this key to stop reload loops.
+  const reloadForUpdate = () => {
+    const build = document.querySelector('meta[name="client-build"]').content;
+    try {
+      if (sessionStorage.getItem("lowtide-reloaded-build") === build) return false;
+      sessionStorage.setItem("lowtide-reloaded-build", build);
+    } catch {
+      return false;
+    }
+    status.hidden = false;
+    status.textContent = "A new version of Lowtide is available. Reloading…";
+    location.reload();
+    return true;
+  };
   try {
     const go = new Go();
     const response = await fetch("/game.wasm");
+    if (response.status === 404 && reloadForUpdate()) return;
     if (!response.ok) throw new Error(`Download failed (${response.status})`);
     const { instance } = await WebAssembly.instantiateStreaming(response, go.importObject);
     await go.run(instance);
