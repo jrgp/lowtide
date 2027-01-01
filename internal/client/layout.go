@@ -2173,3 +2173,106 @@ func bubbleGeometry(area image.Rectangle, anchor image.Point, textW int, f fontS
 	tip = image.Pt(min(max(anchor.X, x+4), bubble.Max.X-5), bubble.Max.Y+tail-1)
 	return bubble, tip, image.Pt(x+4, f.small.capTop(bubble))
 }
+
+// matchups are the starters' type cycle that the first-partner picker explains.
+var matchups = [3][2]game.Element{{game.Fire, game.Grass}, {game.Grass, game.Water}, {game.Water, game.Fire}}
+
+const (
+	starterCatch    = "You can catch more monsters of every type as you explore."
+	starterReassure = "No wrong choice — pick the one you like."
+	starterAdvice   = "Type advantage"
+	starterCardH    = 96
+	// starterHead is from the top of "The Coastal League" to the top of the cards.
+	starterHead = 49
+)
+
+// starterLayout is the first-partner picker: the title, the three starter cards with their
+// buttons, the Type advantage panel below them, or beside them when the screen is too
+// short, and Appearance. smallMatchups draws the matchup lines in the small font.
+type starterLayout struct {
+	title, subtitle       image.Rectangle
+	cards, buttons        [3]image.Rectangle
+	advice, tab, divider  image.Rectangle
+	matchups              [3]image.Rectangle
+	smallMatchups         bool
+	catch, reassure       []string
+	catchTop, reassureTop int
+	appearance            image.Rectangle
+}
+
+// matchupWidth is the width of a matchup line such as "Fire beats Grass" with its emblems.
+func matchupWidth(m *fontMetrics, pair [2]game.Element) int {
+	return 2*(emblemBox+emblemGap) + m.width(game.Elements[pair[0]]) + m.width(" beats ") + m.width(game.Elements[pair[1]])
+}
+
+func starterGeometry(r image.Rectangle, f fontSet) starterLayout {
+	appearance := box(r.Min.X+10, r.Max.Y-32, 110, 27)
+	bottom := appearance.Min.Y - 6
+	tabH := f.small.line() + 6
+	const gap, pad = 4, 8
+	// advice lays out the panel's contents width wide from its top, returning its height.
+	advice := func(s *starterLayout, x, top, width int) int {
+		m := f.body
+		if s.smallMatchups {
+			m = f.small
+		}
+		y := top + tabH + 3
+		for i := range s.matchups {
+			s.matchups[i] = box(x+pad, y, width-2*pad, m.line())
+			y += m.line() + 1
+		}
+		s.divider = box(x+12, y+2, width-24, 1)
+		y += 6
+		s.catch, s.catchTop = f.small.wrap(starterCatch, width-8), y
+		y += len(s.catch)*f.small.line() + 2
+		s.reassure, s.reassureTop = f.small.wrap(starterReassure, width-8), y
+		y += len(s.reassure)*f.small.line() + 5
+		return y - top
+	}
+	place := func(s *starterLayout, top int) {
+		s.title = box(r.Min.X+10, top+1, r.Dx()-20, 20)
+		s.subtitle = box(r.Min.X+10, top+22, r.Dx()-20, 18)
+		s.tab = box(s.advice.Min.X+(s.advice.Dx()-f.small.width(starterAdvice)-16)/2, s.advice.Min.Y-tabH/2, f.small.width(starterAdvice)+16, tabH)
+		for i, c := range s.cards {
+			s.buttons[i] = box(c.Min.X+3, c.Min.Y+64, c.Dx()-6, 28)
+		}
+		s.appearance = appearance
+	}
+	// Stacked: the panel spans the cards' width below them.
+	for _, small := range []bool{false, true} {
+		s := starterLayout{smallMatchups: small}
+		w := (r.Dx() - 20 - 2*gap) / 3
+		h := advice(&s, 0, 0, r.Dx()-20)
+		total := starterHead + starterCardH + 8 + h
+		if total > bottom-r.Min.Y && !(small && r.Dx() < 368) {
+			continue
+		}
+		top := r.Min.Y + max(0, (bottom-r.Min.Y-total)/2)
+		for i := range s.cards {
+			s.cards[i] = box(r.Min.X+10+i*(w+gap), top+starterHead, w, starterCardH)
+		}
+		panelTop := top + starterHead + starterCardH + 8 + tabH/2
+		h = advice(&s, r.Min.X+10, panelTop-tabH/2, r.Dx()-20)
+		s.advice = image.Rect(r.Min.X+10, panelTop, r.Max.X-10, panelTop+h-tabH/2)
+		place(&s, top)
+		return s
+	}
+	// Side by side: the cards, then the panel, centered in a row.
+	s := starterLayout{smallMatchups: true}
+	w := min(72, (r.Dx()-20-2*gap-8-140)/3)
+	width := min(r.Dx()-20-3*w-2*gap-8, 260)
+	row := 3*w + 2*gap + 8 + width
+	x := r.Min.X + (r.Dx()-row)/2
+	h := advice(&s, 0, 0, width)
+	rowH := max(starterCardH, h-tabH/2) + tabH/2
+	top := r.Min.Y + max(0, (bottom-r.Min.Y-starterHead-rowH)/2)
+	cardsTop := top + starterHead + tabH/2
+	for i := range s.cards {
+		s.cards[i] = box(x+i*(w+gap), cardsTop, w, starterCardH)
+	}
+	panelX := x + 3*w + 2*gap + 8
+	h = advice(&s, panelX, cardsTop-tabH/2, width)
+	s.advice = image.Rect(panelX, cardsTop, panelX+width, cardsTop+h-tabH/2)
+	place(&s, top)
+	return s
+}

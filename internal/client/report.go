@@ -114,6 +114,8 @@ func LayoutReport(cssW, cssH int) map[string]any {
 		"tabs":   tabs,
 		"streak": streak, "streakClose": streakClose,
 		"shopBuy": buys,
+		// The first-partner picker's starter buttons in game.Dex order, and its Type advantage panel.
+		"starters": starterGeometry(l.menu, f).buttons, "typeAdvice": starterGeometry(l.menu, f).advice,
 		// The overworld Bag's item icons, in item order.
 		"bagIcons": bagIcons,
 		// The overworld Bag's Use buttons, in item order, empty for items not used on monsters.

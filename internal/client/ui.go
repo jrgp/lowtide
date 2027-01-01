@@ -732,7 +732,6 @@ func (c *client) starters(dst *ebiten.Image, p *game.Player, working bool) {
 		}
 		return
 	}
-	y := r.Min.Y + max(58, (r.Dy()-101)/2)
 	if dst != nil {
 		if scene := c.images["scene-0.png"]; scene != nil {
 			clip := dst.SubImage(r.Inset(2)).(*ebiten.Image)
@@ -741,15 +740,12 @@ func (c *client) starters(dst *ebiten.Image, p *game.Player, working bool) {
 			rect(clip, r, color.NRGBA{9, 27, 34, 158})
 		}
 	}
-	title := box(r.Min.X, y-49, r.Dx(), 22)
-	titleFont.center(dst, title, "The Coastal League", gold)
-	bodyFont.center(dst, title.Add(image.Pt(0, 20)), "Choose your first partner", paper)
-	gap := 4
-	w := (r.Dx() - 20 - 2*gap) / 3
-	for i := range 3 {
+	l := starterGeometry(r, uiFonts)
+	titleFont.center(dst, l.title, "The Coastal League", gold)
+	bodyFont.center(dst, l.subtitle, "Choose your first partner", paper)
+	for i, card := range l.cards {
 		d := game.Dex[i]
-		x := r.Min.X + 10 + i*(w+gap)
-		card := box(x, y, w, 96)
+		x, y, w := card.Min.X, card.Min.Y, card.Dx()
 		panel(dst, card)
 		if dst != nil {
 			c.beast(dst, i, float64(x+w/2-29), float64(y+1), .9, 0, false)
@@ -757,10 +753,44 @@ func (c *client) starters(dst *ebiten.Image, p *game.Player, working bool) {
 		element := game.Elements[d.Type]
 		width := emblemWidth(&smallFont.fontMetrics, element)
 		c.typeLabel(dst, smallFont, x+(w-width)/2, smallFont.capTop(box(x, y+47, w, 16)), d.Type, element, elemental(d.Type))
-		c.button(dst, box(x+3, y+64, w-6, 28), d.Name, action(game.ActStarter, i), working, true)
+		c.button(dst, l.buttons[i], d.Name, action(game.ActStarter, i), working, true)
 	}
-	smallFont.center(dst, box(r.Min.X, min(r.Max.Y-21, y+109), r.Dx(), 16), "Del Mar · District 01", mist)
-	c.button(dst, box(r.Min.X+10, r.Max.Y-32, 110, 27), "Appearance", named("appearance"), working, false)
+	c.typeAdvice(dst, l)
+	c.button(dst, l.appearance, "Appearance", named("appearance"), working, false)
+}
+
+// typeAdvice draws the first-partner picker's Type advantage panel.
+func (c *client) typeAdvice(dst *ebiten.Image, l starterLayout) {
+	if dst == nil {
+		return
+	}
+	panel(dst, l.advice)
+	panel(dst, l.tab)
+	smallFont.center(dst, l.tab, starterAdvice, gold)
+	t := bodyFont
+	if l.smallMatchups {
+		t = smallFont
+	}
+	for i, pair := range matchups {
+		r := l.matchups[i]
+		x, y := r.Min.X+(r.Dx()-matchupWidth(&t.fontMetrics, pair))/2, r.Min.Y
+		for j, e := range pair {
+			name := game.Elements[e]
+			c.typeLabel(dst, t, x, y, e, name, elemental(e))
+			x += emblemBox + emblemGap + t.width(name)
+			if j == 0 {
+				t.draw(dst, x, y, " beats ", paper)
+				x += t.width(" beats ")
+			}
+		}
+	}
+	rect(dst, l.divider, rim)
+	for i, s := range l.catch {
+		smallFont.center(dst, box(l.advice.Min.X, l.catchTop+i*smallFont.line(), l.advice.Dx(), smallFont.line()), s, paper)
+	}
+	for i, s := range l.reassure {
+		smallFont.center(dst, box(l.advice.Min.X, l.reassureTop+i*smallFont.line(), l.advice.Dx(), smallFont.line()), s, mist)
+	}
 }
 
 func elemental(e game.Element) color.RGBA { return game.ElementColors[e] }

@@ -318,10 +318,9 @@ class Game:
             self.page.mouse.click(*self.xy(x, y), delay=48)
 
     def starter(self, i):
-        y = 28 + max(58, (self.h - 36 - 101) // 2) + 64
-        x = 16 + i * (72 if self.mobile else 132)
-        self.color(x + 7, y + 4, GOLD, "starter card rendered")
-        self.tap(x + 25, y + 13)
+        b = self.report()["starters"][i]
+        self.color(b["Min"]["X"] + 6, b["Min"]["Y"] + 6, GOLD, "starter card rendered")
+        self.tap(*center(b))
         return self.player(lambda p: p.get("Party") and p["Party"][0]["Species"] == i)
 
     def pad(self, direction):

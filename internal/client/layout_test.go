@@ -1611,3 +1611,48 @@ func TestEmoteBubblesStayInView(t *testing.T) {
 		assert.Less(t, b.Max.Y, mid.Y, "and the bubble sits above them")
 	})
 }
+
+func TestStarterPickerLayout(t *testing.T) {
+	small := smallSpec.metrics()
+	for _, r := range starterCatch + starterReassure + starterAdvice {
+		_, ok := small.measure.GlyphAdvance(r)
+		require.True(t, ok, "unsupported glyph %q", r)
+	}
+	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
+		s := starterGeometry(l.menu, f)
+		inside := l.menu.Inset(2)
+		separate(t, inside, map[string]image.Rectangle{"title": s.title, "subtitle": s.subtitle, "Smog": s.cards[0], "Skim": s.cards[1],
+			"Burr": s.cards[2], "advice": s.advice.Union(s.tab), "appearance": s.appearance})
+		assert.LessOrEqual(t, s.subtitle.Max.Y, s.cards[0].Min.Y, "the cards follow the heading")
+		assert.LessOrEqual(t, s.advice.Max.Y, s.appearance.Min.Y, "Appearance is last")
+		if s.advice.Min.X < s.cards[2].Max.X {
+			assert.GreaterOrEqual(t, s.tab.Min.Y, s.cards[0].Max.Y, "Type advantage follows the cards")
+		} else {
+			assert.False(t, l.menu.Dx() < 368, "only a wide, short screen puts the panel beside the cards")
+		}
+		for i, b := range s.buttons {
+			assert.True(t, b.In(s.cards[i]))
+			fits(t, f, b, game.Dex[i].Name)
+			target(t, game.Dex[i].Name, b)
+		}
+		fits(t, f, s.appearance, "Appearance")
+		assert.True(t, s.tab.Min.Y < s.advice.Min.Y && s.tab.Max.Y > s.advice.Min.Y, "the title tab sits on the panel's top edge")
+		assert.Greater(t, s.matchups[0].Min.Y, s.tab.Max.Y, "the matchups start below the tab")
+		assert.LessOrEqual(t, f.small.width(starterAdvice), s.tab.Dx())
+		m := f.body
+		if s.smallMatchups {
+			m = f.small
+		}
+		for i, pair := range matchups {
+			assert.True(t, s.matchups[i].In(s.advice), "matchup %d", i)
+			assert.LessOrEqual(t, matchupWidth(m, pair), s.matchups[i].Dx(), "matchup %d", i)
+		}
+		assert.True(t, s.divider.In(s.advice))
+		assert.Greater(t, s.divider.Min.Y, s.matchups[2].Max.Y)
+		assert.GreaterOrEqual(t, s.catchTop, s.divider.Max.Y)
+		for _, line := range append(append([]string{}, s.catch...), s.reassure...) {
+			assert.LessOrEqual(t, f.small.width(line), s.advice.Dx()-8, line)
+		}
+		assert.LessOrEqual(t, s.reassureTop+len(s.reassure)*f.small.line(), s.advice.Max.Y-2, "the text stays in the panel")
+	})
+}
