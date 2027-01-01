@@ -430,7 +430,7 @@ def duel(browser, url, db):
     hear both moves and the super-effective layer."""
     a, b = Game(browser), Game(browser)
     # Both survive the turn, so each rider picks a move.
-    smog = pvp_smoke.monster(1, SMOG, 10, 68) | {"Learned": [3, 0, 0, 0]}
+    smog = pvp_smoke.monster(1, SMOG, 20, 108) | {"Learned": [3, 0, 0, 0]}
     pvp_smoke.seed(a, url, db, "Ana", {"Map": 0, "X": 6, "Y": 12}, [smog])
     b_id = pvp_smoke.seed(b, url, db, "Ryan", {"Map": 0, "X": 7, "Y": 12}, [pvp_smoke.monster(1, BURR, 30, 151)])
     a.launch(url, signed_in=True)
