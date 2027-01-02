@@ -134,6 +134,11 @@ type iconKey struct {
 // icon draws the named icon with its top left at (x, y), '#' in fg. Each icon is rendered
 // once per color and then drawn as an image.
 func (c *client) icon(dst *ebiten.Image, name string, x, y int, fg color.RGBA) {
+	c.iconScaled(dst, name, x, y, max(1, iconScale[name]), fg)
+}
+
+// iconScaled is icon with each of the icon's pixels n UI pixels across.
+func (c *client) iconScaled(dst *ebiten.Image, name string, x, y, n int, fg color.RGBA) {
 	if dst == nil {
 		return
 	}
@@ -146,6 +151,5 @@ func (c *client) icon(dst *ebiten.Image, name string, x, y int, fg color.RGBA) {
 		}
 		c.iconCache[k] = img
 	}
-	n := float64(max(1, iconScale[name]))
-	draw(dst, img, float64(x), float64(y), n, n)
+	draw(dst, img, float64(x), float64(y), float64(n), float64(n))
 }

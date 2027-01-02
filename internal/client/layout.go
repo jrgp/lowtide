@@ -2367,3 +2367,141 @@ func starterGeometry(r image.Rectangle, f fontSet) starterLayout {
 	place(&s, top)
 	return s
 }
+
+// The journey screen is the short introduction a new rider sees once, right after choosing
+// their first partner: a title, three cards that fade in one after another, and Start exploring.
+const (
+	journeyTitle = "Your journey begins"
+	journeyStart = "Start exploring"
+	// journeySlide is how far, in UI pixels, a card rises into place as it fades in.
+	journeySlide = 6
+)
+
+var (
+	journeyHeadings = [3]string{"Duel other trainers", "Explore the world", "Catch and train monsters"}
+	journeyBodies   = [3]string{
+		"Battle wandering trainers, gym leaders, and other players.",
+		"Discover towns, routes, gyms, and new areas.",
+		"Find new monsters, build your team, and level them up.",
+	}
+	journeyIcons = [3]string{"duel", "map", "collection"}
+)
+
+// journeyCard is one of the journey screen's cards: the well its icon sits in, and the boxes
+// of its heading's and body's wrapped lines, a line tall each.
+type journeyCard struct {
+	card, well, heading, body image.Rectangle
+	headingLines, bodyLines   []string
+}
+
+// at is k moved by d.
+func (k journeyCard) at(d image.Point) journeyCard {
+	k.card, k.well, k.heading, k.body = k.card.Add(d), k.well.Add(d), k.heading.Add(d), k.body.Add(d)
+	return k
+}
+
+// journeyLayout is the journey screen: the title on a gold tab, the cards with their icons
+// drawn iconScale times their size and their bodies in the body font, or the small one, and
+// the Start exploring button. Portrait stacks the cards with the icon beside the text;
+// landscape puts them in a row with the icon on top and the text centered below it (centered).
+type journeyLayout struct {
+	title           image.Rectangle
+	iconScale       int
+	small, centered bool
+	cards           [3]journeyCard
+	start           image.Rectangle
+}
+
+// journeyGeometry lays out the journey screen in the menu panel, as large as it fits: it
+// shrinks the body text, then the icons until the screen fits.
+func journeyGeometry(l layout, f fontSet) journeyLayout {
+	r := l.menu.Inset(8)
+	var g journeyLayout
+	for _, g = range []journeyLayout{{iconScale: 3}, {iconScale: 3, small: true}, {iconScale: 2, small: true}} {
+		g.centered = l.wide
+		if g.place(r, f) {
+			break
+		}
+	}
+	return g
+}
+
+// place lays g out in r and reports whether it fits.
+func (g *journeyLayout) place(r image.Rectangle, f fontSet) bool {
+	const gap, below, above, buttonH = 6, 6, 8, 32
+	pad := 8
+	if g.centered {
+		pad = 6
+	}
+	m := f.body
+	if g.small {
+		m = f.small
+	}
+	s := 0
+	for _, icon := range journeyIcons {
+		z := iconSize(icon)
+		s = max(s, z.X, z.Y)
+	}
+	s = g.iconScale*s + 8
+	titleH := f.title.line() + 8
+	avail := r.Dy() - titleH - below - above - buttonH
+	w := r.Dx()
+	if g.centered {
+		w = min(190, (r.Dx()-2*gap)/3)
+	}
+	textW := w - 3*pad - s
+	if g.centered {
+		textW = w - 2*pad
+	}
+	// text places card i's heading and body from top, at x, and returns their height.
+	text := func(i, x, top int) int {
+		k := &g.cards[i]
+		k.headingLines, k.bodyLines = f.title.wrap(journeyHeadings[i], textW), m.wrap(journeyBodies[i], textW)
+		k.heading = box(x, top, textW, len(k.headingLines)*f.title.line())
+		k.body = box(x, k.heading.Max.Y+2, textW, len(k.bodyLines)*m.line())
+		return k.body.Max.Y - top
+	}
+	h := 0
+	for i := range g.cards {
+		if g.centered {
+			h = max(h, pad+s+4+text(i, 0, 0)+pad)
+		} else {
+			h = max(h, max(s, text(i, 0, 0))+2*pad)
+		}
+	}
+	rows := 3
+	if g.centered {
+		rows = 1
+	}
+	if rows*h+(rows-1)*gap > avail {
+		return false
+	}
+	natural := h
+	h = min(h+24, (avail-(rows-1)*gap)/rows)
+	block := titleH + below + rows*h + (rows-1)*gap + above + buttonH
+	top := r.Min.Y + (r.Dy()-block)/2
+	tw := f.title.width(journeyTitle) + 24
+	g.title = box(r.Min.X+(r.Dx()-tw)/2, top, tw, titleH)
+	y := g.title.Max.Y + below
+	for i := range g.cards {
+		k := &g.cards[i]
+		if g.centered {
+			x := r.Min.X + (r.Dx()-3*w-2*gap)/2 + i*(w+gap)
+			k.card = box(x, y, w, h)
+			k.well = box(x+(w-s)/2, y+(h-natural)/2+pad, s, s)
+			text(i, x+pad, k.well.Max.Y+4)
+		} else {
+			k.card = box(r.Min.X, y, w, h)
+			k.well = box(r.Min.X+pad, y+(h-s)/2, s, s)
+			th := text(i, 0, 0)
+			text(i, k.well.Max.X+pad, y+(h-th)/2)
+			y += h + gap
+		}
+	}
+	if g.centered {
+		y += h + gap
+	}
+	bw := min(r.Dx(), max(150, f.title.width(journeyStart)+48))
+	g.start = box(r.Min.X+(r.Dx()-bw)/2, y-gap+above, bw, buttonH)
+	return true
+}

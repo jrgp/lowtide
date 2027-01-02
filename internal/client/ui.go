@@ -213,6 +213,10 @@ func (c *client) interfaceAt(dst *ebiten.Image) {
 		c.transitionUI(dst, s)
 		return
 	}
+	if c.journeyOn() {
+		c.journeyScreen(dst)
+		return
+	}
 	c.drawBubbles(dst, p)
 	panel(dst, l.controls)
 	c.placeCard(dst, p)
@@ -748,14 +752,7 @@ func (c *client) starters(dst *ebiten.Image, p *game.Player, working bool) {
 		}
 		return
 	}
-	if dst != nil {
-		if scene := c.images["scene-0.png"]; scene != nil {
-			clip := dst.SubImage(r.Inset(2)).(*ebiten.Image)
-			scale := max(float64(r.Dx())/240, float64(r.Dy())/140)
-			draw(clip, scene, float64(r.Min.X)+(float64(r.Dx())-240*scale)/2, float64(r.Min.Y), scale, scale)
-			rect(clip, r, color.NRGBA{9, 27, 34, 158})
-		}
-	}
+	c.harbor(dst, r)
 	l := starterGeometry(r, uiFonts)
 	titleFont.center(dst, l.title, "The Coastal League", gold)
 	bodyFont.center(dst, l.subtitle, "Choose your first partner", paper)
@@ -773,6 +770,20 @@ func (c *client) starters(dst *ebiten.Image, p *game.Player, working bool) {
 	}
 	c.typeAdvice(dst, l)
 	c.button(dst, l.appearance, "Appearance", named("appearance"), working, false)
+}
+
+// harbor fills panel r with the opening scene, dimmed, behind the first partner picker and
+// the journey screen after it.
+func (c *client) harbor(dst *ebiten.Image, r image.Rectangle) {
+	if dst == nil {
+		return
+	}
+	if scene := c.images["scene-0.png"]; scene != nil {
+		clip := dst.SubImage(r.Inset(2)).(*ebiten.Image)
+		scale := max(float64(r.Dx())/240, float64(r.Dy())/140)
+		draw(clip, scene, float64(r.Min.X)+(float64(r.Dx())-240*scale)/2, float64(r.Min.Y), scale, scale)
+		rect(clip, r, color.NRGBA{9, 27, 34, 158})
+	}
 }
 
 // typeAdvice draws the first-partner picker's Type advantage panel.

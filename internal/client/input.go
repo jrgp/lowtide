@@ -262,6 +262,7 @@ func (c *client) updateInput() {
 	if c.emoting && !c.overworldIdle() {
 		c.emoting = false
 	}
+	c.settleJourney()
 	held := interactHeld()
 	c.notice.release(held)
 	c.view.release(held)
@@ -378,6 +379,9 @@ func (c *client) keyboard() bool {
 		c.promptKeys()
 		return true
 	}
+	if c.journeyOn() && c.journeyKeys(dir) {
+		return true
+	}
 	if !c.streakOpen && inpututil.IsKeyJustPressed(ebiten.KeyM) {
 		c.activate(named("atlas"))
 		return true
@@ -458,7 +462,7 @@ func (i *controls) cycle(delta int) {
 			i.focus = 0
 		}
 		i.focus = (i.focus + delta + n) % n
-		if b := i.buttons[i.focus]; b.op != game.ActMove && b.name != "atlas-map" && b.name != "emote-close" {
+		if b := i.buttons[i.focus]; b.op != game.ActMove && b.name != "atlas-map" && b.name != "emote-close" && b.name != "journey-skip" {
 			return
 		}
 	}
@@ -472,6 +476,10 @@ func (c *client) activate(cmd command) {
 		return
 	}
 	if c.streakOpen && cmd.name != "mute" {
+		return
+	}
+	if cmd.name == "journey-skip" || cmd.name == "journey-start" {
+		c.journeyCommand(cmd)
 		return
 	}
 	if c.emoting {

@@ -1396,6 +1396,19 @@ battle menu's tab (`Menu`) and the overworld dialogue line (`Notice`), for `tool
 
 - `index.html` and `boot.js` load `wasm_exec.js` and stream `game.wasm`. Everything after
   that, including sign-in status, menus and the atlas, is drawn in one Ebitengine canvas.
+- **Journey screen:** right after a new rider picks a starter, "Your journey begins" (`journey.go`,
+  `journeyGeometry` in `layout.go`) introduces duels, exploring and catching on three cards over
+  the dimmed menu backdrop. It is purely client-side and transient: the page sets a pending flag
+  when it sends `ActStarter` and shows the screen only when the resulting state gives a rider
+  who had no party a party. There is no database column, migration or `localStorage`: existing
+  riders never pick a starter, a reload after picking never shows it again, and guests and
+  linked accounts behave the same. Each card fades and slides up over 700 ms, the first after
+  300 ms and the next ones 900 ms apart (all in by about 2.9 s); the gold **Start exploring** button shows from
+  the first frame. A tap, click, Enter, Space or E skips the animation. Start exploring, Esc or a
+  move key (which also moves the rider) close it, and so does anything else taking over the
+  screen: a panel or menu, battle, invitation, trade, emote, later notice or reconnect. It is
+  never a prerequisite for play. `window.lowtideControls().Journey` reports `""`, `"animating"`
+  or `"complete"`, and the layout report names `startExploring` and `journeyWells`.
 - **Navigation:** the toolbar's **Menu** is the gameplay hub: Monsters caught (the
   collection), Duels (the battle record), Moves (lessons), Guide and Settings in a grid of icon
   buttons, above the **Progress** dashboard (`mainMenuLayout` in `layout.go`, below them in
@@ -2046,7 +2059,7 @@ python tools/emblem_smoke.py       # type emblems in every battle mode and size,
 python tools/tonic_smoke.py        # battle Bag tonic picker: eligible cards only, Back/Escape spend nothing, a benched monster healed and saved, 390x844, 844x390 and 1280x800; Buff Tonics bought, listed in the Bag and used in battle and from a profile for full HP, and a Tonic's 30 HP; a battle Cordial revives the bench to half HP; Cordials bought (and refused at $500), and Tonic, Buff Tonic and Cordial used from the overworld Bag's picker by touch at 390x844 and keyboard/mouse at 1280x800, with Back/Escape/disabled cards spending nothing and 844x390 rendered
 python tools/switch_smoke.py       # battle monster selection: forced and voluntary, wild/trainer/gym/rematch/PvP, 390x844, 844x390 and 1280x800
 python tools/challenge_smoke.py    # trainer, gym, rematch and unavailable battle prompts: touch, keyboard and mouse at 390x844, 844x390 and 1280x800
-python tools/opening_smoke.py      # new guests at 390x844 and 1280x800: one Snare, Coach Remy's "Let’s duel!" bubble over him near spawn every 4 s, hidden while he talks, the welcome, a level 3 foe the starter beats, the win and his ordinary rematch; OPENING_SHOTS=dir for its screenshots (default build/opening)
+python tools/opening_smoke.py      # new guests at 390x844 and 1280x800: the journey screen once (button from the first frame, tap/Enter skip, Start exploring, a move key closing it and stepping, never after a reload or for a returning rider; shots at 320x568 and 844x390 too), one Snare, Coach Remy's "Let’s duel!" bubble over him near spawn every 4 s, hidden while he talks, the welcome, a level 3 foe the starter beats, the win and his ordinary rematch; OPENING_SHOTS=dir for its screenshots (default build/opening)
 python tools/emote_smoke.py        # emotes between real riders at 390x844 (touch) and 1280x800 (mouse and keyboard): the menu, bubbles over the nameplate for both riders on the map, replacement, expiry after 5 s, nothing for a rider on another map, Esc and tapping outside send nothing; EMOTE_SHOTS=dir for its screenshots (default build/emote)
 python tools/party_smoke.py        # own profile from the top bar name and Menu; Party and Storage pages, Move to Storage and Add to Party at four sizes; monster profiles from Party and Storage (origins, scrolling, Back to the same tab, page and card, no tap-through) at six sizes
 python tools/interior_smoke.py [dir] # into Del Mar's shop to buy and its clinic to heal beside a second rider, its line closing as the rider walks away, and out; into St. Augustine's fort from the bottom, north through it into the Poison Gym and back

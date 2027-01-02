@@ -2,7 +2,9 @@
 
 Press **Play Now**, choose your rider's look, and pick a starter monster: Smog (Fire),
 Skim (Water) or Burr (Grass). Fire beats Grass, Grass beats Water and Water beats Fire,
-and you can catch monsters of every type later, so any choice works. You begin in
+and you can catch monsters of every type later, so any choice works. A short **Your journey
+begins** screen then shows what Lowtide is about; tap anywhere to show it all at once and
+**Start exploring** (or just walk away) to play. You begin in
 **Del Mar** with one Snare and three Tonics. Coach Remy wanders the lawn just below you,
 calling "Let’s duel!": talk to him for a friendly first battle against one level 3
 monster your starter is strong against. Once you've beaten him, he's an ordinary trainer

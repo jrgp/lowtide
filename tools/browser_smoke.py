@@ -321,7 +321,22 @@ class Game:
         b = self.report()["starters"][i]
         self.color(b["Min"]["X"] + 6, b["Min"]["Y"] + 6, GOLD, "starter card rendered")
         self.tap(*center(b))
-        return self.player(lambda p: p.get("Party") and p["Party"][0]["Species"] == i)
+        p = self.player(lambda p: p.get("Party") and p["Party"][0]["Species"] == i)
+        self.start_exploring()
+        return p
+
+    def journey(self):
+        """Whether the journey screen after the starter choice shows: "animating" while its
+        cards fade in, "complete" once they all show, or ""; see lowtideControls."""
+        return self.controls().get("Journey") or ""
+
+    def start_exploring(self):
+        """Leave the journey screen that follows the starter choice by Start exploring."""
+        wait(self.page, self.journey, "the journey screen")
+        start = self.report()["startExploring"]
+        button_color(self, start, GOLD, "Start exploring")
+        self.tap(*center(start))
+        wait(self.page, lambda: not self.journey(), "the journey screen closed")
 
     def pad(self, direction):
         r = self.report()

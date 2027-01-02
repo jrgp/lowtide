@@ -142,6 +142,7 @@ type client struct {
 	// emote menu is open.
 	bubbles      bubbles
 	emoting      bool
+	journey      journey
 	shownBubbles []shownBubble
 	layout       layout
 	input        controls
@@ -501,6 +502,9 @@ func (c *client) submit(op, arg, turn int) {
 		} else {
 			c.awaiting = now.Add(5 * time.Second)
 		}
+		if op == game.ActStarter {
+			c.journey.pending = true
+		}
 	default:
 		c.say("", "Connection busy. Try again.")
 		c.cue("error")
@@ -600,6 +604,7 @@ func (c *client) message(m protocol.Message) {
 			}
 			c.cue(r.Sound)
 		}
+		c.beginJourney(old)
 	case protocol.World:
 		if c.p == nil || m.Pos == nil || !knownMap(m.Pos.Map) {
 			return

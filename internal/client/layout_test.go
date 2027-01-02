@@ -1701,3 +1701,46 @@ func TestStarterPickerLayout(t *testing.T) {
 		assert.LessOrEqual(t, s.reassureTop+len(s.reassure)*f.small.line(), s.advice.Max.Y-2, "the text stays in the panel")
 	})
 }
+
+func TestJourneyLayout(t *testing.T) {
+	eachLayout(t, func(t *testing.T, l layout, f fontSet) {
+		g := journeyGeometry(l, f)
+		inside := l.menu.Inset(2)
+		separate(t, inside, map[string]image.Rectangle{"title": g.title, "duel": g.cards[0].card, "explore": g.cards[1].card,
+			"catch": g.cards[2].card, "start": g.start})
+		assert.LessOrEqual(t, f.title.width(journeyTitle)+16, g.title.Dx(), "the title fits its tab")
+		fits(t, f, g.start, journeyStart)
+		target(t, journeyStart, g.start)
+		assert.GreaterOrEqual(t, g.start.Dy(), 32, "Start exploring is a large target")
+		m := f.body
+		if g.small {
+			m = f.small
+		}
+		for i, k := range g.cards {
+			assert.GreaterOrEqual(t, g.start.Min.Y-k.card.Max.Y, journeySlide, "card %d rises into place clear of the button", i)
+			assert.Greater(t, k.card.Min.Y, g.title.Max.Y, "card %d follows the title", i)
+			separate(t, k.card.Inset(2), map[string]image.Rectangle{"well": k.well, "heading": k.heading, "body": k.body})
+			s := iconSize(journeyIcons[i]).Mul(g.iconScale)
+			assert.True(t, s.X+8 <= k.well.Dx() && s.Y+8 <= k.well.Dy(), "card %d's icon fits its well with room around it", i)
+			assert.Equal(t, len(k.headingLines)*f.title.line(), k.heading.Dy())
+			assert.Equal(t, len(k.bodyLines)*m.line(), k.body.Dy())
+			assert.Equal(t, journeyHeadings[i], strings.Join(k.headingLines, " "))
+			assert.Equal(t, journeyBodies[i], strings.Join(k.bodyLines, " "))
+			for _, s := range k.headingLines {
+				assert.LessOrEqual(t, f.title.width(s), k.heading.Dx(), s)
+			}
+			for _, s := range k.bodyLines {
+				assert.LessOrEqual(t, m.width(s), k.body.Dx(), s)
+			}
+			assert.LessOrEqual(t, len(k.headingLines), 2, "card %d's heading reads at a glance", i)
+		}
+		if l.wide {
+			assert.Equal(t, g.cards[0].card.Min.Y, g.cards[2].card.Min.Y, "landscape puts the cards in a row")
+			assert.Equal(t, g.cards[0].well.Min.Y, g.cards[2].well.Min.Y, "with their icons level")
+		} else {
+			assert.Less(t, g.cards[0].card.Max.Y, g.cards[1].card.Min.Y, "portrait stacks the cards")
+			assert.GreaterOrEqual(t, g.cards[0].card.Dx(), l.menu.Dx()-20, "and they span the panel")
+			assert.GreaterOrEqual(t, g.iconScale, 2, "with large icons")
+		}
+	})
+}

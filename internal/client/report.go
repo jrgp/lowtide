@@ -79,6 +79,7 @@ func LayoutReport(cssW, cssH int) map[string]any {
 		return map[string]image.Rectangle{"Not Now": challenge.buttons[0], "Challenge": challenge.buttons[1], "OK": ok.buttons[0]}
 	}
 	accept, decline := inviteButtons(l)
+	journey := journeyGeometry(l, f)
 	return map[string]any{
 		"size": image.Pt(w, h), "wide": l.wide, "controls": l.controls, "menu": l.menu,
 		"arrows": pad.arrows, "padTargets": pad.targets, "interact": pad.interact, "emote": pad.emote, "party": pad.party, "bag": pad.bag, "menuButton": pad.menu, "toggle": pad.toggle,
@@ -115,6 +116,8 @@ func LayoutReport(cssW, cssH int) map[string]any {
 		"shopBuy": buys,
 		// The first-partner picker's starter buttons in game.Dex order, and its Type advantage panel.
 		"starters": starterGeometry(l.menu, f).buttons, "typeAdvice": starterGeometry(l.menu, f).advice,
+		// The journey screen that follows: Start exploring and its cards' icon wells, in order.
+		"startExploring": journey.start, "journeyWells": [3]image.Rectangle{journey.cards[0].well, journey.cards[1].well, journey.cards[2].well},
 		// The overworld Bag's item icons, in item order.
 		"bagIcons": bagIcons,
 		// The overworld Bag's Use buttons, in item order, empty for items not used on monsters.
